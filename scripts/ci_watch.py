@@ -341,12 +341,18 @@ def print_success_details(repo: str, token: str, run: Dict[str, Any]) -> None:
         print("Artifacts: (none)")
 
     head_branch = run.get("head_branch")
-    if head_branch and (head_branch.startswith("v") or head_branch.startswith("admin-v")):
+    release_tags = []
+    if head_branch and (head_branch.startswith("v") or head_branch.startswith("admin-v") or head_branch.startswith("connect-v")):
+        release_tags.append(head_branch)
+    if head_branch == "main":
+        release_tags.append("connect-debug-latest")
+    for tag in release_tags:
         try:
-            _, rel = gh_request(f"/repos/{repo}/releases/tags/{urllib.parse.quote(head_branch, safe='')}", token)
+            _, rel = gh_request(f"/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}", token)
             print(f"Release ({rel.get('tag_name')}): {rel.get('html_url')}")
             for asset in rel.get("assets", []):
-                print(f"  - Asset: {asset.get('name')} -> {asset.get('browser_download_url')}")
+                mb = asset.get("size", 0) / (1024 * 1024)
+                print(f"  - Asset: {asset.get('name')} ({mb:.2f} MB) -> {asset.get('browser_download_url')}")
         except RuntimeError:
             pass
 

@@ -110,6 +110,60 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      - name: Stage Debug APKs for Release
+        if: ${{ success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        id: debug_meta
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re, shutil
+
+          def read_version(gradle_path: str) -> str:
+              text = pathlib.Path(gradle_path).read_text(encoding="utf-8")
+              vn = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+              return vn.group(1) if vn else "1.0.0"
+
+          out_dir = pathlib.Path("dist_debug")
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          mapping = [
+              ("app/app/build/outputs/apk/debug/app-debug.apk", "app/app/build.gradle.kts", "HingoliConnect"),
+              ("delivery-app/app/build/outputs/apk/debug/app-debug.apk", "delivery-app/app/build.gradle.kts", "HingoliConnectDelivery"),
+              ("sms-gateway/app/build/outputs/apk/debug/app-debug.apk", "sms-gateway/app/build.gradle.kts", "SMSGateway"),
+          ]
+
+          staged = []
+          for apk_rel, gradle_rel, prefix in mapping:
+              apk = pathlib.Path(apk_rel)
+              if apk.is_file():
+                  ver = read_version(gradle_rel)
+                  dest = out_dir / f"{prefix}-v{ver}-debug.apk"
+                  shutil.copy2(apk, dest)
+                  staged.append(dest.name)
+                  print(f"Staged {dest} ({dest.stat().st_size} bytes)")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"has_apks={'true' if staged else 'false'}\n")
+              fh.write(f"staged_files={', '.join(staged)}\n")
+          PY
+
+      - name: Publish Debug APK to GitHub Releases
+        if: ${{ success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.debug_meta.outputs.has_apks == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STAGED_FILES: ${{ steps.debug_meta.outputs.staged_files }}
+        run: |
+          set -euo pipefail
+          TAG_NAME="connect-debug-latest"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          NOTES="Latest Hingoli Connect Debug APK(s) built from \`main\` (${GITHUB_SHA:0:7}).\n\n- **Files:** ${STAGED_FILES}\n- **CI Run:** ${RUN_URL}"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG_NAME}" -f sha="${GITHUB_SHA}" -F force=true >/dev/null || true
+            gh release upload "$TAG_NAME" dist_debug/*.apk --clobber
+            gh release edit "$TAG_NAME" --title "Hingoli Connect Latest Debug APK" --notes "$(printf '%b' "$NOTES")" --prerelease
+          else
+            gh release create "$TAG_NAME" dist_debug/*.apk --target "$GITHUB_SHA" --title "Hingoli Connect Latest Debug APK" --notes "$(printf '%b' "$NOTES")" --prerelease
+          fi
+
       - name: Upload Gradle failure reports
         if: failure()
         continue-on-error: true
@@ -171,7 +225,7 @@ jobs:
         if: ${{ inputs.app_target == 'app' || inputs.app_target == 'all' }}
         working-directory: app
         run: |
-          ./gradlew :app:assembleRelease :app:bundleRelease \
+          ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease \
             --no-daemon --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
@@ -180,6 +234,9 @@ jobs:
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
         run: |
           mkdir -p dist_release
+          if [ -f app/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/app/build/outputs/apk/debug/app-debug.apk "dist_release/HingoliConnect-v${VERSION_NAME}-debug.apk"
+          fi
           if [ -f app/app/build/outputs/apk/release/app-release.apk ]; then
             cp app/app/build/outputs/apk/release/app-release.apk "dist_release/HingoliConnect-v${VERSION_NAME}-release.apk"
           fi
@@ -209,8 +266,8 @@ jobs:
           TAG_NAME="connect-v${VERSION_NAME}"
           NOTES="Hingoli Connect v${VERSION_NAME} (versionCode ${VERSION_CODE}) built via GitHub Actions (${GITHUB_SHA:0:7})."
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-release.* --clobber
+            gh release upload "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-* --clobber
             gh release edit "$TAG_NAME" --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
           else
-            gh release create "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-release.* --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
+            gh release create "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-* --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
           fi
