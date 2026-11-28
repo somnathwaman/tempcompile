@@ -108,9 +108,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // Initialize Razorpay
         Checkout.preload(applicationContext)
         
-        // Check if user is logged in - login required at start
-        val isLoggedIn = runBlocking { authRepository.isLoggedIn() }
-        val startDestination = if (isLoggedIn) Screen.Home.route else Screen.Login.route
+        // TEMP: Bypass login screen and launch directly into main Home screen
+        val startDestination = Screen.Home.route
         
         // Get user info for drawer
         val userName = runBlocking { authRepository.getCurrentUserName() }
@@ -342,21 +341,8 @@ fun MainScreen(
     var currentUserName by remember { mutableStateOf(userName) }
     var currentUserPhone by remember { mutableStateOf(userPhone) }
     
-    // Handle deep link navigation on launch - ALL require login
+    // TEMP: Allow deep link navigation without redirecting to Login while login is disabled
     LaunchedEffect(Unit) {
-        val isUserLoggedIn = authRepository.getCurrentUserName() != null
-        
-        if (!isUserLoggedIn) {
-            // Redirect to login if any deep link is present but user not logged in
-            if (initialNotificationType != null || initialListingId != null || 
-                initialConversationId != null || initialReelId != null) {
-                Log.d("DeepLink", "User not logged in, redirecting to login")
-                navController.navigate(Screen.Login.route)
-                return@LaunchedEffect
-            }
-        }
-        
-        // User is logged in - handle deep links
         if (initialNotificationType == "admin_notification") {
             navController.navigate(Screen.Notifications.route)
         }
@@ -537,7 +523,7 @@ fun MainScreen(
                             navController.navigate(
                                 Screen.WebPage.createRoute(
                                     if (selectedLanguage == AppLanguage.MARATHI) "गोपनीयता धोरण" else "Privacy Policy",
-                                    "https://hellohingoli.com/api/privacy-policy.html"
+                                    "${BuildConfig.API_BASE_URL}privacy-policy.html"
                                 )
                             )
                         },
@@ -546,7 +532,7 @@ fun MainScreen(
                             navController.navigate(
                                 Screen.WebPage.createRoute(
                                     if (selectedLanguage == AppLanguage.MARATHI) "सेवा अटी" else "Terms of Service",
-                                    "https://hellohingoli.com/api/terms-of-service.html"
+                                    "${BuildConfig.API_BASE_URL}terms-of-service.html"
                                 )
                             )
                         },
@@ -555,7 +541,7 @@ fun MainScreen(
                             navController.navigate(
                                 Screen.WebPage.createRoute( 
                                     if (selectedLanguage == AppLanguage.MARATHI) "अ‍ॅप माहिती" else "About App",
-                                    "https://hellohingoli.com/api/about-app.html"
+                                    "${BuildConfig.API_BASE_URL}about-app.html"
                                 )
                             )
                         },
@@ -564,7 +550,7 @@ fun MainScreen(
                             navController.navigate(
                                 Screen.WebPage.createRoute(
                                     if (selectedLanguage == AppLanguage.MARATHI) "परतावा धोरण" else "Refund Policy",
-                                    "https://hellohingoli.com/api/refund-policy.html"
+                                    "${BuildConfig.API_BASE_URL}refund-policy.html"
                                 )
                             )
                         },

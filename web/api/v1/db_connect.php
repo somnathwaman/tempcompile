@@ -2,14 +2,26 @@
 declare(strict_types=1);
 
 /**
+ * Load raw Hingoli Connect runtime secrets array from /var/www/hingoliconnect/secrets.php.
+ */
+function hingoli_load_raw_secrets(): array {
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+
+    $secretsPath = dirname(__DIR__, 2) . '/secrets.php';
+    $fileCfg = is_file($secretsPath) ? (require $secretsPath) : [];
+    $cached = is_array($fileCfg) ? $fileCfg : [];
+    return $cached;
+}
+
+/**
  * Load Hingoli Connect database credentials from environment or /var/www/hingoliconnect/secrets.php.
  */
 function hingoli_load_config(): array {
     $secretsPath = dirname(__DIR__, 2) . '/secrets.php';
-    $fileCfg = is_file($secretsPath) ? (require $secretsPath) : [];
-    if (!is_array($fileCfg)) {
-        $fileCfg = [];
-    }
+    $fileCfg = hingoli_load_raw_secrets();
 
     return [
         'db_host'        => getenv('HINGOLICONNECT_DB_HOST') ?: ($fileCfg['db_host'] ?? '127.0.0.1'),
@@ -46,6 +58,7 @@ function hingoli_get_pdo(): PDO {
         PDO::ATTR_EMULATE_PREPARES   => false,
         PDO::ATTR_TIMEOUT            => 5,
     ]);
+    $pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');
 
     return $pdo;
 }

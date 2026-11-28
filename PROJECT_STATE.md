@@ -15,8 +15,9 @@
 | **Latest Green Android CI Run** | `Run #46122973465` (`Hingoli Connect Android CI`, commit `132d380`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
-| **Oracle API v1 Endpoint** | `https://mpscabhyas.in/hingoliconnect/api/v1/` (`health.php` returning HTTP 200 JSON) |
-| **Legacy API Base (Current App)** | `https://hellohingoli.com/apiv5/` (`apiv5/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
+| **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
+| **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login screen temporarily bypassed to `Home`) |
+| **Legacy API Base (Delivery/Web)** | `https://hellohingoli.com/apiv5/` (`delivery-app/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
 | **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **40 tables** active |
 
 ---

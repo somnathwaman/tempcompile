@@ -14,7 +14,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
-import okhttp3.CertificatePinner
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -154,20 +153,9 @@ object NetworkModule {
             maxSize = 10L * 1024 * 1024 // 10 MB
         )
         
-        // SSL Certificate Pinning for security against MITM attacks
-        // Using Let's Encrypt ISRG Root X1 and R3 intermediate certificate pins
-        val certificatePinner = CertificatePinner.Builder()
-            // ISRG Root X1 (Let's Encrypt root)
-            .add("hellohingoli.com", "sha256/C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=")
-            // Let's Encrypt R3 intermediate
-            .add("hellohingoli.com", "sha256/jQJTbIh0grw0/1TkHSumWb+Fs0Ggogr621gT3PvPKG0=")
-            // Let's Encrypt E1 intermediate (ECDSA backup)
-            .add("hellohingoli.com", "sha256/J2/oqMTsdhFWW/n85tys6b4yDBtb6idZayIEBx7QTxA=")
-            .build()
-        
+        // SSL certificate pinning temporarily disabled while using server IP API endpoint
         return OkHttpClient.Builder()
             .cache(cache)
-            .certificatePinner(certificatePinner)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .authenticator(tokenAuthenticator)

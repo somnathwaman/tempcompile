@@ -642,7 +642,7 @@ fun AppNavigation(
                     navController.navigate(
                         Screen.WebPage.createRoute(
                             "Terms of Service",
-                            "https://hellohingoli.com/api/terms-of-service.html"
+                            "${com.hingoli.hub.BuildConfig.API_BASE_URL}terms-of-service.html"
                         )
                     )
                 },
@@ -650,7 +650,7 @@ fun AppNavigation(
                     navController.navigate(
                         Screen.WebPage.createRoute(
                             "Refund Policy",
-                            "https://hellohingoli.com/api/refund-policy.html"
+                            "${com.hingoli.hub.BuildConfig.API_BASE_URL}refund-policy.html"
                         )
                     )
                 }

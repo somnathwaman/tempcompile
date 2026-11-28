@@ -1,0 +1,377 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Refund & Cancellation Policy - Hingoli Connect</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            line-height: 1.8;
+            color: #1e293b;
+            background: #f8fafc;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            color: white;
+            padding: 60px 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .content {
+            background: white;
+            padding: 50px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+            margin-top: -40px;
+        }
+
+        h2 {
+            color: #6366f1;
+            margin: 35px 0 15px;
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+
+        h2:first-child {
+            margin-top: 0;
+        }
+
+        p,
+        li {
+            margin-bottom: 15px;
+            color: #475569;
+        }
+
+        ul {
+            padding-left: 25px;
+        }
+
+        li {
+            margin-bottom: 10px;
+        }
+
+        strong {
+            color: #1e293b;
+        }
+
+        .highlight {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #6366f1;
+            margin: 20px 0;
+        }
+
+        .warning {
+            background: #fef2f2;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #ef4444;
+            margin: 20px 0;
+        }
+
+        .success {
+            background: #f0fdf4;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #22c55e;
+            margin: 20px 0;
+        }
+
+        .updated {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-top: 40px;
+            padding-top: 25px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .back-btn {
+            display: inline-block;
+            margin-top: 30px;
+            padding: 12px 30px;
+            background: #6366f1;
+            color: white;
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .back-btn:hover {
+            background: #4f46e5;
+            transform: translateY(-2px);
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #94a3b8;
+        }
+
+        a {
+            color: #6366f1;
+        }
+
+        /* Responsive Table Styles */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            margin: 20px 0;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 400px;
+        }
+
+        th,
+        td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.95rem;
+        }
+
+        th {
+            background: #f1f5f9;
+            color: #1e293b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        td {
+            color: #475569;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background: #f8fafc;
+        }
+
+        /* Mobile-specific adjustments */
+        @media (max-width: 600px) {
+            .content {
+                padding: 25px 15px;
+            }
+
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            th,
+            td {
+                padding: 10px 12px;
+                font-size: 0.85rem;
+            }
+
+            h2 {
+                font-size: 1.2rem;
+                margin: 25px 0 12px;
+            }
+
+            .highlight,
+            .warning,
+            .success {
+                padding: 15px;
+            }
+
+            p,
+            li {
+                font-size: 0.95rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>Refund & Cancellation Policy</h1>
+        <p>Hingoli Connect - Your Local Marketplace</p>
+    </div>
+    <div class="container">
+        <div class="content">
+            <h2>1. Overview</h2>
+            <p>This Refund and Cancellation Policy explains the terms and conditions under which refunds and
+                cancellations are processed on the Hingoli Connect platform. Please read this policy carefully before
+                making a purchase.</p>
+
+            <div class="warning">
+                <p><strong>&#9888;&#65039; Important Notice:</strong> Hingoli Connect is a marketplace platform that
+                    connects buyers
+                    with independent sellers. Refund policies may vary by seller and product type. In general,
+                    <strong>all sales are considered final</strong> once the order is confirmed and processed.
+                </p>
+            </div>
+
+            <h2>2. General Refund Policy</h2>
+            <p>Due to the nature of our marketplace platform, where products are sold by independent local sellers:</p>
+            <ul>
+                <li><strong>Digital products and services:</strong> No refunds are provided once delivered or consumed.
+                </li>
+                <li><strong>Physical products:</strong> Refunds are only considered under specific circumstances
+                    mentioned below.</li>
+                <li><strong>Services:</strong> No refunds are provided once the service has been performed.</li>
+            </ul>
+
+            <h2>3. When Refunds May Be Considered</h2>
+            <div class="success">
+                <p><strong>Refunds may be processed in the following situations:</strong></p>
+            </div>
+            <ul>
+                <li><strong>Wrong item delivered:</strong> If you receive a completely different product than what was
+                    ordered.</li>
+                <li><strong>Damaged item:</strong> If the product arrives damaged or defective (must be reported within
+                    24 hours of delivery with photographic evidence).</li>
+                <li><strong>Order not delivered:</strong> If your order was lost in transit and never delivered.</li>
+                <li><strong>Payment error:</strong> If you were charged multiple times for the same order due to a
+                    technical error.</li>
+            </ul>
+
+            <h2>4. When Refunds Will NOT Be Provided</h2>
+            <div class="warning">
+                <p><strong>No refunds will be issued in the following cases:</strong></p>
+            </div>
+            <ul>
+                <li>Change of mind after purchase</li>
+                <li>Incorrect size, color, or variant selection by the buyer</li>
+                <li>Products used, worn, or altered after delivery</li>
+                <li>Delayed delivery due to factors beyond seller's control (natural disasters, strikes, etc.)</li>
+                <li>Products described as "non-returnable" or "final sale"</li>
+                <li>Services that have been completed or partially utilized</li>
+                <li>Digital goods or downloads that have been accessed</li>
+                <li>Perishable goods (food items, flowers, etc.)</li>
+            </ul>
+
+            <h2>5. Cancellation Policy</h2>
+            <div class="table-container">
+                <table>
+                    <tr>
+                        <th>Order Status</th>
+                        <th>Cancellation</th>
+                        <th>Refund</th>
+                    </tr>
+                    <tr>
+                        <td>Order Placed (before confirmation)</td>
+                        <td>&#9989; Allowed</td>
+                        <td>Full refund</td>
+                    </tr>
+                    <tr>
+                        <td>Order Confirmed</td>
+                        <td>&#10060; Not allowed</td>
+                        <td>No refund</td>
+                    </tr>
+                    <tr>
+                        <td>Order Shipped</td>
+                        <td>&#10060; Not allowed</td>
+                        <td>No refund</td>
+                    </tr>
+                    <tr>
+                        <td>Order Delivered</td>
+                        <td>&#10060; Not applicable</td>
+                        <td>See conditions above</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h2>6. Cash on Delivery (COD) Orders</h2>
+            <p>For Cash on Delivery orders:</p>
+            <ul>
+                <li>Cancellation requests must be made before the order is shipped.</li>
+                <li>Refusing delivery without valid reason may result in account restrictions.</li>
+                <li>Repeated order cancellations or refusals may result in COD being disabled for your account.</li>
+            </ul>
+
+            <h2>7. How to Request a Refund</h2>
+            <p>If you believe you are eligible for a refund:</p>
+            <ol>
+                <li>Contact us within <strong>24 hours</strong> of delivery at support@hellohingoli.com</li>
+                <li>Provide your order number and phone number</li>
+                <li>Include clear photos showing the issue (for damaged/wrong items)</li>
+                <li>Describe the problem in detail</li>
+            </ol>
+
+            <h2>8. Refund Processing</h2>
+            <div class="highlight">
+                <p><strong>Refund Timeline:</strong> If a refund is approved, it will be processed within <strong>5-7
+                        business days</strong>. The refund will be credited to the original payment method used for the
+                    purchase.</p>
+                <ul>
+                    <li><strong>UPI/Net Banking:</strong> 3-5 business days</li>
+                    <li><strong>Credit/Debit Card:</strong> 5-7 business days</li>
+                    <li><strong>Wallet:</strong> 1-2 business days</li>
+                </ul>
+            </div>
+
+            <h2>9. Disputes</h2>
+            <p>In case of disputes between buyers and sellers:</p>
+            <ul>
+                <li>Hingoli Connect will act as an intermediary to help resolve the issue.</li>
+                <li>Both parties must provide evidence to support their claims.</li>
+                <li>The final decision of Hingoli Connect regarding refunds will be binding.</li>
+            </ul>
+
+            <h2>10. Seller Responsibility</h2>
+            <p>Sellers on Hingoli Connect are responsible for:</p>
+            <ul>
+                <li>Accurately describing products and services</li>
+                <li>Shipping products in proper packaging</li>
+                <li>Responding to refund requests within 48 hours</li>
+                <li>Cooperating with Hingoli Connect during dispute resolution</li>
+            </ul>
+
+            <h2>11. Changes to This Policy</h2>
+            <p>Hingoli Connect reserves the right to modify this Refund and Cancellation Policy at any time. Changes will
+                be effective immediately upon posting on this page.</p>
+
+            <h2>12. Contact Us</h2>
+            <p>For refund requests or questions about this policy, contact us:</p>
+            <p><strong>Hingoli Connect</strong><br>
+                Hingoli, Maharashtra, India<br>
+                <strong>Email:</strong> support@hellohingoli.com<br>
+                <strong>Website:</strong> <a href="https://hellohingoli.com">hellohingoli.com</a>
+            </p>
+
+            <p class="updated">Last updated: December 15, 2025</p>
+
+        </div>
+    </div>
+    <footer>&copy; 2025 Hingoli Connect. All rights reserved.</footer>
+</body>
+
+</html>
