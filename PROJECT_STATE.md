@@ -12,7 +12,7 @@
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #46122973465` (`Hingoli Connect Android CI`, commit `132d380`) |
+| **Latest Green Android CI Run** | `Run #46125266612` (`Hingoli Connect Android CI`, commit `51cae06`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
