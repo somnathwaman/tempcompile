@@ -360,17 +360,17 @@ private fun MainImageSection(
                 IconButton(
                     onClick = {
                         val shareText = buildString {
-                            append("Check out \"${listing.title}\" on HINGOLI HUB!\n\n")
+                            append("Check out \"${listing.title}\" on HINGOLI CONNECT!\n\n")
                             listing.price?.let { append("💰 Price: ₹${String.format("%,.0f", it)}\n") }
                             listing.location?.let { append("📍 Location: $it\n") }
                             ?: listing.city?.let { append("📍 Location: $it\n") }
-                            append("\n📲 Download HINGOLI HUB to view more:\n")
+                            append("\n📲 Download HINGOLI CONNECT to view more:\n")
                             append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
                         }
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shareText)
-                            putExtra(Intent.EXTRA_SUBJECT, "Check out ${listing.title} on HINGOLI HUB")
+                            putExtra(Intent.EXTRA_SUBJECT, "Check out ${listing.title} on HINGOLI CONNECT")
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share via"))
                     },

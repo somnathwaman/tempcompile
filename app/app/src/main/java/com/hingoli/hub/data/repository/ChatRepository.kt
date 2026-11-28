@@ -248,7 +248,7 @@ class ChatRepository @Inject constructor(
     suspend fun getOrCreateSupportConversation(
         currentUserId: Long,
         adminUserId: Long = 450002, // Default admin user ID
-        adminName: String = "HINGOLI HUB Support"
+        adminName: String = "HINGOLI CONNECT Support"
     ): String {
         // Check if conversation already exists with admin
         val existingConvId = findExistingConversation(currentUserId, adminUserId)
@@ -286,7 +286,7 @@ class ChatRepository @Inject constructor(
         if (welcomeMsgId != null) {
             val welcomeMessage = mapOf(
                 "senderId" to adminUserId,
-                "text" to "Welcome to HINGOLI HUB Support! How can we help you today?",
+                "text" to "Welcome to HINGOLI CONNECT Support! How can we help you today?",
                 "type" to "text",
                 "timestamp" to now,
                 "isRead" to false

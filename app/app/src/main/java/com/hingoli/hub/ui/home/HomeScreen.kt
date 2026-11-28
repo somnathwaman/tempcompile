@@ -101,7 +101,7 @@ fun HomeScreen(
             CenterAlignedTopAppBar(
                 title = {
                     Text(
-                        text = if (isMarathi) "हिंगोली हब" else "HINGOLI HUB",
+                        text = if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = Primary

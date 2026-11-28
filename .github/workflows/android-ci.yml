@@ -1,4 +1,4 @@
-name: Hingoli Hub Android CI
+name: Hingoli Connect Android CI
 
 on:
   push:
@@ -35,7 +35,7 @@ on:
         required: true
         default: false
       publish_release:
-        description: 'Publish GitHub Release (hub-v* for app)'
+        description: 'Publish GitHub Release (connect-v* / hub-v* for app)'
         type: boolean
         required: true
         default: false
@@ -49,7 +49,7 @@ concurrency:
 
 jobs:
   compile-check:
-    name: Compile Check (Hingoli Hub Debug)
+    name: Compile Check (Hingoli Connect Debug)
     runs-on: ubuntu-latest
 
     steps:
@@ -102,7 +102,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: HingoliHub-Debug-APKs
+          name: HingoliConnect-Debug-APKs
           path: |
             app/app/build/outputs/apk/debug/*.apk
             delivery-app/app/build/outputs/apk/debug/*.apk
@@ -115,7 +115,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: HingoliHub-Compile-Failure-Reports
+          name: HingoliConnect-Compile-Failure-Reports
           path: |
             app/app/build/reports/**
             delivery-app/app/build/reports/**
@@ -181,10 +181,10 @@ jobs:
         run: |
           mkdir -p dist_release
           if [ -f app/app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/app/build/outputs/apk/release/app-release.apk "dist_release/HingoliHub-v${VERSION_NAME}-release.apk"
+            cp app/app/build/outputs/apk/release/app-release.apk "dist_release/HingoliConnect-v${VERSION_NAME}-release.apk"
           fi
           if [ -f app/app/build/outputs/bundle/release/app-release.aab ]; then
-            cp app/app/build/outputs/bundle/release/app-release.aab "dist_release/HingoliHub-v${VERSION_NAME}-release.aab"
+            cp app/app/build/outputs/bundle/release/app-release.aab "dist_release/HingoliConnect-v${VERSION_NAME}-release.aab"
           fi
           ls -lh dist_release
 
@@ -193,7 +193,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: HingoliHub-Release-Artifacts
+          name: HingoliConnect-Release-Artifacts
           path: dist_release/*
           if-no-files-found: ignore
           retention-days: 14
@@ -206,11 +206,11 @@ jobs:
           VERSION_CODE: ${{ steps.meta.outputs.version_code }}
         run: |
           set -euo pipefail
-          TAG_NAME="hub-v${VERSION_NAME}"
-          NOTES="Hingoli Hub v${VERSION_NAME} (versionCode ${VERSION_CODE}) built via GitHub Actions (${GITHUB_SHA:0:7})."
+          TAG_NAME="connect-v${VERSION_NAME}"
+          NOTES="Hingoli Connect v${VERSION_NAME} (versionCode ${VERSION_CODE}) built via GitHub Actions (${GITHUB_SHA:0:7})."
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" dist_release/HingoliHub-v${VERSION_NAME}-release.* --clobber
-            gh release edit "$TAG_NAME" --title "Hingoli Hub v${VERSION_NAME}" --notes "$NOTES"
+            gh release upload "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-release.* --clobber
+            gh release edit "$TAG_NAME" --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
           else
-            gh release create "$TAG_NAME" dist_release/HingoliHub-v${VERSION_NAME}-release.* --title "Hingoli Hub v${VERSION_NAME}" --notes "$NOTES"
+            gh release create "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-release.* --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
           fi

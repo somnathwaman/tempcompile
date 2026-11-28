@@ -69,7 +69,7 @@ fun OldCategoryScreen(
             val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli"
             val screenTitle = if (isMarathi) "जुन्या वस्तू खरेदी विक्री" else "Buy Sell Old Things"
             
-            HingoliHubTopAppBar(
+            HingoliConnectTopAppBar(
                 title = screenTitle,
                 onMenuClick = onMenuClick,
                 onCityClick = { showCityPicker = true },

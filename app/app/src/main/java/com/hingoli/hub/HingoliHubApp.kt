@@ -28,7 +28,7 @@ class HingoliHubApp : Application() {
     
     override fun onCreate() {
         super.onCreate()
-        Log.d("HingoliHubApp", "🚀 App started, initiating background prefetch")
+        Log.d("HingoliConnectApp", "🚀 App started, initiating background prefetch")
         
         // Start preloading images in background
         imagePreloader.startPreloading(applicationScope)
@@ -51,7 +51,7 @@ class HingoliHubApp : Application() {
     
     override fun onTerminate() {
         super.onTerminate()
-        Log.d("HingoliHubApp", "🗑️ App terminating, clearing session cache")
+        Log.d("HingoliConnectApp", "🗑️ App terminating, clearing session cache")
         
         // Clear caches when app closes
         imageCacheManager.clearSessionCache()

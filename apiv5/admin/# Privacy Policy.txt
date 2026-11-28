@@ -1,10 +1,10 @@
 # Privacy Policy
 
-Hingoli Hub - Your Local Marketplace
+Hingoli Connect - Your Local Marketplace
 
 ## 1. Introduction
-Hingoli Hub ("we," "our," or "us") operates the Hingoli Hub mobile application and website (hellohingoli.com). This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our platform.
-By using Hingoli Hub, you agree to the collection and use of information in accordance with this policy.
+Hingoli Connect ("we," "our," or "us") operates the Hingoli Connect mobile application and website (hellohingoli.com). This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our platform.
+By using Hingoli Connect, you agree to the collection and use of information in accordance with this policy.
 
 ## 2. Information We Collect
 We collect information you provide directly to us, including:
@@ -37,7 +37,7 @@ Secure Payment Processing: All payment transactions are processed through Razorp
 
 ## 5. Voice Calling Technology
 In-App Voice Calls: We use ZEGO Cloud technology to enable secure in-app voice calling between buyers and sellers. This allows users to communicate directly without sharing personal phone numbers.
-Call Data: Voice calls are encrypted end-to-end. Hingoli Hub does not record or store voice call content. ZEGO Cloud processes call data solely to facilitate the connection and ensure call quality.
+Call Data: Voice calls are encrypted end-to-end. Hingoli Connect does not record or store voice call content. ZEGO Cloud processes call data solely to facilitate the connection and ensure call quality.
 
 ## 6. Information Sharing
 We do not sell, trade, or rent your personal information. We may share information:
@@ -46,7 +46,7 @@ We do not sell, trade, or rent your personal information. We may share informati
 - With service providers who assist in our operations (hosting, analytics, payment processing)
 - With Razorpay for payment processing
 - When required by law, legal process, or government request
-- To protect rights, privacy, safety, or property of Hingoli Hub, users, or the public
+- To protect rights, privacy, safety, or property of Hingoli Connect, users, or the public
 
 ## 7. Data Security
 We implement appropriate technical and organizational security measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction. These measures include:
@@ -82,10 +82,10 @@ We use the following third-party services to provide and improve our platform:
 These service providers have their own privacy policies governing their use of your data. We encourage you to review their privacy policies.
 
 ## 11. Children's Privacy
-Hingoli Hub is not intended for individuals under 18 years of age. We do not knowingly collect personal information from children. If we become aware that we have collected personal data from a child without parental consent, we will take steps to delete that information.
+Hingoli Connect is not intended for individuals under 18 years of age. We do not knowingly collect personal information from children. If we become aware that we have collected personal data from a child without parental consent, we will take steps to delete that information.
 
 ## 12. App Permissions
-The Hingoli Hub mobile app requests the following permissions:
+The Hingoli Connect mobile app requests the following permissions:
 - Internet & Network: To connect to our servers and display marketplace content.
 - Notifications: To send you order updates, chat messages, incoming call alerts, and
                     promotional offers (optional).
@@ -124,5 +124,5 @@ We may update this Privacy Policy from time to time. We will notify you of any c
 
 ## 16. Contact Us
 If you have questions about this Privacy Policy or our data practices, please contact us at:
-Hingoli Hub Hingoli, Maharashtra, India Email: support@[hellohingoli.com](https://hellohingoli.com) Website: hellohingoli.com
+Hingoli Connect Hingoli, Maharashtra, India Email: support@[hellohingoli.com](https://hellohingoli.com) Website: hellohingoli.com
 Last updated: December 21, 2025

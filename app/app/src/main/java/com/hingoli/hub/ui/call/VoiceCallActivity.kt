@@ -259,7 +259,7 @@ class VoiceCallActivity : AppCompatActivity() {
             wakeLock = powerManager.newWakeLock(
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or 
                 PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                "HINGOLI HUB::IncomingCallWakeLock"
+                "HINGOLI CONNECT::IncomingCallWakeLock"
             )
             wakeLock?.acquire(MAX_CALL_DURATION_MS)
             Log.d(TAG, "✓ Wake lock acquired")

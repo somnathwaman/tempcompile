@@ -1,5 +1,5 @@
 // =====================================================
-// Hingoli Hub Marketplace - API Client
+// Hingoli Connect Marketplace - API Client
 // =====================================================
 
 const API_BASE_URL = 'https://hellohingoli.com/api';

@@ -35,7 +35,7 @@ if ($reelId && is_numeric($reelId)) {
 
 $playStoreUrl = "market://details?id=com.hingoli.hub";
 $playStoreWeb = "https://play.google.com/store/apps/details?id=com.hingoli.hub";
-$deepLink = "hingolihub://reel/" . ($reelId ?? '');
+$deepLink = "hingoliconnect://reel/" . ($reelId ?? '');
 
 // Output HTML
 header('Content-Type: text/html; charset=utf-8');
@@ -45,10 +45,10 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hingoli Hub - Reel</title>
-    <meta name="description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर">
-    <meta property="og:title" content="Hingoli Hub - Reel">
-    <meta property="og:description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर 🎬">
+    <title>Hingoli Connect - Reel</title>
+    <meta name="description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर">
+    <meta property="og:title" content="Hingoli Connect - Reel">
+    <meta property="og:description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर 🎬">
     <meta property="og:type" content="video">
     <?php if ($reel && !empty($reel['thumbnail_url'])): ?>
     <meta property="og:image" content="<?php echo htmlspecialchars($reel['thumbnail_url']); ?>">
@@ -100,8 +100,8 @@ header('Content-Type: text/html; charset=utf-8');
 <body>
 <div class="container">
     <div class="logo">🎬</div>
-    <h1>Hingoli Hub</h1>
-    <p class="marathi-text">बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर</p>
+    <h1>Hingoli Connect</h1>
+    <p class="marathi-text">बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर</p>
     
     <?php if ($error): ?>
         <div class="error-msg"><?php echo htmlspecialchars($error); ?></div>
@@ -112,10 +112,10 @@ header('Content-Type: text/html; charset=utf-8');
         </div>
     <?php endif; ?>
     
-    <a href="<?php echo $deepLink; ?>" class="btn btn-primary" id="openApp">📱 Open in Hingoli Hub</a>
+    <a href="<?php echo $deepLink; ?>" class="btn btn-primary" id="openApp">📱 Open in Hingoli Connect</a>
     <br>
     <a href="<?php echo $playStoreUrl; ?>" class="btn btn-secondary" id="downloadApp">⬇️ Download App</a>
-    <p class="footer">© 2024 Hingoli Hub. All rights reserved.</p>
+    <p class="footer">© 2024 Hingoli Connect. All rights reserved.</p>
 </div>
 <script>
     var deepLink = "<?php echo $deepLink; ?>";

@@ -7248,7 +7248,7 @@ function getAvailableOrders(int $deliveryUserId): void {
         $earnings = round((float)$o['total_amount'] * 0.10, 2); // 10% earnings
         
         // Use shop address if available, otherwise fallback to default
-        $shopName = $o['shop_name'] ?? 'Hingoli Hub Warehouse';
+        $shopName = $o['shop_name'] ?? 'Hingoli Connect Warehouse';
         $shopLocation = $o['shop_location'] ?? 'Main Market, Near Bus Stand';
         $shopCity = $o['shop_city'] ?? 'Hingoli';
         $shopPhone = $o['shop_phone'] ?? '9595340263';
@@ -7271,7 +7271,7 @@ function getAvailableOrders(int $deliveryUserId): void {
             'pickup_address' => [
                 'label' => $shopName,
                 'line1' => $shopLocation,
-                'line2' => $o['shop_owner_name'] ?? 'Hingoli Hub Store',
+                'line2' => $o['shop_owner_name'] ?? 'Hingoli Connect Store',
                 'city' => $shopCity,
                 'postal_code' => '431513',
                 'phone' => $shopPhone
@@ -7424,7 +7424,7 @@ function getMyDeliveries(int $deliveryUserId): void {
     
     $result = array_map(function($o) {
         // Use shop address if available, otherwise fallback to default
-        $shopName = $o['shop_name'] ?? 'Hingoli Hub Warehouse';
+        $shopName = $o['shop_name'] ?? 'Hingoli Connect Warehouse';
         $shopLocation = $o['shop_location'] ?? 'Main Market, Near Bus Stand';
         $shopCity = $o['shop_city'] ?? 'Hingoli';
         $shopPhone = $o['shop_phone'] ?? '9595340263';
@@ -7448,7 +7448,7 @@ function getMyDeliveries(int $deliveryUserId): void {
             'pickup_address' => [
                 'label' => $shopName,
                 'line1' => $shopLocation,
-                'line2' => $o['shop_owner_name'] ?? 'Hingoli Hub Store',
+                'line2' => $o['shop_owner_name'] ?? 'Hingoli Connect Store',
                 'city' => $shopCity,
                 'postal_code' => '431513',
                 'phone' => $shopPhone

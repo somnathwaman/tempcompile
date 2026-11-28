@@ -1,7 +1,7 @@
 <?php
 /**
- * Hingoli Hub - API v1 Health Check
- * Endpoint: https://mpscabhyas.in/hingolihub/api/v1/health.php
+ * Hingoli Connect - API v1 Health Check
+ * Endpoint: https://mpscabhyas.in/hingoliconnect/api/v1/health.php
  */
 
 declare(strict_types=1);
@@ -34,16 +34,17 @@ try {
     $dbConnected = ($activeDb === $cfg['db_name']);
 } catch (Throwable $e) {
     $dbError = 'Database connectivity check failed';
-    error_log('Hingoli Hub health DB error: ' . $e->getMessage());
+    error_log('Hingoli Connect health DB error: ' . $e->getMessage());
 }
 
 $statusCode = $dbConnected ? 200 : 503;
 http_response_code($statusCode);
 
 $payload = [
+    'app'            => 'Hingoli Connect',
     'status'         => $dbConnected ? 'ok' : 'degraded',
     'success'        => $dbConnected,
-    'service'        => 'hingolihub-api-v1',
+    'service'        => 'hingoliconnect-api-v1',
     'php_version'    => PHP_VERSION,
     'target_db'      => $cfg['db_name'],
     'db_connected'   => $dbConnected,

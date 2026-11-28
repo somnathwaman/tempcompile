@@ -399,7 +399,7 @@ fun ListingCard(
                 IconButton(
                     onClick = {
                         val shareText = buildString {
-                            append("Check out \"${listing.title}\" on HINGOLI HUB!\n\n")
+                            append("Check out \"${listing.title}\" on HINGOLI CONNECT!\n\n")
                             listing.price?.let { append("💰 Price: ₹${String.format("%,.0f", it)}\n") }
                             listing.salaryMin?.let { min ->
                                 listing.salaryMax?.let { max ->
@@ -408,7 +408,7 @@ fun ListingCard(
                             }
                             listing.location?.let { append("📍 Location: $it\n") }
                                 ?: listing.city?.let { append("📍 $it\n") }
-                            append("\n🔗 Download HINGOLI HUB:\n")
+                            append("\n🔗 Download HINGOLI CONNECT:\n")
                             append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
                         }
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {

@@ -60,7 +60,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "Hingoli Hub",
+                text = "Hingoli Connect",
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White

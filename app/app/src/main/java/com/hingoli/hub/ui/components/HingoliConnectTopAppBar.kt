@@ -1,4 +1,4 @@
-﻿package com.hingoli.hub.ui.components
+package com.hingoli.hub.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,7 +22,7 @@ import com.hingoli.hub.ui.theme.Primary
  * 
  * Usage:
  * ```
- * HingoliHubTopAppBar(
+ * HingoliConnectTopAppBar(
  *     onMenuClick = { /* open drawer */ },
  *     onCityClick = { showCityPicker = true },
  *     cityName = "Hingoli",
@@ -32,8 +32,8 @@ import com.hingoli.hub.ui.theme.Primary
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HingoliHubTopAppBar(
-    title: String? = null, // If null, uses default "HINGOLI HUB" / "हिंगोली हब"
+fun HingoliConnectTopAppBar(
+    title: String? = null, // If null, uses default "HINGOLI CONNECT" / "हिंगोली कनेक्ट"
     onMenuClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     showCitySelector: Boolean = true,
@@ -44,7 +44,7 @@ fun HingoliHubTopAppBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     // Determine the title to display
-    val displayTitle = title ?: if (isMarathi) "हिंगोली हब" else "HINGOLI HUB"
+    val displayTitle = title ?: if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT"
     // Determine city name to display
     val displayCityName = if (isMarathi && !cityNameMr.isNullOrBlank()) cityNameMr else cityName
     
@@ -132,4 +132,3 @@ private fun CitySelector(
         )
     }
 }
-

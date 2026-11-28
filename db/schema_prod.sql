@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.46, for Linux (aarch64)
 --
--- Host: 127.0.0.1    Database: hingolihub_v1
+-- Host: 127.0.0.1    Database: hingoliconnect_v1
 -- ------------------------------------------------------
 -- Server version	8.0.46-0ubuntu0.24.04.5
 
@@ -24,9 +24,9 @@ DROP TABLE IF EXISTS `app_config`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `app_config` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `config_key` varchar(50) COLLATE utf8mb4_bin NOT NULL,
-  `config_value` text COLLATE utf8mb4_bin NOT NULL,
-  `description` varchar(255) COLLATE utf8mb4_bin DEFAULT NULL,
+  `config_key` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `config_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `config_key` (`config_key`)
@@ -681,7 +681,7 @@ CREATE TABLE `order_items` (
   `seller_id` bigint unsigned NOT NULL,
   `quantity` int NOT NULL,
   `price` decimal(10,2) NOT NULL,
-  `item_status` enum('pending','confirmed','shipped','delivered','cancelled') COLLATE utf8mb4_bin DEFAULT 'pending',
+  `item_status` enum('pending','confirmed','shipped','delivered','cancelled') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'pending',
   PRIMARY KEY (`order_item_id`),
   KEY `idx_order_items_seller` (`seller_id`,`item_status`),
   KEY `idx_tidb_unnamed_3` (`seller_id`,`item_status`),
@@ -700,30 +700,30 @@ DROP TABLE IF EXISTS `orders`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `orders` (
   `order_id` bigint NOT NULL AUTO_INCREMENT,
-  `order_number` varchar(20) COLLATE utf8mb4_bin NOT NULL,
+  `order_number` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `user_id` bigint unsigned NOT NULL,
   `address_id` int NOT NULL,
   `subtotal` decimal(10,2) NOT NULL,
   `shipping_fee` decimal(10,2) DEFAULT '0.00',
   `total_amount` decimal(10,2) NOT NULL,
-  `payment_method` enum('razorpay','cod') COLLATE utf8mb4_bin DEFAULT 'razorpay',
-  `payment_status` enum('pending','paid','failed','refunded') COLLATE utf8mb4_bin DEFAULT 'pending',
-  `razorpay_order_id` varchar(100) COLLATE utf8mb4_bin DEFAULT NULL,
-  `razorpay_payment_id` varchar(100) COLLATE utf8mb4_bin DEFAULT NULL,
-  `order_status` enum('pending','confirmed','processing','accepted','out_for_delivery','shipped','delivered','cancelled') COLLATE utf8mb4_bin DEFAULT 'pending',
+  `payment_method` enum('razorpay','cod') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'razorpay',
+  `payment_status` enum('pending','paid','failed','refunded') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'pending',
+  `razorpay_order_id` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `razorpay_payment_id` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `order_status` enum('pending','confirmed','processing','accepted','out_for_delivery','shipped','delivered','cancelled') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'pending',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `webhook_verified` tinyint(1) DEFAULT '0' COMMENT 'Whether payment was verified via webhook',
   `webhook_verified_at` datetime DEFAULT NULL COMMENT 'When webhook verified the payment',
-  `refund_id` varchar(50) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Razorpay refund ID',
+  `refund_id` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Razorpay refund ID',
   `refund_amount` decimal(10,2) DEFAULT NULL COMMENT 'Amount refunded',
-  `payment_error` text COLLATE utf8mb4_bin COMMENT 'Payment error message if failed',
-  `payment_method_detail` varchar(50) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Detailed payment method (upi, card, netbanking)',
-  `dispute_id` varchar(50) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Razorpay dispute ID',
-  `dispute_status` varchar(20) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Dispute status: open, won, lost',
-  `dispute_reason` varchar(100) COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Reason for dispute',
+  `payment_error` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin COMMENT 'Payment error message if failed',
+  `payment_method_detail` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Detailed payment method (upi, card, netbanking)',
+  `dispute_id` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Razorpay dispute ID',
+  `dispute_status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Dispute status: open, won, lost',
+  `dispute_reason` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL COMMENT 'Reason for dispute',
   `dispute_amount` decimal(10,2) DEFAULT NULL COMMENT 'Disputed amount',
   `estimated_delivery_date` date DEFAULT NULL,
-  `delivery_time_slot` varchar(50) COLLATE utf8mb4_bin DEFAULT NULL,
+  `delivery_time_slot` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   `delivery_user_id` bigint unsigned DEFAULT NULL,
   `delivery_earnings` decimal(10,2) DEFAULT NULL COMMENT '10% of total_amount',
   `delivery_accepted_at` timestamp NULL DEFAULT NULL,
@@ -776,9 +776,9 @@ DROP TABLE IF EXISTS `otp_verifications`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `otp_verifications` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `phone` varchar(20) COLLATE utf8mb4_bin NOT NULL,
-  `otp_code` varchar(255) COLLATE utf8mb4_bin NOT NULL,
-  `purpose` enum('signup','reset_password','login') COLLATE utf8mb4_bin DEFAULT 'signup',
+  `phone` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `otp_code` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `purpose` enum('signup','reset_password','login') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'signup',
   `attempts` int DEFAULT '0',
   `expires_at` datetime NOT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -897,11 +897,11 @@ DROP TABLE IF EXISTS `service_pincodes`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `service_pincodes` (
-  `pincode` varchar(6) COLLATE utf8mb4_bin NOT NULL,
-  `city_name` varchar(100) COLLATE utf8mb4_bin DEFAULT NULL,
-  `state` varchar(50) COLLATE utf8mb4_bin DEFAULT 'Maharashtra',
+  `pincode` varchar(6) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `city_name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `state` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'Maharashtra',
   `delivery_days` int DEFAULT '1',
-  `delivery_time` varchar(20) COLLATE utf8mb4_bin DEFAULT '5 PM',
+  `delivery_time` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT '5 PM',
   `is_serviceable` tinyint(1) DEFAULT '1',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`pincode`),
@@ -944,8 +944,8 @@ DROP TABLE IF EXISTS `settings`;
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `settings` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `setting_key` varchar(100) COLLATE utf8mb4_bin NOT NULL,
-  `setting_value` text COLLATE utf8mb4_bin,
+  `setting_key` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `setting_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -1057,13 +1057,13 @@ DROP TABLE IF EXISTS `user_addresses`;
 CREATE TABLE `user_addresses` (
   `address_id` int NOT NULL AUTO_INCREMENT,
   `user_id` bigint unsigned NOT NULL,
-  `name` varchar(100) COLLATE utf8mb4_bin NOT NULL,
-  `phone` varchar(15) COLLATE utf8mb4_bin NOT NULL,
-  `address_line1` varchar(255) COLLATE utf8mb4_bin NOT NULL,
-  `address_line2` varchar(255) COLLATE utf8mb4_bin DEFAULT NULL,
-  `city` varchar(100) COLLATE utf8mb4_bin NOT NULL,
-  `state` varchar(100) COLLATE utf8mb4_bin DEFAULT 'Maharashtra',
-  `pincode` varchar(10) COLLATE utf8mb4_bin NOT NULL,
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `phone` varchar(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `address_line1` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `address_line2` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `city` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `state` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT 'Maharashtra',
+  `pincode` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `is_default` tinyint(1) DEFAULT '0',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`address_id`),
@@ -1155,11 +1155,11 @@ CREATE TABLE `users` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
--- Dumping events for database 'hingolihub_v1'
+-- Dumping events for database 'hingoliconnect_v1'
 --
 
 --
--- Dumping routines for database 'hingolihub_v1'
+-- Dumping routines for database 'hingoliconnect_v1'
 --
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
@@ -1171,4 +1171,4 @@ CREATE TABLE `users` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-28  6:15:53
+-- Dump completed on 2026-11-28  6:26:26

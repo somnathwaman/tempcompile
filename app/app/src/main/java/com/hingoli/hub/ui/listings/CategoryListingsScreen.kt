@@ -118,7 +118,7 @@ fun CategoryListingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (uiState.isMarathi) "हिंगोली हब" else "HINGOLI HUB",
+                        text = if (uiState.isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )

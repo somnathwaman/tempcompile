@@ -1,8 +1,9 @@
-name: Build Hingoli Hub APK & AAB
+name: Build Hingoli Connect APK & AAB
 
 on:
   push:
     tags:
+      - 'connect-v*'
       - 'hub-v*'
 
 jobs:
@@ -38,32 +39,36 @@ jobs:
     
     - name: Get version name
       id: get_version
-      run: echo "VERSION=${GITHUB_REF#refs/tags/hub-}" >> $GITHUB_OUTPUT
+      run: |
+        RAW="${GITHUB_REF#refs/tags/}"
+        RAW="${RAW#connect-}"
+        RAW="${RAW#hub-}"
+        echo "VERSION=${RAW}" >> $GITHUB_OUTPUT
     
     - name: Rename build outputs with version
       run: |
-        mv app/app/build/outputs/apk/debug/app-debug.apk app/app/build/outputs/apk/debug/HingoliHub-${{ steps.get_version.outputs.VERSION }}-debug.apk
-        mv app/app/build/outputs/apk/release/app-release.apk app/app/build/outputs/apk/release/HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.apk
-        mv app/app/build/outputs/bundle/release/app-release.aab app/app/build/outputs/bundle/release/HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.aab
+        mv app/app/build/outputs/apk/debug/app-debug.apk app/app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
+        mv app/app/build/outputs/apk/release/app-release.apk app/app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
+        mv app/app/build/outputs/bundle/release/app-release.aab app/app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
       with:
-        name: Hingoli Hub ${{ steps.get_version.outputs.VERSION }}
+        name: Hingoli Connect ${{ steps.get_version.outputs.VERSION }}
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: false
         files: |
-          app/app/build/outputs/apk/debug/HingoliHub-${{ steps.get_version.outputs.VERSION }}-debug.apk
-          app/app/build/outputs/apk/release/HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.apk
-          app/app/build/outputs/bundle/release/HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.aab
+          app/app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
+          app/app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
+          app/app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
         generate_release_notes: true
         body: |
-          ## Hingoli Hub ${{ steps.get_version.outputs.VERSION }}
+          ## Hingoli Connect ${{ steps.get_version.outputs.VERSION }}
           
           ### Downloads
-          - **Release APK** (Signed, for direct install): `HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.apk`
-          - **Release AAB** (Signed, for Play Store): `HingoliHub-${{ steps.get_version.outputs.VERSION }}-release.aab`
-          - **Debug APK** (For testing): `HingoliHub-${{ steps.get_version.outputs.VERSION }}-debug.apk`
+          - **Release APK** (Signed, for direct install): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk`
+          - **Release AAB** (Signed, for Play Store): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab`
+          - **Debug APK** (For testing): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk`
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

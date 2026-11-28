@@ -78,11 +78,11 @@ fun CategoryScreen(
                 "business" -> if (isMarathi) "स्थानिक व्यवसाय - $cityDisplayName" else "Local Businesses in $cityDisplayName"
                 "selling" -> if (isMarathi) "जुन्या वस्तू खरेदी विक्री" else "Buy Sell Old Things"
                 "jobs" -> if (isMarathi) "नोकरी - $cityDisplayName" else "Jobs in $cityDisplayName"
-                else -> if (isMarathi) "हिंगोली हब" else "HINGOLI HUB"
+                else -> if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT"
             }
             
             // Using shared TopAppBar component
-            HingoliHubTopAppBar(
+            HingoliConnectTopAppBar(
                 title = screenTitle,
                 onMenuClick = onMenuClick,
                 onCityClick = { showCityPicker = true },

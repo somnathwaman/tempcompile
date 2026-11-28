@@ -1,10 +1,10 @@
 ---
-name: hingolihub-android
+name: hingoliconnect-android
 description: >-
-  Cloud Antigravity build, GitHub Actions CI monitoring, Oracle MySQL hingolihub_v1 & PHP API v1 hosting, and Jetpack Compose modernization runbook for Hingoli Hub (omwaman1/HINGOLIHUBAPP).
+  Cloud Antigravity build, GitHub Actions CI monitoring, Oracle MySQL hingoliconnect_v1 & PHP API v1 hosting, and Jetpack Compose modernization runbook for Hingoli Connect (omwaman1/HINGOLIHUBAPP).
 ---
 
-# Hingoli Hub Android & API Runbook
+# Hingoli Connect Android & API Runbook
 
 Use this skill whenever building, modernizing, debugging, or deploying `app/`, `delivery-app/`, `sms-gateway/`, `db/`, or `web/api/v1/` in `omwaman1/HINGOLIHUBAPP`.
 
@@ -23,9 +23,9 @@ Use this skill whenever building, modernizing, debugging, or deploying `app/`, `
   ```
 
 ## 2. Database & Hosted Oracle API v1
-- **Production DB:** `hingolihub_v1` (`127.0.0.1:29333` / `130.210.121.23:29333`, 40 tables, DDL in `db/schema_prod.sql`).
-- **Hosted API v1:** `https://mpscabhyas.in/hingolihub/api/v1/` deployed at `/var/www/hingolihub/api/v1/` with runtime DB credentials outside web root at `/var/www/hingolihub/secrets.php`.
-- **Nginx Safety:** Validate `sudo php8.3 -l` on any modified PHP file and `sudo nginx -t` before reloading; verify `https://mpscabhyas.in/hingolihub/api/v1/health.php` and sibling sites (`/`, `/practice/`, `/antigravity/`) return HTTP 200.
+- **Production DB:** `hingoliconnect_v1` (`127.0.0.1:29333` / `130.210.121.23:29333`, 40 tables, DDL in `db/schema_prod.sql`).
+- **Hosted API v1:** `https://mpscabhyas.in/hingoliconnect/api/v1/` deployed at `/var/www/hingoliconnect/api/v1/` with runtime DB credentials outside web root at `/var/www/hingoliconnect/secrets.php`.
+- **Nginx Safety:** Validate `sudo php8.3 -l` on any modified PHP file and `sudo nginx -t` before reloading; verify `https://mpscabhyas.in/hingoliconnect/api/v1/health.php` and sibling sites (`/`, `/practice/`, `/antigravity/`) return HTTP 200.
 - **Strictly Forbidden:** Never touch `mpscabhyas_v3`, `raw_database`, `marketing`, `examready_v1`, `examready_us_raw`, `examready_ind_v1`, or `examready_ind_raw`.
 
 ## 3. Modernization & Release Checklist

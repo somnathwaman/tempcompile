@@ -7351,7 +7351,7 @@ function getAvailableOrders(int $deliveryUserId): void {
         $earnings = round((float)$o['total_amount'] * 0.10, 2); // 10% earnings
         
         // Use shop address if available, otherwise fallback to default
-        $shopName = $o['shop_name'] ?? 'Hingoli Hub Warehouse';
+        $shopName = $o['shop_name'] ?? 'Hingoli Connect Warehouse';
         $shopLocation = $o['shop_location'] ?? 'Main Market, Near Bus Stand';
         $shopCity = $o['shop_city'] ?? 'Hingoli';
         $shopPhone = $o['shop_phone'] ?? '9595340263';
@@ -7374,7 +7374,7 @@ function getAvailableOrders(int $deliveryUserId): void {
             'pickup_address' => [
                 'label' => $shopName,
                 'line1' => $shopLocation,
-                'line2' => $o['shop_owner_name'] ?? 'Hingoli Hub Store',
+                'line2' => $o['shop_owner_name'] ?? 'Hingoli Connect Store',
                 'city' => $shopCity,
                 'postal_code' => '431513',
                 'phone' => $shopPhone
@@ -7527,7 +7527,7 @@ function getMyDeliveries(int $deliveryUserId): void {
     
     $result = array_map(function($o) {
         // Use shop address if available, otherwise fallback to default
-        $shopName = $o['shop_name'] ?? 'Hingoli Hub Warehouse';
+        $shopName = $o['shop_name'] ?? 'Hingoli Connect Warehouse';
         $shopLocation = $o['shop_location'] ?? 'Main Market, Near Bus Stand';
         $shopCity = $o['shop_city'] ?? 'Hingoli';
         $shopPhone = $o['shop_phone'] ?? '9595340263';
@@ -7551,7 +7551,7 @@ function getMyDeliveries(int $deliveryUserId): void {
             'pickup_address' => [
                 'label' => $shopName,
                 'line1' => $shopLocation,
-                'line2' => $o['shop_owner_name'] ?? 'Hingoli Hub Store',
+                'line2' => $o['shop_owner_name'] ?? 'Hingoli Connect Store',
                 'city' => $shopCity,
                 'postal_code' => '431513',
                 'phone' => $shopPhone
@@ -8021,7 +8021,7 @@ function serveReelLandingPage(array $segments): void {
     }
     
     $playStoreUrl = "https://play.google.com/store/apps/details?id=com.hingoli.hub";
-    $deepLink = "hingoliHub://reel/" . ($reelId ?? '');
+    $deepLink = "hingoliconnect://reel/" . ($reelId ?? '');
     
     // Output HTML (not JSON)
     header('Content-Type: text/html; charset=utf-8');
@@ -8031,10 +8031,10 @@ function serveReelLandingPage(array $segments): void {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hingoli Hub - Reel</title>
-    <meta name="description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर">
-    <meta property="og:title" content="Hingoli Hub - Reel">
-    <meta property="og:description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर 🎬">
+    <title>Hingoli Connect - Reel</title>
+    <meta name="description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर">
+    <meta property="og:title" content="Hingoli Connect - Reel">
+    <meta property="og:description" content="बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर 🎬">
     <meta property="og:type" content="video">';
     
     if ($reel && !empty($reel['thumbnail_url'])) {
@@ -8089,8 +8089,8 @@ function serveReelLandingPage(array $segments): void {
 <body>
 <div class="container">
     <div class="logo">🎬</div>
-    <h1>Hingoli Hub</h1>
-    <p class="marathi-text">बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर</p>';
+    <h1>Hingoli Connect</h1>
+    <p class="marathi-text">बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर</p>';
     
     if ($error) {
         echo '<div class="error-msg">' . htmlspecialchars($error) . '</div>';
@@ -8101,10 +8101,10 @@ function serveReelLandingPage(array $segments): void {
         </div>';
     }
     
-    echo '<a href="' . $deepLink . '" class="btn btn-primary" id="openApp">📱 Open in Hingoli Hub</a>
+    echo '<a href="' . $deepLink . '" class="btn btn-primary" id="openApp">📱 Open in Hingoli Connect</a>
     <br>
     <a href="' . $playStoreUrl . '" class="btn btn-secondary">⬇️ Download App</a>
-    <p class="footer">© 2024 Hingoli Hub. All rights reserved.</p>
+    <p class="footer">© 2024 Hingoli Connect. All rights reserved.</p>
 </div>
 <script>
     document.getElementById("openApp").addEventListener("click", function(e) {

@@ -89,7 +89,7 @@ fun OldProductListScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (isMarathi) "हिंगोली हब" else "HINGOLI HUB",
+                        text = if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )

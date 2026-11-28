@@ -1,18 +1,18 @@
 // =====================================================
-// Hingoli Hub™ Marketplace - Main Application
+// Hingoli Connect™ Marketplace - Main Application
 // =====================================================
 
 // Configuration
 const CONFIG = {
     SUPPORT_PHONE: '9096632830',
-    WHATSAPP_MESSAGE: (title) => `Hi, I'm interested in "${title}" on Hingoli Hub™.`,
+    WHATSAPP_MESSAGE: (title) => `Hi, I'm interested in "${title}" on Hingoli Connect™.`,
     LIVE_CHAT_ENABLED: true
 };
 
 const app = {
     // Initialize the app
     async init() {
-        console.log('Hingoli Hub™ Marketplace initialized');
+        console.log('Hingoli Connect™ Marketplace initialized');
 
         // Initialize auth state
         this.initAuth();
@@ -418,7 +418,7 @@ const app = {
     },
 
     renderListingDetail(listing) {
-        document.title = `${listing.title} - Hingoli Hub™`;
+        document.title = `${listing.title} - Hingoli Connect™`;
 
         // Update hero image
         const heroImage = document.getElementById('heroImage');
@@ -540,7 +540,7 @@ const app = {
     // Share listing
     shareListing(listing) {
         const url = window.location.href;
-        const text = `Check out "${listing?.title || 'this listing'}" on Hingoli Hub™!`;
+        const text = `Check out "${listing?.title || 'this listing'}" on Hingoli Connect™!`;
 
         if (navigator.share) {
             navigator.share({ title: listing?.title, text, url });

@@ -364,7 +364,7 @@ fun ReelVideoItem(
                 label = "Share",
                 tint = Color.White,
                 onClick = {
-                    val shareText = "बघा आपल्या हिंगोली च्या reels आता Hingoli Hub App वर 🎬\nhttps://hellohingoli.com/apiv5/reel/${reel.reelId}"
+                    val shareText = "बघा आपल्या हिंगोली च्या reels आता Hingoli Connect App वर 🎬\nhttps://hellohingoli.com/apiv5/reel/${reel.reelId}"
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, shareText)

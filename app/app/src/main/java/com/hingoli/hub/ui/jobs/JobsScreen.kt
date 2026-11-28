@@ -87,7 +87,7 @@ fun JobsScreen(
     
     Scaffold(
         topBar = {
-            HingoliHubTopAppBar(
+            HingoliConnectTopAppBar(
                 title = if (isMarathi) {
                     "${cityUiState.selectedCity?.nameMr ?: "हिंगोली"} मधील नोकऱ्या"
                 } else {

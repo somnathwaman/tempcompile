@@ -195,7 +195,7 @@ fun OrderCard(
                                 letterSpacing = 0.5.sp
                             )
                             Text(
-                                pickup.label ?: "Hingoli Hub Warehouse",
+                                pickup.label ?: "Hingoli Connect Warehouse",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )

@@ -43,7 +43,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun HingoliHubTheme(
+fun HingoliConnectTheme(
     content: @Composable () -> Unit
 ) {
     val view = LocalView.current

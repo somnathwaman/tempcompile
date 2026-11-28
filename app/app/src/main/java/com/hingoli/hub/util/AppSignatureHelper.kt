@@ -65,7 +65,7 @@ class AppSignatureHelper @Inject constructor(
             }
             Log.d(TAG, "")
             Log.d(TAG, "📋 Your SMS format must be:")
-            Log.d(TAG, "<#> Your HINGOLI HUB OTP is XXXXXX")
+            Log.d(TAG, "<#> Your HINGOLI CONNECT OTP is XXXXXX")
             Log.d(TAG, "${signatures[0]}")
         }
         Log.d(TAG, "============================================")

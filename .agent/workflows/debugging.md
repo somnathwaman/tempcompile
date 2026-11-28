@@ -1,5 +1,5 @@
 ---
-description: Common debugging steps for Hingoli Hub app issues
+description: Common debugging steps for Hingoli Connect app issues
 ---
 
 ## API Issues
@@ -15,7 +15,7 @@ Check Hostinger error logs in cPanel → Error Log
 ## Android App Issues
 
 ### Clear App Data
-Settings → Apps → Hingoli Hub → Clear Data
+Settings → Apps → Hingoli Connect → Clear Data
 
 ### View All Logs
 ```powershell

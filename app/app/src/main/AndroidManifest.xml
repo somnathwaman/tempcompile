@@ -41,7 +41,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.HingoliHub"
+        android:theme="@style/Theme.HingoliConnect"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="35">
@@ -49,7 +49,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.HingoliHub">
+            android:theme="@style/Theme.HingoliConnect">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -66,11 +66,14 @@
                     android:pathPrefix="/apiv5/reel" />
             </intent-filter>
             
-            <!-- Custom Scheme: hingolihub://reel/{id} -->
+            <!-- Custom Schemes: hingoliconnect://reel/{id} and legacy hingolihub://reel/{id} -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="hingoliconnect"
+                    android:host="reel" />
                 <data
                     android:scheme="hingolihub"
                     android:host="reel" />
@@ -82,7 +85,7 @@
             android:name=".ui.call.VoiceCallActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/Theme.HingoliHub.VoiceCall"
+            android:theme="@style/Theme.HingoliConnect.VoiceCall"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:showOnLockScreen="true"

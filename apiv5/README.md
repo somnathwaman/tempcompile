@@ -1,6 +1,6 @@
-# Hingoli Hub API
+# Hingoli Connect API
 
-PHP REST API for the Hingoli Hub (हिंगोली हब) marketplace app.
+PHP REST API for the Hingoli Connect (हिंगोली कनेक्ट) marketplace app.
 
 **Website:** https://hellohingoli.com  
 **API Base URL:** https://hellohingoli.com/api

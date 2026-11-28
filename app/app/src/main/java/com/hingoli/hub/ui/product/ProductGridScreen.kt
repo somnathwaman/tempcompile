@@ -48,7 +48,7 @@ import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.ui.components.EmptyView
 import com.hingoli.hub.ui.components.ErrorView
-import com.hingoli.hub.ui.components.HingoliHubTopAppBar
+import com.hingoli.hub.ui.components.HingoliConnectTopAppBar
 import com.hingoli.hub.ui.components.LoadingView
 import com.hingoli.hub.ui.components.ShimmerGridScreen
 import com.hingoli.hub.ui.theme.*

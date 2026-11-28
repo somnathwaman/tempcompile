@@ -1,5 +1,5 @@
 // =====================================================
-// Hingoli Hub Marketplace - UI Components
+// Hingoli Connect Marketplace - UI Components
 // =====================================================
 
 const components = {

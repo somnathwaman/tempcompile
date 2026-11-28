@@ -2,7 +2,7 @@
 description: Project file index for quick reference and navigation
 ---
 
-# Hingoli Hub Project File Index
+# Hingoli Connect Project File Index
 
 ## API (apiv5/)
 - `index.php` - Main API router and endpoints

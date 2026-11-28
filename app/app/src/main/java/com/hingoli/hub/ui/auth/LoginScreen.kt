@@ -69,10 +69,10 @@ fun LoginScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Hingoli Hub Logo
+                    // Hingoli Connect Logo
                     Image(
                         painter = painterResource(id = com.hingoli.hub.R.drawable.hingoli_hub_logo),
-                        contentDescription = "Hingoli Hub Logo",
+                        contentDescription = "Hingoli Connect Logo",
                         modifier = Modifier.size(180.dp),
                         contentScale = ContentScale.Fit
                     )

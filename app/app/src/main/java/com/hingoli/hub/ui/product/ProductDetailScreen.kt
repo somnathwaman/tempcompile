@@ -92,7 +92,7 @@ fun ProductDetailScreen(
                         IconButton(
                             onClick = {
                                 val shareText = buildString {
-                                    append("Check out \"${product.productName}\" on HINGOLI HUB!\n\n")
+                                    append("Check out \"${product.productName}\" on HINGOLI CONNECT!\n\n")
                                     append("💰 Price: ₹${String.format("%,.0f", product.price)}\n")
                                     product.discountedPrice?.let { original ->
                                         if (original > product.price) {
@@ -101,7 +101,7 @@ fun ProductDetailScreen(
                                         }
                                     }
                                     product.city?.let { append("📍 $it\n") }
-                                    append("\n🔗 Download HINGOLI HUB:\n")
+                                    append("\n🔗 Download HINGOLI CONNECT:\n")
                                     append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
                                 }
                                 val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {

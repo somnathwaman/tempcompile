@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HingoliHubDelivery"
+rootProject.name = "HingoliConnectDelivery"
 include(":app")

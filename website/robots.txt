@@ -1,4 +1,4 @@
-# Robots.txt for Hingoli Hub
+# Robots.txt for Hingoli Connect
 # https://hellohingoli.com/
 
 User-agent: *

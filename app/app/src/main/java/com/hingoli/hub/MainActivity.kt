@@ -47,7 +47,7 @@ import com.hingoli.hub.ui.components.FullScreenDrawerContent
 import com.hingoli.hub.ui.navigation.AppNavigation
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.navigation.bottomNavItems
-import com.hingoli.hub.ui.theme.HingoliHubTheme
+import com.hingoli.hub.ui.theme.HingoliConnectTheme
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         val reelId = parseReelDeepLink(intent)
         
         setContent {
-            HingoliHubTheme {
+            HingoliConnectTheme {
                 MainScreen(
                     startDestination = startDestination,
                     userName = userName,
@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     /**
      * Parse reel ID from deep link intent
      * Handles: https://hellohingoli.com/apiv5/reel/{id}
-     *          hingoliHub://reel/{id}
+     *          hingoliconnect://reel/{id}
+     *          hingolihub://reel/{id} (legacy)
      */
     private fun parseReelDeepLink(intent: Intent?): Int? {
         val data = intent?.data
@@ -169,10 +170,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         
         return try {
             val reelId = when {
-                // Custom scheme: hingolihub://reel/123
-                data.scheme?.equals("hingolihub", ignoreCase = true) == true && data.host == "reel" -> {
-                    Log.d("DeepLink", "Matched custom scheme hingolihub://reel")
-                    // For hingoliHub://reel/123, pathSegments would be ["123"]
+                // Custom scheme: hingoliconnect://reel/123 or legacy hingolihub://reel/123
+                (data.scheme?.equals("hingoliconnect", ignoreCase = true) == true ||
+                    data.scheme?.equals("hingolihub", ignoreCase = true) == true) && data.host == "reel" -> {
+                    Log.d("DeepLink", "Matched custom scheme ${data.scheme}://reel")
                     val id = data.pathSegments?.firstOrNull()?.toIntOrNull()
                         ?: data.lastPathSegment?.toIntOrNull()
                     Log.d("DeepLink", "Extracted reel ID from custom scheme: $id")
@@ -453,13 +454,13 @@ fun MainScreen(
     // Share app handler
     val handleShare: () -> Unit = {
         val shareText = if (selectedLanguage == AppLanguage.MARATHI) {
-            "हिंगोली हब - तुमचे स्थानिक मार्केटप्लेस!\n\nडाउनलोड करा: https://play.google.com/store/apps/details?id=com.hingoli.hub"
+            "हिंगोली कनेक्ट - तुमचे स्थानिक मार्केटप्लेस!\n\nडाउनलोड करा: https://play.google.com/store/apps/details?id=com.hingoli.hub"
         } else {
-            "Check out HINGOLI HUB - Your Local Marketplace!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+            "Check out HINGOLI CONNECT - Your Local Marketplace!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
         }
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "HINGOLI HUB App")
+            putExtra(Intent.EXTRA_SUBJECT, "HINGOLI CONNECT App")
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
         context.startActivity(Intent.createChooser(shareIntent, if (selectedLanguage == AppLanguage.MARATHI) "शेअर करा" else "Share via"))

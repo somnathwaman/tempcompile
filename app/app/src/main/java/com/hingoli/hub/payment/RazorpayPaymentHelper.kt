@@ -38,14 +38,14 @@ object RazorpayPaymentHelper {
         userName: String,
         userEmail: String? = null,
         userPhone: String,
-        description: String = "HINGOLI HUB Order Payment"
+        description: String = "HINGOLI CONNECT Order Payment"
     ) {
         val checkout = Checkout()
         checkout.setKeyID(RAZORPAY_KEY_ID)
         
         try {
             val options = JSONObject().apply {
-                put("name", "HINGOLI HUB")
+                put("name", "HINGOLI CONNECT")
                 put("description", description)
                 put("order_id", razorpayOrderId)
                 put("currency", "INR")
