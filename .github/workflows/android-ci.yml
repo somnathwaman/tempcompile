@@ -1,0 +1,216 @@
+name: Hingoli Hub Android CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'delivery-app/**'
+      - 'sms-gateway/**'
+      - '.github/workflows/android-ci.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app/**'
+      - 'delivery-app/**'
+      - 'sms-gateway/**'
+      - '.github/workflows/android-ci.yml'
+  workflow_dispatch:
+    inputs:
+      app_target:
+        description: 'Android module to build (app, delivery-app, sms-gateway, or all)'
+        type: choice
+        required: true
+        default: 'app'
+        options:
+          - app
+          - delivery-app
+          - sms-gateway
+          - all
+      build_release:
+        description: 'Also build Release APK + AAB for selected module(s)'
+        type: boolean
+        required: true
+        default: false
+      publish_release:
+        description: 'Publish GitHub Release (hub-v* for app)'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  compile-check:
+    name: Compile Check (Hingoli Hub Debug)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle & cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses & make gradlew executable
+        run: |
+          chmod +x app/gradlew delivery-app/gradlew sms-gateway/gradlew
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+
+      - name: Compile Main App Debug APK
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'app' || inputs.app_target == 'all' }}
+        working-directory: app
+        run: |
+          ./gradlew :app:compileDebugKotlin :app:assembleDebug \
+            --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Compile Delivery App Debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.app_target == 'delivery-app' || inputs.app_target == 'all') }}
+        working-directory: delivery-app
+        run: |
+          ./gradlew :app:compileDebugKotlin :app:assembleDebug \
+            --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Compile SMS Gateway Debug APK
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.app_target == 'sms-gateway' || inputs.app_target == 'all') }}
+        working-directory: sms-gateway
+        run: |
+          ./gradlew :app:assembleDebug \
+            --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Upload Debug APK Artifact
+        if: success()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: HingoliHub-Debug-APKs
+          path: |
+            app/app/build/outputs/apk/debug/*.apk
+            delivery-app/app/build/outputs/apk/debug/*.apk
+            sms-gateway/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload Gradle failure reports
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: HingoliHub-Compile-Failure-Reports
+          path: |
+            app/app/build/reports/**
+            delivery-app/app/build/reports/**
+            sms-gateway/app/build/reports/**
+          if-no-files-found: ignore
+          retention-days: 3
+
+  release-build:
+    name: Release Build (APK + AAB)
+    needs: compile-check
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_release == true || inputs.build_release == 'true') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle & cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          chmod +x app/gradlew delivery-app/gradlew sms-gateway/gradlew
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+
+      - name: Extract Main App version
+        id: meta
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          text = pathlib.Path("app/app/build.gradle.kts").read_text(encoding="utf-8")
+          vc = re.search(r'versionCode\s*=\s*(\d+)', text)
+          vn = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+          version_name = vn.group(1) if vn else "1.0.0"
+          version_code = vc.group(1) if vc else "1"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version_name={version_name}\n")
+              fh.write(f"version_code={version_code}\n")
+          PY
+
+      - name: Build Main App Release APK & AAB
+        if: ${{ inputs.app_target == 'app' || inputs.app_target == 'all' }}
+        working-directory: app
+        run: |
+          ./gradlew :app:assembleRelease :app:bundleRelease \
+            --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Stage Release Artifacts
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+        run: |
+          mkdir -p dist_release
+          if [ -f app/app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/app/build/outputs/apk/release/app-release.apk "dist_release/HingoliHub-v${VERSION_NAME}-release.apk"
+          fi
+          if [ -f app/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp app/app/build/outputs/bundle/release/app-release.aab "dist_release/HingoliHub-v${VERSION_NAME}-release.aab"
+          fi
+          ls -lh dist_release
+
+      - name: Upload Release Artifacts
+        if: success()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: HingoliHub-Release-Artifacts
+          path: dist_release/*
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish GitHub Release (Main App)
+        if: ${{ success() && (inputs.publish_release == true || inputs.publish_release == 'true') && (inputs.app_target == 'app' || inputs.app_target == 'all') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          TAG_NAME="hub-v${VERSION_NAME}"
+          NOTES="Hingoli Hub v${VERSION_NAME} (versionCode ${VERSION_CODE}) built via GitHub Actions (${GITHUB_SHA:0:7})."
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist_release/HingoliHub-v${VERSION_NAME}-release.* --clobber
+            gh release edit "$TAG_NAME" --title "Hingoli Hub v${VERSION_NAME}" --notes "$NOTES"
+          else
+            gh release create "$TAG_NAME" dist_release/HingoliHub-v${VERSION_NAME}-release.* --title "Hingoli Hub v${VERSION_NAME}" --notes "$NOTES"
+          fi

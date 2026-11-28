@@ -1,0 +1,51 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Load Hingoli Hub database credentials from environment or /var/www/hingolihub/secrets.php.
+ */
+function hingoli_load_config(): array {
+    $secretsPath = dirname(__DIR__, 2) . '/secrets.php';
+    $fileCfg = is_file($secretsPath) ? (require $secretsPath) : [];
+    if (!is_array($fileCfg)) {
+        $fileCfg = [];
+    }
+
+    return [
+        'db_host'        => getenv('HINGOLIHUB_DB_HOST') ?: ($fileCfg['db_host'] ?? '127.0.0.1'),
+        'db_port'        => getenv('HINGOLIHUB_DB_PORT') ?: ($fileCfg['db_port'] ?? '29333'),
+        'db_name'        => getenv('HINGOLIHUB_DB_NAME') ?: ($fileCfg['db_name'] ?? 'hingolihub_v1'),
+        'db_user'        => getenv('HINGOLIHUB_DB_USER') ?: ($fileCfg['db_user'] ?? 'avnadmin'),
+        'db_pass'        => getenv('HINGOLIHUB_DB_PASS') ?: ($fileCfg['db_pass'] ?? ''),
+        'db_charset'     => getenv('HINGOLIHUB_DB_CHARSET') ?: ($fileCfg['db_charset'] ?? 'utf8mb4'),
+        'secrets_loaded' => is_file($secretsPath),
+    ];
+}
+
+/**
+ * Create or reuse a PDO connection to hingolihub_v1.
+ */
+function hingoli_get_pdo(): PDO {
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    $cfg = hingoli_load_config();
+    $dsn = sprintf(
+        'mysql:host=%s;port=%s;dbname=%s;charset=%s',
+        $cfg['db_host'],
+        $cfg['db_port'],
+        $cfg['db_name'],
+        $cfg['db_charset']
+    );
+
+    $pdo = new PDO($dsn, $cfg['db_user'], $cfg['db_pass'], [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_TIMEOUT            => 5,
+    ]);
+
+    return $pdo;
+}

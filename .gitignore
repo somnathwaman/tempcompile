@@ -61,6 +61,13 @@ env/
 # =================================
 *.sql
 !**/migrations/*.sql
+!db/schema_prod.sql
+
+# =================================
+# Runtime PHP Secrets
+# =================================
+web/api/v1/secrets.php
+**/secrets.php
 
 # =================================
 # Scraped Data Files
