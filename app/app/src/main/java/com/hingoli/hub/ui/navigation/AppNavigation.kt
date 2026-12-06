@@ -21,15 +21,10 @@ import com.hingoli.hub.ui.category.CategoryScreen
 import com.hingoli.hub.ui.chat.ConversationsListScreen
 import com.hingoli.hub.ui.chat.ConversationScreen
 import com.hingoli.hub.ui.detail.ListingDetailScreen
-import com.hingoli.hub.ui.ecommerce.CartScreen
-import com.hingoli.hub.ui.ecommerce.CheckoutScreen
 import com.hingoli.hub.ui.product.ProductDetailScreen
-import com.hingoli.hub.ui.ecommerce.OrderHistoryScreen
-import com.hingoli.hub.ui.ecommerce.OrderDetailScreen
 import com.hingoli.hub.ui.home.HomeScreen
 import com.hingoli.hub.ui.listings.CategoryListingsScreen
 import com.hingoli.hub.ui.mylistings.MyListingsScreen
-import com.hingoli.hub.ui.product.ProductGridScreen
 import com.hingoli.hub.data.settings.SettingsManager
 import java.net.URLDecoder
 
@@ -76,8 +71,8 @@ fun AppNavigation(
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
-                onShopProductClick = { productId ->
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
+                onOldProductClick = { productId ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
                 },
                 onMenuClick = onMenuClick,
                 onPostClick = {
@@ -89,10 +84,9 @@ fun AppNavigation(
                 onViewAllClick = { listingType ->
                     when (listingType) {
                         "services" -> navController.navigate(Screen.Services.route)
-                        "selling" -> navController.navigate(Screen.Selling.route)
+                        "selling" -> navController.navigate(Screen.Old.route)
                         "business" -> navController.navigate(Screen.Businesses.route)
                         "jobs" -> navController.navigate(Screen.Jobs.route)
-                        "shop" -> navController.navigate(Screen.Shop.route)
                         "old" -> navController.navigate(Screen.Old.route)
                     }
                 },
@@ -112,27 +106,6 @@ fun AppNavigation(
                 onMenuClick = onMenuClick,
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("services"))
-                },
-                settingsManager = settingsManager
-            )
-        }
-
-        // Shop Screen - New items (condition=new) with e-commerce experience
-        composable(Screen.Shop.route) {
-            ProductGridScreen(
-                onListingClick = { productId ->
-                    // Navigate to shop product detail screen
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
-                },
-                onProductClick = { productId ->
-                    // Navigate to shop product detail screen
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
-                },
-                onCartClick = {
-                    navController.navigate(Screen.Cart.route)
-                },
-                onCheckoutClick = {
-                    navController.navigate(Screen.Checkout.route)
                 },
                 settingsManager = settingsManager
             )
@@ -192,73 +165,40 @@ fun AppNavigation(
             )
         }
         
-        // Old Product Detail Screen - uses ProductDetailScreen for consistent UX
+        // Old Product Detail Screen - uses ProductDetailScreen for second-hand items
         composable(
             route = Screen.OldProductDetail.route,
             arguments = listOf(
                 navArgument("productId") { type = NavType.LongType }
             )
-        ) { backStackEntry ->
-            val productId = backStackEntry.arguments?.getLong("productId") ?: 0L
-            val context = androidx.compose.ui.platform.LocalContext.current
-            
+        ) {
             ProductDetailScreen(
                 onBack = { navController.popBackStack() },
-                onGoToCart = { navController.navigate(Screen.Cart.route) },
-                onBuyNow = { _ ->
-                    navController.navigate(Screen.Checkout.route)
-                },
                 onChatClick = { conversationId, sellerName ->
                     navController.navigate(Screen.Conversation.createRoute(conversationId, sellerName))
-                },
-                onCallClick = { currentUserId, currentUserName, sellerId, sellerName ->
-                    val callId = "call_${System.currentTimeMillis()}"
-                    com.hingoli.hub.ui.call.VoiceCallActivity.start(
-                        context = context,
-                        callId = callId,
-                        userId = currentUserId.toString(),
-                        userName = currentUserName,
-                        conversationId = "product_call_$sellerId",
-                        targetUserId = sellerId,
-                        isIncoming = false
-                    )
                 }
             )
         }
 
-        // Selling Screen (Legacy - keeps backward compatibility)
+        // Selling Screen (Old items only)
         composable(Screen.Selling.route) {
-            if (sellingCondition == "new") {
-                ProductGridScreen(
-                    onListingClick = { productId ->
-                        navController.navigate(Screen.ShopProductDetail.createRoute(productId))
-                    },
-                    onProductClick = { productId ->
-                        navController.navigate(Screen.ShopProductDetail.createRoute(productId))
-                    },
-                    onCartClick = {
-                        navController.navigate(Screen.Cart.route)
-                    },
-                    onCheckoutClick = {
-                        navController.navigate(Screen.Checkout.route)
-                    },
-                    settingsManager = settingsManager
-                )
-            } else {
-                CategoryScreen(
-                    listingType = "selling",
-                    onCategoryClick = { categoryId, categoryName ->
-                        navController.navigate(
-                            Screen.Listings.createRoute("selling", categoryId, categoryName)
-                        )
-                    },
-                    onMenuClick = onMenuClick,
-                    onPostClick = {
-                        navController.navigate(Screen.PostListing.createRoute("selling"))
-                    },
-                    settingsManager = settingsManager
-                )
-            }
+            com.hingoli.hub.ui.old.OldCategoryScreen(
+                onCategoryClick = { categoryId, categoryName ->
+                    navController.navigate(
+                        Screen.OldProducts.createRoute(categoryId, categoryName)
+                    )
+                },
+                onSubcategoryClick = { _, subcategoryId, subcategoryName ->
+                    navController.navigate(
+                        Screen.OldProducts.createRoute(subcategoryId, subcategoryName)
+                    )
+                },
+                onMenuClick = onMenuClick,
+                onPostClick = {
+                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
+                },
+                settingsManager = settingsManager
+            )
         }
         
         // Businesses Screen - using unified CategoryScreen
@@ -315,7 +255,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
                 },
                 onBackClick = {
                     navController.popBackStack()
@@ -347,7 +287,7 @@ fun AppNavigation(
                     navController.navigate(Screen.EditProfileForAction.createRoute(actionType, listingId))
                 },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
                 },
                 settingsManager = settingsManager
             )
@@ -390,7 +330,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onShopProductClick = { productId ->
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
                 },
                 onEditClick = { listingId ->
                     navController.navigate(Screen.EditListing.createRoute(listingId))
@@ -559,150 +499,6 @@ fun AppNavigation(
                 title = title,
                 url = url,
                 onBackClick = { navController.popBackStack() }
-            )
-        }
-        
-        // ==================== E-COMMERCE SCREENS ====================
-        
-        // Shop Product Detail (for shop products from businesses)
-        composable(
-            route = Screen.ShopProductDetail.route,
-            arguments = listOf(navArgument("productId") { type = NavType.LongType })
-        ) {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            
-            ProductDetailScreen(
-                onBack = { navController.popBackStack() },
-                onGoToCart = { navController.navigate(Screen.Cart.route) },
-                onBuyNow = { productId ->
-                    // Navigate to checkout
-                    navController.navigate(Screen.Checkout.route)
-                },
-                onChatClick = { conversationId, sellerName ->
-                    // Navigate to conversation screen
-                    navController.navigate(Screen.Conversation.createRoute(conversationId, sellerName))
-                },
-                onCallClick = { currentUserId, currentUserName, sellerId, sellerName ->
-                    // Initiate in-app voice call using VoiceCallActivity
-                    val callId = "call_${System.currentTimeMillis()}"
-                    
-                    com.hingoli.hub.ui.call.VoiceCallActivity.start(
-                        context = context,
-                        callId = callId,
-                        userId = currentUserId.toString(),
-                        userName = currentUserName,
-                        conversationId = "product_call_$sellerId",
-                        targetUserId = sellerId,
-                        isIncoming = false
-                    )
-                }
-            )
-        }
-        
-        // Cart Screen
-        composable(Screen.Cart.route) {
-            CartScreen(
-                onBack = { navController.popBackStack() },
-                onCheckout = { navController.navigate(Screen.Checkout.route) },
-                onProductClick = { productId ->
-                    navController.navigate(Screen.ShopProductDetail.createRoute(productId))
-                }
-            )
-        }
-        
-        // Checkout Screen
-        composable(Screen.Checkout.route) {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val activity = context.findActivity() as? MainActivity
-            
-            CheckoutScreen(
-                onBack = { navController.popBackStack() },
-                onOrderSuccess = { orderId, orderNumber ->
-                    navController.navigate(Screen.OrderSuccess.createRoute(orderId, orderNumber)) {
-                        popUpTo(Screen.Checkout.route) { inclusive = true }
-                    }
-                },
-                onRazorpayPayment = { orderId, razorpayOrderId, amount, onSuccess ->
-                    if (activity != null) {
-                        val userName = "User"
-                        val userPhone = "0000000000"
-                        
-                        activity.startPayment(
-                            orderId = orderId,
-                            razorpayOrderId = razorpayOrderId,
-                            amount = amount,
-                            userName = userName,
-                            userPhone = userPhone,
-                            onSuccess = onSuccess,
-                            onError = { /* Silent fail */ }
-                        )
-                    }
-                },
-                onTermsClick = {
-                    navController.navigate(
-                        Screen.WebPage.createRoute(
-                            "Terms of Service",
-                            "${com.hingoli.hub.BuildConfig.API_BASE_URL}terms-of-service.html"
-                        )
-                    )
-                },
-                onRefundClick = {
-                    navController.navigate(
-                        Screen.WebPage.createRoute(
-                            "Refund Policy",
-                            "${com.hingoli.hub.BuildConfig.API_BASE_URL}refund-policy.html"
-                        )
-                    )
-                }
-            )
-        }
-        
-        // Orders Screen
-        composable(Screen.Orders.route) {
-            OrderHistoryScreen(
-                onBack = { navController.popBackStack() },
-                onOrderClick = { orderId ->
-                    navController.navigate(Screen.OrderDetail.createRoute(orderId))
-                }
-            )
-        }
-        
-        // Order Detail Screen
-        composable(
-            route = Screen.OrderDetail.route,
-            arguments = listOf(navArgument("orderId") { type = NavType.LongType })
-        ) { backStackEntry ->
-            val orderId = backStackEntry.arguments?.getLong("orderId") ?: 0L
-            OrderDetailScreen(
-                orderId = orderId,
-                onBack = { navController.popBackStack() }
-            )
-        }
-        
-        // Order Success Screen
-        composable(
-            route = Screen.OrderSuccess.route,
-            arguments = listOf(
-                navArgument("orderId") { type = NavType.LongType },
-                navArgument("orderNumber") { type = NavType.StringType }
-            )
-        ) { backStackEntry ->
-            val orderId = backStackEntry.arguments?.getLong("orderId") ?: 0L
-            val orderNumber = backStackEntry.arguments?.getString("orderNumber") ?: ""
-            
-            com.hingoli.hub.ui.ecommerce.OrderSuccessScreen(
-                orderId = orderId,
-                orderNumber = orderNumber,
-                onContinueShopping = {
-                    navController.navigate(Screen.Selling.route) {
-                        popUpTo(Screen.Home.route)
-                    }
-                },
-                onViewOrders = {
-                    navController.navigate(Screen.Orders.route) {
-                        popUpTo(Screen.Home.route)
-                    }
-                }
             )
         }
     }

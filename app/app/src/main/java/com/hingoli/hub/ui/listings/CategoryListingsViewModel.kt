@@ -2,7 +2,9 @@
 
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.model.Banner
+import com.hingoli.hub.data.model.BidPositionRequest
 import com.hingoli.hub.data.model.Category
+import com.hingoli.hub.data.model.CompetitorsResponse
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.OldProduct
 import com.hingoli.hub.data.model.ShopProduct
@@ -33,7 +35,12 @@ data class CategoryListingsUiState(
     val currentCity: String? = null,
     val topBanners: List<Banner> = emptyList(),
     val bottomBanners: List<Banner> = emptyList(),
-    val isMarathi: Boolean = true
+    val isMarathi: Boolean = true,
+    val showBoostSheet: Boolean = false,
+    val competitorsData: CompetitorsResponse? = null,
+    val isLoadingCompetitors: Boolean = false,
+    val isSubmittingBoost: Boolean = false,
+    val boostMessage: String? = null
 )
 
 /**
@@ -313,6 +320,107 @@ class CategoryListingsViewModel @Inject constructor(
         
         if (type != null && categoryId != null) {
             loadListings(type, categoryId, currentCity)
+        }
+    }
+
+    fun openBoostSheet(listingId: Long) {
+        _uiState.value = _uiState.value.copy(
+            showBoostSheet = true,
+            isLoadingCompetitors = true,
+            boostMessage = null
+        )
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListingCompetitors(listingId)
+                if (res.isSuccessful && res.body()?.data != null) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingCompetitors = false,
+                        competitorsData = res.body()!!.data
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingCompetitors = false,
+                        boostMessage = res.body()?.message ?: "Failed to load competitor ranking"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingCompetitors = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
+        }
+    }
+
+    fun dismissBoostSheet() {
+        _uiState.value = _uiState.value.copy(
+            showBoostSheet = false,
+            boostMessage = null
+        )
+    }
+
+    fun subscribeListing(listingId: Long) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSubmittingBoost = true, boostMessage = null)
+            try {
+                val res = apiService.subscribeListing(listingId)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = "₹199/month subscription activated!"
+                    )
+                    // Refresh competitors & category list
+                    openBoostSheet(listingId)
+                    val type = currentListingType
+                    val categoryId = currentCategoryId
+                    if (type != null && categoryId != null) {
+                        loadListingsForCategory(type, categoryId, currentCity)
+                    }
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = res.body()?.message ?: "Subscription failed"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmittingBoost = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
+        }
+    }
+
+    fun bidListingPosition(listingId: Long, positionsUp: Int) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSubmittingBoost = true, boostMessage = null)
+            try {
+                val res = apiService.bidListingPosition(listingId, BidPositionRequest(positionsUp))
+                if (res.isSuccessful && res.body()?.data != null) {
+                    val data = res.body()!!.data!!
+                    val refreshed = apiService.getListingCompetitors(listingId)
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        competitorsData = refreshed.body()?.data ?: _uiState.value.competitorsData,
+                        boostMessage = "Moved from #${data.previousRank} to #${data.newRank} (₹${data.chargedAmount.toInt()})"
+                    )
+                    val type = currentListingType
+                    val categoryId = currentCategoryId
+                    if (type != null && categoryId != null) {
+                        loadListingsForCategory(type, categoryId, currentCity)
+                    }
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = res.body()?.message ?: "Bid failed"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmittingBoost = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
         }
     }
 }

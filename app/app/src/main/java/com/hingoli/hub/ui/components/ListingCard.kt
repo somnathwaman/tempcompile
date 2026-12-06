@@ -1,6 +1,7 @@
 ﻿package com.hingoli.hub.ui.components
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.outlined.Visibility
@@ -36,16 +38,21 @@ fun ListingCard(
     listing: Listing,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showShare: Boolean = true
+    showShare: Boolean = true,
+    rankNumber: Int? = listing.rankPosition,
+    onBoostClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    
+    val isBoosted = listing.bidAmount > 0 || listing.isFeatured
+    val isSubscribed = listing.subscriptionStatus == "active"
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isBoosted) 4.dp else 2.dp),
+        border = BorderStroke(1.dp, if (isBoosted) Color(0xFFFDE68A) else BorderLight),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
@@ -56,8 +63,8 @@ fun ListingCard(
             // Image on the left - square with rounded corners
             Box(
                 modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(12.dp))
             ) {
                 AsyncImage(
                     model = listing.mainImageUrl ?: "https://via.placeholder.com/200",
@@ -65,19 +72,38 @@ fun ListingCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
-                
-                // Featured badge
-                if (listing.isFeatured) {
+
+                // Rank badge (#1, #2...)
+                if (rankNumber != null) {
                     Surface(
                         modifier = Modifier
-                            .padding(4.dp)
+                            .padding(6.dp)
                             .align(Alignment.TopStart),
-                        shape = RoundedCornerShape(4.dp),
-                        color = FeaturedBadge
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (rankNumber == 1) Color(0xFFD97706) else Color(0xCC0F172A)
                     ) {
                         Text(
-                            text = "FEATURED",
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            text = "#$rankNumber",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                // Top Bid / Featured badge
+                if (listing.bidAmount > 0 || listing.isFeatured) {
+                    Surface(
+                        modifier = Modifier
+                            .padding(6.dp)
+                            .align(Alignment.BottomStart),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (listing.bidAmount > 0) Color(0xFFD97706) else FeaturedBadge
+                    ) {
+                        Text(
+                            text = if (listing.bidAmount > 0) "TOP BID" else "FEATURED",
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
@@ -95,7 +121,7 @@ fun ListingCard(
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Title with verified badge
+                // Title with verified & subscription badges
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -117,6 +143,44 @@ fun ListingCard(
                             tint = VerifiedGreen,
                             modifier = Modifier.size(16.dp)
                         )
+                    }
+                }
+
+                if (isSubscribed || !listing.categoryName.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listing.categoryName?.takeIf { it.isNotBlank() }?.let { cat ->
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = PrimaryBlue.copy(alpha = 0.08f)
+                            ) {
+                                Text(
+                                    text = cat,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PrimaryBlue,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (isSubscribed) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = AccentGreen.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = "PRO",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF15803D),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
                 
@@ -385,13 +449,46 @@ fun ListingCard(
                 
                 Spacer(modifier = Modifier.height(4.dp))
                 
-                // Time posted (memoized)
+                // Time posted + Boost Position CTA
                 val timeAgo = remember(listing.createdAt) { getTimeAgo(listing.createdAt) }
-                Text(
-                    text = timeAgo,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = timeAgo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnSurfaceVariant
+                    )
+                    if (onBoostClick != null && (listing.listingType == "business" || listing.listingType == "services")) {
+                        Surface(
+                            modifier = Modifier.clickable { onBoostClick() },
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.TrendingUp,
+                                    contentDescription = "Boost Rank",
+                                    tint = Color(0xFFD97706),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Bid ₹99+",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFB45309)
+                                )
+                            }
+                        }
+                    }
+                }
             }
             
             // Share button on the right

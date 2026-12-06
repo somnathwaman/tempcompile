@@ -25,7 +25,6 @@ sealed class Screen(val route: String) {
     object Login : Screen("login")
     object Home : Screen("home")
     object Services : Screen("services")
-    object Shop : Screen("shop")           // New items (condition=new)
     object Old : Screen("old")             // Old items (condition=old)
     object OldProducts : Screen("old_products/{categoryId}/{categoryName}") {
         fun createRoute(categoryId: Int, categoryName: String): String {
@@ -95,26 +94,6 @@ sealed class Screen(val route: String) {
             return "webpage/${java.net.URLEncoder.encode(title, "UTF-8")}/${java.net.URLEncoder.encode(url, "UTF-8")}"
         }
     }
-    
-    // E-commerce Screens
-    object ShopProductDetail : Screen("shop_product/{productId}") {
-        fun createRoute(productId: Long): String {
-            return "shop_product/$productId"
-        }
-    }
-    object Cart : Screen("cart")
-    object Checkout : Screen("checkout")
-    object Orders : Screen("orders")
-    object OrderDetail : Screen("order/{orderId}") {
-        fun createRoute(orderId: Long): String {
-            return "order/$orderId"
-        }
-    }
-    object OrderSuccess : Screen("order_success/{orderId}/{orderNumber}") {
-        fun createRoute(orderId: Long, orderNumber: String): String {
-            return "order_success/$orderId/$orderNumber"
-        }
-    }
 }
 
 data class BottomNavItem(
@@ -174,10 +153,10 @@ data class DrawerMenuItem(
 
 val drawerMenuItems = listOf(
     DrawerMenuItem(
-        title = "Shop",
-        titleMr = "शॉप",
-        screen = Screen.Shop,
-        icon = Icons.Filled.ShoppingCart
+        title = "Old Items",
+        titleMr = "जुन्या वस्तू",
+        screen = Screen.Old,
+        icon = Icons.Filled.Sell
     ),
     DrawerMenuItem(
         title = "Jobs",

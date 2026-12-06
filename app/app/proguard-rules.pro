@@ -86,19 +86,6 @@
 -keep class coil.** { *; }
 -dontwarn coil.**
 
-# ==================== RAZORPAY ====================
--keep class com.razorpay.** { *; }
--dontwarn com.razorpay.**
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
-
-# ==================== ZEGOCLOUD ====================
--keep class com.zegocloud.** { *; }
--keep class im.zego.** { *; }
--dontwarn com.zegocloud.**
--dontwarn im.zego.**
-
 # ==================== COMPOSE ====================
 -keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**

@@ -992,7 +992,7 @@ function getOldProducts(): void {
         $countParams[] = (float)$maxPrice;
     }
     
-    $sql .= " ORDER BY p.created_at DESC LIMIT $perPage OFFSET $offset";
+    $sql .= " ORDER BY COALESCE(p.bid_amount, 0) DESC, p.created_at ASC LIMIT $perPage OFFSET $offset";
     
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
@@ -1451,6 +1451,8 @@ function getUserListings(int $userId): void {
                    l.location, l.city, l.state, l.main_image_url, l.user_id,
                    l.status, l.is_verified, l.is_featured, l.view_count,
                    l.review_count, l.avg_rating, l.created_at,
+                   l.subscription_status, l.subscription_fee, l.subscription_expires_at,
+                   l.bid_amount, l.bid_positions,
                    c.name as category_name
             FROM listings l
             LEFT JOIN categories c ON l.category_id = c.category_id
@@ -1740,6 +1742,16 @@ function handleListings(string $method, array $segments): void {
                 return;
             }
         }
+
+        // Subscription (₹199/month) & Competitor Position Bid (₹99/step)
+        if ($subResource === 'subscribe' && $method === 'POST') {
+            subscribeListing((int)$listingId);
+            return;
+        }
+        if ($subResource === 'bid' && $method === 'POST') {
+            bidListingPosition((int)$listingId);
+            return;
+        }
     }
     
     // POST /listings/{id} - Update existing listing (using POST for multipart file support)
@@ -1773,6 +1785,9 @@ function handleListings(string $method, array $segments): void {
     } elseif ($subResource === 'reviews') {
         // GET /listings/{id}/reviews
         getListingReviews((int)$listingId);
+    } elseif ($subResource === 'competitors') {
+        // GET /listings/{id}/competitors
+        getListingCompetitors((int)$listingId);
     } else {
         // GET /listings/{id}
         getListingById((int)$listingId);
@@ -2859,6 +2874,8 @@ function getListings(): void {
                    l.location, l.city, l.state, l.main_image_url, l.user_id,
                    l.status, l.is_verified, l.is_featured, l.view_count,
                    l.review_count, l.avg_rating, l.created_at,
+                   l.subscription_status, l.subscription_fee, l.subscription_expires_at,
+                   l.bid_amount, l.bid_positions,
                    c.name as category_name, c.slug as category_slug,
                    u.username as seller_name, u.avatar_url as seller_avatar,
                    sl.experience_years, sl.price_min, sl.price_max,
@@ -2902,9 +2919,8 @@ function getListings(): void {
         $params[] = $searchTerm;
     }
     
-    // condition filter removed - price/condition columns deleted from listings
-    
-    $sql .= $conditions . " ORDER BY l.is_featured DESC, l.created_at DESC";
+    // Default order: highest paid bid stays on top; unpaid listings ordered first-listed upwards (created_at ASC)
+    $sql .= $conditions . " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC";
     $countSql .= $conditions;
     
     // Get total count
@@ -2920,9 +2936,10 @@ function getListings(): void {
     $stmt->execute($params);
     $listings = $stmt->fetchAll();
     
-    // Format listings
-    $listings = array_map(function($l) {
-        return [
+    // Format listings with rank_position
+    $formatted = [];
+    foreach ($listings as $idx => $l) {
+        $formatted[] = [
             'listing_id' => (int)$l['listing_id'],
             'listing_type' => $l['listing_type'],
             'title' => $l['title'],
@@ -2939,6 +2956,12 @@ function getListings(): void {
             'seller_avatar' => $l['seller_avatar'],
             'is_verified' => (bool)$l['is_verified'],
             'is_featured' => (bool)$l['is_featured'],
+            'subscription_status' => $l['subscription_status'] ?? 'none',
+            'subscription_fee' => isset($l['subscription_fee']) ? (float)$l['subscription_fee'] : 199.0,
+            'subscription_expires_at' => $l['subscription_expires_at'] ?? null,
+            'bid_amount' => isset($l['bid_amount']) ? (float)$l['bid_amount'] : 0.0,
+            'bid_positions' => isset($l['bid_positions']) ? (int)$l['bid_positions'] : 0,
+            'rank_position' => $offset + $idx + 1,
             'view_count' => (int)$l['view_count'],
             'review_count' => (int)$l['review_count'],
             'avg_rating' => (float)$l['avg_rating'],
@@ -2954,7 +2977,8 @@ function getListings(): void {
             'work_location_type' => $l['remote_option'] ?? null,
             'vacancies' => isset($l['vacancies']) ? (int)$l['vacancies'] : null
         ];
-    }, $listings);
+    }
+    $listings = $formatted;
     
     paginatedResponse($listings, $page, $perPage, $total);
 }
@@ -3101,6 +3125,11 @@ function getListingById(int $listingId): void {
         'avg_rating' => (float)$listing['avg_rating'],
         'is_verified' => (bool)$listing['is_verified'],
         'is_featured' => (bool)$listing['is_featured'],
+        'subscription_status' => $listing['subscription_status'] ?? 'none',
+        'subscription_fee' => isset($listing['subscription_fee']) ? (float)$listing['subscription_fee'] : 199.0,
+        'subscription_expires_at' => $listing['subscription_expires_at'] ?? null,
+        'bid_amount' => isset($listing['bid_amount']) ? (float)$listing['bid_amount'] : 0.0,
+        'bid_positions' => isset($listing['bid_positions']) ? (int)$listing['bid_positions'] : 0,
         'status' => $listing['status'],
         'created_at' => $listing['created_at'],
         'updated_at' => $listing['updated_at'],
@@ -3140,6 +3169,212 @@ function getListingById(int $listingId): void {
 }
 
 /**
+ * Helper to load competitor leaderboard for a listing (same type + subcategory/category + city)
+ * Ordered by paid bid_amount DESC, then created_at ASC (first-listed upwards).
+ */
+function fetchListingCompetitors(PDO $db, array $target): array {
+    $sql = "SELECT l.listing_id, l.title, l.city, l.main_image_url, l.created_at,
+                   l.is_verified, l.is_featured, l.subscription_status,
+                   COALESCE(l.bid_amount, 0) AS bid_amount,
+                   COALESCE(l.bid_positions, 0) AS bid_positions
+            FROM listings l
+            WHERE l.status = 'active'
+              AND l.listing_type = ?";
+    $params = [$target['listing_type']];
+
+    if (!empty($target['subcategory_id'])) {
+        $sql .= " AND l.subcategory_id = ?";
+        $params[] = (int)$target['subcategory_id'];
+    } elseif (!empty($target['category_id'])) {
+        $sql .= " AND l.category_id = ?";
+        $params[] = (int)$target['category_id'];
+    }
+
+    if (!empty($target['city'])) {
+        $sql .= " AND l.city = ?";
+        $params[] = $target['city'];
+    }
+
+    $sql .= " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC LIMIT 50";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+
+    $competitors = [];
+    $currentRank = 1;
+    foreach ($rows as $idx => $row) {
+        $rank = $idx + 1;
+        $isSelf = ((int)$row['listing_id'] === (int)$target['listing_id']);
+        if ($isSelf) {
+            $currentRank = $rank;
+        }
+        $competitors[] = [
+            'rank' => $rank,
+            'listing_id' => (int)$row['listing_id'],
+            'title' => $row['title'],
+            'city' => $row['city'],
+            'main_image_url' => $row['main_image_url'],
+            'is_verified' => (bool)$row['is_verified'],
+            'is_featured' => (bool)$row['is_featured'],
+            'subscription_status' => $row['subscription_status'] ?? 'none',
+            'bid_amount' => (float)$row['bid_amount'],
+            'bid_positions' => (int)$row['bid_positions'],
+            'created_at' => $row['created_at'],
+            'is_self' => $isSelf
+        ];
+    }
+
+    return [$competitors, $currentRank];
+}
+
+/**
+ * GET /listings/{id}/competitors - Competitor leaderboard & bid pricing (₹199/mo + ₹99/step)
+ */
+function getListingCompetitors(int $listingId): void {
+    $db = getDB();
+    $stmt = $db->prepare("SELECT listing_id, listing_type, title, category_id, subcategory_id, city, subscription_status, subscription_fee, subscription_expires_at, COALESCE(bid_amount, 0) AS bid_amount, COALESCE(bid_positions, 0) AS bid_positions FROM listings WHERE listing_id = ?");
+    $stmt->execute([$listingId]);
+    $target = $stmt->fetch();
+
+    if (!$target) {
+        errorResponse('Listing not found', 404);
+    }
+
+    [$competitors, $currentRank] = fetchListingCompetitors($db, $target);
+
+    successResponse([
+        'listing_id' => (int)$target['listing_id'],
+        'title' => $target['title'],
+        'current_rank' => $currentRank,
+        'total_competitors' => count($competitors),
+        'current_bid_amount' => (float)$target['bid_amount'],
+        'subscription_status' => $target['subscription_status'] ?? 'none',
+        'subscription_fee' => 199.0,
+        'subscription_expires_at' => $target['subscription_expires_at'] ?? null,
+        'step_fee' => 99.0,
+        'competitors' => $competitors
+    ]);
+}
+
+/**
+ * POST /listings/{id}/subscribe - Activate ₹199/month subscription
+ * Note: Allows open-login testing while auth is temporarily disabled; enforce requireAuth() when login is enabled.
+ */
+function subscribeListing(int $listingId): void {
+    $db = getDB();
+    $authUser = getAuthUser();
+
+    $stmt = $db->prepare("SELECT listing_id, user_id, title FROM listings WHERE listing_id = ?");
+    $stmt->execute([$listingId]);
+    $listing = $stmt->fetch();
+
+    if (!$listing) {
+        errorResponse('Listing not found', 404);
+    }
+    if ($authUser !== null && (int)$authUser['user_id'] !== (int)$listing['user_id']) {
+        errorResponse('Not authorized for this listing', 403);
+    }
+
+    $monthlyFee = 199.00;
+    $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
+    $actorUserId = $authUser !== null ? (int)$authUser['user_id'] : (int)$listing['user_id'];
+
+    $db->prepare("
+        UPDATE listings
+        SET subscription_status = 'active',
+            subscription_fee = ?,
+            subscription_expires_at = ?,
+            is_verified = 1
+        WHERE listing_id = ?
+    ")->execute([$monthlyFee, $expiresAt, $listingId]);
+
+    $db->prepare("
+        INSERT INTO listing_boost_orders (user_id, target_type, target_id, action_type, positions_up, amount, status, notes, expires_at)
+        VALUES (?, 'listing', ?, 'subscription_199', 0, ?, 'active', 'Monthly business subscription ₹199', ?)
+    ")->execute([$actorUserId, $listingId, $monthlyFee, $expiresAt]);
+
+    successResponse([
+        'listing_id' => $listingId,
+        'subscription_status' => 'active',
+        'subscription_fee' => $monthlyFee,
+        'subscription_expires_at' => $expiresAt
+    ], '₹199/month subscription activated');
+}
+
+/**
+ * POST /listings/{id}/bid - Competitor slider position bid (₹99 per position up)
+ * Note: Allows open-login testing while auth is temporarily disabled; enforce requireAuth() when login is enabled.
+ */
+function bidListingPosition(int $listingId): void {
+    $db = getDB();
+    $authUser = getAuthUser();
+    $body = getJsonBody();
+    $positionsUp = max(1, (int)($body['positions_up'] ?? 1));
+
+    $stmt = $db->prepare("SELECT listing_id, user_id, listing_type, title, category_id, subcategory_id, city, subscription_status, COALESCE(bid_amount, 0) AS bid_amount, COALESCE(bid_positions, 0) AS bid_positions FROM listings WHERE listing_id = ?");
+    $stmt->execute([$listingId]);
+    $target = $stmt->fetch();
+
+    if (!$target) {
+        errorResponse('Listing not found', 404);
+    }
+    if ($authUser !== null && (int)$authUser['user_id'] !== (int)$target['user_id']) {
+        errorResponse('Not authorized for this listing', 403);
+    }
+
+    [$competitors, $currentRank] = fetchListingCompetitors($db, $target);
+    $maxSteps = max(0, $currentRank - 1);
+    if ($maxSteps === 0) {
+        errorResponse('Already at #1 position in this category', 400);
+    }
+
+    $positionsUp = min($positionsUp, $maxSteps);
+    $targetRank = max(1, $currentRank - $positionsUp);
+    $competitorAtTarget = $competitors[$targetRank - 1] ?? null;
+    $targetCompetitorBid = $competitorAtTarget ? (float)$competitorAtTarget['bid_amount'] : 0.0;
+
+    $currentBid = (float)$target['bid_amount'];
+    $baseStepCharge = $positionsUp * 99.0;
+    // Ensure bid exceeds target competitor slot while charging ₹99 per position moved up
+    $newBidAmount = max($currentBid + $baseStepCharge, $targetCompetitorBid + 99.0);
+    $chargedAmount = max($baseStepCharge, $newBidAmount - $currentBid);
+    $newTotalPositions = (int)$target['bid_positions'] + $positionsUp;
+    $actorUserId = $authUser !== null ? (int)$authUser['user_id'] : (int)$target['user_id'];
+
+    $db->prepare("
+        UPDATE listings
+        SET bid_amount = ?,
+            bid_positions = ?,
+            bid_updated_at = NOW(),
+            is_featured = 1
+        WHERE listing_id = ?
+    ")->execute([$newBidAmount, $newTotalPositions, $listingId]);
+
+    $db->prepare("
+        INSERT INTO listing_boost_orders (user_id, target_type, target_id, action_type, positions_up, amount, status, notes)
+        VALUES (?, 'listing', ?, 'position_bid_99', ?, ?, 'active', ?)
+    ")->execute([
+        $actorUserId,
+        $listingId,
+        $positionsUp,
+        $chargedAmount,
+        "Moved up {$positionsUp} position(s) from #{$currentRank} to #{$targetRank}"
+    ]);
+
+    [$updatedCompetitors, $newRank] = fetchListingCompetitors($db, $target);
+
+    successResponse([
+        'listing_id' => $listingId,
+        'previous_rank' => $currentRank,
+        'new_rank' => $newRank,
+        'positions_up' => $positionsUp,
+        'charged_amount' => $chargedAmount,
+        'new_bid_amount' => $newBidAmount,
+        'competitors' => $updatedCompetitors
+    ], "Moved up {$positionsUp} position(s) for ₹" . number_format($chargedAmount, 0));
+}
+
+/**
  * Get listing price list (for services)
  */
 function getListingPriceList(int $listingId): void {
@@ -3173,6 +3408,7 @@ function getListingPriceList(int $listingId): void {
     
     successResponse($result);
 }
+
 
 /**
  * Get listing reviews
@@ -3463,6 +3699,7 @@ function handleDebug(): void {
     
     successResponse($result);
 }
+
 
 // ============================================
 // APP CONFIG / FORCE UPDATE ROUTES
@@ -3776,6 +4013,7 @@ function getNotificationSettings(): void {
     successResponse($result);
 }
 
+
 /**
  * Get notification history (last one month only)
  * Uses user_notifications table for per-user notifications with read status
@@ -4059,6 +4297,8 @@ function handlePrefetch(string $method): void {
                        l.latitude, l.longitude, l.main_image_url, l.user_id,
                        l.is_verified, l.is_featured, l.view_count, l.review_count,
                        l.avg_rating, l.created_at,
+                       l.subscription_status, l.subscription_fee, l.subscription_expires_at,
+                       l.bid_amount, l.bid_positions,
                        c.name as category_name, c.icon_url as category_icon,
                        u.username as user_name,
                        sl.experience_years, sl.price_min, sl.price_max,
@@ -4078,14 +4318,15 @@ function handlePrefetch(string $method): void {
                 $params[] = $city;
             }
             
-            $sql .= " ORDER BY l.is_featured DESC, l.created_at DESC LIMIT 20";
+            $sql .= " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC LIMIT 20";
             
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
             $listings = $stmt->fetchAll();
             
-            $result['listings'][$type] = array_map(function($l) {
-                return [
+            $mappedListings = [];
+            foreach ($listings as $idx => $l) {
+                $mappedListings[] = [
                     'listing_id' => (int)$l['listing_id'],
                     'listing_type' => $l['listing_type'],
                     'title' => $l['title'],
@@ -4105,6 +4346,12 @@ function handlePrefetch(string $method): void {
                     'user_name' => $l['user_name'],
                     'is_verified' => (bool)$l['is_verified'],
                     'is_featured' => (bool)$l['is_featured'],
+                    'subscription_status' => $l['subscription_status'] ?? 'none',
+                    'subscription_fee' => isset($l['subscription_fee']) ? (float)$l['subscription_fee'] : 199.0,
+                    'subscription_expires_at' => $l['subscription_expires_at'] ?? null,
+                    'bid_amount' => isset($l['bid_amount']) ? (float)$l['bid_amount'] : 0.0,
+                    'bid_positions' => isset($l['bid_positions']) ? (int)$l['bid_positions'] : 0,
+                    'rank_position' => $idx + 1,
                     'view_count' => (int)$l['view_count'],
                     'review_count' => (int)$l['review_count'],
                     'avg_rating' => (float)$l['avg_rating'],
@@ -4121,85 +4368,38 @@ function handlePrefetch(string $method): void {
                     'work_location_type' => $l['remote_option'] ?? null,
                     'vacancies' => isset($l['vacancies']) ? (int)$l['vacancies'] : null
                 ];
-            }, $listings);
+            }
+            $result['listings'][$type] = $mappedListings;
         }
         
-        // ==================== SHOP PRODUCTS (For selling feed) ====================
-        $productSql = "
-            SELECT sp.product_id, sp.listing_id, sp.product_name, sp.description,
-                   sp.category_id, sp.subcategory_id, sp.price, sp.discounted_price,
-                   sp.image_url, sp.stock_qty, sp.`condition`, sp.created_at,
-                   l.title as business_name, l.city, l.user_id,
-                   c.name as category_name,
-                   sc.name as subcategory_name,
-                   u.phone as business_phone
-            FROM shop_products sp
-            JOIN listings l ON sp.listing_id = l.listing_id
-            LEFT JOIN categories c ON sp.category_id = c.category_id
-            LEFT JOIN categories sc ON sp.subcategory_id = sc.category_id
-            LEFT JOIN users u ON l.user_id = u.user_id
-            WHERE sp.is_active = 1 AND sp.sell_online = 1 AND sp.`condition` = 'new' AND l.status = 'active'
-        ";
-        $productParams = [];
+        // ==================== SHOP PRODUCTS (Removed - no new e-commerce) ====================
+        $result['shop_products'] = [];
         
-        if ($city) {
-            $productSql .= " AND l.city = ?";
-            $productParams[] = $city;
-        }
-        
-        $productSql .= " ORDER BY sp.created_at DESC LIMIT 20";
-        
-        $stmt = $db->prepare($productSql);
-        $stmt->execute($productParams);
-        $products = $stmt->fetchAll();
-        
-        $result['shop_products'] = array_map(function($p) {
-            return [
-                'product_id' => (int)$p['product_id'],
-                'listing_id' => (int)$p['listing_id'],
-                'product_name' => $p['product_name'],
-                'description' => $p['description'],
-                'category_id' => (int)$p['category_id'],
-                'category_name' => $p['category_name'],
-                'subcategory_id' => $p['subcategory_id'] ? (int)$p['subcategory_id'] : null,
-                'subcategory_name' => $p['subcategory_name'],
-                'price' => (float)$p['price'],
-                'discounted_price' => $p['discounted_price'] ? (float)$p['discounted_price'] : null,
-                'image_url' => $p['image_url'],
-                'stock_qty' => $p['stock_qty'] ? (int)$p['stock_qty'] : null,
-                'condition' => $p['condition'],
-                'business_name' => $p['business_name'],
-                'business_phone' => $p['business_phone'],
-                'city' => $p['city'],
-                'user_id' => (int)$p['user_id'],
-                'created_at' => $p['created_at']
-            ];
-        }, $products);
-        
-        // ==================== OLD PRODUCTS (For Buy/Sell Old section) ====================
+        // ==================== OLD PRODUCTS (Second-hand listings from old_products table) ====================
         $oldProductSql = "
-            SELECT sp.product_id, sp.listing_id, sp.product_name, sp.description,
-                   sp.category_id, sp.subcategory_id, sp.price, sp.discounted_price,
-                   sp.image_url, sp.stock_qty, sp.`condition`, sp.created_at,
-                   l.title as business_name, l.city, l.user_id,
+            SELECT p.product_id, p.user_id, p.product_name, p.description,
+                   p.old_category_id, p.subcategory_id, p.price, p.original_price,
+                   p.image_url, p.condition, p.city, p.created_at,
+                   COALESCE(p.bid_amount, 0) AS bid_amount,
+                   COALESCE(p.listing_fee, 99.00) AS listing_fee,
+                   COALESCE(p.listing_fee_status, 'unpaid') AS listing_fee_status,
+                   u.username as seller_name, u.phone as seller_phone,
                    c.name as category_name,
-                   sc.name as subcategory_name,
-                   u.phone as business_phone
-            FROM shop_products sp
-            JOIN listings l ON sp.listing_id = l.listing_id
-            LEFT JOIN categories c ON sp.category_id = c.category_id
-            LEFT JOIN categories sc ON sp.subcategory_id = sc.category_id
-            LEFT JOIN users u ON l.user_id = u.user_id
-            WHERE sp.is_active = 1 AND sp.sell_online = 1 AND sp.`condition` = 'old' AND l.status = 'active'
+                   sc.name as subcategory_name
+            FROM old_products p
+            LEFT JOIN users u ON p.user_id = u.user_id
+            LEFT JOIN old_categories c ON p.old_category_id = c.id
+            LEFT JOIN old_categories sc ON p.subcategory_id = sc.id
+            WHERE p.status = 'active'
         ";
         $oldProductParams = [];
         
         if ($city) {
-            $oldProductSql .= " AND l.city = ?";
+            $oldProductSql .= " AND p.city = ?";
             $oldProductParams[] = $city;
         }
         
-        $oldProductSql .= " ORDER BY sp.created_at DESC LIMIT 20";
+        $oldProductSql .= " ORDER BY COALESCE(p.bid_amount, 0) DESC, p.created_at ASC LIMIT 20";
         
         $stmt = $db->prepare($oldProductSql);
         $stmt->execute($oldProductParams);
@@ -4208,20 +4408,20 @@ function handlePrefetch(string $method): void {
         $result['old_products'] = array_map(function($p) {
             return [
                 'product_id' => (int)$p['product_id'],
-                'listing_id' => (int)$p['listing_id'],
+                'listing_id' => 0,
                 'product_name' => $p['product_name'],
                 'description' => $p['description'],
-                'category_id' => (int)$p['category_id'],
+                'category_id' => (int)($p['old_category_id'] ?? 0),
                 'category_name' => $p['category_name'],
                 'subcategory_id' => $p['subcategory_id'] ? (int)$p['subcategory_id'] : null,
                 'subcategory_name' => $p['subcategory_name'],
                 'price' => (float)$p['price'],
-                'discounted_price' => $p['discounted_price'] ? (float)$p['discounted_price'] : null,
+                'discounted_price' => $p['original_price'] ? (float)$p['original_price'] : null,
                 'image_url' => $p['image_url'],
-                'stock_qty' => $p['stock_qty'] ? (int)$p['stock_qty'] : null,
-                'condition' => $p['condition'],
-                'business_name' => $p['business_name'],
-                'business_phone' => $p['business_phone'],
+                'stock_qty' => 1,
+                'condition' => 'old',
+                'business_name' => $p['seller_name'],
+                'business_phone' => $p['seller_phone'],
                 'city' => $p['city'],
                 'user_id' => (int)$p['user_id'],
                 'created_at' => $p['created_at']
@@ -4617,6 +4817,7 @@ function getAddresses(int $userId): void {
     
     successResponse($result);
 }
+
 
 function addAddress(int $userId): void {
     $data = getJsonBody();
@@ -5048,6 +5249,7 @@ function getUserOrders(int $userId): void {
     successResponse($result);
 }
 
+
 function getOrderById(int $userId, int $orderId): void {
     $db = getDB();
     
@@ -5178,6 +5380,7 @@ function getSellerOrders(int $sellerId): void {
     
     successResponse($result);
 }
+
 
 function updateOrderItemStatus(int $sellerId, int $orderItemId): void {
     $data = getJsonBody();
@@ -5400,6 +5603,7 @@ function getServiceablePincodes(): void {
     
     successResponse($result);
 }
+
 
 /**
  * Calculate estimated delivery for an order (helper function)
@@ -7397,6 +7601,7 @@ function getAvailableOrders(int $deliveryUserId): void {
     successResponse($result);
 }
 
+
 /**
  * Accept an order for delivery
  */
@@ -7574,6 +7779,7 @@ function getMyDeliveries(int $deliveryUserId): void {
     
     successResponse($result);
 }
+
 
 /**
  * Update delivery status

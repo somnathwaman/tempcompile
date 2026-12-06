@@ -6,28 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     
-    <!-- Voice Call Permissions -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    
-    <!-- Full-screen Incoming Call Permissions -->
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    
     <!-- Location Permissions for Business Listing -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    
-    <!-- Remove CAMERA permission added by ZegoCloud SDK (we only use voice calls, not video) -->
-    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
-    <uses-feature android:name="android.hardware.camera" tools:node="remove" />
-    <uses-feature android:name="android.hardware.camera.autofocus" tools:node="remove" />
     
     <!-- Remove READ_MEDIA_VIDEO - app doesn't support video uploads -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
@@ -80,18 +61,6 @@
             </intent-filter>
         </activity>
         
-        <!-- Voice Call Activity - Full Screen on Lock Screen -->
-        <activity
-            android:name=".ui.call.VoiceCallActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/Theme.HingoliConnect.VoiceCall"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:showOnLockScreen="true"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop" />
-        
         <!-- Firebase Cloud Messaging Service -->
         <service
             android:name=".service.ChatMessagingService"
@@ -100,15 +69,6 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-        
-        <!-- Incoming Call Decline Receiver -->
-        <receiver
-            android:name=".service.IncomingCallReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="DECLINE_CALL" />
-            </intent-filter>
-        </receiver>
     </application>
 
 </manifest>

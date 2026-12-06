@@ -10,8 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallMissed
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material3.*
@@ -20,12 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.data.model.ChatMessage
-import com.hingoli.hub.ui.call.VoiceCallActivity
 import com.hingoli.hub.ui.components.LoadingView
 import com.hingoli.hub.ui.theme.*
 import java.text.SimpleDateFormat
@@ -40,7 +36,6 @@ fun ConversationScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
-    val context = LocalContext.current
     
     // Scroll to bottom when new messages arrive
     LaunchedEffect(uiState.messages.size) {
@@ -71,28 +66,6 @@ fun ConversationScreen(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
                         tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            },
-            actions = {
-                // Voice Call Button
-                IconButton(
-                    onClick = {
-                        val callId = "chat_${uiState.currentUserId}_${uiState.otherUserId}_${System.currentTimeMillis()}"
-                        VoiceCallActivity.start(
-                            context = context,
-                            callId = callId,
-                            userId = uiState.currentUserId.toString(),
-                            userName = uiState.currentUserName.ifEmpty { "User" },
-                            conversationId = uiState.conversationId,
-                            targetUserId = uiState.otherUserId
-                        )
-                    }
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Call,
-                        contentDescription = "Voice Call",
-                        tint = Primary
                     )
                 }
             },

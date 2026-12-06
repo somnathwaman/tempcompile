@@ -63,7 +63,6 @@ class ProductDetailViewModel @Inject constructor(
     
     init {
         loadProduct()
-        loadCartCount()
         loadCurrentUser()
         loadReviews()
     }
@@ -87,6 +86,41 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
+                // First try old-products endpoint (second-hand items)
+                val oldRes = apiService.getOldProductById(productId)
+                if (oldRes.isSuccessful && oldRes.body()?.data != null) {
+                    val old = oldRes.body()!!.data!!
+                    val mapped = ShopProduct(
+                        productId = old.productId,
+                        listingId = 0L,
+                        productName = old.productName,
+                        description = old.description,
+                        categoryId = old.categoryId ?: 0,
+                        categoryName = old.categoryName,
+                        subcategoryId = old.subcategoryId,
+                        subcategoryName = null,
+                        price = old.price,
+                        discountedPrice = old.originalPrice,
+                        imageUrl = old.imageUrl,
+                        stockQty = 1,
+                        condition = "old",
+                        sellOnline = false,
+                        businessName = old.sellerName ?: old.seller?.name,
+                        businessPhone = old.sellerPhone ?: old.seller?.phone,
+                        city = old.city,
+                        userId = old.userId
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        product = mapped,
+                        quantity = 1,
+                        minQty = 1,
+                        error = null
+                    )
+                    return@launch
+                }
+
+                // Fallback to shop product if present
                 val response = apiService.getShopProduct(productId)
                 if (response.isSuccessful && response.body()?.data != null) {
                     val product = response.body()!!.data!!
@@ -209,20 +243,6 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(reviewSubmitMessage = null)
     }
     
-    fun loadCartCount() {
-        viewModelScope.launch {
-            try {
-                val response = apiService.getCart()
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val cart = response.body()!!.data!!
-                    _uiState.value = _uiState.value.copy(cartItemCount = cart.itemCount)
-                }
-            } catch (e: Exception) {
-                // Ignore errors for cart count
-            }
-        }
-    }
-    
     fun incrementQuantity() {
         val current = _uiState.value.quantity
         if (current < 10) {
@@ -236,96 +256,6 @@ class ProductDetailViewModel @Inject constructor(
         if (current > minQty) {
             _uiState.value = _uiState.value.copy(quantity = current - 1)
         }
-    }
-    
-    fun addToCart() {
-        val product = _uiState.value.product ?: return
-        
-        // Check if user is trying to add their own product
-        val currentUserId = _uiState.value.currentUserId
-        if (currentUserId > 0 && product.userId == currentUserId) {
-            _uiState.value = _uiState.value.copy(
-                cartMessage = "You cannot add your own product to cart"
-            )
-            return
-        }
-        
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isAddingToCart = true, cartMessage = null)
-            try {
-                val response = apiService.addShopProductToCart(
-                    AddToCartRequest(
-                        productId = product.productId,
-                        quantity = _uiState.value.quantity
-                    )
-                )
-                if (response.isSuccessful) {
-                    _uiState.value = _uiState.value.copy(
-                        isAddingToCart = false,
-                        addToCartSuccess = true,
-                        cartMessage = "Added to cart!"
-                    )
-                    loadCartCount()
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        isAddingToCart = false,
-                        cartMessage = "Failed to add to cart"
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isAddingToCart = false,
-                    cartMessage = e.message
-                )
-            }
-        }
-    }
-    
-    fun buyNow() {
-        val product = _uiState.value.product ?: return
-        
-        // Check if user is trying to buy their own product
-        val currentUserId = _uiState.value.currentUserId
-        if (currentUserId > 0 && product.userId == currentUserId) {
-            _uiState.value = _uiState.value.copy(
-                cartMessage = "You cannot buy your own product"
-            )
-            return
-        }
-        
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isAddingToCart = true, cartMessage = null, buyNowReady = false)
-            try {
-                // Add item to cart with selected quantity
-                val addResponse = apiService.addShopProductToCart(
-                    AddToCartRequest(
-                        productId = product.productId,
-                        quantity = _uiState.value.quantity
-                    )
-                )
-                if (addResponse.isSuccessful) {
-                    _uiState.value = _uiState.value.copy(
-                        isAddingToCart = false,
-                        buyNowReady = true
-                    )
-                    loadCartCount()
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        isAddingToCart = false,
-                        cartMessage = "Failed to add to cart"
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isAddingToCart = false,
-                    cartMessage = e.message
-                )
-            }
-        }
-    }
-    
-    fun clearBuyNowReady() {
-        _uiState.value = _uiState.value.copy(buyNowReady = false)
     }
     
     fun clearCartMessage() {
@@ -363,45 +293,6 @@ class ProductDetailViewModel @Inject constructor(
                     isCreatingChat = false,
                     error = e.message
                 )
-            }
-        }
-    }
-    
-    /**
-     * Initiate call with seller (for old products)
-     * Returns the seller's phone number and user ID for the call system
-     */
-    fun getSellerCallInfo(): Triple<String?, Long?, String?> {
-        val product = _uiState.value.product
-        return Triple(
-            product?.businessPhone,
-            product?.userId?.toLong(),
-            product?.businessName
-        )
-    }
-    
-    /**
-     * Send call invitation to seller
-     */
-    fun sendCallInvitation(callId: String, onSuccess: () -> Unit) {
-        val product = _uiState.value.product ?: return
-        val sellerId = product.userId?.toLong() ?: return
-        val senderName = _uiState.value.currentUserName
-        
-        viewModelScope.launch {
-            try {
-                // Create a conversation ID for the call
-                val conversationId = "call_${_uiState.value.currentUserId}_${sellerId}"
-                
-                chatRepository.sendCallInvitation(
-                    recipientId = sellerId,
-                    conversationId = conversationId,
-                    callId = callId,
-                    senderName = senderName
-                )
-                onSuccess()
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(error = "Failed to initiate call")
             }
         }
     }

@@ -41,12 +41,12 @@ data class ListingDetailUiState(
     val productCategories: List<Category> = emptyList(),
     val productSubcategories: List<Category> = emptyList(),
     val bottomBanners: List<Banner> = emptyList(),
-    // Call timing configuration
-    val callTimingEnabled: Boolean = true,
-    val callStartHour: Int = 8,
-    val callEndHour: Int = 22,
-    val callTimingMessage: String = "Call service available from 8 AM to 10 PM",
-    val callTimingMessageMr: String = "कॉल सेवा सकाळी 8 ते रात्री 10 वाजेपर्यंत उपलब्ध"
+    // Competitor Bid & ₹199/mo Plan state
+    val showBoostSheet: Boolean = false,
+    val competitorsData: com.hingoli.hub.data.model.CompetitorsResponse? = null,
+    val isLoadingCompetitors: Boolean = false,
+    val isSubmittingBoost: Boolean = false,
+    val boostMessage: String? = null
 )
 
 @HiltViewModel
@@ -66,7 +66,6 @@ class ListingDetailViewModel @Inject constructor(
     init {
         loadCurrentUser()
         loadProductCategories()
-        loadCallTimingConfig()
     }
     
     private fun loadCurrentUser() {
@@ -81,48 +80,6 @@ class ListingDetailViewModel @Inject constructor(
                 isProfileComplete = isProfileComplete
             )
         }
-    }
-    
-    /**
-     * Load call timing configuration from app-config API
-     */
-    private fun loadCallTimingConfig() {
-        viewModelScope.launch {
-            try {
-                val response = apiService.getAppConfig()
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val config = response.body()!!.data!!
-                    _uiState.value = _uiState.value.copy(
-                        callTimingEnabled = config.callTimingEnabled,
-                        callStartHour = config.callStartHour,
-                        callEndHour = config.callEndHour,
-                        callTimingMessage = config.callTimingMessage,
-                        callTimingMessageMr = config.callTimingMessageMr
-                    )
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("CallTiming", "Error loading call timing: ${e.message}")
-            }
-        }
-    }
-    
-    /**
-     * Check if calls are allowed at current time
-     * Returns true if calls are allowed, false if outside allowed hours
-     */
-    fun isCallAllowed(): Boolean {
-        val state = _uiState.value
-        if (!state.callTimingEnabled) return true // Timing check disabled
-        
-        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return currentHour >= state.callStartHour && currentHour < state.callEndHour
-    }
-    
-    /**
-     * Get appropriate call timing message based on language
-     */
-    fun getCallTimingMessage(isMarathi: Boolean): String {
-        return if (isMarathi) _uiState.value.callTimingMessageMr else _uiState.value.callTimingMessage
     }
     
     /**
@@ -259,6 +216,99 @@ class ListingDetailViewModel @Inject constructor(
     
     fun retry() {
         currentListingId?.let { loadListing(it) }
+    }
+
+    fun openBoostSheet() {
+        val listingId = currentListingId ?: return
+        _uiState.value = _uiState.value.copy(
+            showBoostSheet = true,
+            isLoadingCompetitors = true,
+            boostMessage = null
+        )
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListingCompetitors(listingId)
+                if (res.isSuccessful && res.body()?.data != null) {
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingCompetitors = false,
+                        competitorsData = res.body()!!.data
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoadingCompetitors = false,
+                        boostMessage = res.body()?.message ?: "Failed to load competitor ranking"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingCompetitors = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
+        }
+    }
+
+    fun dismissBoostSheet() {
+        _uiState.value = _uiState.value.copy(showBoostSheet = false, boostMessage = null)
+    }
+
+    fun subscribeListing(listingId: Long) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSubmittingBoost = true, boostMessage = null)
+            try {
+                val res = apiService.subscribeListing(listingId)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = "₹199/month subscription activated!"
+                    )
+                    openBoostSheet()
+                    loadListing(listingId)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = res.body()?.message ?: "Subscription failed"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmittingBoost = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
+        }
+    }
+
+    fun bidListingPosition(listingId: Long, positionsUp: Int) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSubmittingBoost = true, boostMessage = null)
+            try {
+                val res = apiService.bidListingPosition(
+                    listingId,
+                    com.hingoli.hub.data.model.BidPositionRequest(positionsUp)
+                )
+                if (res.isSuccessful && res.body()?.data != null) {
+                    val data = res.body()!!.data!!
+                    val refreshed = apiService.getListingCompetitors(listingId)
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        competitorsData = refreshed.body()?.data ?: _uiState.value.competitorsData,
+                        boostMessage = "Moved from #${data.previousRank} to #${data.newRank} (₹${data.chargedAmount.toInt()})"
+                    )
+                    loadListing(listingId)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isSubmittingBoost = false,
+                        boostMessage = res.body()?.message ?: "Bid failed"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmittingBoost = false,
+                    boostMessage = e.message ?: "Network error"
+                )
+            }
+        }
     }
     
     /**

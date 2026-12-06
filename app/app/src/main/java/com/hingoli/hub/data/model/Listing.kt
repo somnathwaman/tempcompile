@@ -61,6 +61,27 @@ data class Listing(
     
     @SerializedName("is_featured")
     val isFeatured: Boolean = false,
+
+    @SerializedName("subscription_status")
+    val subscriptionStatus: String = "none",
+
+    @SerializedName("subscription_fee")
+    val subscriptionFee: Double = 199.0,
+
+    @SerializedName("subscription_expires_at")
+    val subscriptionExpiresAt: String? = null,
+
+    @SerializedName("bid_amount")
+    val bidAmount: Double = 0.0,
+
+    @SerializedName("bid_positions")
+    val bidPositions: Int = 0,
+
+    @SerializedName("rank_position")
+    val rankPosition: Int? = null,
+
+    @SerializedName("category_name")
+    val categoryName: String? = null,
     
     @SerializedName("view_count")
     val viewCount: Int = 0,
@@ -242,4 +263,53 @@ data class JobDetails(
     
     @SerializedName("skills_required")
     val skillsRequired: String? = null
+)
+
+data class CompetitorEntry(
+    @SerializedName("rank") val rank: Int,
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("title") val title: String,
+    @SerializedName("city") val city: String? = null,
+    @SerializedName("main_image_url") val mainImageUrl: String? = null,
+    @SerializedName("is_verified") val isVerified: Boolean = false,
+    @SerializedName("is_featured") val isFeatured: Boolean = false,
+    @SerializedName("subscription_status") val subscriptionStatus: String = "none",
+    @SerializedName("bid_amount") val bidAmount: Double = 0.0,
+    @SerializedName("bid_positions") val bidPositions: Int = 0,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("is_self") val isSelf: Boolean = false
+)
+
+data class CompetitorsResponse(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("title") val title: String,
+    @SerializedName("current_rank") val currentRank: Int,
+    @SerializedName("total_competitors") val totalCompetitors: Int,
+    @SerializedName("current_bid_amount") val currentBidAmount: Double = 0.0,
+    @SerializedName("subscription_status") val subscriptionStatus: String = "none",
+    @SerializedName("subscription_fee") val subscriptionFee: Double = 199.0,
+    @SerializedName("subscription_expires_at") val subscriptionExpiresAt: String? = null,
+    @SerializedName("step_fee") val stepFee: Double = 99.0,
+    @SerializedName("competitors") val competitors: List<CompetitorEntry> = emptyList()
+)
+
+data class SubscribeResponse(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("subscription_status") val subscriptionStatus: String,
+    @SerializedName("subscription_fee") val subscriptionFee: Double,
+    @SerializedName("subscription_expires_at") val subscriptionExpiresAt: String? = null
+)
+
+data class BidPositionRequest(
+    @SerializedName("positions_up") val positionsUp: Int
+)
+
+data class BidPositionResponse(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("previous_rank") val previousRank: Int,
+    @SerializedName("new_rank") val newRank: Int,
+    @SerializedName("positions_up") val positionsUp: Int,
+    @SerializedName("charged_amount") val chargedAmount: Double,
+    @SerializedName("new_bid_amount") val newBidAmount: Double,
+    @SerializedName("competitors") val competitors: List<CompetitorEntry> = emptyList()
 )

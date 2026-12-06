@@ -215,8 +215,7 @@ fun ListingFormScreen(
                                 // Compute the display value for the dropdown
                                 // For selling type, show the compound value based on condition
                                 val displayValue = when {
-                                    uiState.listingType == "selling" && uiState.condition == "new" -> "selling_new"
-                                    uiState.listingType == "selling" && uiState.condition == "old" -> "selling_old"
+                                    uiState.listingType == "selling" -> "selling_old"
                                     else -> uiState.listingType
                                 }
                                 
@@ -224,10 +223,9 @@ fun ListingFormScreen(
                                     label = "Listing Type *",
                                     selectedValue = displayValue,
                                     options = listOf(
-                                        "services" to "🔧 Services",
-                                        "selling_new" to "🛒 Sell New Product",
-                                        "selling_old" to "♻️ Sell Old Product",
-                                        "business" to "🏪 Business",
+                                        "services" to "🔧 Services (₹199/mo)",
+                                        "selling_old" to "♻️ Sell Old Product (₹99 Fee)",
+                                        "business" to "🏪 Business (₹199/mo)",
                                         "jobs" to "💼 Jobs"
                                     ),
                                     onValueSelected = { viewModel.onListingTypeChange(it) }
@@ -235,14 +233,12 @@ fun ListingFormScreen(
                             } else {
                                 // Show read-only type badge in edit mode
                                 val badgeText = when {
-                                    uiState.listingType == "selling" && uiState.condition == "new" -> "✨ New Product"
-                                    uiState.listingType == "selling" && uiState.condition == "old" -> "♻️ Old Product"
+                                    uiState.listingType == "selling" -> "♻️ Old Product (Paid Listing)"
                                     else -> "Type: ${uiState.listingType.replaceFirstChar { it.uppercase() }}"
                                 }
                                 val badgeColor = when {
                                     uiState.listingType == "services" -> Color(0xFFE0E7FF)
-                                    uiState.listingType == "selling" && uiState.condition == "new" -> Color(0xFFDCFCE7)
-                                    uiState.listingType == "selling" && uiState.condition == "old" -> Color(0xFFFEF3C7)
+                                    uiState.listingType == "selling" -> Color(0xFFFEF3C7)
                                     uiState.listingType == "business" -> Color(0xFFCCFBF1)
                                     uiState.listingType == "jobs" -> Color(0xFFFEF3C7)
                                     else -> Color.LightGray
@@ -620,19 +616,14 @@ fun ListingFormScreen(
                             // Show read-only condition badge
                             item {
                                 Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (uiState.condition == "new") 
-                                            Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
-                                    ),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = if (uiState.condition == "new") 
-                                            "✨ New Product" else "♻️ Old / Used Product",
+                                        text = "♻️ Second-Hand / Old Product • Paid Listing Fee ₹99",
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         fontWeight = FontWeight.Medium,
-                                        color = if (uiState.condition == "new") 
-                                            Color(0xFF166534) else Color(0xFFB45309)
+                                        color = Color(0xFFB45309)
                                     )
                                 }
                             }

@@ -16,7 +16,7 @@
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
-| **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login screen temporarily bypassed to `Home`) |
+| **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Legacy API Base (Delivery/Web)** | `https://hellohingoli.com/apiv5/` (`delivery-app/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
 | **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **40 tables** active |
 

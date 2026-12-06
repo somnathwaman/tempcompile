@@ -42,27 +42,19 @@ import androidx.navigation.compose.rememberNavController
 import com.hingoli.hub.data.repository.AuthRepository
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
-import com.hingoli.hub.payment.RazorpayPaymentHelper
 import com.hingoli.hub.ui.components.FullScreenDrawerContent
 import com.hingoli.hub.ui.navigation.AppNavigation
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.navigation.bottomNavItems
 import com.hingoli.hub.ui.theme.HingoliConnectTheme
-import com.razorpay.Checkout
-import com.razorpay.PaymentData
-import com.razorpay.PaymentResultWithDataListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
+class MainActivity : ComponentActivity() {
     
-    // Payment callback holder
-    private var paymentSuccessCallback: ((String, String) -> Unit)? = null
-    private var paymentErrorCallback: ((String) -> Unit)? = null
-    private var currentOrderId: Long? = null
     
     @Inject
     lateinit var authRepository: AuthRepository
@@ -104,9 +96,6 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         
         // Request notification permission on Android 13+ (API 33+)
         requestNotificationPermission()
-        
-        // Initialize Razorpay
-        Checkout.preload(applicationContext)
         
         // TEMP: Bypass login screen and launch directly into main Home screen
         val startDestination = Screen.Home.route
@@ -220,59 +209,6 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             }
         }
     }
-    
-    /**
-     * Start Razorpay payment
-     */
-    fun startPayment(
-        orderId: Long,
-        razorpayOrderId: String,
-        amount: Double,
-        userName: String,
-        userPhone: String,
-        userEmail: String? = null,
-        onSuccess: (paymentId: String, signature: String) -> Unit,
-        onError: (String) -> Unit
-    ) {
-        currentOrderId = orderId
-        paymentSuccessCallback = onSuccess
-        paymentErrorCallback = onError
-        
-        RazorpayPaymentHelper.startPayment(
-            activity = this,
-            razorpayOrderId = razorpayOrderId,
-            amount = amount,
-            userName = userName,
-            userPhone = userPhone,
-            userEmail = userEmail
-        )
-    }
-    
-    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
-        Log.d("Razorpay", "✅ Payment successful: $razorpayPaymentId")
-        Log.d("Razorpay", "Payment Data - OrderId: ${paymentData?.orderId}, PaymentId: ${paymentData?.paymentId}, Signature: ${paymentData?.signature}")
-        
-        razorpayPaymentId?.let { paymentId ->
-            // Get signature from PaymentData - this is required for backend verification
-            val signature = paymentData?.signature ?: ""
-            paymentSuccessCallback?.invoke(paymentId, signature)
-        }
-        clearPaymentCallbacks()
-    }
-    
-    override fun onPaymentError(code: Int, response: String?, paymentData: PaymentData?) {
-        Log.e("Razorpay", "❌ Payment failed: $code - $response")
-        Log.e("Razorpay", "Payment Data on error: OrderId: ${paymentData?.orderId}")
-        Toast.makeText(this, "Payment failed: ${response ?: "Unknown error"}", Toast.LENGTH_LONG).show()
-        paymentErrorCallback?.invoke(response ?: "Payment failed")
-        clearPaymentCallbacks()
-    }
-    
-    private fun clearPaymentCallbacks() {
-        paymentSuccessCallback = null
-        paymentErrorCallback = null
-        currentOrderId = null
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -357,7 +293,7 @@ fun MainScreen(
     // Refresh user details on main screens (after login)
     LaunchedEffect(currentDestination?.route) {
         if (currentDestination?.route in listOf(
-                Screen.Home.route, Screen.Services.route, Screen.Shop.route,
+                Screen.Home.route, Screen.Services.route,
                 Screen.Old.route, Screen.Businesses.route, Screen.Jobs.route
             )) {
             currentUserName = authRepository.getCurrentUserName()
@@ -368,7 +304,7 @@ fun MainScreen(
     // Bottom bar visible only on main tab screens
     val showBottomBar = remember(currentDestination) {
         currentDestination?.route in listOf(
-            Screen.Home.route, Screen.Services.route, Screen.Shop.route,
+            Screen.Home.route, Screen.Services.route,
             Screen.Old.route, Screen.Businesses.route, Screen.Reels.route
         )
     }
@@ -479,14 +415,12 @@ fun MainScreen(
                         onEditProfileClick = { navigateWithAuth(Screen.EditProfile.route) },
                         onHomeClick = { navigateTo(Screen.Home.route, true) },
                         onChatsClick = { navigateWithAuth(Screen.ChatList.route) },
-                        onMyOrdersClick = { navigateWithAuth(Screen.Orders.route) },
                         onMyListingsClick = { navigateWithAuth(Screen.MyListings.route) },
                         onJobsClick = { navigateTo(Screen.Jobs.route, false) },
-                        onShopClick = { navigateTo(Screen.Shop.route, false) },
+                        onOldItemsClick = { navigateTo(Screen.Old.route, false) },
                         // Registration & Selling callbacks
                         onServiceRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("services")) },
                         onBusinessRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("business")) },
-                        onSellNewProductClick = { navigateWithAuth(Screen.PostListing.createRouteWithCondition("selling", "new")) },
                         onSellOldProductClick = { navigateWithAuth(Screen.PostListing.createRouteWithCondition("selling", "old")) },
                         onHelpClick = {
                             if (requireLogin()) {

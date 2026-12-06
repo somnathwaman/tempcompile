@@ -58,9 +58,6 @@ fun ListingDetailScreen(
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    
-    // Call timing dialog state - managed at screen level
-    var showCallTimingDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) 
@@ -97,52 +94,15 @@ fun ListingDetailScreen(
         uiState.listing != null -> {
             val listing = uiState.listing!!
             
-            // Call Timing Dialog - shown when user tries to call outside allowed hours
-    if (showCallTimingDialog) {
-        CallTimingDialog(
-            message = viewModel.getCallTimingMessage(isMarathi = isMarathi),
-            onDismiss = { showCallTimingDialog = false }
-        )
-    }
-    
     Scaffold(
                 bottomBar = {
-                    // Bottom Call and Chat Bar - Only show if NOT a job
+                    // Bottom Chat Bar - Only show if NOT a job
                     if (listing.listingType != "jobs") {
                         BottomActionBar(
                             listing = listing,
                             isOwnListing = uiState.isOwnListing,
                             isCreatingChat = uiState.isCreatingChat,
-                            isServiceListing = listing.listingType == "services",
                             isMarathi = isMarathi,
-                            onCallClick = {
-                                if (!uiState.isOwnListing) {
-                                    // Require profile completion before calling
-                                    if (!uiState.isProfileComplete) {
-                                        onProfileIncomplete("call")
-                                        return@BottomActionBar
-                                    }
-                                    // Check call timing restriction
-                                    if (!viewModel.isCallAllowed()) {
-                                        showCallTimingDialog = true
-                                        return@BottomActionBar
-                                    }
-                                    viewModel.logEnquiry("call")
-                                    // Launch voice call
-                                    val targetUserId = listing.user?.userId ?: 0
-                                    val userIds = listOf(uiState.currentUserId, targetUserId).sorted()
-                                    val callConversationId = "call_${userIds[0]}_${userIds[1]}"
-                                    val callId = "call_${uiState.currentUserId}_${targetUserId}_${System.currentTimeMillis()}"
-                                    com.hingoli.hub.ui.call.VoiceCallActivity.start(
-                                        context = context,
-                                        callId = callId,
-                                        userId = uiState.currentUserId.toString(),
-                                        userName = uiState.currentUserName.ifEmpty { "User" },
-                                        conversationId = callConversationId,
-                                        targetUserId = targetUserId
-                                    )
-                                }
-                            },
                             onChatClick = {
                                 if (!uiState.isOwnListing) {
                                     // Require profile completion before chatting
@@ -206,6 +166,66 @@ fun ListingDetailScreen(
                     
                     // Experience Section (for services)
                     ExperienceSection(listing = listing)
+
+                    // Boost Position (₹99/step) & ₹199/mo Plan Banner for Business & Services
+                    if (listing.listingType == "business" || listing.listingType == "services") {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .clickable { viewModel.openBoostSheet() },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.TrendingUp,
+                                        contentDescription = null,
+                                        tint = Color(0xFFD97706),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = if (isMarathi) "रँक बूस्ट • ₹199/महिना प्लॅन" else "Boost Rank • ₹199/mo Plan",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF92400E)
+                                        )
+                                        Text(
+                                            text = if (isMarathi) "स्पर्धकांच्या वर जाण्यासाठी ₹99/स्थान बिड करा" else "Slide up competitors at ₹99 per position",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF78350F)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFD97706)
+                                ) {
+                                    Text(
+                                        text = if (isMarathi) "बूस्ट" else "Boost",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
                     
@@ -284,6 +304,18 @@ fun ListingDetailScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showBoostSheet) {
+        CompetitorBidBottomSheet(
+            competitorsData = uiState.competitorsData,
+            isLoading = uiState.isLoadingCompetitors,
+            isSubmitting = uiState.isSubmittingBoost,
+            actionMessage = uiState.boostMessage,
+            onDismiss = { viewModel.dismissBoostSheet() },
+            onSubscribeClick = { id -> viewModel.subscribeListing(id) },
+            onBidClick = { id, positionsUp -> viewModel.bidListingPosition(id, positionsUp) }
+        )
     }
 }
 
@@ -745,22 +777,12 @@ private fun BottomActionBar(
     listing: Listing,
     isOwnListing: Boolean = false,
     isCreatingChat: Boolean = false,
-    isServiceListing: Boolean = false,
     isMarathi: Boolean = false,
-    onCallClick: () -> Unit,
     onChatClick: () -> Unit
 ) {
     val disabledColor = Color.Gray.copy(alpha = 0.5f)
-    val callButtonColor = if (isOwnListing) disabledColor else PrimaryBlue
     val chatButtonColor = if (isOwnListing) disabledColor else PrimaryBlue
-    
-    // Dynamic button text based on listing type - use Strings helper for localization
-    val callButtonText = when {
-        isOwnListing -> Strings.yourListing(isMarathi)
-        isServiceListing -> Strings.bookNow(isMarathi)
-        else -> Strings.callNow(isMarathi)
-    }
-    
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
@@ -774,51 +796,23 @@ private fun BottomActionBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Call/Book button
             Button(
-                onClick = onCallClick,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(24.dp),
-                enabled = !isOwnListing,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = callButtonColor,
-                    disabledContainerColor = disabledColor
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Call,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = callButtonText,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            
-            // Chat button
-            OutlinedButton(
                 onClick = onChatClick,
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(24.dp),
                 enabled = !isOwnListing && !isCreatingChat,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = chatButtonColor,
-                    disabledContentColor = disabledColor
-                ),
-                border = BorderStroke(1.5.dp, chatButtonColor)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = chatButtonColor,
+                    disabledContainerColor = disabledColor
+                )
             ) {
                 if (isCreatingChat) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
                         strokeWidth = 2.dp,
-                        color = PrimaryBlue
+                        color = Color.White
                     )
                 } else {
                     Icon(

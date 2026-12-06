@@ -456,6 +456,37 @@ fun CategoryListingsScreen(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            if (listingType == "business" || listingType == "services") {
+                                item(key = "ranking_banner") {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFF0F9FF),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBAE6FD))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (uiState.isMarathi) "प्रथम नोंदणीकृत वर • पेड बिड नेहमी टॉपवर" else "First-listed upwards • Paid bids stay on top",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF0369A1)
+                                                )
+                                                Text(
+                                                    text = if (uiState.isMarathi) "व्यवसाय प्लॅन ₹199/महिना • रँक बिड ₹99/स्थान" else "Plan ₹199/mo • Competitor slider ₹99 per rank up",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = Color(0xFF0C4A6E)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             // Top banners
                             if (uiState.topBanners.isNotEmpty()) {
                                 item {
@@ -472,12 +503,15 @@ fun CategoryListingsScreen(
                             }
                             
                             items(
-                                items = filteredListings,
-                                key = { it.listingId }
-                            ) { listing ->
+                                count = filteredListings.size,
+                                key = { index -> filteredListings[index].listingId }
+                            ) { index ->
+                                val listing = filteredListings[index]
                                 ListingCard(
                                     listing = listing,
-                                    onClick = { onListingClick(listing.listingId) }
+                                    rankNumber = listing.rankPosition ?: (index + 1),
+                                    onClick = { onListingClick(listing.listingId) },
+                                    onBoostClick = { viewModel.openBoostSheet(listing.listingId) }
                                 )
                             }
                             
@@ -521,5 +555,17 @@ fun CategoryListingsScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showBoostSheet) {
+        CompetitorBidBottomSheet(
+            competitorsData = uiState.competitorsData,
+            isLoading = uiState.isLoadingCompetitors,
+            isSubmitting = uiState.isSubmittingBoost,
+            actionMessage = uiState.boostMessage,
+            onDismiss = { viewModel.dismissBoostSheet() },
+            onSubscribeClick = { listingId -> viewModel.subscribeListing(listingId) },
+            onBidClick = { listingId, positionsUp -> viewModel.bidListingPosition(listingId, positionsUp) }
+        )
     }
 }

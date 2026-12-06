@@ -238,6 +238,24 @@ interface ApiService {
     suspend fun deleteListing(
         @Path("id") listingId: Long
     ): Response<ApiResponse<Unit>>
+
+    // ==================== SUBSCRIPTION (₹199/mo) & POSITION BID (₹99/step) ====================
+
+    @GET("listings/{id}/competitors")
+    suspend fun getListingCompetitors(
+        @Path("id") listingId: Long
+    ): Response<ApiResponse<CompetitorsResponse>>
+
+    @POST("listings/{id}/subscribe")
+    suspend fun subscribeListing(
+        @Path("id") listingId: Long
+    ): Response<ApiResponse<SubscribeResponse>>
+
+    @POST("listings/{id}/bid")
+    suspend fun bidListingPosition(
+        @Path("id") listingId: Long,
+        @Body request: BidPositionRequest
+    ): Response<ApiResponse<BidPositionResponse>>
     
     // ==================== PRICE LIST ====================
     

@@ -44,14 +44,12 @@ fun FullScreenDrawerContent(
     onEditProfileClick: () -> Unit,
     onHomeClick: () -> Unit,
     onChatsClick: () -> Unit,
-    onMyOrdersClick: () -> Unit,
     onMyListingsClick: () -> Unit,
     onJobsClick: () -> Unit = {},
-    onShopClick: () -> Unit = {},
+    onOldItemsClick: () -> Unit = {},
     // Registration & Selling callbacks
     onServiceRegistrationClick: () -> Unit = {},
     onBusinessRegistrationClick: () -> Unit = {},
-    onSellNewProductClick: () -> Unit = {},
     onSellOldProductClick: () -> Unit = {},
     onHelpClick: () -> Unit,
     onRateUsClick: () -> Unit,
@@ -196,9 +194,9 @@ fun FullScreenDrawerContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             QuickActionButton(
-                icon = Icons.Default.ShoppingCart,
-                label = if (selectedLanguage == AppLanguage.MARATHI) "शॉप" else "Shop",
-                onClick = onShopClick,
+                icon = Icons.Default.Sell,
+                label = if (selectedLanguage == AppLanguage.MARATHI) "जुन्या वस्तू" else "Old Items",
+                onClick = onOldItemsClick,
                 borderColor = cardBorderColor,
                 textColor = textColor,
                 modifier = Modifier.weight(1f)
@@ -207,22 +205,6 @@ fun FullScreenDrawerContent(
                 icon = Icons.Default.BusinessCenter,
                 label = if (selectedLanguage == AppLanguage.MARATHI) "नोकरी" else "Jobs",
                 onClick = onJobsClick,
-                borderColor = cardBorderColor,
-                textColor = textColor,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            QuickActionButton(
-                icon = Icons.Default.ShoppingBag,
-                label = if (selectedLanguage == AppLanguage.MARATHI) "माझ्या ऑर्डर्स" else "My Orders",
-                onClick = onMyOrdersClick,
                 borderColor = cardBorderColor,
                 textColor = textColor,
                 modifier = Modifier.weight(1f)
@@ -244,7 +226,7 @@ fun FullScreenDrawerContent(
         DrawerMenuRow(
             icon = Icons.Default.Build,
             title = if (selectedLanguage == AppLanguage.MARATHI) "सेवा नोंदणी" else "Service Registration",
-            badge = if (selectedLanguage == AppLanguage.MARATHI) "मोफत" else "Free",
+            badge = if (selectedLanguage == AppLanguage.MARATHI) "₹199/महिना" else "₹199/mo",
             onClick = onServiceRegistrationClick,
             textColor = textColor,
             subtitleColor = subtitleColor
@@ -254,27 +236,17 @@ fun FullScreenDrawerContent(
         DrawerMenuRow(
             icon = Icons.Default.Storefront,
             title = if (selectedLanguage == AppLanguage.MARATHI) "व्यवसाय नोंदणी" else "Business Registration",
-            badge = if (selectedLanguage == AppLanguage.MARATHI) "मोफत" else "Free",
+            badge = if (selectedLanguage == AppLanguage.MARATHI) "₹199/महिना" else "₹199/mo",
             onClick = onBusinessRegistrationClick,
             textColor = textColor,
             subtitleColor = subtitleColor
         )
         
-        // Sell New Product
-        DrawerMenuRow(
-            icon = Icons.Default.ShoppingCart,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "नवीन प्रोडक्ट विका" else "Sell New Product",
-            badge = if (selectedLanguage == AppLanguage.MARATHI) "मोफत" else "Free",
-            onClick = onSellNewProductClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-        
-        // Sell Old Product
+        // Sell Old Product (Paid listing fee)
         DrawerMenuRow(
             icon = Icons.Default.Recycling,
             title = if (selectedLanguage == AppLanguage.MARATHI) "जुने प्रोडक्ट विका" else "Sell Old Product",
-            badge = if (selectedLanguage == AppLanguage.MARATHI) "मोफत" else "Free",
+            badge = if (selectedLanguage == AppLanguage.MARATHI) "₹99 फी" else "₹99 Fee",
             onClick = onSellOldProductClick,
             textColor = textColor,
             subtitleColor = subtitleColor

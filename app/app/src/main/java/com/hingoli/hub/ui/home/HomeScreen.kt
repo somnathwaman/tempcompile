@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,7 +63,7 @@ import androidx.compose.animation.core.tween
 @Composable
 fun HomeScreen(
     onListingClick: (listingId: Long) -> Unit,
-    onShopProductClick: (productId: Long) -> Unit = {},
+    onOldProductClick: (productId: Long) -> Unit = {},
     onMenuClick: () -> Unit = {},
     onPostClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
@@ -307,26 +308,7 @@ fun HomeScreen(
                     }
                 }
                 
-                // 2. Shop Section (Products)
-                if (uiState.shopProducts.isNotEmpty()) {
-                    item(key = "shop_header") {
-                        CategorySectionHeader(
-                            title = if (isMarathi) "खरेदी" else "Shop Local Products",
-                            onViewAllClick = { onViewAllClick("shop") },
-                            accentColor = ColorShop,
-                            isMarathi = isMarathi
-                        )
-                    }
-                    item(key = "shop_products") {
-                        GridShopProductSection(
-                            products = uiState.shopProducts.take(6),
-                            onProductClick = onShopProductClick,
-                            accentColor = ColorShop
-                        )
-                    }
-                }
-                
-                // 3. Old Items Section (Buy & Sell Old Things) - shows products with condition='old'
+                // 2. Old Items Section (Buy & Sell Old Things) - shows second-hand items from old_products
                 if (uiState.oldProducts.isNotEmpty()) {
                     item(key = "old_header") {
                         CategorySectionHeader(
@@ -339,7 +321,7 @@ fun HomeScreen(
                     item(key = "old_products") {
                         GridShopProductSection(
                             products = uiState.oldProducts.take(6),
-                            onProductClick = onShopProductClick,
+                            onProductClick = onOldProductClick,
                             accentColor = ColorRealEstate
                         )
                     }
@@ -364,7 +346,7 @@ fun HomeScreen(
                     }
                 }
                 
-                // 5. Business Section
+                // 5. Business Section - upgraded horizontal showcase cards
                 if (uiState.businessListings.isNotEmpty()) {
                     item(key = "business_header") {
                         CategorySectionHeader(
@@ -375,10 +357,9 @@ fun HomeScreen(
                         )
                     }
                     item(key = "business_listings") {
-                        GridListingSection(
-                            listings = uiState.businessListings.take(6),
-                            onListingClick = onListingClick,
-                            accentColor = ColorBusiness
+                        BusinessShowcaseSection(
+                            listings = uiState.businessListings.take(10),
+                            onListingClick = onListingClick
                         )
                     }
                 }
@@ -1206,14 +1187,146 @@ private fun AppStatsSection(
                     label = if (isMarathi) "नोकरी" else "Jobs",
                     value = stats.jobs
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                StatText(
-                    label = if (isMarathi) "नवीन प्रोडक्ट्स" else "New Products",
-                    value = stats.newProducts
-                )
             }
         }
     }
+}
+
+@Composable
+private fun BusinessShowcaseSection(
+    listings: List<com.hingoli.hub.data.model.Listing>,
+    onListingClick: (Long) -> Unit
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(
+            count = listings.size,
+            key = { index -> listings[index].listingId }
+        ) { index ->
+            val listing = listings[index]
+            val rank = listing.rankPosition ?: (index + 1)
+            val isBoosted = listing.bidAmount > 0 || listing.isFeatured
+            Card(
+                modifier = Modifier
+                    .width(236.dp)
+                    .clickable { onListingClick(listing.listingId) },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isBoosted) 4.dp else 2.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (isBoosted) Color(0xFFFDE68A) else BorderLight
+                )
+            ) {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(124.dp)
+                    ) {
+                        AsyncImage(
+                            model = listing.mainImageUrl ?: "https://via.placeholder.com/300",
+                            contentDescription = listing.title,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .align(Alignment.TopStart),
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (rank == 1) Color(0xFFD97706) else Color(0xCC0F172A)
+                        ) {
+                            Text(
+                                text = "#$rank",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (listing.bidAmount > 0 || listing.subscriptionStatus == "active") {
+                            Surface(
+                                modifier = Modifier
+                                    .padding(8.dp)
+                                    .align(Alignment.TopEnd),
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (listing.bidAmount > 0) Color(0xFFD97706) else Color(0xFF15803D)
+                            ) {
+                                Text(
+                                    text = if (listing.bidAmount > 0) "TOP BID" else "PRO",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = listing.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = OnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (listing.isVerified) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.Verified,
+                                    contentDescription = "Verified",
+                                    tint = VerifiedGreen,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val sub = listOfNotNull(listing.categoryName, listing.city ?: listing.location).joinToString(" • ")
+                        if (sub.isNotBlank()) {
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OnSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = Color(0xFFFFB400),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = String.format("%.1f", listing.avgRating),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OnSurface
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "(${listing.reviewCount} reviews)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OnSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(8.dp))
 }
 
 /**

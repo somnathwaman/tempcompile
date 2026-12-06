@@ -142,12 +142,6 @@ dependencies {
     // Location Services for GPS coordinates
     implementation("com.google.android.gms:play-services-location:21.1.0")
     
-    // ZegoCloud Voice Call - uses dynamic versioning as recommended by ZegoCloud docs
-    implementation("com.github.ZEGOCLOUD:zego_uikit_prebuilt_call_android:+")
-    
-    // Razorpay Payment Gateway
-    implementation("com.razorpay:checkout:1.6.33")
-    
     // Baseline Profiles - 30-40% faster cold start
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     

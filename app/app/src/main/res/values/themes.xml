@@ -4,13 +4,4 @@
         <item name="android:statusBarColor">@color/primary</item>
         <item name="android:navigationBarColor">@color/surface</item>
     </style>
-    
-    <!-- MaterialComponents theme for VoiceCallActivity (required by ZegoCloud SDK) -->
-    <style name="Theme.HingoliConnect.VoiceCall" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="android:statusBarColor">@color/primary</item>
-        <item name="android:navigationBarColor">@color/surface</item>
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary</item>
-        <item name="colorAccent">@color/primary</item>
-    </style>
 </resources>

@@ -36,10 +36,7 @@ import java.util.*
 @Composable
 fun ProductDetailScreen(
     onBack: () -> Unit,
-    onGoToCart: () -> Unit,
-    onBuyNow: (Long) -> Unit,
     onChatClick: ((conversationId: String, sellerName: String) -> Unit)? = null,
-    onCallClick: ((currentUserId: Long, currentUserName: String, sellerId: Long, sellerName: String) -> Unit)? = null,
     viewModel: ProductDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -65,20 +62,8 @@ fun ProductDetailScreen(
         }
     }
     
-    // Navigate to checkout when buy now is ready
-    LaunchedEffect(uiState.buyNowReady) {
-        if (uiState.buyNowReady) {
-            viewModel.clearBuyNowReady()
-            uiState.product?.let { product ->
-                onBuyNow(product.productId)
-            }
-        }
-    }
-    
     Scaffold(
         topBar = {
-            // Check if this is an old product using the isOldProduct flag
-                    val isOldProduct = uiState.product?.isOldProduct == true
             TopAppBar(
                 title = { Text("Product Details") },
                 navigationIcon = {
@@ -115,26 +100,6 @@ fun ProductDetailScreen(
                             Icon(Icons.Default.Share, contentDescription = "Share")
                         }
                     }
-                    
-                    // Cart icon with badge - only for new products
-                    if (!isOldProduct) {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.cartItemCount > 0) {
-                                    Badge(
-                                        containerColor = Color(0xFF22C55E),
-                                        contentColor = Color.White
-                                    ) {
-                                        Text(uiState.cartItemCount.toString())
-                                    }
-                                }
-                            }
-                        ) {
-                            IconButton(onClick = onGoToCart) {
-                                Icon(Icons.Default.ShoppingCart, contentDescription = "Cart")
-                            }
-                        }
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White
@@ -142,48 +107,20 @@ fun ProductDetailScreen(
             )
         },
         bottomBar = {
-            if (uiState.product != null) {
-                val isOldProduct = uiState.product!!.isOldProduct
-                if (isOldProduct && onCallClick != null && onChatClick != null) {
-                    // Check if current user is the owner
-                    val productUserId = uiState.product!!.userId
-                    val currentUserId = uiState.currentUserId
-                    val isOwner = productUserId != null && productUserId == currentUserId
-                    
-                    // Show Call and Chat buttons for old products
-                    ContactSellerBar(
-                        isCreatingChat = uiState.isCreatingChat,
-                        isOwner = isOwner,
-                        onCallClick = {
-                            // Initiate in-app call with all needed info
-                            val (_, sellerId, sellerName) = viewModel.getSellerCallInfo()
-                            val currentUserId = uiState.currentUserId
-                            val currentUserName = viewModel.getCurrentUserName()
-                            if (sellerId != null && sellerName != null && currentUserId > 0) {
-                                onCallClick(currentUserId, currentUserName, sellerId, sellerName)
-                            }
-                        },
-                        onChatClick = {
-                            // Start chat via ViewModel
-                            viewModel.startChat { conversationId, sellerName ->
-                                onChatClick(conversationId, sellerName)
-                            }
+            if (uiState.product != null && onChatClick != null) {
+                val productUserId = uiState.product!!.userId
+                val currentUserId = uiState.currentUserId
+                val isOwner = productUserId != null && productUserId == currentUserId
+
+                ContactSellerBar(
+                    isCreatingChat = uiState.isCreatingChat,
+                    isOwner = isOwner,
+                    onChatClick = {
+                        viewModel.startChat { conversationId, sellerName ->
+                            onChatClick(conversationId, sellerName)
                         }
-                    )
-                } else if (uiState.product!!.sellOnline) {
-                    // Show cart/buy buttons for new products ONLY if sellOnline is true
-                    BottomActionBar(
-                        price = uiState.product!!.price,
-                        discountedPrice = uiState.product!!.discountedPrice,
-                        isAddingToCart = uiState.isAddingToCart,
-                        onAddToCart = viewModel::addToCart,
-                        onBuyNow = viewModel::buyNow
-                    )
-                }
-                // If sellOnline is false and not old product, show "Contact for Purchase" bar
-                else {
-                    NotForSaleBar()
-                }
+                    }
+                )
             }
         }
     ) { paddingValues ->
@@ -716,7 +653,6 @@ private fun NotForSaleBar() {
 private fun ContactSellerBar(
     isCreatingChat: Boolean = false,
     isOwner: Boolean = false,
-    onCallClick: () -> Unit,
     onChatClick: () -> Unit
 ) {
     Surface(
@@ -730,7 +666,6 @@ private fun ContactSellerBar(
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            // Show "This is your listing" message when owner
             if (isOwner) {
                 Text(
                     text = "This is your listing",
@@ -742,61 +677,33 @@ private fun ContactSellerBar(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+            Button(
+                onClick = onChatClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isOwner) Color.Gray else Primary,
+                    disabledContainerColor = Color.Gray
+                ),
+                enabled = !isCreatingChat && !isOwner
             ) {
-                // Call Button - disabled for owner
-                OutlinedButton(
-                    onClick = onCallClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    enabled = !isOwner,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (isOwner) Color.Gray else Primary)
-                ) {
+                if (isCreatingChat) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
                     Icon(
-                        imageVector = Icons.Default.Call,
+                        imageVector = Icons.Default.Chat,
                         contentDescription = null,
-                        tint = if (isOwner) Color.Gray else Primary
+                        tint = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Call Seller",
-                        color = if (isOwner) Color.Gray else Primary
-                    )
-                }
-                
-                // Chat Button - disabled for owner
-                Button(
-                    onClick = onChatClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isOwner) Color.Gray else Primary,
-                        disabledContainerColor = Color.Gray
-                    ),
-                    enabled = !isCreatingChat && !isOwner
-                ) {
-                    if (isCreatingChat) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Chat", fontWeight = FontWeight.Bold)
-                    }
+                    Text("Chat with Seller", fontWeight = FontWeight.Bold)
                 }
             }
         }
