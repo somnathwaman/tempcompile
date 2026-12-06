@@ -142,6 +142,9 @@ dependencies {
     // Location Services for GPS coordinates
     implementation("com.google.android.gms:play-services-location:21.1.0")
     
+    // ExifInterface for image orientation handling
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    
     // Baseline Profiles - 30-40% faster cold start
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     

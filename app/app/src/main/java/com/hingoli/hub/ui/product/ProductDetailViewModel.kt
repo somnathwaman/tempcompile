@@ -95,20 +95,22 @@ class ProductDetailViewModel @Inject constructor(
                         listingId = 0L,
                         productName = old.productName,
                         description = old.description,
-                        categoryId = old.categoryId ?: 0,
+                        categoryId = 0,
                         categoryName = old.categoryName,
-                        subcategoryId = old.subcategoryId,
+                        subcategoryId = null,
                         subcategoryName = null,
                         price = old.price,
                         discountedPrice = old.originalPrice,
                         imageUrl = old.imageUrl,
                         stockQty = 1,
-                        condition = "old",
                         sellOnline = false,
+                        condition = old.condition,
+                        isOldProduct = true,
                         businessName = old.sellerName ?: old.seller?.name,
-                        businessPhone = old.sellerPhone ?: old.seller?.phone,
+                        businessPhone = old.seller?.phone,
                         city = old.city,
-                        userId = old.userId
+                        userId = old.userId,
+                        createdAt = old.createdAt
                     )
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
