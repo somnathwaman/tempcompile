@@ -8,7 +8,7 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.5` (`versionCode = 5`) |
+| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.6` (`versionCode = 6`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
