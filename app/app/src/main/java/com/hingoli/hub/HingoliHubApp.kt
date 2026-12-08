@@ -2,9 +2,11 @@
 
 import android.app.Application
 import android.util.Log
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import com.hingoli.hub.data.repository.SharedDataRepository
-import com.hingoli.hub.util.ImageCacheManager
-import com.hingoli.hub.util.ImagePreloader
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,52 +15,44 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
-class HingoliHubApp : Application() {
-    
-    @Inject
-    lateinit var imagePreloader: ImagePreloader
-    
-    @Inject
-    lateinit var imageCacheManager: ImageCacheManager
-    
+class HingoliHubApp : Application(), ImageLoaderFactory {
+
     @Inject
     lateinit var sharedDataRepository: SharedDataRepository
-    
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    
+
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.22)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("coil_image_cache"))
+                    .maxSizeBytes(64L * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(false)
+            .allowHardware(true)
+            .respectCacheHeaders(false)
+            .build()
+    }
+
     override fun onCreate() {
         super.onCreate()
-        Log.d("HingoliConnectApp", "🚀 App started, initiating background prefetch")
-        
-        // Start preloading images in background
-        imagePreloader.startPreloading(applicationScope)
-        
-        // Prefetch all API data in background (shared cache)
+        Log.d("HingoliConnectApp", "App started, prefetching API data on IO dispatcher")
         applicationScope.launch {
             sharedDataRepository.prefetchAllData()
         }
-        
-        // Check and refresh persistent image caches if needed
-        applicationScope.launch {
-            if (imageCacheManager.shouldRefreshBanners()) {
-                imageCacheManager.cacheBanners()
-            }
-            if (imageCacheManager.shouldRefreshCategories()) {
-                imageCacheManager.cacheAllCategoryImages()
-            }
-        }
     }
-    
+
     override fun onTerminate() {
         super.onTerminate()
-        Log.d("HingoliConnectApp", "🗑️ App terminating, clearing session cache")
-        
-        // Clear caches when app closes
-        imageCacheManager.clearSessionCache()
         applicationScope.launch {
             sharedDataRepository.clearCache()
         }
-        imagePreloader.stopPreloading()
     }
 }
-

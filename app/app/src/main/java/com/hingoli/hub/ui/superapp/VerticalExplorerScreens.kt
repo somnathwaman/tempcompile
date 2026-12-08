@@ -3,6 +3,7 @@ package com.hingoli.hub.ui.superapp
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,19 +21,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.settings.SettingsManager
+import com.hingoli.hub.ui.components.IllustratedIconBadge
 import com.hingoli.hub.ui.components.ListingCard
+import com.hingoli.hub.ui.components.SmoothThumbImage
+import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,27 +53,55 @@ fun NearMeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var filter by remember { mutableStateOf("all") }
+    var search by remember { mutableStateOf("") }
 
     LaunchedEffect(filter) {
         viewModel.loadNearby(filter)
     }
 
+    val filteredList = remember(uiState.nearbyListings, search) {
+        if (search.isBlank()) uiState.nearbyListings
+        else uiState.nearbyListings.filter {
+            it.title.contains(search, true) || (it.location ?: "").contains(search, true) || (it.categoryName ?: "").contains(search, true)
+        }
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Hingoli Near Me Explorer", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Gandhi Chowk • 19.7173°N, 77.1489°E", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PrimaryDark)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
-            )
+                    Column {
+                        Text("Hingoli Connect | Near Me", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Gandhi Chowk • Live Hyperlocal Radar", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                    TextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = { Text("Find shops, ATMs, mechanics, or doctors near me...", fontSize = 12.5.sp, color = TextSecondary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         },
         containerColor = Color(0xFFF8FAFC)
     ) { padding ->
@@ -76,21 +112,94 @@ fun NearMeScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
+            // Mockup 4 Phone 1: Interactive Hingoli City Map Preview Canvas
+            item(key = "nearme_map_canvas") {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = SurfaceVariantLight,
-                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.25f)),
+                    color = Color(0xFFF1F5F9),
+                    border = BorderStroke(1.dp, BorderLight),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = ErrorRed)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Gandhi Chowk, Station Road, Akola Road & Basmath Naka", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PrimaryDark)
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(164.dp)
+                                .background(Color(0xFFEAF2F8))
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val w = size.width
+                                val h = size.height
+                                // Stylized Hingoli road grid: Station Rd, Akola Rd, Nanded Rd
+                                val roadColor = Color.White
+                                drawLine(roadColor, Offset(0f, h * 0.48f), Offset(w, h * 0.45f), strokeWidth = 14f)
+                                drawLine(roadColor, Offset(w * 0.46f, 0f), Offset(w * 0.52f, h), strokeWidth = 14f)
+                                drawLine(roadColor, Offset(w * 0.15f, h), Offset(w * 0.85f, h * 0.15f), strokeWidth = 10f)
+                                drawCircle(Primary.copy(alpha = 0.12f), radius = 110f, center = Offset(w * 0.5f, h * 0.48f))
+                                drawCircle(Primary.copy(alpha = 0.35f), radius = 110f, center = Offset(w * 0.5f, h * 0.48f), style = Stroke(width = 3f))
+                            }
+                            // Landmark Pins matching Mockup 4 Phone 1
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .clickable { filter = "all" },
+                                shape = RoundedCornerShape(10.dp),
+                                color = PrimaryDark
+                            ) {
+                                Text("📍 Gandhi Chowk", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(14.dp)
+                                    .clickable { filter = "all" },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.White
+                            ) {
+                                Text("🛍️ Shopping", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(14.dp)
+                                    .clickable { filter = "services" },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.White
+                            ) {
+                                Text("🔧 Mechanics", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(14.dp)
+                                    .clickable { filter = "food" },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.White
+                            ) {
+                                Text("🍽️ Food", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(14.dp)
+                                    .clickable { filter = "health" },
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color.White
+                            ) {
+                                Text("🏥 Medical", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("Live hyperlocal radar sorted by rank bid & distance in km", fontSize = 11.sp, color = TextSecondary)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.White)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = Primary, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Your Location: Gandhi Chowk, Hingoli", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryDark)
+                        }
                     }
                 }
             }
@@ -103,7 +212,7 @@ fun NearMeScreen(
                     listOf(
                         "all" to "All",
                         "verified" to "Verified",
-                        "top_rated" to "4.0+ Rated",
+                        "top_rated" to "Top Rated 4.0+",
                         "services" to "Services",
                         "food" to "Food",
                         "health" to "Doctors",
@@ -112,29 +221,30 @@ fun NearMeScreen(
                         FilterChip(
                             selected = filter == key,
                             onClick = { filter = key },
-                            label = { Text(label, fontSize = 12.sp) }
+                            label = { Text(label, fontSize = 11.5.sp) }
                         )
                     }
                 }
             }
 
-            items(uiState.nearbyListings, key = { it.listingId }) { item ->
-                Card(
+            items(filteredList, key = { it.listingId }) { item ->
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onListingClick(item.listingId) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
                     border = BorderStroke(1.dp, BorderLight)
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = item.mainImageUrl ?: "https://via.placeholder.com/100",
+                        SmoothThumbImage(
+                            url = item.mainImageUrl,
                             contentDescription = item.title,
                             modifier = Modifier
                                 .size(68.dp)
                                 .clip(RoundedCornerShape(10.dp)),
-                            contentScale = ContentScale.Crop
+                            targetWidthPx = 180,
+                            targetHeightPx = 180
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -143,13 +253,16 @@ fun NearMeScreen(
                                 if (item.isVerified) Icon(Icons.Default.Verified, contentDescription = null, tint = VerifiedGreen, modifier = Modifier.size(16.dp))
                             }
                             Text("${item.location ?: "Hingoli"} • ${item.distanceKm} km away", fontSize = 12.sp, color = Primary, fontWeight = FontWeight.Medium)
-                            Text("★ ${item.avgRating} (${item.reviewCount} reviews)", fontSize = 11.sp, color = TextSecondary)
-                        }
-                        IconButton(onClick = {
-                            val q = Uri.encode("${item.latitude},${item.longitude}(${item.title})")
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${item.latitude},${item.longitude}?q=$q")))
-                        }) {
-                            Icon(Icons.Default.Directions, contentDescription = "Navigate", tint = PrimaryDark)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("★ ${item.avgRating}", fontSize = 11.sp, color = TextSecondary)
+                                Text("•", color = TextSecondary, fontSize = 11.sp)
+                                Text("Open", fontSize = 11.sp, color = SuccessGreen, fontWeight = FontWeight.Bold)
+                                Text("•", color = TextSecondary, fontSize = 11.sp)
+                                Text("Navigate", fontSize = 11.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                    val q = Uri.encode("${item.latitude},${item.longitude}(${item.title})")
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${item.latitude},${item.longitude}?q=$q")))
+                                })
+                            }
                         }
                     }
                 }
@@ -184,11 +297,37 @@ fun FoodDeliveryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Hingoli Food & Dining", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PrimaryDark)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                    Text("Hingoli Connect | Food & Dining 🍽️", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Search dishes, restaurants, dhabas...", fontSize = 13.sp, color = TextSecondary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         },
         containerColor = Color(0xFFF8FAFC)
     ) { padding ->
@@ -200,20 +339,36 @@ fun FoodDeliveryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search hotels, dhabas, thali, sweets...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true
-                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFFF7ED),
+                    border = BorderStroke(1.dp, Color(0xFFFED7AA)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IllustratedIconBadge(Icons.Default.Restaurant, Color(0xFFEA580C), containerSize = 46.dp, iconSize = 24.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Hingoli's Favorite Food & Hotels", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF9A3412))
+                            Text("Verified Local Restaurants, Dhabas & Sweets", fontSize = 11.sp, color = Color(0xFFC2410C))
+                        }
+                    }
+                }
             }
             item {
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("All", "Thali", "Misal", "Dhaba", "Sweet", "Biryani", "Veg").forEach { tag ->
-                        FilterChip(selected = filterTag == tag, onClick = { filterTag = tag }, label = { Text(tag, fontSize = 12.sp) })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Categories", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
+                    listOf("All", "Thali", "Misal", "Biryani", "Dhaba", "Sweet").chunked(3).forEach { rowTags ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowTags.forEach { tag ->
+                                FilterChip(
+                                    selected = filterTag == tag,
+                                    onClick = { filterTag = tag },
+                                    label = { Text(tag, fontSize = 11.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -235,9 +390,19 @@ fun HealthEmergencyScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var bookingDoctor by remember { mutableStateOf<Listing?>(null) }
+    var search by remember { mutableStateOf("") }
+    var specialty by remember { mutableStateOf("All") }
 
     LaunchedEffect(Unit) {
         viewModel.loadHealthListings()
+    }
+
+    val filtered = remember(uiState.healthListings, search, specialty) {
+        uiState.healthListings.filter { l ->
+            val qOk = search.isBlank() || l.title.contains(search, true) || (l.description ?: "").contains(search, true)
+            val sOk = specialty == "All" || l.title.contains(specialty, true) || (l.description ?: "").contains(specialty, true)
+            qOk && sOk
+        }
     }
 
     bookingDoctor?.let { doc ->
@@ -275,11 +440,37 @@ fun HealthEmergencyScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Hingoli Health & Doctors", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PrimaryDark)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                    Text("Hingoli Connect | Health & Emergency 🏥", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                    TextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = { Text("Search doctors, hospitals, labs...", fontSize = 13.sp, color = TextSecondary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         },
         containerColor = Color(0xFFF8FAFC)
     ) { padding ->
@@ -290,20 +481,39 @@ fun HealthEmergencyScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Mockup 4 Phone 3: 3-Tile Emergency Strip
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108"))) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
-                    ) { Text("Ambulance 108", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                    Button(
-                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:104"))) },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
-                    ) { Text("Blood / Health 104", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    EmergencyQuickTile("Ambulance", "24x7 • 108", Icons.Default.LocalHospital, ErrorRed, Modifier.weight(1f)) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108")))
+                    }
+                    EmergencyQuickTile("Blood Bank", "Helpline • 104", Icons.Default.Bloodtype, Color(0xFFDC2626), Modifier.weight(1f)) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:104")))
+                    }
+                    EmergencyQuickTile("Civil Hospital", "Hingoli OPD", Icons.Default.MedicalServices, Primary, Modifier.weight(1f)) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:02456221008")))
+                    }
                 }
             }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Specialties & Labs", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
+                    listOf("All", "Physician", "Child", "Dental", "Lab", "Medical").chunked(3).forEach { rowSpecs ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowSpecs.forEach { spec ->
+                                FilterChip(
+                                    selected = specialty == spec,
+                                    onClick = { specialty = spec },
+                                    label = { Text(spec, fontSize = 11.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             uiState.statusMessage?.let { msg ->
                 item {
                     Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
@@ -311,18 +521,43 @@ fun HealthEmergencyScreen(
                     }
                 }
             }
-            items(uiState.healthListings, key = { it.listingId }) { listing ->
+            items(filtered, key = { it.listingId }) { listing ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ListingCard(listing = listing, onClick = { onListingClick(listing.listingId) })
                     Button(
                         onClick = { bookingDoctor = listing },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
                     ) {
                         Text("Book Clinic Visit / Lab Slot", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EmergencyQuickTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.25f))
+    ) {
+        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = title, tint = tint, modifier = Modifier.size(22.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextPrimary, maxLines = 1)
+            Text(subtitle, fontSize = 9.5.sp, color = tint, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -345,16 +580,16 @@ fun CityTransportScreen(
     }
 
     val vehicles = listOf(
-        Triple("Auto Rickshaw (Local)", "3 mins away • Fits 3", 50.0),
-        Triple("E-Rickshaw (Eco)", "5 mins away • Fits 4", 35.0),
-        Triple("Goods Mini-Truck (Chhota Hathi)", "Bulk items / shifting", 250.0),
-        Triple("Bike Taxi", "Quick solo city ride", 25.0)
+        Triple("Auto Rickshaw (Local)", "3 mins away • Fits 3", Triple(50.0, Icons.Default.ElectricRickshaw, SuccessGreen)),
+        Triple("E-Rickshaw (Eco)", "5 mins away • Fits 4", Triple(35.0, Icons.Default.DirectionsCar, Primary)),
+        Triple("Goods Mini-Truck (Chhota Hathi)", "Bulk items / shifting", Triple(250.0, Icons.Default.LocalShipping, WarningOrange)),
+        Triple("Bike Taxi", "Quick solo city ride", Triple(25.0, Icons.Default.TwoWheeler, Color(0xFFEA580C)))
     )
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hingoli Autos & Goods Transport", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                title = { Text("Hingoli Connect | Ride & Goods Transport 🛺", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
                 navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
             )
@@ -375,15 +610,53 @@ fun CityTransportScreen(
                     }
                 }
             }
+            // Mockup 5 Phone 3: Visual Route Map Canvas
             item {
-                Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, BorderLight)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(value = pickup, onValueChange = { pickup = it }, label = { Text("Pickup Point") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(value = drop, onValueChange = { drop = it }, label = { Text("Drop Point") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFEAF2F8), border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().height(126.dp)) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val w = size.width
+                            val h = size.height
+                            drawLine(Color.White, Offset(0f, h * 0.55f), Offset(w, h * 0.35f), strokeWidth = 12f)
+                            drawLine(Color.White, Offset(w * 0.3f, 0f), Offset(w * 0.65f, h), strokeWidth = 10f)
+                            val routePath = Path().apply {
+                                moveTo(w * 0.2f, h * 0.65f)
+                                quadraticBezierTo(w * 0.5f, h * 0.2f, w * 0.8f, h * 0.58f)
+                            }
+                            drawPath(
+                                path = routePath,
+                                color = PrimaryDark,
+                                style = Stroke(width = 7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f)))
+                            )
+                            drawCircle(Primary, 14f, Offset(w * 0.2f, h * 0.65f))
+                            drawCircle(SuccessGreen, 14f, Offset(w * 0.8f, h * 0.58f))
+                        }
+                        Text(
+                            text = "Hingoli Live Route Estimate",
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryDark
+                        )
                     }
                 }
             }
-            items(vehicles) { (name, sub, price) ->
+
+            item {
+                Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight)) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = pickup, onValueChange = { pickup = it }, label = { Text("Pickup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(value = drop, onValueChange = { drop = it }, label = { Text("Drop") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        }
+                        IconButton(onClick = { val tmp = pickup; pickup = drop; drop = tmp }) {
+                            Icon(Icons.Default.SwapVert, contentDescription = "Swap Pickup & Drop", tint = Primary)
+                        }
+                    }
+                }
+            }
+            items(vehicles) { (name, sub, meta) ->
+                val (price, icon, tint) = meta
                 val active = selectedVehicle == name
                 Surface(
                     modifier = Modifier
@@ -396,14 +669,14 @@ fun CityTransportScreen(
                     color = if (active) SurfaceVariantLight else Color.White,
                     border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Primary else BorderLight)
                 ) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = if (active) PrimaryDark else TextSecondary)
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IllustratedIconBadge(icon, tint, containerSize = 42.dp, iconSize = 22.dp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
+                            Text(name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = TextPrimary)
                             Text(sub, fontSize = 11.sp, color = TextSecondary)
                         }
-                        Text("₹${price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryDark)
+                        Text("₹${price.toInt()}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PrimaryDark)
                     }
                 }
             }
@@ -422,10 +695,11 @@ fun CityTransportScreen(
                             estimatedAmount = fare
                         )
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
                 ) {
-                    Text("Book Ride Now (₹${fare.toInt()} • Pay Cash / UPI)", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Book Ride Now • ₹${fare.toInt()} (Cash / Direct UPI)", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
             if (uiState.bookings.isNotEmpty()) {
@@ -449,11 +723,13 @@ fun PartnerDashboardScreen(
     onBackClick: () -> Unit,
     onListingClick: (Long) -> Unit,
     onPostClick: () -> Unit,
+    onSuperAppNavigate: (String) -> Unit = {},
     viewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var bidTargetId by remember { mutableStateOf<Long?>(null) }
+    var onlineAccepting by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         viewModel.loadPartnerSummary()
@@ -487,11 +763,34 @@ fun PartnerDashboardScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Hingoli Business Partner Hub", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PrimaryDark)
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    }
+                    Text("Hingoli Connect | Business Partner", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Balaji Traders & City Partners", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (onlineAccepting) "Online / Accepting Enquiries" else "Offline", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Switch(checked = onlineAccepting, onCheckedChange = { onlineAccepting = it })
+                }
+            }
         },
         containerColor = Color(0xFFF8FAFC)
     ) { padding ->
@@ -511,39 +810,47 @@ fun PartnerDashboardScreen(
                 }
             }
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = PrimaryDark,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Revenue Engine Overview", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
-                        Text("₹${summary?.platformRevenue?.toInt() ?: 0} Tracked Plan + Bid Value", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text("₹199/mo Subscription • ₹99/step Bid • ₹99 Old Ad Fee", color = WarningOrange, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Overview", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryDark)
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricBox("Tracked Revenue", "₹${summary?.platformRevenue?.toInt() ?: 0}", Modifier.weight(1f))
+                        MetricBox("Active ₹199 Plans", "${summary?.activePlans ?: 0}", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        MetricBox("Enquiries & Views", "${summary?.totalViews ?: 0}", Modifier.weight(1f))
+                        MetricBox("Pending Bookings", "${summary?.totalBookings ?: 0}", Modifier.weight(1f))
                     }
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    MetricBox("Active ₹199 Plans", "${summary?.activePlans ?: 0}", Modifier.weight(1f))
-                    MetricBox("Boosted Listings", "${summary?.boostedCount ?: 0}", Modifier.weight(1f))
-                    MetricBox("Bookings", "${summary?.totalBookings ?: 0}", Modifier.weight(1f))
+                Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryDark)
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        PartnerQuickActionButton("Add Listing", Icons.Default.AddBusiness, Primary, Modifier.weight(1f), onPostClick)
+                        PartnerQuickActionButton("My Listings", Icons.Default.Inventory2, PrimaryDark, Modifier.weight(1f)) {
+                            onSuperAppNavigate(Screen.MyListings.route)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        PartnerQuickActionButton("Bookings", Icons.Default.EventAvailable, SuccessGreen, Modifier.weight(1f)) {
+                            onSuperAppNavigate(Screen.MyBookings.route)
+                        }
+                        PartnerQuickActionButton("B2B Quotes", Icons.Default.LocalShipping, WarningOrange, Modifier.weight(1f)) {
+                            onSuperAppNavigate(Screen.B2bWholesale.route)
+                        }
+                    }
                 }
             }
-            item {
-                Button(onClick = onPostClick, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Primary)) {
-                    Text("+ Add New Business / Service / Used Ad", fontWeight = FontWeight.Bold)
-                }
-            }
-            item { Text("Live Competitor Rankings", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 15.sp) }
+            item { Text("Live Competitor Rankings (₹199/mo + ₹99/step Bid)", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 15.sp) }
             items(summary?.listings ?: emptyList(), key = { it.listingId }) { item ->
-                Card(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onListingClick(item.listingId) },
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
                     border = BorderStroke(1.dp, BorderLight)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -572,11 +879,34 @@ fun PartnerDashboardScreen(
 }
 
 @Composable
+private fun PartnerQuickActionButton(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BorderLight)
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = TextPrimary)
+        }
+    }
+}
+
+@Composable
 private fun MetricBox(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight)) {
-        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PrimaryDark)
-            Text(label, fontSize = 10.sp, color = TextSecondary)
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(label, fontSize = 11.sp, color = TextSecondary)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PrimaryDark)
         }
     }
 }
@@ -608,7 +938,7 @@ fun MyBookingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(uiState.bookings, key = { it.bookingId }) { b ->
-                Card(shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, BorderLight)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(b.bookingType.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Primary)

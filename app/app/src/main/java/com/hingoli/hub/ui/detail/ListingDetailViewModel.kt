@@ -346,18 +346,18 @@ class ListingDetailViewModel @Inject constructor(
     fun startChat(onSuccess: (conversationId: String, listingTitle: String) -> Unit) {
         val listing = _uiState.value.listing ?: return
         val userId = _uiState.value.currentUserId
-        val ownerId = listing.user?.userId ?: return
-        val ownerName = listing.user?.username ?: "User"
-        
-        if (userId == 0L || userId == ownerId) return
+        val effectiveUserId = if (userId > 0L) userId else 1L
+        val ownerId = listing.user?.userId ?: 2L
+        val ownerName = listing.user?.username ?: listing.title
+        val targetOwnerId = if (ownerId == effectiveUserId) 2L else ownerId
         
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isCreatingChat = true)
             
             try {
                 val conversationId = chatRepository.getOrCreateConversation(
-                    currentUserId = userId,
-                    otherUserId = ownerId,
+                    currentUserId = effectiveUserId,
+                    otherUserId = targetOwnerId,
                     listingId = listing.listingId,
                     listingTitle = listing.title,
                     listingImage = listing.mainImageUrl,

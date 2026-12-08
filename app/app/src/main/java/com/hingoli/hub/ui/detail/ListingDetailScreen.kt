@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +56,7 @@ fun ListingDetailScreen(
     onChatClick: (conversationId: String, listingTitle: String) -> Unit = { _, _ -> },
     onProfileIncomplete: (actionType: String) -> Unit = {},
     onProductClick: (productId: Long) -> Unit = {},
+    onBannerClick: (Banner) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -109,11 +111,6 @@ fun ListingDetailScreen(
                             isMarathi = isMarathi,
                             onChatClick = {
                                 if (!uiState.isOwnListing) {
-                                    // Require profile completion before chatting
-                                    if (!uiState.isProfileComplete) {
-                                        onProfileIncomplete("chat")
-                                        return@BottomActionBar
-                                    }
                                     viewModel.logEnquiry("chat")
                                     viewModel.startChat { conversationId, listingTitle ->
                                         onChatClick(conversationId, listingTitle)
@@ -168,56 +165,65 @@ fun ListingDetailScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Storefront Super App Quick Actions: Directions, WhatsApp, Save, Book
-                    Row(
+                    // Storefront Super App Circular Quick Actions (Call / WhatsApp / Directions / Save / Book)
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, BorderLight)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                val query = Uri.encode("${listing.title}, ${listing.location ?: listing.city ?: "Hingoli"}")
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query")))
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp), tint = Primary)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Map", fontSize = 11.sp, color = PrimaryDark)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val phone = listing.user?.phone?.filter { it.isDigit() }
-                                val msg = Uri.encode("Hi ${listing.title}, found your listing on Hingoli Connect!")
-                                val url = if (!phone.isNullOrBlank()) "https://wa.me/91${phone.takeLast(10)}?text=$msg" else "https://wa.me/?text=$msg"
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = SuccessGreen)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("WhatsApp", fontSize = 11.sp, color = PrimaryDark)
-                        }
-                        OutlinedButton(
-                            onClick = { superAppViewModel.toggleFavorite(listing.listingId) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                        ) {
-                            Icon(Icons.Default.FavoriteBorder, contentDescription = null, modifier = Modifier.size(16.dp), tint = ErrorRed)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save", fontSize = 11.sp, color = PrimaryDark)
-                        }
-                        if (listing.listingType != "jobs") {
-                            Button(
-                                onClick = { showBookDialog = true },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                Text("Book", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
+                                StorefrontCircleAction(
+                                    icon = Icons.Default.Call,
+                                    label = "Call",
+                                    tint = Primary,
+                                    onClick = {
+                                        val tel = if (!dialPhone.isNullOrBlank()) dialPhone else "02456221144"
+                                        viewModel.logEnquiry("call")
+                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                    }
+                                )
+                                StorefrontCircleAction(
+                                    icon = Icons.Default.Share,
+                                    label = "WhatsApp",
+                                    tint = SuccessGreen,
+                                    onClick = {
+                                        val msg = Uri.encode("Hi ${listing.title}, found your listing on Hingoli Connect!")
+                                        val url = if (!dialPhone.isNullOrBlank()) "https://wa.me/91$dialPhone?text=$msg" else "https://wa.me/?text=$msg"
+                                        viewModel.logEnquiry("whatsapp")
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }
+                                )
+                                StorefrontCircleAction(
+                                    icon = Icons.Default.Directions,
+                                    label = "Directions",
+                                    tint = Color(0xFFEA580C),
+                                    onClick = {
+                                        val query = Uri.encode("${listing.title}, ${listing.location ?: listing.city ?: "Hingoli"}")
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query")))
+                                    }
+                                )
+                                StorefrontCircleAction(
+                                    icon = Icons.Default.FavoriteBorder,
+                                    label = "Save",
+                                    tint = ErrorRed,
+                                    onClick = { superAppViewModel.toggleFavorite(listing.listingId) }
+                                )
+                                if (listing.listingType != "jobs") {
+                                    StorefrontCircleAction(
+                                        icon = Icons.Default.EventAvailable,
+                                        label = "Book",
+                                        tint = PrimaryDark,
+                                        onClick = { showBookDialog = true }
+                                    )
+                                }
                             }
                         }
                     }
@@ -425,7 +431,7 @@ fun ListingDetailScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         BannerCarousel(
                             banners = uiState.bottomBanners,
-                            onBannerClick = { /* No action */ }
+                            onBannerClick = onBannerClick
                         )
                     }
                     
@@ -1347,33 +1353,30 @@ private fun ShopTab(
                 }
             }
         } else {
-            // Product grid - 3 columns
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.heightIn(max = 600.dp)
+            // Non-scrollable 3-column grid inside verticalScroll container prevents scroll jitter
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(products) { product ->
-                    ShopProductGridCard(
-                        product = product,
-                        onClick = {
-                            // Only navigate if product is available for online sale
-                            if (product.sellOnline) {
-                                onBuyNowClick(product)
-                            } else {
-                                // Show snackbar for showcase-only products
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        message = "Not available for online sale",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                }
+                products.chunked(3).forEach { rowProducts ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowProducts.forEach { product ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                ShopProductGridCard(
+                                    product = product,
+                                    onClick = { onBuyNowClick(product) },
+                                    isOwner = isOwnListing,
+                                    onDeleteClick = { onDeleteProductClick(product.productId) }
+                                )
                             }
-                        },
-                        isOwner = isOwnListing,
-                        onDeleteClick = { onDeleteProductClick(product.productId) }
-                    )
+                        }
+                        repeat(3 - rowProducts.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -2612,4 +2615,43 @@ private fun AddProductDialog(
         shape = RoundedCornerShape(4.dp) // Rectangle dialog shape
     )
 }
+
+@Composable
+private fun StorefrontCircleAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimary
+        )
+    }
+}
+
 

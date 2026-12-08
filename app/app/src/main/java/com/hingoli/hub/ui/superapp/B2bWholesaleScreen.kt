@@ -1,16 +1,14 @@
 package com.hingoli.hub.ui.superapp
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,16 +16,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
+import com.hingoli.hub.ui.components.IllustratedIconBadge
+import com.hingoli.hub.ui.components.SmoothThumbImage
 import com.hingoli.hub.ui.theme.*
+
+private data class B2bCatTile(
+    val filterKey: String,
+    val label: String,
+    val icon: ImageVector,
+    val tint: Color
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +91,15 @@ fun B2bWholesaleScreen(
         )
     }
 
+    val b2bCatTiles = listOf(
+        B2bCatTile("All", "All Wholesale", Icons.Default.Apps, PrimaryDark),
+        B2bCatTile("Agro", "Agricultural Equipment", Icons.Default.Agriculture, SuccessGreen),
+        B2bCatTile("Steel", "Building & Construction", Icons.Default.Foundation, Color(0xFF475569)),
+        B2bCatTile("Grain", "Grain & Spice Wholesale", Icons.Default.Grass, WarningOrange),
+        B2bCatTile("Packaging", "Packaging & Bags", Icons.Default.Inventory2, Primary),
+        B2bCatTile("Electrical", "Electrical Goods", Icons.Default.ElectricBolt, Color(0xFF0284C7))
+    )
+
     val filteredSuppliers = remember(uiState.b2bSuppliers, selectedCat) {
         if (selectedCat == "All") uiState.b2bSuppliers
         else uiState.b2bSuppliers.filter {
@@ -99,13 +115,13 @@ fun B2bWholesaleScreen(
                 title = {
                     Column {
                         Text(
-                            text = if (isMarathi) "हिंगोली B2B आणि होलसेल" else "Hingoli B2B & Wholesale",
+                            text = if (isMarathi) "हिंगोली B2B आणि होलसेल" else "Hingoli Connect | B2B & Wholesale",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 15.sp
                         )
                         Text(
-                            text = "Bulk Trading, Traders & Local Manufacturers",
+                            text = "Bulk Trading & Local Suppliers",
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 11.sp
                         )
@@ -118,6 +134,24 @@ fun B2bWholesaleScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
             )
+        },
+        bottomBar = {
+            Surface(color = Color.White, border = BorderStroke(1.dp, BorderLight)) {
+                Button(
+                    onClick = { showPostDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
+                ) {
+                    Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Post Bulk Requirement", fontWeight = FontWeight.Bold)
+                }
+            }
         },
         containerColor = Color(0xFFF8FAFC)
     ) { padding ->
@@ -142,59 +176,73 @@ fun B2bWholesaleScreen(
                         .fillMaxWidth()
                         .clickable { showPostDialog = true },
                     shape = RoundedCornerShape(14.dp),
-                    color = SurfaceVariantLight,
-                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.3f))
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Primary.copy(alpha = 0.35f))
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.PostAdd, contentDescription = null, tint = PrimaryDark, modifier = Modifier.size(28.dp))
+                        IllustratedIconBadge(Icons.Default.PostAdd, PrimaryDark, containerSize = 44.dp, iconSize = 22.dp)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Post Your Bulk Buy Requirement", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 14.sp)
-                            Text("Get instant quotes from verified Hingoli wholesalers", color = TextSecondary, fontSize = 11.sp)
+                            Text("Post Your Buy Requirement", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 14.sp)
+                            Text("Get Instant Quotes from Hingoli Wholesalers", color = TextSecondary, fontSize = 11.sp)
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = PrimaryDark)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = PrimaryDark)
                     }
                 }
             }
 
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("All", "Grain", "Agro", "Steel", "Packaging", "Electrical").forEach { cat ->
-                        FilterChip(
-                            selected = selectedCat == cat,
-                            onClick = { selectedCat = cat },
-                            label = { Text(cat, fontSize = 12.sp) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Categories", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
+                    b2bCatTiles.chunked(3).forEach { rowTiles ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowTiles.forEach { cat ->
+                                val isSel = selectedCat == cat.filterKey
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { selectedCat = cat.filterKey },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSel) SurfaceVariantLight else Color.White,
+                                    border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) Primary else BorderLight)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        IllustratedIconBadge(cat.icon, cat.tint, containerSize = 38.dp, iconSize = 19.dp)
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(cat.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             item {
-                Text("Verified Wholesale Suppliers (${filteredSuppliers.size})", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 15.sp)
+                Text("Supplier Business Cards (${filteredSuppliers.size})", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 15.sp)
             }
 
             items(filteredSuppliers, key = { it.listingId }) { supplier ->
-                Card(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onListingClick(supplier.listingId) },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
                     border = BorderStroke(1.dp, BorderLight)
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = supplier.mainImageUrl ?: "https://via.placeholder.com/120",
+                        SmoothThumbImage(
+                            url = supplier.mainImageUrl,
                             contentDescription = supplier.title,
                             modifier = Modifier
-                                .size(76.dp)
+                                .size(78.dp)
                                 .clip(RoundedCornerShape(10.dp)),
-                            contentScale = ContentScale.Crop
+                            targetWidthPx = 200,
+                            targetHeightPx = 200
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -204,25 +252,33 @@ fun B2bWholesaleScreen(
                                     Icon(Icons.Default.Verified, contentDescription = null, tint = VerifiedGreen, modifier = Modifier.size(16.dp))
                                 }
                             }
-                            Text(supplier.location ?: "Hingoli MIDC / Market", fontSize = 11.sp, color = TextSecondary)
+                            Text(supplier.location ?: "Hingoli Market / MIDC", fontSize = 11.sp, color = TextSecondary)
                             Text(supplier.description ?: "", fontSize = 11.sp, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         viewModel.createBooking(
                                             listingId = supplier.listingId,
                                             listingTitle = supplier.title,
                                             bookingType = "quote",
-                                            selectedItems = "Bulk Wholesale Quote Inquiry",
+                                            selectedItems = "Bulk Wholesale Price Request",
                                             scheduledDate = "Today",
                                             timeSlot = "Business Hours"
                                         )
                                     },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Request Quote", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryDark)
+                                }
+                                Button(
+                                    onClick = { onListingClick(supplier.listingId) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
                                 ) {
-                                    Text("Request Quote", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("View Store", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

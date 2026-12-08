@@ -1,6 +1,10 @@
 package com.hingoli.hub.ui.jobs
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,34 +13,31 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.hingoli.hub.data.model.Category
+import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
-import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.Phone
+import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.theme.*
 
 /**
- * Jobs Screen with Category Filter Chips and Direct Listings
- * Shows job listings directly with filter chips for category selection
+ * Jobs & City Helpline Screen matching Mockup Sheet 2 Phone 4
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,211 +52,212 @@ fun JobsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val cityUiState by cityViewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
+    val context = LocalContext.current
+
     var showCityPicker by remember { mutableStateOf(false) }
-    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) 
+    var selectedTypeTab by remember { mutableStateOf("All") }
+
+    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
-    
-    // Load data on first launch
+
     LaunchedEffect(Unit) {
         viewModel.loadJobsData(cityUiState.selectedCity?.name)
     }
-    
-    // Reload when city changes
+
     LaunchedEffect(cityUiState.selectedCity?.cityId) {
         viewModel.onCityChanged(cityUiState.selectedCity?.name)
     }
-    
-    // City picker
+
     if (showCityPicker) {
         CitySelectionBottomSheet(
             onDismiss = { showCityPicker = false },
-            onCitySelected = { city ->
-                viewModel.onCityChanged(city.name)
-            },
+            onCitySelected = { city -> viewModel.onCityChanged(city.name) },
             isMarathi = isMarathi,
             viewModel = cityViewModel
         )
     }
-    
-    // Pagination
+
     LaunchedEffect(listState) {
         snapshotFlow {
-            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val totalItems = listState.layoutInfo.totalItemsCount
-            lastVisibleItem >= totalItems - 3
-        }.collect { shouldLoadMore ->
-            if (shouldLoadMore && !uiState.isLoading && !uiState.isLoadingMore) {
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val total = listState.layoutInfo.totalItemsCount
+            lastVisible >= total - 3
+        }.collect { loadMore ->
+            if (loadMore && !uiState.isLoading && !uiState.isLoadingMore) {
                 viewModel.loadMoreJobs()
             }
         }
     }
-    
+
+    val displayedJobs = remember(uiState.listings, selectedTypeTab) {
+        when (selectedTypeTab) {
+            "Full-Time" -> uiState.listings.filter { (it.employmentType ?: "full_time").contains("full", true) }
+            "Part-Time" -> uiState.listings.filter { (it.employmentType ?: "").contains("part", true) }
+            "Shop Staff" -> uiState.listings.filter { it.title.contains("Shop", true) || it.title.contains("Sales", true) || it.title.contains("Account", true) || it.title.contains("Computer", true) }
+            "Driver" -> uiState.listings.filter { it.title.contains("Driver", true) || it.title.contains("Delivery", true) }
+            else -> uiState.listings
+        }
+    }
+
     Scaffold(
         topBar = {
-            HingoliConnectTopAppBar(
-                title = if (isMarathi) {
-                    "${cityUiState.selectedCity?.nameMr ?: "हिंगोली"} मधील नोकऱ्या"
-                } else {
-                    "Jobs in ${cityUiState.selectedCity?.name ?: "Hingoli"}"
-                },
-                onMenuClick = onMenuClick,
-                onCityClick = { showCityPicker = true },
-                cityName = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli",
-                isMarathi = isMarathi
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            // Search bar with Plus icon
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .background(Brush.verticalGradient(listOf(PrimaryDark, Primary)))
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                // Search field
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    modifier = Modifier.weight(1f),
-                    placeholder = {
-                        Text(
-                            text = if (isMarathi) "नोकरी शोधा..." else "Search jobs...",
-                            color = OnSurfaceVariant
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = OnSurfaceVariant
-                        )
-                    },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Primary,
-                        unfocusedBorderColor = BorderLight,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    singleLine = true
-                )
-                
-                // Plus icon button - attractive design
-                Surface(
-                    onClick = onPostClick,
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = AccentOrange,
-                    shadowElevation = 4.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Add Job",
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                        }
+                        HingoliConnectLogoMark(size = 28.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMarathi) "नोकरी आणि शहर माहिती" else "Hingoli Connect | Jobs & Info",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
                         )
                     }
-                }
-            }
-            
-            // Category Filter Chips
-            CategoryFilterChips(
-                categories = uiState.categories,
-                selectedCategoryId = uiState.selectedCategoryId,
-                isMarathi = isMarathi,
-                onCategorySelected = { category ->
-                    viewModel.onCategorySelected(category?.categoryId)
-                }
-            )
-
-            // Hingoli City Helpline Quick Strip
-            val ctx = LocalContext.current
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "Nagarpalika" to "02456221144",
-                    "MSEDCL Power" to "1912",
-                    "City Police" to "112",
-                    "Ambulance" to "108"
-                ).forEach { (label, phone) ->
                     Surface(
-                        modifier = Modifier.clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
-                        },
+                        modifier = Modifier.clickable { onPostClick() },
                         shape = RoundedCornerShape(10.dp),
-                        color = SurfaceVariantLight,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
+                        color = WarningOrange
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Phone, contentDescription = null, tint = Primary, modifier = Modifier.size(13.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("$label • $phone", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PrimaryDark)
+                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("Post Job", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
+                    TextField(
+                        value = uiState.searchQuery,
+                        onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (isMarathi) "नोकरी व अपडेट्स शोधा..." else "Search jobs & updates in Hingoli...", fontSize = 13.sp, color = TextSecondary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        singleLine = true
+                    )
+                }
+            }
+        },
+        containerColor = Color(0xFFF8FAFC)
+    ) { paddingValues ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+            contentPadding = PaddingValues(bottom = 80.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "job_tabs") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    listOf("All", "Full-Time", "Part-Time", "Shop Staff", "Driver").forEach { tab ->
+                        val active = selectedTypeTab == tab
+                        Column(
+                            modifier = Modifier
+                                .clickable { selectedTypeTab = tab }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(tab, fontSize = 12.5.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = if (active) PrimaryDark else TextSecondary)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Box(modifier = Modifier.width(34.dp).height(2.5.dp).background(if (active) Primary else Color.Transparent))
                         }
                     }
                 }
             }
-            
-            // Job Listings
-            when {
-                uiState.isLoading && uiState.listings.isEmpty() -> ShimmerListScreen()
-                uiState.error != null && uiState.listings.isEmpty() -> ErrorView(
-                    message = uiState.error!!,
-                    onRetry = { viewModel.loadJobsData(cityUiState.selectedCity?.name) }
+
+            item(key = "jobs_feed_header") {
+                Text(
+                    text = if (isMarathi) "नवीन नोकरीच्या संधी (${displayedJobs.size})" else "Featured Jobs Feed (${displayedJobs.size})",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = PrimaryDark,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                uiState.listings.isEmpty() -> EmptyView(message = "No jobs found")
+            }
+
+            when {
+                uiState.isLoading && uiState.listings.isEmpty() -> {
+                    item(key = "jobs_loading") { ShimmerListScreen() }
+                }
+                uiState.error != null && uiState.listings.isEmpty() -> {
+                    item(key = "jobs_error") {
+                        ErrorView(message = uiState.error!!, onRetry = { viewModel.loadJobsData(cityUiState.selectedCity?.name) })
+                    }
+                }
+                displayedJobs.isEmpty() -> {
+                    item(key = "jobs_empty") {
+                        EmptyView(message = "No jobs matched. Tap 'All' to view all Hingoli openings.")
+                    }
+                }
                 else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = uiState.listings,
-                            key = { it.listingId }
-                        ) { listing ->
-                            ListingCard(
-                                listing = listing,
-                                onClick = { onListingClick(listing.listingId) }
-                            )
+                    items(displayedJobs, key = { it.listingId }) { job ->
+                        MockupJobCard(job = job, onClick = { onListingClick(job.listingId) })
+                    }
+                }
+            }
+
+            // Mockup 2 Phone 4: Hingoli City Helpline & Emergency 2x2 Grid
+            item(key = "city_helpline_header") {
+                Text(
+                    text = if (isMarathi) "हिंगोली आपत्कालीन व शहर हेल्पलाईन" else "Hingoli City Helpline & Emergency",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = PrimaryDark,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
+            item(key = "city_helpline_grid") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HelplineBoxCard("Municipal Council", "Nagarpalika • 02456-221144", Icons.Default.AccountBalance, PrimaryDark, Modifier.weight(1f)) {
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:02456221144")))
                         }
-                        
-                        // Loading more indicator
-                        if (uiState.isLoadingMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                                }
-                            }
+                        HelplineBoxCard("MSEDCL Electricity", "Power Outage • 1912", Icons.Default.ElectricBolt, WarningOrange, Modifier.weight(1f)) {
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:1912")))
                         }
-                        
-                        // Bottom spacing
-                        item { Spacer(modifier = Modifier.height(80.dp)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HelplineBoxCard("City Police", "Emergency • 112", Icons.Default.LocalPolice, Primary, Modifier.weight(1f)) {
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
+                        }
+                        HelplineBoxCard("Blood Bank / Ambulance", "24x7 Care • 108", Icons.Default.LocalHospital, ErrorRed, Modifier.weight(1f)) {
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108")))
+                        }
                     }
                 }
             }
@@ -263,61 +265,73 @@ fun JobsScreen(
     }
 }
 
-/**
- * Horizontal scrollable category filter chips
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategoryFilterChips(
-    categories: List<Category>,
-    selectedCategoryId: Int?,
-    isMarathi: Boolean,
-    onCategorySelected: (Category?) -> Unit
-) {
-    val scrollState = rememberScrollState()
-    
-    Row(
+private fun MockupJobCard(job: Listing, onClick: () -> Unit) {
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 16.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BorderLight)
     ) {
-        // "All" chip
-        FilterChip(
-            selected = selectedCategoryId == null,
-            onClick = { onCategorySelected(null) },
-            label = { 
-                Text(
-                    text = if (isMarathi) "सर्व" else "All",
-                    fontWeight = if (selectedCategoryId == null) FontWeight.Bold else FontWeight.Normal
-                ) 
-            },
-            colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = Primary,
-                selectedLabelColor = Color.White
-            ),
-            shape = RoundedCornerShape(20.dp)
-        )
-        
-        // Category chips
-        categories.forEach { category ->
-            val isSelected = selectedCategoryId == category.categoryId
-            FilterChip(
-                selected = isSelected,
-                onClick = { onCategorySelected(category) },
-                label = { 
-                    Text(
-                        text = category.getLocalizedName(isMarathi),
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                    ) 
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Primary,
-                    selectedLabelColor = Color.White
-                ),
-                shape = RoundedCornerShape(20.dp)
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IllustratedIconBadge(
+                mainIcon = Icons.Default.Work,
+                tint = Primary,
+                badgeIcon = Icons.Default.Verified,
+                badgeTint = SuccessGreen,
+                containerSize = 48.dp,
+                iconSize = 24.dp
             )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(job.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(job.location ?: job.city ?: "Station Road, Hingoli", fontSize = 11.5.sp, color = TextSecondary, maxLines = 1)
+                val salaryStr = when {
+                    job.salaryMin != null && job.salaryMax != null -> "₹${job.salaryMin.toInt()} - ₹${job.salaryMax.toInt()}/mo"
+                    job.salaryMin != null -> "₹${job.salaryMin.toInt()}+/mo"
+                    else -> "Competitive Salary"
+                }
+                Text(salaryStr, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDark)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onClick,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C))
+            ) {
+                Text("Apply Now", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelplineBoxCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BorderLight)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            IllustratedIconBadge(mainIcon = icon, tint = tint, containerSize = 42.dp, iconSize = 21.dp)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TextPrimary, maxLines = 1)
+            Text(subtitle, fontSize = 10.sp, color = TextSecondary, maxLines = 1)
         }
     }
 }

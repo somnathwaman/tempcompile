@@ -22,6 +22,9 @@ data class SuperAppUiState(
     val nearbyListings: List<NearbyListing> = emptyList(),
     val foodListings: List<Listing> = emptyList(),
     val healthListings: List<Listing> = emptyList(),
+    val featuredServiceExperts: List<Listing> = emptyList(),
+    val featuredBusinesses: List<Listing> = emptyList(),
+    val marketOldProducts: List<OldProduct> = emptyList(),
     val favoriteListings: List<Listing> = emptyList(),
     val favoritesCount: Int = 0,
     val partnerSummary: PartnerSummaryResponse? = null,
@@ -325,5 +328,46 @@ class SuperAppViewModel @Inject constructor(
 
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
+    }
+
+    fun loadServiceExperts() {
+        if (_uiState.value.featuredServiceExperts.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListings(listingType = "services", perPage = 25)
+                _uiState.value = _uiState.value.copy(
+                    featuredServiceExperts = res.body()?.data ?: emptyList()
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun loadFeaturedBusinesses() {
+        if (_uiState.value.featuredBusinesses.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListings(listingType = "business", perPage = 40)
+                _uiState.value = _uiState.value.copy(
+                    featuredBusinesses = res.body()?.data ?: emptyList()
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun loadMarketOldProducts(search: String? = null) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val res = apiService.getOldProducts(search = search, limit = 40)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    marketOldProducts = res.body()?.data?.products ?: emptyList()
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
+            }
+        }
     }
 }

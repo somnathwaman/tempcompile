@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -20,6 +21,7 @@ import com.hingoli.hub.ui.auth.LoginScreen
 import com.hingoli.hub.ui.category.CategoryScreen
 import com.hingoli.hub.ui.chat.ConversationsListScreen
 import com.hingoli.hub.ui.chat.ConversationScreen
+import com.hingoli.hub.ui.components.handleBannerNavigation
 import com.hingoli.hub.ui.detail.ListingDetailScreen
 import com.hingoli.hub.ui.product.ProductDetailScreen
 import com.hingoli.hub.ui.home.HomeScreen
@@ -51,6 +53,7 @@ fun AppNavigation(
     authRepository: AuthRepository? = null,
     sellingCondition: String = "old"
 ) {
+    val context = LocalContext.current
     NavHost(
         navController = navController,
         startDestination = startDestination
@@ -94,6 +97,9 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -113,6 +119,12 @@ fun AppNavigation(
                 },
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
+                },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
                 },
                 settingsManager = settingsManager
             )
@@ -146,6 +158,12 @@ fun AppNavigation(
                 },
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
+                },
+                onProductClick = { productId ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
                 },
                 settingsManager = settingsManager
             )
@@ -210,6 +228,12 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
+                onProductClick = { productId ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -229,6 +253,12 @@ fun AppNavigation(
                 },
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
+                },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
                 },
                 settingsManager = settingsManager
             )
@@ -304,6 +334,9 @@ fun AppNavigation(
                 },
                 onProductClick = { productId ->
                     navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
                 },
                 settingsManager = settingsManager
             )
@@ -529,6 +562,12 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
+                onProductClick = { productId ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                },
+                onBannerClick = { banner ->
+                    handleBannerNavigation(banner, navController, context)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -588,6 +627,9 @@ fun AppNavigation(
                 },
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("business"))
+                },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
                 },
                 settingsManager = settingsManager
             )

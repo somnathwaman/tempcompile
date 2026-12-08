@@ -115,7 +115,7 @@ data class BottomNavItem(
     val unselectedIcon: ImageVector
 )
 
-// Unified 5-tab Super App bottom navigation: Home, Services, Directory, Market, City Hub
+// Unified 5-tab Super App bottom navigation matching mockup layout: Home, Market, Services, Directory, City Hub
 val bottomNavItems = listOf(
     BottomNavItem(
         title = "Home",
@@ -123,6 +123,13 @@ val bottomNavItems = listOf(
         screen = Screen.Home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home
+    ),
+    BottomNavItem(
+        title = "Market",
+        titleMr = "बाजार",
+        screen = Screen.Old,
+        selectedIcon = Icons.Filled.Sell,
+        unselectedIcon = Icons.Outlined.Sell
     ),
     BottomNavItem(
         title = "Services",
@@ -137,13 +144,6 @@ val bottomNavItems = listOf(
         screen = Screen.Businesses,
         selectedIcon = Icons.Filled.Business,
         unselectedIcon = Icons.Outlined.Business
-    ),
-    BottomNavItem(
-        title = "Market",
-        titleMr = "बाजार",
-        screen = Screen.Old,
-        selectedIcon = Icons.Filled.Sell,
-        unselectedIcon = Icons.Outlined.Sell
     ),
     BottomNavItem(
         title = "City Hub",

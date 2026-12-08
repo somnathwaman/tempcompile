@@ -89,9 +89,9 @@ function getReviewsFor(string $type, int $entityId): void {
  * @param int $entityId Listing ID, Product ID, or Old Product ID
  */
 function addReviewFor(string $type, int $entityId): void {
-    // Require authentication
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    // Allow open-login fallback while auth is disabled
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : (function_exists('hingoli_actor_user_id') ? hingoli_actor_user_id() : 1);
     
     $db = getDB();
     

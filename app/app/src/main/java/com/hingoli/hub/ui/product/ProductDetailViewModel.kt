@@ -270,18 +270,18 @@ class ProductDetailViewModel @Inject constructor(
     fun startChat(onSuccess: (conversationId: String, sellerName: String) -> Unit) {
         val product = _uiState.value.product ?: return
         val userId = _uiState.value.currentUserId
-        val sellerId = product.userId?.toLong() ?: return
+        val effectiveUserId = if (userId > 0L) userId else 1L
+        val sellerId = product.userId ?: 2L
         val sellerName = product.businessName ?: "Seller"
-        
-        if (userId == 0L || userId == sellerId) return
+        val targetSellerId = if (sellerId == effectiveUserId) 2L else sellerId
         
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isCreatingChat = true)
             
             try {
                 val conversationId = chatRepository.getOrCreateConversation(
-                    currentUserId = userId,
-                    otherUserId = sellerId,
+                    currentUserId = effectiveUserId,
+                    otherUserId = targetSellerId,
                     listingId = product.listingId,
                     listingTitle = product.productName,
                     listingImage = product.imageUrl,

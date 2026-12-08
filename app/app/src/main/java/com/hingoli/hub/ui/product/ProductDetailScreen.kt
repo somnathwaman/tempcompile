@@ -561,49 +561,32 @@ private fun BottomActionBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shadowElevation = 8.dp,
+        shadowElevation = 6.dp,
         color = Color.White
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Add to Cart Button
-            OutlinedButton(
-                onClick = onAddToCart,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp),
-                enabled = !isAddingToCart,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Primary)
-            ) {
-                if (isAddingToCart) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = Primary,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add to Cart")
-                }
+            Column(modifier = Modifier.weight(0.75f)) {
+                Text("₹${String.format("%,.0f", price)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Primary)
+                Text("Direct Local Deal", fontSize = 11.sp, color = Color(0xFF6B7280))
             }
-            
-            // Buy Now Button
             Button(
                 onClick = onBuyNow,
                 modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp),
+                    .weight(1.25f)
+                    .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary)
             ) {
-                Text("Buy Now", fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Chat / Make Offer", fontWeight = FontWeight.Bold)
             }
         }
     }

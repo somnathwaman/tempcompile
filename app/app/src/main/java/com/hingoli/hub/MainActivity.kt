@@ -320,16 +320,8 @@ fun MainScreen(
         isLoggedIn = currentUserName != null
     }
     
-    // Helper to require login - returns true if logged in, false if redirected to login
-    val requireLogin: () -> Boolean = {
-        if (isLoggedIn) {
-            true
-        } else {
-            scope.launch { drawerState.close() }
-            navController.navigate(Screen.Login.route)
-            false
-        }
-    }
+    // Open-login mode: do not block drawer or interactive flows with LoginScreen redirect
+    val requireLogin: () -> Boolean = { true }
     
     // Navigation helper - closes drawer and navigates to route
     val navigateTo: (String, Boolean) -> Unit = { route, popToStart ->
@@ -423,21 +415,17 @@ fun MainScreen(
                         onBusinessRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("business")) },
                         onSellOldProductClick = { navigateWithAuth(Screen.PostListing.createRouteWithCondition("selling", "old")) },
                         onHelpClick = {
-                            if (requireLogin()) {
-                                scope.launch { 
-                                    drawerState.close()
-                                    // Get current user ID and create/find support conversation
-                                    val userId = authRepository.getCurrentUserId()
-                                    if (userId != null) {
-                                        try {
-                                            val conversationId = chatRepository.getOrCreateSupportConversation(
-                                                currentUserId = userId
-                                            )
-                                            navController.navigate(Screen.Conversation.createRoute(conversationId, "Help & Support"))
-                                        } catch (e: Exception) {
-                                            android.util.Log.e("MainActivity", "Failed to create support chat: ${e.message}")
-                                        }
-                                    }
+                            scope.launch { 
+                                drawerState.close()
+                                val userId = authRepository.getCurrentUserId() ?: 1L
+                                try {
+                                    val conversationId = chatRepository.getOrCreateSupportConversation(
+                                        currentUserId = userId
+                                    )
+                                    navController.navigate(Screen.Conversation.createRoute(conversationId, "Help & Support"))
+                                } catch (e: Exception) {
+                                    android.util.Log.e("MainActivity", "Failed to create support chat: ${e.message}")
+                                    navController.navigate(Screen.CityHub.route)
                                 }
                             }
                         },

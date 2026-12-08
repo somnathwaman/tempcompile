@@ -35,9 +35,12 @@ import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.Notifications
 import com.hingoli.hub.ui.navigation.Screen
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,6 +64,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.text.input.ImeAction
 import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.AppStats
+import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.data.settings.AppLanguage
@@ -83,6 +87,7 @@ fun HomeScreen(
     onViewAllClick: (listingType: String) -> Unit = {},
     onSearchClick: (query: String, filter: CategoryFilter) -> Unit = { _, _ -> },
     onSuperAppNavigate: (route: String) -> Unit = {},
+    onBannerClick: (Banner) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -137,27 +142,31 @@ fun HomeScreen(
                     ) {
                         IconButton(
                             onClick = onMenuClick,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
                                 contentDescription = "Menu",
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        HingoliConnectLogoMark(size = 32.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                text = if (isMarathi) "हिंगोली" else "Hingoli",
+                                fontSize = 15.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                             Text(
-                                text = if (isMarathi) "शहराचे सुपर अ‍ॅप" else "City Super App",
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.8f)
+                                text = if (isMarathi) "कनेक्ट" else "Connect",
+                                fontSize = 13.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White.copy(alpha = 0.9f)
                             )
                         }
                     }
@@ -286,7 +295,11 @@ fun HomeScreen(
                     BannerCarousel(
                         banners = uiState.banners,
                         onBannerClick = { banner ->
-                            banner.linkId?.let { onListingClick(it) }
+                            if (banner.linkType != null || !banner.linkUrl.isNullOrBlank()) {
+                                onBannerClick(banner)
+                            } else {
+                                banner.linkId?.let { onListingClick(it) }
+                            }
                         }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -449,7 +462,11 @@ fun HomeScreen(
                         BannerCarousel(
                             banners = uiState.bottomBanners,
                             onBannerClick = { banner ->
-                                banner.linkId?.let { onListingClick(it) }
+                                if (banner.linkType != null || !banner.linkUrl.isNullOrBlank()) {
+                                    onBannerClick(banner)
+                                } else {
+                                    banner.linkId?.let { onListingClick(it) }
+                                }
                             }
                         )
                     }
@@ -864,11 +881,12 @@ private fun GridListingCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (listing.mainImageUrl != null) {
-                    AsyncImage(
-                        model = listing.mainImageUrl,
+                    SmoothThumbImage(
+                        url = listing.mainImageUrl,
                         contentDescription = listing.title,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        targetWidthPx = 280,
+                        targetHeightPx = 280
                     )
                 } else {
                     Icon(
@@ -892,18 +910,23 @@ private fun GridListingCard(
                 overflow = TextOverflow.Ellipsis
             )
             
-            // Rating
+            // Compact Rating Pill
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                repeat(5) { index ->
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = if (index < listing.avgRating.toInt()) StarFilled else Color(0xFFE0E0E0),
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = StarFilled,
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+                Text(
+                    text = String.format("%.1f", listing.avgRating),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             
             Spacer(modifier = Modifier.height(2.dp))
@@ -995,11 +1018,12 @@ private fun GridShopProductCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (product.imageUrl != null) {
-                    AsyncImage(
-                        model = product.imageUrl,
+                    SmoothThumbImage(
+                        url = product.imageUrl,
                         contentDescription = product.productName,
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        targetWidthPx = 280,
+                        targetHeightPx = 280
                     )
                 } else {
                     Icon(
@@ -1294,10 +1318,10 @@ private fun BusinessShowcaseSection(
                     .clickable { onListingClick(listing.listingId) },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isBoosted) 4.dp else 2.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (isBoosted) Color(0xFFFDE68A) else BorderLight
+                    if (isBoosted) Color(0xFFF59E0B) else BorderLight
                 )
             ) {
                 Column {
@@ -1306,13 +1330,14 @@ private fun BusinessShowcaseSection(
                             .fillMaxWidth()
                             .height(124.dp)
                     ) {
-                        AsyncImage(
-                            model = listing.mainImageUrl ?: "https://via.placeholder.com/300",
+                        SmoothThumbImage(
+                            url = listing.mainImageUrl,
                             contentDescription = listing.title,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-                            contentScale = ContentScale.Crop
+                            targetWidthPx = 480,
+                            targetHeightPx = 280
                         )
                         Surface(
                             modifier = Modifier
@@ -1417,15 +1442,8 @@ private fun StatText(
     label: String,
     value: Int
 ) {
-    // Animate the number from 0 to value
-    val animatedValue by animateIntAsState(
-        targetValue = value,
-        animationSpec = tween(durationMillis = 1500),
-        label = "stat_counter"
-    )
-    
     Text(
-        text = "$label: $animatedValue",
+        text = "$label: $value",
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.Bold,
         color = OnSurface
@@ -1437,6 +1455,7 @@ private data class SuperAppTile(
     val titleMr: String,
     val subtitle: String,
     val icon: ImageVector,
+    val badgeIcon: ImageVector?,
     val accent: Color,
     val onClick: () -> Unit
 )
@@ -1455,15 +1474,15 @@ private fun SuperAppServiceGrid(
     onCityHubClick: () -> Unit
 ) {
     val tiles = listOf(
-        SuperAppTile("Local Directory", "स्थानिक व्यवसाय", "Justdial style", Icons.Default.MenuBook, Primary, onDirectoryClick),
-        SuperAppTile("Home Services", "घरगुती सेवा", "Urban Company", Icons.Default.Build, WarningOrange, onServicesClick),
-        SuperAppTile("Wholesale & B2B", "होलसेल व B2B", "IndiaMART style", Icons.Default.Inventory2, PrimaryDark, onB2bClick),
-        SuperAppTile("Buy & Sell (Old)", "जुने खरेदी-विक्री", "₹99 Listing Fee", Icons.Default.Sell, SuccessGreen, onOldMarketClick),
-        SuperAppTile("Near Me Map", "जवळपास शोधा", "Live Distance", Icons.Default.NearMe, ErrorRed, onNearMeClick),
-        SuperAppTile("Food & Dining", "खाद्य व हॉटेल्स", "Hotels & Dhabas", Icons.Default.Restaurant, Color(0xFFEA580C), onFoodClick),
-        SuperAppTile("Doctors & Health", "डॉक्टर व आरोग्य", "Clinics & Labs", Icons.Default.LocalHospital, Color(0xFFDC2626), onHealthClick),
-        SuperAppTile("Autos & Rides", "ऑटो व वाहतूक", "Auto & Mini-Truck", Icons.Default.DirectionsCar, PrimaryLight, onTransportClick),
-        SuperAppTile("Notice & Jobs", "सूचना व नोकरी", "Mandi & Civic", Icons.Default.Campaign, Secondary, onCityHubClick)
+        SuperAppTile("Local Directory", "स्थानिक व्यवसाय", "(Justdial style)", Icons.Default.MenuBook, Icons.Default.Storefront, Primary, onDirectoryClick),
+        SuperAppTile("Home Services", "घरगुती सेवा", "(UrbanCompany)", Icons.Default.Build, Icons.Default.Verified, WarningOrange, onServicesClick),
+        SuperAppTile("Wholesale & B2B", "होलसेल व B2B", "(IndiaMART style)", Icons.Default.Inventory2, Icons.Default.TrendingUp, PrimaryDark, onB2bClick),
+        SuperAppTile("Buy & Sell / OLX", "जुने खरेदी-विक्री", "(₹99 Old Ad)", Icons.Default.Sell, Icons.Default.ShoppingBag, SuccessGreen, onOldMarketClick),
+        SuperAppTile("Near Me Map", "जवळपास शोधा", "(Live Distance)", Icons.Default.NearMe, Icons.Default.LocationOn, ErrorRed, onNearMeClick),
+        SuperAppTile("Food & Dining", "खाद्य व हॉटेल्स", "(Local Hotels)", Icons.Default.Restaurant, Icons.Default.Star, Color(0xFFEA580C), onFoodClick),
+        SuperAppTile("Doctors & Health", "डॉक्टर व आरोग्य", "(Clinics & Labs)", Icons.Default.LocalHospital, Icons.Default.Verified, Color(0xFFDC2626), onHealthClick),
+        SuperAppTile("Autos & Transport", "ऑटो व वाहतूक", "(Rides & Tempo)", Icons.Default.DirectionsCar, Icons.Default.LocationOn, Color(0xFF0284C7), onTransportClick),
+        SuperAppTile("Jobs & Notice Board", "नोकरी व सूचना", "(City Bulletin)", Icons.Default.Campaign, Icons.Default.Work, Secondary, onCityHubClick)
     )
 
     Column(
@@ -1477,13 +1496,13 @@ private fun SuperAppServiceGrid(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (isMarathi) "सर्व सेवा आणि विभाग" else "Explore Hingoli Super App",
+                text = if (isMarathi) "सर्व सेवा विभाग" else "Service Category",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
             Text(
-                text = if (isMarathi) "९ विभाग" else "9 City Hubs",
+                text = if (isMarathi) "हिंगोली सुपर अ‍ॅप" else "All 9 Hubs",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Primary
@@ -1504,7 +1523,6 @@ private fun SuperAppServiceGrid(
                             .clickable(onClick = tile.onClick),
                         shape = RoundedCornerShape(14.dp),
                         color = Color.White,
-                        shadowElevation = 2.dp,
                         border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
                     ) {
                         Column(
@@ -1513,20 +1531,14 @@ private fun SuperAppServiceGrid(
                                 .padding(horizontal = 6.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(tile.accent.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = tile.icon,
-                                    contentDescription = tile.titleEn,
-                                    tint = tile.accent,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                            IllustratedIconBadge(
+                                mainIcon = tile.icon,
+                                tint = tile.accent,
+                                badgeIcon = tile.badgeIcon,
+                                badgeTint = tile.accent,
+                                containerSize = 46.dp,
+                                iconSize = 23.dp
+                            )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = if (isMarathi) tile.titleMr else tile.titleEn,

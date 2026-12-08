@@ -257,6 +257,74 @@ fun ListingFormScreen(
                             }
                         }
                         
+                        // ========== MOCKUP CATEGORY PICKER (for Used Ads / Selling) ==========
+                        if (uiState.listingType == "selling" && uiState.categories.isNotEmpty()) {
+                            item {
+                                Column {
+                                    Text(
+                                        text = "What are you selling?",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PrimaryDark
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "One-time ₹99 listing fee • Reach Hingoli buyers directly",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFB45309),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val topQuickCats = uiState.categories.take(4)
+                                        topQuickCats.forEach { quickCat ->
+                                            val isPicked = uiState.selectedCategory?.categoryId == quickCat.categoryId
+                                            Surface(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { viewModel.onCategorySelected(quickCat) },
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isPicked) Color(0xFFDBEAFE) else Color.White,
+                                                border = androidx.compose.foundation.BorderStroke(
+                                                    1.5.dp,
+                                                    if (isPicked) PrimaryBlue else Color(0xFFE2E8F0)
+                                                )
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    Icon(
+                                                        imageVector = when {
+                                                            quickCat.name.contains("Vehicle", true) -> Icons.Default.DirectionsCar
+                                                            quickCat.name.contains("Mobile", true) -> Icons.Default.PhoneAndroid
+                                                            quickCat.name.contains("Furn", true) -> Icons.Default.Chair
+                                                            quickCat.name.contains("Prop", true) -> Icons.Default.Home
+                                                            else -> Icons.Default.Category
+                                                        },
+                                                        contentDescription = quickCat.name,
+                                                        tint = if (isPicked) PrimaryBlue else Color(0xFF475569),
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Text(
+                                                        text = quickCat.name.substringBefore(" "),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            }
+                        }
+
                         // ========== CATEGORY ==========
                         // Show category dropdown for all listing types (both CREATE and EDIT modes)
                         run {

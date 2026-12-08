@@ -705,7 +705,45 @@ class ListingFormViewModel @Inject constructor(
                     }
                 }
                 
-                // Make API call based on mode
+                // For CREATE + selling (old second-hand items), use dedicated /old-products API with ₹99 fee
+                if (state.mode == ListingFormMode.CREATE && state.listingType == "selling") {
+                    val oldMap = mutableMapOf<String, okhttp3.RequestBody>()
+                    fun addOldField(k: String, v: String) {
+                        if (v.isNotBlank()) oldMap[k] = v.toRequestBody("text/plain".toMediaTypeOrNull())
+                    }
+                    addOldField("product_name", state.title)
+                    addOldField("description", state.description)
+                    addOldField("price", state.price.ifBlank { "100" })
+                    state.selectedCategory?.let { addOldField("old_category_id", it.categoryId.toString()) }
+                    state.selectedSubcategory?.let { addOldField("subcategory_id", it.categoryId.toString()) }
+                    addOldField("city", state.selectedCity?.name ?: state.location.ifBlank { "Hingoli" })
+                    addOldField("condition", state.condition.ifBlank { "good" })
+                    if (state.discountedPrice.isNotBlank()) {
+                        addOldField("original_price", state.discountedPrice)
+                    }
+                    val oldImagePart = state.selectedImageUri?.let { uri ->
+                        val file = uriToFile(context, uri)
+                        file?.let {
+                            val mimeType = if (it.extension == "webp") "image/webp" else "image/jpeg"
+                            MultipartBody.Part.createFormData("image", it.name, it.asRequestBody(mimeType.toMediaTypeOrNull()))
+                        }
+                    }
+                    val oldRes = apiService.createOldProduct(oldMap, oldImagePart)
+                    if (oldRes.isSuccessful && oldRes.body()?.success == true) {
+                        sharedDataRepository.refreshAll()
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            isSuccess = true,
+                            successMessage = "Old item listed! ₹99 ad fee applied\nतुमची जुनी वस्तू ₹99 जाहिरात शुल्कासह प्रकाशित झाली आहे"
+                        )
+                    } else {
+                        val err = oldRes.body()?.message ?: oldRes.errorBody()?.string() ?: "Failed to publish old item"
+                        _uiState.value = _uiState.value.copy(isSubmitting = false, error = err)
+                    }
+                    return@launch
+                }
+
+                // Make API call based on mode for listings (services, business, jobs)
                 val response = if (state.mode == ListingFormMode.EDIT && state.listingId != null) {
                     apiService.updateListing(state.listingId, requestMap, imagePart)
                 } else {

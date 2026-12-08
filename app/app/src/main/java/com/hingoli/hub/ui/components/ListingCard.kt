@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.ui.theme.*
 import java.text.SimpleDateFormat
@@ -51,7 +50,7 @@ fun ListingCard(
             .fillMaxWidth()
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isBoosted) 4.dp else 2.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, if (isBoosted) Color(0xFFFDE68A) else BorderLight),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
@@ -66,11 +65,12 @@ fun ListingCard(
                     .size(104.dp)
                     .clip(RoundedCornerShape(12.dp))
             ) {
-                AsyncImage(
-                    model = listing.mainImageUrl ?: "https://via.placeholder.com/200",
+                SmoothThumbImage(
+                    url = listing.mainImageUrl,
                     contentDescription = listing.title,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    targetWidthPx = 280,
+                    targetHeightPx = 280
                 )
 
                 // Rank badge (#1, #2...)

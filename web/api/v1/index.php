@@ -1466,9 +1466,9 @@ function getCities(): void {
 function handleUser(string $method, array $segments): void {
     $action = $segments[0] ?? '';
     
-    // Require authentication for user routes (returns array with user_id)
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    // Allow open-login fallback to Hingoli actor user while login is disabled
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     
     switch ($action) {
         case 'profile':
@@ -1861,9 +1861,9 @@ function handleListings(string $method, array $segments): void {
  * Note: 'selling' type items are now stored in shop_products table
  */
 function createListing(): void {
-    // Check authentication - requireAuth returns user payload array with user_id
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    // Allow open-login fallback to Hingoli actor user while login is disabled
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     
     // Get form data (supports both JSON and multipart/form-data)
     $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
@@ -3489,9 +3489,9 @@ function getListingReviews(int $listingId): void {
  * Add a review to a listing (POST /listings/{id}/reviews)
  */
 function addListingReview(int $listingId): void {
-    // Require authentication
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    // Allow open-login fallback while auth is temporarily disabled
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     
     $db = getDB();
     
@@ -4086,8 +4086,8 @@ function getNotificationSettings(): void {
  * Uses user_notifications table for per-user notifications with read status
  */
 function getNotificationHistory(): void {
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     $page = max(1, (int)($_GET['page'] ?? 1));
     $limit = min(50, max(1, (int)($_GET['limit'] ?? 20)));
     $offset = ($page - 1) * $limit;
@@ -4128,7 +4128,8 @@ function getNotificationHistory(): void {
  * Get unread notification and chat counts for badges
  */
 function getUnreadCount(): void {
-    $userId = requireAuth();
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     $db = getDB();
     
     // Get unread notifications count
@@ -4150,8 +4151,8 @@ function getUnreadCount(): void {
  * Mark notifications as read
  */
 function markNotificationsRead(): void {
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
     $data = getJsonBody();
     
     $db = getDB();
