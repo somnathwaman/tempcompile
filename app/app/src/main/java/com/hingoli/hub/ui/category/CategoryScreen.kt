@@ -214,6 +214,25 @@ fun CategoryScreen(
                     onRetry = { viewModel.loadCategories(listingType) }
                 )
                 else -> {
+                    val filteredExperts = remember(superState.featuredServiceExperts, selectedExpertFilter) {
+                        when (selectedExpertFilter) {
+                            "Verified" -> superState.featuredServiceExperts.filter { it.isVerified }
+                            "Top Rated" -> superState.featuredServiceExperts.filter { it.avgRating >= 4.0 }
+                            else -> superState.featuredServiceExperts
+                        }
+                    }
+                    val matchingDirListings = remember(superState.featuredBusinesses, directoryTab, directoryQuery) {
+                        superState.featuredBusinesses.filter { b ->
+                            val tabOk = when (directoryTab) {
+                                "Hospitals" -> (b.categoryName ?: "").contains("Health", true) || b.categoryId == 150089
+                                "Hotels" -> (b.categoryName ?: "").contains("Hotel", true) || (b.categoryName ?: "").contains("Food", true) || b.categoryId in listOf(150086, 150093)
+                                "Schools & Edu" -> (b.categoryName ?: "").contains("Edu", true) || b.categoryId == 150090
+                                else -> true
+                            }
+                            val qOk = directoryQuery.isBlank() || b.title.contains(directoryQuery, true) || (b.location ?: "").contains(directoryQuery, true)
+                            tabOk && qOk
+                        }.take(8)
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 86.dp),
@@ -323,13 +342,6 @@ fun CategoryScreen(
                             }
 
                             // Verified Local Experts horizontal strip (Mockup 1 Phone 2)
-                            val filteredExperts = remember(superState.featuredServiceExperts, selectedExpertFilter) {
-                                when (selectedExpertFilter) {
-                                    "Verified" -> superState.featuredServiceExperts.filter { it.isVerified }
-                                    "Top Rated" -> superState.featuredServiceExperts.filter { it.avgRating >= 4.0 }
-                                    else -> superState.featuredServiceExperts
-                                }
-                            }
                             if (filteredExperts.isNotEmpty()) {
                                 item(key = "verified_experts_header") {
                                     Row(
@@ -489,19 +501,6 @@ fun CategoryScreen(
                                         }
                                     }
                                 }
-                            }
-
-                            val matchingDirListings = remember(superState.featuredBusinesses, directoryTab, directoryQuery) {
-                                superState.featuredBusinesses.filter { b ->
-                                    val tabOk = when (directoryTab) {
-                                        "Hospitals" -> (b.categoryName ?: "").contains("Health", true) || b.categoryId == 150089
-                                        "Hotels" -> (b.categoryName ?: "").contains("Hotel", true) || (b.categoryName ?: "").contains("Food", true) || b.categoryId in listOf(150086, 150093)
-                                        "Schools & Edu" -> (b.categoryName ?: "").contains("Edu", true) || b.categoryId == 150090
-                                        else -> true
-                                    }
-                                    val qOk = directoryQuery.isBlank() || b.title.contains(directoryQuery, true) || (b.location ?: "").contains(directoryQuery, true)
-                                    tabOk && qOk
-                                }.take(8)
                             }
 
                             if (matchingDirListings.isNotEmpty()) {

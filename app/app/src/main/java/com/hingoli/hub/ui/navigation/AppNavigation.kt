@@ -562,12 +562,6 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
-                onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
-                },
-                onBannerClick = { banner ->
-                    handleBannerNavigation(banner, navController, context)
-                },
                 settingsManager = settingsManager
             )
         }
