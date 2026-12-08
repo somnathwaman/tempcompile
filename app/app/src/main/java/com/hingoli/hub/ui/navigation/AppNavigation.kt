@@ -25,6 +25,7 @@ import com.hingoli.hub.ui.product.ProductDetailScreen
 import com.hingoli.hub.ui.home.HomeScreen
 import com.hingoli.hub.ui.listings.CategoryListingsScreen
 import com.hingoli.hub.ui.mylistings.MyListingsScreen
+import com.hingoli.hub.ui.superapp.*
 import com.hingoli.hub.data.settings.SettingsManager
 import java.net.URLDecoder
 
@@ -90,6 +91,9 @@ fun AppNavigation(
                         "old" -> navController.navigate(Screen.Old.route)
                     }
                 },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -106,6 +110,9 @@ fun AppNavigation(
                 onMenuClick = onMenuClick,
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("services"))
+                },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
                 },
                 settingsManager = settingsManager
             )
@@ -136,6 +143,9 @@ fun AppNavigation(
                 onMenuClick = onMenuClick,
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
+                },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
                 },
                 settingsManager = settingsManager
             )
@@ -197,6 +207,9 @@ fun AppNavigation(
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
                 },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -213,6 +226,9 @@ fun AppNavigation(
                 onMenuClick = onMenuClick,
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("business"))
+                },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
                 },
                 settingsManager = settingsManager
             )
@@ -499,6 +515,96 @@ fun AppNavigation(
                 title = title,
                 url = url,
                 onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        // ==================== HINGOLI SUPER APP SCREENS ====================
+
+        composable(Screen.CityHub.route) {
+            CityHubScreen(
+                onMenuClick = onMenuClick,
+                onPostClick = {
+                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
+                },
+                onSuperAppNavigate = { route ->
+                    navController.navigate(route)
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.B2bWholesale.route) {
+            B2bWholesaleScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.NearMe.route) {
+            NearMeScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.FoodDelivery.route) {
+            FoodDeliveryScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.HealthEmergency.route) {
+            HealthEmergencyScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.Transport.route) {
+            CityTransportScreen(
+                onBackClick = { navController.popBackStack() },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.PartnerDashboard.route) {
+            PartnerDashboardScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
+                onPostClick = {
+                    navController.navigate(Screen.PostListing.createRoute("business"))
+                },
+                settingsManager = settingsManager
+            )
+        }
+
+        composable(Screen.MyBookings.route) {
+            MyBookingsScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.SavedFavorites.route) {
+            SavedFavoritesScreen(
+                onBackClick = { navController.popBackStack() },
+                onListingClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                }
             )
         }
     }

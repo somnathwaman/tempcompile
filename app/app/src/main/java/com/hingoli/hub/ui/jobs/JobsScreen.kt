@@ -26,6 +26,12 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Phone
 import com.hingoli.hub.ui.theme.*
 
 /**
@@ -173,6 +179,41 @@ fun JobsScreen(
                     viewModel.onCategorySelected(category?.categoryId)
                 }
             )
+
+            // Hingoli City Helpline Quick Strip
+            val ctx = LocalContext.current
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "Nagarpalika" to "02456221144",
+                    "MSEDCL Power" to "1912",
+                    "City Police" to "112",
+                    "Ambulance" to "108"
+                ).forEach { (label, phone) ->
+                    Surface(
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = SurfaceVariantLight,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Phone, contentDescription = null, tint = Primary, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("$label • $phone", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PrimaryDark)
+                        }
+                    }
+                }
+            }
             
             // Job Listings
             when {

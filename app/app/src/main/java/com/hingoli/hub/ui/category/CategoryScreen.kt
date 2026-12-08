@@ -31,6 +31,13 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.TrendingUp
+import com.hingoli.hub.ui.navigation.Screen
+import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import com.hingoli.hub.ui.theme.*
 
 /**
@@ -44,13 +51,17 @@ fun CategoryScreen(
     onCategoryClick: (categoryId: Int, categoryName: String) -> Unit,
     onMenuClick: () -> Unit = {},
     onPostClick: () -> Unit = {},
+    onSuperAppNavigate: (String) -> Unit = {},
     viewModel: CategoryViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
+    superAppViewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val cityUiState by cityViewModel.uiState.collectAsState()
+    val superState by superAppViewModel.uiState.collectAsState()
     var showCityPicker by remember { mutableStateOf(false) }
+    var showQuickBookSheet by remember { mutableStateOf(false) }
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     
@@ -67,6 +78,94 @@ fun CategoryScreen(
             isMarathi = isMarathi,
             viewModel = cityViewModel
         )
+    }
+
+    if (showQuickBookSheet) {
+        var selectedService by remember { mutableStateOf("Electrician Visit (Fan / Wiring) — ₹149") }
+        var selectedSlot by remember { mutableStateOf("12:00 PM - 02:00 PM") }
+        var address by remember { mutableStateOf("Gandhi Chowk, Hingoli") }
+        ModalBottomSheet(onDismissRequest = { showQuickBookSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = if (isMarathi) "१-क्लिक सेवा बुकिंग" else "Book Hingoli Service in 1 Click",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryDark
+                )
+                Text(
+                    text = "Pay After Service • Verified Local Technician",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SuccessGreen
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                listOf(
+                    "Electrician Visit (Fan / Wiring) — ₹149",
+                    "Plumber Tap & Pipe Repair — ₹199",
+                    "AC Gas / Cooling Checkup — ₹299"
+                ).forEach { item ->
+                    val selected = selectedService == item
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clickable { selectedService = item },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) SurfaceVariantLight else Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Primary else BorderLight)
+                    ) {
+                        Text(
+                            text = item,
+                            modifier = Modifier.padding(12.dp),
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = TextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Locality / Address in Hingoli") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("09:00 AM - 11:00 AM", "12:00 PM - 02:00 PM").forEach { slot ->
+                        FilterChip(
+                            selected = selectedSlot == slot,
+                            onClick = { selectedSlot = slot },
+                            label = { Text(slot, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = {
+                        superAppViewModel.createBooking(
+                            listingTitle = "Verified Hingoli Expert",
+                            bookingType = "service",
+                            selectedItems = selectedService,
+                            scheduledDate = "Today",
+                            timeSlot = selectedSlot,
+                            pickupLocation = address,
+                            estimatedAmount = 199.0
+                        )
+                        showQuickBookSheet = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
+                ) {
+                    Text("Confirm Booking (Pay After Service)", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
     }
     
     Scaffold(
@@ -104,18 +203,96 @@ fun CategoryScreen(
                     onRetry = { viewModel.loadCategories(listingType) }
                 )
                 else -> {
-                    CategoryContent(
-                        sections = uiState.categorySections,
-                        isMarathi = isMarathi,
-                        topBanners = uiState.topBanners,
-                        bottomBanners = uiState.bottomBanners,
-                        onSubcategoryClick = { subcategory ->
-                            onCategoryClick(subcategory.categoryId, subcategory.getLocalizedName(isMarathi))
-                        },
-                        onBannerClick = { banner ->
-                            // Handle banner click if needed
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        superState.statusMessage?.let { msg ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFECFDF5)
+                            ) {
+                                Text(
+                                    text = msg,
+                                    modifier = Modifier.padding(10.dp),
+                                    color = Color(0xFF065F46),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
-                    )
+                        if (listingType == "services") {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .clickable { showQuickBookSheet = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = PrimaryDark
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Build, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = if (isMarathi) "१-क्लिक सेवा बुक करा" else "Book Service in 1 Click",
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp
+                                            )
+                                            Text(
+                                                text = "Pay After Service • Verified Local Experts",
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        } else if (listingType == "business") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AssistChip(
+                                    onClick = { onSuperAppNavigate(Screen.B2bWholesale.route) },
+                                    label = { Text("Wholesale & B2B") }
+                                )
+                                AssistChip(
+                                    onClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
+                                    label = { Text("Food & Dining") }
+                                )
+                                AssistChip(
+                                    onClick = { onSuperAppNavigate(Screen.HealthEmergency.route) },
+                                    label = { Text("Doctors & Health") }
+                                )
+                                AssistChip(
+                                    onClick = { onSuperAppNavigate(Screen.PartnerDashboard.route) },
+                                    leadingIcon = { Icon(Icons.Default.TrendingUp, contentDescription = null, modifier = Modifier.size(16.dp), tint = Primary) },
+                                    label = { Text("Grow ₹199/mo") }
+                                )
+                            }
+                        }
+                        CategoryContent(
+                            sections = uiState.categorySections,
+                            isMarathi = isMarathi,
+                            topBanners = uiState.topBanners,
+                            bottomBanners = uiState.bottomBanners,
+                            onSubcategoryClick = { subcategory ->
+                                onCategoryClick(subcategory.categoryId, subcategory.getLocalizedName(isMarathi))
+                            },
+                            onBannerClick = { _ -> }
+                        )
+                    }
                 }
             }
         }

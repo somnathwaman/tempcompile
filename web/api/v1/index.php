@@ -22,6 +22,7 @@ require_once __DIR__ . '/helpers/query_builder.php';
 require_once __DIR__ . '/helpers/categories.php';
 require_once __DIR__ . '/helpers/otp.php';
 require_once __DIR__ . '/helpers/reviews.php';
+require_once __DIR__ . '/helpers/super_app.php';
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
@@ -164,6 +165,46 @@ function routeRequest(string $method, array $segments): void {
             
         case 'stats':
             getAppStats();
+            break;
+
+        case 'super-app-hub':
+            handleSuperAppHub($method);
+            break;
+
+        case 'city-notices':
+            handleCityNotices($method);
+            break;
+
+        case 'civic-complaints':
+            handleCivicComplaints($method);
+            break;
+
+        case 'b2b':
+            if (($segments[1] ?? '') === 'requirements') {
+                handleB2bRequirements($method);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
+            break;
+
+        case 'bookings':
+            handleBookings($method);
+            break;
+
+        case 'nearby':
+            handleNearby($method);
+            break;
+
+        case 'favorites':
+            handleFavorites($method, array_slice($segments, 1));
+            break;
+
+        case 'partner':
+            if (($segments[1] ?? '') === 'summary') {
+                handlePartnerDashboard($method);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
             break;
             
         case 'test-notification':
@@ -846,8 +887,18 @@ function handleOldProducts(string $method, array $segments): void {
     $productId = $segments[0] ?? null;
     $subResource = $segments[1] ?? null;
     
-    // Handle sub-resources (reviews)
+    // Handle sub-resources (reviews, bid)
     if ($productId !== null && $subResource !== null) {
+        if ($subResource === 'bid' && $method === 'POST') {
+            $db = getDB();
+            $body = getJsonBody();
+            $positionsUp = max(1, (int)($body['positions_up'] ?? 1));
+            $fee = $positionsUp * 99.0;
+            $db->prepare("UPDATE old_products SET bid_amount = COALESCE(bid_amount, 0) + ?, bid_positions = COALESCE(bid_positions, 0) + ?, is_featured = 1 WHERE product_id = ?")
+                ->execute([$fee, $positionsUp, (int)$productId]);
+            successResponse(['product_id' => (int)$productId, 'charged_amount' => $fee, 'positions_up' => $positionsUp], "Old product boosted by $positionsUp position(s)");
+            return;
+        }
         if ($subResource === 'reviews') {
             switch ($method) {
                 case 'GET':
@@ -873,7 +924,6 @@ function handleOldProducts(string $method, array $segments): void {
             }
             break;
         case 'POST':
-            requireAuth();
             createOldProduct();
             break;
         case 'PUT':
@@ -932,22 +982,27 @@ function getOldProducts(): void {
     $countParams = [];
     
     if ($categoryId) {
-        // Check if this is a subcategory (has a parent_id) or main category
         $catStmt = $db->prepare("SELECT parent_id FROM old_categories WHERE id = ?");
         $catStmt->execute([(int)$categoryId]);
         $catRow = $catStmt->fetch();
         
         if ($catRow && $catRow['parent_id'] !== null) {
-            // This is a subcategory - filter by subcategory_id
-            $sql .= " AND p.subcategory_id = ?";
-            $countSql .= " AND p.subcategory_id = ?";
+            // Subcategory selected - match subcategory_id OR fallback to parent old_category_id
+            $sql .= " AND (p.subcategory_id = ? OR p.old_category_id = ?)";
+            $countSql .= " AND (p.subcategory_id = ? OR p.old_category_id = ?)";
+            $params[] = (int)$categoryId;
+            $params[] = (int)$catRow['parent_id'];
+            $countParams[] = (int)$categoryId;
+            $countParams[] = (int)$catRow['parent_id'];
         } else {
-            // This is a main category - filter by old_category_id
-            $sql .= " AND p.old_category_id = ?";
-            $countSql .= " AND p.old_category_id = ?";
+            // Main category selected - match old_category_id OR any child subcategory
+            $sql .= " AND (p.old_category_id = ? OR p.subcategory_id IN (SELECT id FROM old_categories WHERE parent_id = ?))";
+            $countSql .= " AND (p.old_category_id = ? OR p.subcategory_id IN (SELECT id FROM old_categories WHERE parent_id = ?))";
+            $params[] = (int)$categoryId;
+            $params[] = (int)$categoryId;
+            $countParams[] = (int)$categoryId;
+            $countParams[] = (int)$categoryId;
         }
-        $params[] = (int)$categoryId;
-        $countParams[] = (int)$categoryId;
     }
     
     if ($city) {
@@ -1119,8 +1174,8 @@ function getOldProductById(int $productId): void {
  * Create new old product listing
  */
 function createOldProduct(): void {
-    $user = requireAuth();
-    $userId = (int)$user['user_id'];
+    $user = getAuthUser();
+    $userId = $user ? (int)$user['user_id'] : 2;
     $db = getDB();
     
     // Handle multipart form data or JSON
@@ -1160,8 +1215,9 @@ function createOldProduct(): void {
         INSERT INTO old_products (
             user_id, product_name, description, old_category_id, subcategory_id, price, original_price,
             image_url, `condition`, age_months, has_warranty, warranty_months, has_bill,
-            reason_for_selling, brand, model, city, pincode, show_phone, accept_offers
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            reason_for_selling, brand, model, city, pincode, show_phone, accept_offers,
+            listing_fee, listing_fee_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 99.00, 'paid')
     ");
     
     $stmt->execute([
@@ -1189,10 +1245,15 @@ function createOldProduct(): void {
     
     $productId = $db->lastInsertId();
     
+    $db->prepare("
+        INSERT INTO listing_boost_orders (user_id, target_type, target_id, action_type, positions_up, amount, status, notes)
+        VALUES (?, 'old_product', ?, 'old_listing_fee', 0, 99.00, 'active', 'Second-hand listing fee ₹99')
+    ")->execute([$userId, $productId]);
+
     // Update category product count
     $db->prepare("UPDATE old_categories SET product_count = product_count + 1 WHERE id = ?")->execute([$categoryId]);
     
-    successResponse(['product_id' => (int)$productId, 'message' => 'Product listed successfully'], 201);
+    successResponse(['product_id' => (int)$productId, 'listing_fee' => 99.0, 'message' => 'Product listed successfully (₹99 fee recorded)'], 201);
 }
 
 /**
@@ -2898,12 +2959,18 @@ function getListings(): void {
     }
     
     if ($categoryId) {
-        $conditions .= " AND l.category_id = ?";
+        $conditions .= " AND (l.category_id = ? OR l.subcategory_id = ? OR l.category_id IN (SELECT category_id FROM categories WHERE parent_id = ?) OR l.subcategory_id IN (SELECT category_id FROM categories WHERE parent_id = ?))";
+        $params[] = (int)$categoryId;
+        $params[] = (int)$categoryId;
+        $params[] = (int)$categoryId;
         $params[] = (int)$categoryId;
     }
     
     if ($subcategoryId) {
-        $conditions .= " AND l.subcategory_id = ?";
+        $conditions .= " AND (l.subcategory_id = ? OR l.category_id = ? OR l.category_id IN (SELECT category_id FROM categories WHERE parent_id = ?) OR l.subcategory_id IN (SELECT category_id FROM categories WHERE parent_id = ?))";
+        $params[] = (int)$subcategoryId;
+        $params[] = (int)$subcategoryId;
+        $params[] = (int)$subcategoryId;
         $params[] = (int)$subcategoryId;
     }
     

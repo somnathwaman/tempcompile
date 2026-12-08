@@ -27,6 +27,7 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
+import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.theme.*
 
 /**
@@ -40,6 +41,7 @@ fun OldCategoryScreen(
     onSubcategoryClick: (categoryId: Int, subcategoryId: Int, subcategoryName: String) -> Unit = { _, _, _ -> },
     onMenuClick: () -> Unit = {},
     onPostClick: () -> Unit = {},
+    onSuperAppNavigate: (String) -> Unit = {},
     viewModel: OldCategoryViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -100,19 +102,69 @@ fun OldCategoryScreen(
                     )
                 }
                 else -> {
-                    OldCategoryContent(
-                        sections = uiState.categorySections,
-                        isMarathi = isMarathi,
-                        topBanners = uiState.topBanners,
-                        bottomBanners = uiState.bottomBanners,
-                        onCategoryClick = { category ->
-                            onCategoryClick(category.id, category.getLocalizedName(isMarathi))
-                        },
-                        onSubcategoryClick = { category, subcategory ->
-                            onSubcategoryClick(category.id, subcategory.id, subcategory.getLocalizedName(isMarathi))
-                        },
-                        onBannerClick = { /* Handle banner click */ }
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = SurfaceVariantLight,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Primary.copy(alpha = 0.2f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = if (isMarathi) "जुन्या वस्तू विक्री • ₹99 जाहिरात शुल्क" else "Hingoli Buy & Sell • ₹99 Ad Listing Fee",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = PrimaryDark
+                                )
+                                Text(
+                                    text = if (isMarathi) "पुढे राहण्यासाठी ₹99/स्थान बिड करा • थेट शहर खरेदीदार" else "Pay ₹99 to post used ad • Slide ₹99/pos to rank #1",
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = onPostClick,
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Primary)
+                                    ) {
+                                        Text(
+                                            text = if (isMarathi) "+ जाहिरात टाका ₹99" else "+ Post Old Ad ₹99",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onSuperAppNavigate(Screen.B2bWholesale.route) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = "B2B Wholesale",
+                                            fontSize = 11.sp,
+                                            color = PrimaryDark
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            OldCategoryContent(
+                                sections = uiState.categorySections,
+                                isMarathi = isMarathi,
+                                topBanners = uiState.topBanners,
+                                bottomBanners = uiState.bottomBanners,
+                                onCategoryClick = { category ->
+                                    onCategoryClick(category.id, category.getLocalizedName(isMarathi))
+                                },
+                                onSubcategoryClick = { category, subcategory ->
+                                    onSubcategoryClick(category.id, subcategory.id, subcategory.getLocalizedName(isMarathi))
+                                },
+                                onBannerClick = { /* Handle banner click */ }
+                            )
+                        }
+                    }
                 }
             }
         }

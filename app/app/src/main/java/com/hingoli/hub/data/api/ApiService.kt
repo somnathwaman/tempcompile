@@ -515,4 +515,65 @@ interface ApiService {
     
     @GET("stats")
     suspend fun getAppStats(): Response<ApiResponse<AppStats>>
+
+    // ==================== HINGOLI SUPER APP ENDPOINTS ====================
+
+    @GET("super-app-hub")
+    suspend fun getSuperAppHub(): Response<ApiResponse<SuperAppHubResponse>>
+
+    @GET("city-notices")
+    suspend fun getCityNotices(
+        @Query("category") category: String? = null
+    ): Response<ApiResponse<List<CityNotice>>>
+
+    @GET("civic-complaints")
+    suspend fun getCivicComplaints(): Response<ApiResponse<List<CivicComplaint>>>
+
+    @POST("civic-complaints")
+    suspend fun createCivicComplaint(
+        @Body request: CreateComplaintRequest
+    ): Response<ApiResponse<CivicComplaint>>
+
+    @GET("b2b/requirements")
+    suspend fun getB2bRequirements(): Response<ApiResponse<List<B2bRequirement>>>
+
+    @POST("b2b/requirements")
+    suspend fun createB2bRequirement(
+        @Body request: CreateB2bRequest
+    ): Response<ApiResponse<B2bRequirement>>
+
+    @GET("bookings")
+    suspend fun getBookings(
+        @Query("type") type: String? = null
+    ): Response<ApiResponse<List<ServiceBooking>>>
+
+    @POST("bookings")
+    suspend fun createBooking(
+        @Body request: CreateBookingRequest
+    ): Response<ApiResponse<ServiceBooking>>
+
+    @GET("nearby")
+    suspend fun getNearbyListings(
+        @Query("lat") lat: Double = 19.7173,
+        @Query("lng") lng: Double = 77.1489,
+        @Query("filter") filter: String = "all",
+        @Query("city") city: String? = null
+    ): Response<ApiResponse<List<NearbyListing>>>
+
+    @GET("favorites")
+    suspend fun getFavorites(): Response<ApiResponse<List<Listing>>>
+
+    @POST("favorites/toggle")
+    suspend fun toggleFavorite(
+        @Body request: FavoriteToggleRequest
+    ): Response<ApiResponse<FavoriteToggleResponse>>
+
+    @GET("partner/summary")
+    suspend fun getPartnerSummary(): Response<ApiResponse<PartnerSummaryResponse>>
+
+    @POST("old-products/{id}/bid")
+    suspend fun bidOldProductPosition(
+        @Path("id") productId: Long,
+        @Body request: BidPositionRequest
+    ): Response<ApiResponse<BidPositionResponse>>
 }

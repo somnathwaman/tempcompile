@@ -294,18 +294,18 @@ fun MainScreen(
     LaunchedEffect(currentDestination?.route) {
         if (currentDestination?.route in listOf(
                 Screen.Home.route, Screen.Services.route,
-                Screen.Old.route, Screen.Businesses.route, Screen.Jobs.route
+                Screen.Old.route, Screen.Businesses.route, Screen.CityHub.route, Screen.Jobs.route
             )) {
             currentUserName = authRepository.getCurrentUserName()
             currentUserPhone = authRepository.getCurrentUserPhone()
         }
     }
     
-    // Bottom bar visible only on main tab screens
+    // Bottom bar visible consistently across all 5 Super App tabs
     val showBottomBar = remember(currentDestination) {
         currentDestination?.route in listOf(
             Screen.Home.route, Screen.Services.route,
-            Screen.Old.route, Screen.Businesses.route, Screen.Reels.route
+            Screen.Businesses.route, Screen.Old.route, Screen.CityHub.route
         )
     }
     
@@ -561,13 +561,14 @@ private fun MainScaffold(
                         .navigationBarsPadding() // Padding applied outside NavigationBar
                 ) {
                     NavigationBar(
-                        modifier = Modifier.height(56.dp), // Compact height preserved
+                        modifier = Modifier.height(64.dp),
                         containerColor = if (isReelsScreen) 
                             androidx.compose.ui.graphics.Color.Transparent 
                         else 
                             androidx.compose.ui.graphics.Color.White,
                         tonalElevation = 0.dp
                     ) {
+                    val isMarathi = selectedLanguage == AppLanguage.MARATHI
                     bottomNavItems.forEach { item ->
                         val isSelected = currentDestination?.hierarchy?.any { 
                             it.route == item.screen.route 
@@ -578,10 +579,18 @@ private fun MainScaffold(
                                 Icon(
                                     imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                                     contentDescription = item.title,
-                                    modifier = Modifier.size(31.dp)
+                                    modifier = Modifier.size(23.dp)
                                 )
                             },
-                            label = null, // Icons only, no labels
+                            label = {
+                                Text(
+                                    text = if (isMarathi) item.titleMr else item.title,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium
+                                )
+                            },
                             selected = isSelected,
                             onClick = {
                                 // Navigate to the selected tab with state preservation

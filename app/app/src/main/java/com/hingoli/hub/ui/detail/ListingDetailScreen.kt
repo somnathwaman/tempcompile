@@ -41,6 +41,7 @@ import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.*
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.detail.components.*
+import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import com.hingoli.hub.ui.theme.*
 import android.util.Log
 import com.hingoli.hub.data.settings.AppLanguage
@@ -55,9 +56,12 @@ fun ListingDetailScreen(
     onProfileIncomplete: (actionType: String) -> Unit = {},
     onProductClick: (productId: Long) -> Unit = {},
     viewModel: ListingDetailViewModel = hiltViewModel(),
+    superAppViewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val superState by superAppViewModel.uiState.collectAsState()
+    var showBookDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) 
@@ -161,6 +165,131 @@ fun ListingDetailScreen(
                     
                     // Address Section
                     AddressSection(listing = listing)
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Storefront Super App Quick Actions: Directions, WhatsApp, Save, Book
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val query = Uri.encode("${listing.title}, ${listing.location ?: listing.city ?: "Hingoli"}")
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query")))
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp), tint = Primary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Map", fontSize = 11.sp, color = PrimaryDark)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val phone = listing.phone?.filter { it.isDigit() }
+                                val msg = Uri.encode("Hi ${listing.title}, found your listing on Hingoli Connect!")
+                                val url = if (!phone.isNullOrBlank()) "https://wa.me/91${phone.takeLast(10)}?text=$msg" else "https://wa.me/?text=$msg"
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = SuccessGreen)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("WhatsApp", fontSize = 11.sp, color = PrimaryDark)
+                        }
+                        OutlinedButton(
+                            onClick = { superAppViewModel.toggleFavorite(listing.listingId) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Default.FavoriteBorder, contentDescription = null, modifier = Modifier.size(16.dp), tint = ErrorRed)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Save", fontSize = 11.sp, color = PrimaryDark)
+                        }
+                        if (listing.listingType != "jobs") {
+                            Button(
+                                onClick = { showBookDialog = true },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
+                            ) {
+                                Text("Book", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    superState.statusMessage?.let { msg ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFECFDF5)
+                        ) {
+                            Text(
+                                text = msg,
+                                modifier = Modifier.padding(8.dp),
+                                fontSize = 12.sp,
+                                color = Color(0xFF065F46),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    if (showBookDialog) {
+                        var notes by remember { mutableStateOf("Visit / Service Request") }
+                        var slot by remember { mutableStateOf("12:00 PM - 02:00 PM") }
+                        AlertDialog(
+                            onDismissRequest = { showBookDialog = false },
+                            title = { Text("Book with ${listing.title}", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Column {
+                                    Text("Payment Mode: Pay After Service", color = SuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = notes,
+                                        onValueChange = { notes = it },
+                                        label = { Text("Service / Appointment Note") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = slot,
+                                        onValueChange = { slot = it },
+                                        label = { Text("Preferred Time Slot") },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        val isHealth = listing.categoryName?.contains("Health", ignoreCase = true) == true
+                                        superAppViewModel.createBooking(
+                                            listingId = listing.listingId,
+                                            listingTitle = listing.title,
+                                            bookingType = if (isHealth) "doctor" else "service",
+                                            selectedItems = notes,
+                                            scheduledDate = "Today",
+                                            timeSlot = slot
+                                        )
+                                        showBookDialog = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
+                                ) {
+                                    Text("Confirm")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showBookDialog = false }) { Text("Cancel") }
+                            }
+                        )
+                    }
                     
                     Spacer(modifier = Modifier.height(8.dp))
                     
@@ -456,7 +585,7 @@ private fun TitleSection(listing: Listing) {
         Text(
             text = listing.title,
             style = MaterialTheme.typography.headlineSmall,
-            color = Color(0xFF6B5CE7), // Purple/blue color like the image
+            color = PrimaryDark,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
@@ -467,7 +596,7 @@ private fun TitleSection(listing: Listing) {
             Icon(
                 imageVector = Icons.Filled.Verified,
                 contentDescription = "Verified",
-                tint = Color(0xFF6B5CE7),
+                tint = VerifiedGreen,
                 modifier = Modifier.size(24.dp)
             )
         }

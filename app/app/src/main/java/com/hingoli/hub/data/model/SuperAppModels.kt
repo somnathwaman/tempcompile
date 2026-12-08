@@ -1,0 +1,167 @@
+package com.hingoli.hub.data.model
+
+import com.google.gson.annotations.SerializedName
+
+data class CityNotice(
+    @SerializedName("notice_id") val noticeId: Long,
+    val category: String,
+    val title: String,
+    @SerializedName("title_mr") val titleMr: String? = null,
+    val subtitle: String? = null,
+    val body: String? = null,
+    @SerializedName("contact_number") val contactNumber: String? = null,
+    @SerializedName("badge_text") val badgeText: String? = null,
+    @SerializedName("is_pinned") val isPinned: Boolean = false,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class CivicComplaint(
+    @SerializedName("complaint_id") val complaintId: Long,
+    val category: String,
+    val title: String,
+    val locality: String? = null,
+    val description: String? = null,
+    val status: String = "submitted",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class CreateComplaintRequest(
+    val category: String,
+    val title: String,
+    val locality: String,
+    val description: String = ""
+)
+
+data class B2bRequirement(
+    @SerializedName("requirement_id") val requirementId: Long,
+    @SerializedName("category_name") val categoryName: String,
+    val title: String,
+    @SerializedName("quantity_text") val quantityText: String? = null,
+    @SerializedName("budget_text") val budgetText: String? = null,
+    val locality: String? = null,
+    @SerializedName("contact_phone") val contactPhone: String? = null,
+    val status: String = "open",
+    @SerializedName("quotes_count") val quotesCount: Int = 0,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class CreateB2bRequest(
+    @SerializedName("category_name") val categoryName: String,
+    val title: String,
+    @SerializedName("quantity_text") val quantityText: String,
+    @SerializedName("budget_text") val budgetText: String = "",
+    val locality: String = "Hingoli",
+    @SerializedName("contact_phone") val contactPhone: String = ""
+)
+
+data class ServiceBooking(
+    @SerializedName("booking_id") val bookingId: Long,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String,
+    @SerializedName("booking_type") val bookingType: String = "service",
+    @SerializedName("selected_items") val selectedItems: String? = null,
+    @SerializedName("scheduled_date") val scheduledDate: String? = null,
+    @SerializedName("time_slot") val timeSlot: String? = null,
+    @SerializedName("pickup_location") val pickupLocation: String? = null,
+    @SerializedName("drop_location") val dropLocation: String? = null,
+    @SerializedName("vehicle_type") val vehicleType: String? = null,
+    @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
+    @SerializedName("payment_mode") val paymentMode: String = "pay_after_service",
+    val status: String = "confirmed",
+    val notes: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class CreateBookingRequest(
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String,
+    @SerializedName("booking_type") val bookingType: String = "service",
+    @SerializedName("selected_items") val selectedItems: String = "",
+    @SerializedName("scheduled_date") val scheduledDate: String = "Today",
+    @SerializedName("time_slot") val timeSlot: String = "12:00 PM - 02:00 PM",
+    @SerializedName("pickup_location") val pickupLocation: String = "",
+    @SerializedName("drop_location") val dropLocation: String = "",
+    @SerializedName("vehicle_type") val vehicleType: String = "",
+    @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
+    val notes: String = ""
+)
+
+data class NearbyListing(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("listing_type") val listingType: String,
+    val title: String,
+    val description: String? = null,
+    @SerializedName("category_id") val categoryId: Int = 0,
+    @SerializedName("subcategory_id") val subcategoryId: Int? = null,
+    @SerializedName("category_name") val categoryName: String? = null,
+    val location: String? = null,
+    val city: String? = null,
+    val state: String? = null,
+    val latitude: Double = 19.7173,
+    val longitude: Double = 77.1489,
+    @SerializedName("main_image_url") val mainImageUrl: String? = null,
+    @SerializedName("is_verified") val isVerified: Boolean = false,
+    @SerializedName("is_featured") val isFeatured: Boolean = false,
+    @SerializedName("subscription_status") val subscriptionStatus: String? = null,
+    @SerializedName("bid_amount") val bidAmount: Double = 0.0,
+    @SerializedName("bid_positions") val bidPositions: Int = 0,
+    @SerializedName("rank_position") val rankPosition: Int = 1,
+    @SerializedName("view_count") val viewCount: Int = 0,
+    @SerializedName("review_count") val reviewCount: Int = 0,
+    @SerializedName("avg_rating") val avgRating: Double = 0.0,
+    @SerializedName("distance_km") val distanceKm: Double = 0.5,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class FavoriteToggleRequest(
+    @SerializedName("listing_id") val listingId: Long
+)
+
+data class FavoriteToggleResponse(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("is_favorite") val isFavorite: Boolean
+)
+
+data class PartnerListingItem(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("listing_type") val listingType: String,
+    val title: String,
+    @SerializedName("category_id") val categoryId: Int = 0,
+    @SerializedName("category_name") val categoryName: String? = null,
+    val location: String? = null,
+    val city: String? = null,
+    @SerializedName("main_image_url") val mainImageUrl: String? = null,
+    @SerializedName("is_verified") val isVerified: Boolean = false,
+    @SerializedName("is_featured") val isFeatured: Boolean = false,
+    @SerializedName("subscription_status") val subscriptionStatus: String? = null,
+    @SerializedName("subscription_fee") val subscriptionFee: Double = 199.0,
+    @SerializedName("bid_amount") val bidAmount: Double = 0.0,
+    @SerializedName("bid_positions") val bidPositions: Int = 0,
+    @SerializedName("rank_position") val rankPosition: Int = 1,
+    @SerializedName("view_count") val viewCount: Int = 0,
+    @SerializedName("review_count") val reviewCount: Int = 0,
+    @SerializedName("avg_rating") val avgRating: Double = 0.0,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerSummaryResponse(
+    @SerializedName("active_plans") val activePlans: Int = 0,
+    @SerializedName("boosted_count") val boostedCount: Int = 0,
+    @SerializedName("total_views") val totalViews: Int = 0,
+    @SerializedName("total_enquiries") val totalEnquiries: Int = 0,
+    @SerializedName("total_bookings") val totalBookings: Int = 0,
+    @SerializedName("platform_revenue") val platformRevenue: Double = 0.0,
+    @SerializedName("monthly_fee") val monthlyFee: Double = 199.0,
+    @SerializedName("bid_step_fee") val bidStepFee: Double = 99.0,
+    @SerializedName("old_listing_fee") val oldListingFee: Double = 99.0,
+    val listings: List<PartnerListingItem> = emptyList(),
+    @SerializedName("recent_bookings") val recentBookings: List<ServiceBooking> = emptyList()
+)
+
+data class SuperAppHubResponse(
+    val notices: List<CityNotice> = emptyList(),
+    @SerializedName("b2b_requirements") val b2bRequirements: List<B2bRequirement> = emptyList(),
+    val bookings: List<ServiceBooking> = emptyList(),
+    val complaints: List<CivicComplaint> = emptyList(),
+    @SerializedName("favorites_count") val favoritesCount: Int = 0
+)

@@ -18,14 +18,15 @@
 | **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Legacy API Base (Delivery/Web)** | `https://hellohingoli.com/apiv5/` (`delivery-app/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
-| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **40 tables** active |
+| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **45 tables** active (`listing_boost_orders`, `city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings` added) |
+| **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
 ---
 
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`app/` (`com.hingoli.hub` — Hingoli Connect):** Mostly Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Razorpay + Media3 ExoPlayer (`compileSdk = 35`, `minSdk = 26`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`). Legacy gap: `VoiceCallActivity.kt` (`AppCompatActivity` + XML `activity_voice_call.xml`) and `BuildConfig.API_BASE_URL` pointing to Hostinger `apiv5/`.
+- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 35`, `minSdk = 26`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `http://130.210.121.23/hingoliconnect/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
 - **`delivery-app/` (`com.hingoli.delivery` — Hingoli Connect Delivery):** Jetpack Compose + Hilt + Retrofit + ZegoCloud (`compileSdk = 35`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
@@ -46,6 +47,11 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 3: Hingoli Connect City Super App Transformation & DB/API Sync (2026-12-08)
+- Migrated `hingoliconnect_v1` via `db/migrations/002_super_app_schema_and_seed.sql` to **45 tables** (`city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings`), seeded Hingoli city listings (`383` active listings, `46` categorized `old_products` after backfilling 36 NULL category links, `Wholesale & B2B` category tree `150200..150205`, and 8 city notices / APMC Mandi rates).
+- Deployed `web/api/v1/helpers/super_app.php` & updated `web/api/v1/index.php` (`/super-app-hub`, `/city-notices`, `/civic-complaints`, `/b2b/requirements`, `/bookings`, `/nearby`, `/favorites`, `/favorites/toggle`, `/partner/summary`, `/old-products/{id}/bid`), passing `php8.3 -l` and HTTP 200 verification.
+- Transformed Android `app/` into a consistent 5-tab Super App (`Home`, `Services`, `Directory`, `Market`, `City Hub`) preserving locked `Color.kt`/`Type.kt` theme: Navy Super App Header + 3×3 Hub Grid on `HomeScreen`, 1-Click Pay-After-Service Booking in `CategoryScreen`, ₹99 Old Ad + B2B shortcuts in `OldCategoryScreen`, City Helplines in `JobsScreen`, Directions/WhatsApp/Save/Book actions in `ListingDetailScreen`, plus dedicated Compose screens in `ui/superapp/` (`CityHubScreen`, `B2bWholesaleScreen`, `NearMeScreen`, `FoodDeliveryScreen`, `HealthEmergencyScreen`, `CityTransportScreen`, `PartnerDashboardScreen`, `MyBookingsScreen`, `SavedFavoritesScreen`).
 
 ### Milestone 2: Full Rebrand to Hingoli Connect Across App, Web, Database (`hingoliconnect_v1`), API v1 & Portal (2026-11-28)
 - Rebranded Android `app/` (`strings.xml`, `values-mr/strings.xml`, `themes.xml`, `AndroidManifest.xml`, `Theme.kt` -> `HingoliConnectTheme`, `HingoliConnectTopAppBar.kt`, share/Razorpay/Chat/login/call/OTP screens, supporting both `hingoliconnect://reel` and legacy `hingolihub://reel`) and `delivery-app/` (`Hingoli Connect Delivery`).

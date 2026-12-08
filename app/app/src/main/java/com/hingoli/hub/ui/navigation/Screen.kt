@@ -1,6 +1,7 @@
 ﻿package com.hingoli.hub.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -94,6 +96,15 @@ sealed class Screen(val route: String) {
             return "webpage/${java.net.URLEncoder.encode(title, "UTF-8")}/${java.net.URLEncoder.encode(url, "UTF-8")}"
         }
     }
+    object CityHub : Screen("city_hub")
+    object B2bWholesale : Screen("b2b_wholesale")
+    object NearMe : Screen("near_me")
+    object FoodDelivery : Screen("food_delivery")
+    object HealthEmergency : Screen("health_emergency")
+    object Transport : Screen("transport")
+    object PartnerDashboard : Screen("partner_dashboard")
+    object MyBookings : Screen("my_bookings")
+    object SavedFavorites : Screen("saved_favorites")
 }
 
 data class BottomNavItem(
@@ -104,7 +115,7 @@ data class BottomNavItem(
     val unselectedIcon: ImageVector
 )
 
-// New bottom navigation: Home, Services, Reels, Business, Old
+// Unified 5-tab Super App bottom navigation: Home, Services, Directory, Market, City Hub
 val bottomNavItems = listOf(
     BottomNavItem(
         title = "Home",
@@ -121,25 +132,25 @@ val bottomNavItems = listOf(
         unselectedIcon = Icons.Outlined.Handyman
     ),
     BottomNavItem(
-        title = "Reels",
-        titleMr = "रील्स",
-        screen = Screen.Reels,
-        selectedIcon = Icons.Filled.Slideshow,
-        unselectedIcon = Icons.Outlined.Slideshow
-    ),
-    BottomNavItem(
-        title = "Business",
+        title = "Directory",
         titleMr = "व्यवसाय",
         screen = Screen.Businesses,
         selectedIcon = Icons.Filled.Business,
         unselectedIcon = Icons.Outlined.Business
     ),
     BottomNavItem(
-        title = "Old",
-        titleMr = "जुने",
+        title = "Market",
+        titleMr = "बाजार",
         screen = Screen.Old,
         selectedIcon = Icons.Filled.Sell,
         unselectedIcon = Icons.Outlined.Sell
+    ),
+    BottomNavItem(
+        title = "City Hub",
+        titleMr = "शहर केंद्र",
+        screen = Screen.CityHub,
+        selectedIcon = Icons.Filled.AccountBalance,
+        unselectedIcon = Icons.Outlined.AccountBalance
     )
 )
 

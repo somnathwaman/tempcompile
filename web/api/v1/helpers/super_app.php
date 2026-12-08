@@ -1,0 +1,509 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Hingoli Connect Super App API Handlers
+ * Covers: City Notice Board, Mandi Rates, Civic Complaints, B2B Wholesale,
+ * Bookings (Service/Doctor/Transport), Near Me Discovery, Favorites, Partner Dashboard.
+ */
+
+function hingoli_actor_user_id(): int {
+    $auth = function_exists('getAuthUser') ? getAuthUser() : null;
+    if ($auth && !empty($auth['user_id'])) {
+        return (int)$auth['user_id'];
+    }
+    return 1; // Open-login fallback while auth screen is bypassed
+}
+
+function handleSuperAppHub(string $method): void {
+    if ($method !== 'GET') {
+        errorResponse('Method not allowed', 405);
+    }
+    $db = getDB();
+    $userId = hingoli_actor_user_id();
+
+    $notices = $db->query("
+        SELECT notice_id, category, title, title_mr, subtitle, body, contact_number, badge_text, is_pinned, created_at
+        FROM city_notices
+        WHERE is_active = 1
+        ORDER BY is_pinned DESC, notice_id ASC
+        LIMIT 30
+    ")->fetchAll();
+
+    $b2b = $db->query("
+        SELECT requirement_id, category_name, title, quantity_text, budget_text, locality, contact_phone, status, quotes_count, created_at
+        FROM b2b_requirements
+        ORDER BY requirement_id DESC
+        LIMIT 15
+    ")->fetchAll();
+
+    $bookings = $db->query("
+        SELECT booking_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
+               pickup_location, drop_location, vehicle_type, estimated_amount, payment_mode, status, notes, created_at
+        FROM service_bookings
+        ORDER BY booking_id DESC
+        LIMIT 20
+    ")->fetchAll();
+
+    $complaints = $db->query("
+        SELECT complaint_id, category, title, locality, description, status, created_at
+        FROM civic_complaints
+        ORDER BY complaint_id DESC
+        LIMIT 15
+    ")->fetchAll();
+
+    $favCount = (int)$db->query("SELECT COUNT(*) FROM favorites WHERE user_id = " . (int)$userId)->fetchColumn();
+
+    successResponse([
+        'notices' => array_map(fn($n) => [
+            'notice_id' => (int)$n['notice_id'],
+            'category' => $n['category'],
+            'title' => $n['title'],
+            'title_mr' => $n['title_mr'],
+            'subtitle' => $n['subtitle'],
+            'body' => $n['body'],
+            'contact_number' => $n['contact_number'],
+            'badge_text' => $n['badge_text'],
+            'is_pinned' => (bool)$n['is_pinned'],
+            'created_at' => $n['created_at']
+        ], $notices),
+        'b2b_requirements' => array_map(fn($r) => [
+            'requirement_id' => (int)$r['requirement_id'],
+            'category_name' => $r['category_name'],
+            'title' => $r['title'],
+            'quantity_text' => $r['quantity_text'],
+            'budget_text' => $r['budget_text'],
+            'locality' => $r['locality'],
+            'contact_phone' => $r['contact_phone'],
+            'status' => $r['status'],
+            'quotes_count' => (int)$r['quotes_count'],
+            'created_at' => $r['created_at']
+        ], $b2b),
+        'bookings' => array_map('hingoli_format_booking', $bookings),
+        'complaints' => array_map(fn($c) => [
+            'complaint_id' => (int)$c['complaint_id'],
+            'category' => $c['category'],
+            'title' => $c['title'],
+            'locality' => $c['locality'],
+            'description' => $c['description'],
+            'status' => $c['status'],
+            'created_at' => $c['created_at']
+        ], $complaints),
+        'favorites_count' => $favCount
+    ]);
+}
+
+function hingoli_format_booking(array $b): array {
+    return [
+        'booking_id' => (int)$b['booking_id'],
+        'listing_id' => $b['listing_id'] ? (int)$b['listing_id'] : null,
+        'listing_title' => $b['listing_title'],
+        'booking_type' => $b['booking_type'],
+        'selected_items' => $b['selected_items'],
+        'scheduled_date' => $b['scheduled_date'],
+        'time_slot' => $b['time_slot'],
+        'pickup_location' => $b['pickup_location'],
+        'drop_location' => $b['drop_location'],
+        'vehicle_type' => $b['vehicle_type'],
+        'estimated_amount' => (float)$b['estimated_amount'],
+        'payment_mode' => $b['payment_mode'],
+        'status' => $b['status'],
+        'notes' => $b['notes'],
+        'created_at' => $b['created_at']
+    ];
+}
+
+function handleCityNotices(string $method): void {
+    if ($method !== 'GET') {
+        errorResponse('Method not allowed', 405);
+    }
+    $db = getDB();
+    $cat = getQueryParam('category');
+    $sql = "SELECT notice_id, category, title, title_mr, subtitle, body, contact_number, badge_text, is_pinned, created_at
+            FROM city_notices WHERE is_active = 1";
+    $params = [];
+    if ($cat) {
+        $sql .= " AND category = ?";
+        $params[] = $cat;
+    }
+    $sql .= " ORDER BY is_pinned DESC, notice_id ASC";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+
+    successResponse(array_map(fn($n) => [
+        'notice_id' => (int)$n['notice_id'],
+        'category' => $n['category'],
+        'title' => $n['title'],
+        'title_mr' => $n['title_mr'],
+        'subtitle' => $n['subtitle'],
+        'body' => $n['body'],
+        'contact_number' => $n['contact_number'],
+        'badge_text' => $n['badge_text'],
+        'is_pinned' => (bool)$n['is_pinned'],
+        'created_at' => $n['created_at']
+    ], $rows));
+}
+
+function handleCivicComplaints(string $method): void {
+    $db = getDB();
+    if ($method === 'GET') {
+        $rows = $db->query("SELECT complaint_id, category, title, locality, description, status, created_at FROM civic_complaints ORDER BY complaint_id DESC LIMIT 30")->fetchAll();
+        successResponse(array_map(fn($c) => [
+            'complaint_id' => (int)$c['complaint_id'],
+            'category' => $c['category'],
+            'title' => $c['title'],
+            'locality' => $c['locality'],
+            'description' => $c['description'],
+            'status' => $c['status'],
+            'created_at' => $c['created_at']
+        ], $rows));
+    } elseif ($method === 'POST') {
+        $body = getJsonBody();
+        $category = trim((string)($body['category'] ?? 'General'));
+        $title = trim((string)($body['title'] ?? ''));
+        $locality = trim((string)($body['locality'] ?? 'Hingoli'));
+        $description = trim((string)($body['description'] ?? ''));
+        if ($title === '') {
+            errorResponse('Complaint title is required', 400);
+        }
+        $userId = hingoli_actor_user_id();
+        $stmt = $db->prepare("INSERT INTO civic_complaints (user_id, category, title, locality, description, status) VALUES (?, ?, ?, ?, ?, 'submitted')");
+        $stmt->execute([$userId, $category, $title, $locality, $description]);
+        $id = (int)$db->lastInsertId();
+        successResponse([
+            'complaint_id' => $id,
+            'category' => $category,
+            'title' => $title,
+            'locality' => $locality,
+            'description' => $description,
+            'status' => 'submitted'
+        ], 'Complaint submitted to city desk', 201);
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function handleB2bRequirements(string $method): void {
+    $db = getDB();
+    if ($method === 'GET') {
+        $rows = $db->query("SELECT requirement_id, category_name, title, quantity_text, budget_text, locality, contact_phone, status, quotes_count, created_at FROM b2b_requirements ORDER BY requirement_id DESC LIMIT 30")->fetchAll();
+        successResponse(array_map(fn($r) => [
+            'requirement_id' => (int)$r['requirement_id'],
+            'category_name' => $r['category_name'],
+            'title' => $r['title'],
+            'quantity_text' => $r['quantity_text'],
+            'budget_text' => $r['budget_text'],
+            'locality' => $r['locality'],
+            'contact_phone' => $r['contact_phone'],
+            'status' => $r['status'],
+            'quotes_count' => (int)$r['quotes_count'],
+            'created_at' => $r['created_at']
+        ], $rows));
+    } elseif ($method === 'POST') {
+        $body = getJsonBody();
+        $cat = trim((string)($body['category_name'] ?? 'Wholesale & B2B'));
+        $title = trim((string)($body['title'] ?? ''));
+        $qty = trim((string)($body['quantity_text'] ?? ''));
+        $budget = trim((string)($body['budget_text'] ?? ''));
+        $locality = trim((string)($body['locality'] ?? 'Hingoli'));
+        $phone = trim((string)($body['contact_phone'] ?? ''));
+        if ($title === '') {
+            errorResponse('Requirement title is required', 400);
+        }
+        $userId = hingoli_actor_user_id();
+        $stmt = $db->prepare("INSERT INTO b2b_requirements (user_id, category_name, title, quantity_text, budget_text, locality, contact_phone, status, quotes_count) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', 0)");
+        $stmt->execute([$userId, $cat, $title, $qty, $budget, $locality, $phone]);
+        $id = (int)$db->lastInsertId();
+        successResponse([
+            'requirement_id' => $id,
+            'category_name' => $cat,
+            'title' => $title,
+            'quantity_text' => $qty,
+            'budget_text' => $budget,
+            'locality' => $locality,
+            'contact_phone' => $phone,
+            'status' => 'open',
+            'quotes_count' => 0
+        ], 'Bulk buy requirement posted to Hingoli wholesalers', 201);
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function handleBookings(string $method): void {
+    $db = getDB();
+    if ($method === 'GET') {
+        $type = getQueryParam('type');
+        $sql = "SELECT * FROM service_bookings";
+        $params = [];
+        if ($type) {
+            $sql .= " WHERE booking_type = ?";
+            $params[] = $type;
+        }
+        $sql .= " ORDER BY booking_id DESC LIMIT 40";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+        successResponse(array_map('hingoli_format_booking', $rows));
+    } elseif ($method === 'POST') {
+        $body = getJsonBody();
+        $title = trim((string)($body['listing_title'] ?? ''));
+        if ($title === '') {
+            errorResponse('Title is required', 400);
+        }
+        $userId = hingoli_actor_user_id();
+        $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
+        $bookingType = in_array(($body['booking_type'] ?? 'service'), ['service', 'doctor', 'transport', 'quote'], true)
+            ? $body['booking_type'] : 'service';
+        $selectedItems = trim((string)($body['selected_items'] ?? ''));
+        $scheduledDate = trim((string)($body['scheduled_date'] ?? 'Today'));
+        $timeSlot = trim((string)($body['time_slot'] ?? '10:00 AM - 12:00 PM'));
+        $pickup = trim((string)($body['pickup_location'] ?? ''));
+        $drop = trim((string)($body['drop_location'] ?? ''));
+        $vehicle = trim((string)($body['vehicle_type'] ?? ''));
+        $amount = (float)($body['estimated_amount'] ?? 0);
+        $notes = trim((string)($body['notes'] ?? ''));
+
+        $stmt = $db->prepare("
+            INSERT INTO service_bookings
+            (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot, pickup_location, drop_location, vehicle_type, estimated_amount, payment_mode, status, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pay_after_service', 'confirmed', ?)
+        ");
+        $stmt->execute([
+            $userId, $listingId, $title, $bookingType, $selectedItems ?: null,
+            $scheduledDate ?: null, $timeSlot ?: null, $pickup ?: null, $drop ?: null,
+            $vehicle ?: null, $amount, $notes ?: null
+        ]);
+        $id = (int)$db->lastInsertId();
+        $row = $db->query("SELECT * FROM service_bookings WHERE booking_id = " . $id)->fetch();
+        successResponse(hingoli_format_booking($row), 'Booking confirmed (Pay After Service)', 201);
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function handleNearby(string $method): void {
+    if ($method !== 'GET') {
+        errorResponse('Method not allowed', 405);
+    }
+    $db = getDB();
+    $lat = (float)(getQueryParam('lat', 19.7173));
+    $lng = (float)(getQueryParam('lng', 77.1489));
+    $filter = (string)getQueryParam('filter', 'all');
+    $city = getQueryParam('city');
+
+    $sql = "
+        SELECT l.listing_id, l.listing_type, l.title, l.description,
+               l.category_id, l.subcategory_id, l.location, l.city, l.state,
+               l.latitude, l.longitude, l.main_image_url, l.user_id,
+               l.is_verified, l.is_featured, l.view_count, l.review_count,
+               l.avg_rating, l.created_at,
+               l.subscription_status, l.subscription_fee, COALESCE(l.bid_amount, 0) AS bid_amount,
+               COALESCE(l.bid_positions, 0) AS bid_positions,
+               c.name AS category_name,
+               (6371 * ACOS(
+                    LEAST(1.0, GREATEST(-1.0,
+                        COS(RADIANS(?)) * COS(RADIANS(COALESCE(l.latitude, 19.7173))) *
+                        COS(RADIANS(COALESCE(l.longitude, 77.1489)) - RADIANS(?)) +
+                        SIN(RADIANS(?)) * SIN(RADIANS(COALESCE(l.latitude, 19.7173)))
+                    ))
+               )) AS distance_km
+        FROM listings l
+        LEFT JOIN categories c ON l.category_id = c.category_id
+        WHERE l.status = 'active'
+    ";
+    $params = [$lat, $lng, $lat];
+
+    if ($city) {
+        $sql .= " AND l.city = ?";
+        $params[] = $city;
+    }
+
+    switch ($filter) {
+        case 'verified':
+            $sql .= " AND l.is_verified = 1";
+            break;
+        case 'top_rated':
+            $sql .= " AND l.avg_rating >= 4.0";
+            break;
+        case 'food':
+            $sql .= " AND (l.category_id = 150086 OR l.subcategory_id IN (SELECT category_id FROM categories WHERE parent_id = 150086))";
+            break;
+        case 'health':
+            $sql .= " AND (l.category_id IN (150089, 120004) OR l.subcategory_id IN (SELECT category_id FROM categories WHERE parent_id IN (150089, 120004)))";
+            break;
+        case 'services':
+            $sql .= " AND l.listing_type = 'services'";
+            break;
+        case 'b2b':
+            $sql .= " AND (l.category_id = 150200 OR l.subcategory_id IN (SELECT category_id FROM categories WHERE parent_id = 150200))";
+            break;
+    }
+
+    $sql .= " ORDER BY COALESCE(l.bid_amount, 0) DESC, distance_km ASC, l.created_at ASC LIMIT 40";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
+
+    $out = [];
+    foreach ($rows as $idx => $l) {
+        $dist = round((float)($l['distance_km'] ?? 0.4), 2);
+        $out[] = [
+            'listing_id' => (int)$l['listing_id'],
+            'listing_type' => $l['listing_type'],
+            'title' => $l['title'],
+            'description' => $l['description'],
+            'category_id' => (int)$l['category_id'],
+            'subcategory_id' => $l['subcategory_id'] ? (int)$l['subcategory_id'] : null,
+            'category_name' => $l['category_name'],
+            'location' => $l['location'],
+            'city' => $l['city'],
+            'state' => $l['state'],
+            'latitude' => $l['latitude'] ? (float)$l['latitude'] : 19.7173,
+            'longitude' => $l['longitude'] ? (float)$l['longitude'] : 77.1489,
+            'main_image_url' => $l['main_image_url'],
+            'is_verified' => (bool)$l['is_verified'],
+            'is_featured' => (bool)$l['is_featured'],
+            'subscription_status' => $l['subscription_status'] ?? 'none',
+            'bid_amount' => (float)$l['bid_amount'],
+            'bid_positions' => (int)$l['bid_positions'],
+            'rank_position' => $idx + 1,
+            'view_count' => (int)$l['view_count'],
+            'review_count' => (int)$l['review_count'],
+            'avg_rating' => (float)$l['avg_rating'],
+            'distance_km' => $dist,
+            'created_at' => $l['created_at']
+        ];
+    }
+    successResponse($out);
+}
+
+function handleFavorites(string $method, array $segments): void {
+    $db = getDB();
+    $userId = hingoli_actor_user_id();
+    $action = $segments[0] ?? '';
+
+    if ($method === 'GET') {
+        $stmt = $db->prepare("
+            SELECT l.listing_id, l.listing_type, l.title, l.description, l.category_id, l.subcategory_id,
+                   l.location, l.city, l.state, l.main_image_url, l.is_verified, l.is_featured,
+                   l.subscription_status, COALESCE(l.bid_amount, 0) AS bid_amount,
+                   l.view_count, l.review_count, l.avg_rating, l.created_at,
+                   c.name AS category_name
+            FROM favorites f
+            JOIN listings l ON f.listing_id = l.listing_id
+            LEFT JOIN categories c ON l.category_id = c.category_id
+            WHERE f.user_id = ? AND l.status = 'active'
+            ORDER BY f.created_at DESC
+        ");
+        $stmt->execute([$userId]);
+        $rows = $stmt->fetchAll();
+        successResponse(array_map(fn($l) => [
+            'listing_id' => (int)$l['listing_id'],
+            'listing_type' => $l['listing_type'],
+            'title' => $l['title'],
+            'description' => $l['description'],
+            'category_id' => (int)$l['category_id'],
+            'subcategory_id' => $l['subcategory_id'] ? (int)$l['subcategory_id'] : null,
+            'category_name' => $l['category_name'],
+            'location' => $l['location'],
+            'city' => $l['city'],
+            'state' => $l['state'],
+            'main_image_url' => $l['main_image_url'],
+            'is_verified' => (bool)$l['is_verified'],
+            'is_featured' => (bool)$l['is_featured'],
+            'subscription_status' => $l['subscription_status'] ?? 'none',
+            'bid_amount' => (float)$l['bid_amount'],
+            'view_count' => (int)$l['view_count'],
+            'review_count' => (int)$l['review_count'],
+            'avg_rating' => (float)$l['avg_rating'],
+            'created_at' => $l['created_at']
+        ], $rows));
+    } elseif ($method === 'POST' && $action === 'toggle') {
+        $body = getJsonBody();
+        $listingId = (int)($body['listing_id'] ?? 0);
+        if ($listingId <= 0) {
+            errorResponse('listing_id is required', 400);
+        }
+        $chk = $db->prepare("SELECT COUNT(*) FROM favorites WHERE user_id = ? AND listing_id = ?");
+        $chk->execute([$userId, $listingId]);
+        if ((int)$chk->fetchColumn() > 0) {
+            $db->prepare("DELETE FROM favorites WHERE user_id = ? AND listing_id = ?")->execute([$userId, $listingId]);
+            successResponse(['listing_id' => $listingId, 'is_favorite' => false]);
+        } else {
+            $db->prepare("INSERT INTO favorites (user_id, listing_id) VALUES (?, ?)")->execute([$userId, $listingId]);
+            successResponse(['listing_id' => $listingId, 'is_favorite' => true]);
+        }
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function handlePartnerDashboard(string $method): void {
+    if ($method !== 'GET') {
+        errorResponse('Method not allowed', 405);
+    }
+    $db = getDB();
+    $activePlans = (int)$db->query("SELECT COUNT(*) FROM listings WHERE subscription_status = 'active' AND status = 'active'")->fetchColumn();
+    $boostedCount = (int)$db->query("SELECT COUNT(*) FROM listings WHERE bid_amount > 0 AND status = 'active'")->fetchColumn();
+    $totalViews = (int)$db->query("SELECT COALESCE(SUM(view_count), 0) FROM listings WHERE status = 'active'")->fetchColumn();
+    $totalEnquiries = (int)$db->query("SELECT COUNT(*) FROM enquiries")->fetchColumn();
+    $totalBookings = (int)$db->query("SELECT COUNT(*) FROM service_bookings")->fetchColumn();
+    $ordersRevenue = (float)$db->query("SELECT COALESCE(SUM(amount), 0) FROM listing_boost_orders WHERE status = 'active'")->fetchColumn();
+    $revenueTotal = $ordersRevenue > 0 ? $ordersRevenue : (($activePlans * 199.0) + ($boostedCount * 99.0));
+
+    $listings = $db->query("
+        SELECT l.listing_id, l.listing_type, l.title, l.location, l.city, l.main_image_url,
+               l.is_verified, l.is_featured, l.subscription_status, l.subscription_fee,
+               COALESCE(l.bid_amount, 0) AS bid_amount, COALESCE(l.bid_positions, 0) AS bid_positions,
+               l.view_count, l.review_count, l.avg_rating, l.created_at,
+               c.name AS category_name
+        FROM listings l
+        LEFT JOIN categories c ON l.category_id = c.category_id
+        WHERE l.status = 'active' AND l.listing_type IN ('business', 'services')
+        ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC
+        LIMIT 20
+    ")->fetchAll();
+
+    $recentBookings = $db->query("SELECT * FROM service_bookings ORDER BY booking_id DESC LIMIT 10")->fetchAll();
+
+    $formattedListings = [];
+    foreach ($listings as $idx => $l) {
+        $formattedListings[] = [
+            'listing_id' => (int)$l['listing_id'],
+            'listing_type' => $l['listing_type'],
+            'title' => $l['title'],
+            'category_id' => 0,
+            'category_name' => $l['category_name'],
+            'location' => $l['location'],
+            'city' => $l['city'],
+            'main_image_url' => $l['main_image_url'],
+            'is_verified' => (bool)$l['is_verified'],
+            'is_featured' => (bool)$l['is_featured'],
+            'subscription_status' => $l['subscription_status'] ?? 'none',
+            'subscription_fee' => (float)($l['subscription_fee'] ?? 199),
+            'bid_amount' => (float)$l['bid_amount'],
+            'bid_positions' => (int)$l['bid_positions'],
+            'rank_position' => $idx + 1,
+            'view_count' => (int)$l['view_count'],
+            'review_count' => (int)$l['review_count'],
+            'avg_rating' => (float)$l['avg_rating'],
+            'created_at' => $l['created_at']
+        ];
+    }
+
+    successResponse([
+        'active_plans' => $activePlans,
+        'boosted_count' => $boostedCount,
+        'total_views' => $totalViews,
+        'total_enquiries' => $totalEnquiries,
+        'total_bookings' => $totalBookings,
+        'platform_revenue' => $revenueTotal,
+        'monthly_fee' => 199.0,
+        'bid_step_fee' => 99.0,
+        'old_listing_fee' => 99.0,
+        'listings' => $formattedListings,
+        'recent_bookings' => array_map('hingoli_format_booking', $recentBookings)
+    ]);
+}

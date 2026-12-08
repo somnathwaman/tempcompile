@@ -174,11 +174,17 @@ class HomeViewModel @Inject constructor(
                 sharedDataRepository.getListings("jobs")
             ).flatten()
             
-            // Filter by search query (case insensitive)
             val queryLower = query.lowercase()
             val filtered = allListings.filter { listing ->
                 listing.title.lowercase().contains(queryLower) ||
-                (listing.description?.lowercase()?.contains(queryLower) == true)
+                (listing.description?.lowercase()?.contains(queryLower) == true) ||
+                (listing.location?.lowercase()?.contains(queryLower) == true)
+            }
+            val filteredOld = sharedDataRepository.getOldProducts().filter { product ->
+                product.productName.lowercase().contains(queryLower) ||
+                (product.description?.lowercase()?.contains(queryLower) == true) ||
+                (product.brand?.lowercase()?.contains(queryLower) == true) ||
+                (product.city?.lowercase()?.contains(queryLower) == true)
             }
             
             // Apply category filter if selected
@@ -195,7 +201,9 @@ class HomeViewModel @Inject constructor(
                 businessListings = if (filter.listingType == null || filter.listingType == "business") 
                     typeFiltered.filter { it.listingType == "business" } else emptyList(),
                 jobsListings = if (filter.listingType == null || filter.listingType == "jobs") 
-                    typeFiltered.filter { it.listingType == "jobs" } else emptyList()
+                    typeFiltered.filter { it.listingType == "jobs" } else emptyList(),
+                oldProducts = if (filter.listingType == null || filter.listingType == "old")
+                    filteredOld else emptyList()
             )
         }
     }

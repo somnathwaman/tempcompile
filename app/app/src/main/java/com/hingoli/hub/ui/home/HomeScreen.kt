@@ -19,15 +19,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Notifications
+import com.hingoli.hub.ui.navigation.Screen
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,6 +82,7 @@ fun HomeScreen(
     onNotificationsClick: () -> Unit = {},
     onViewAllClick: (listingType: String) -> Unit = {},
     onSearchClick: (query: String, filter: CategoryFilter) -> Unit = { _, _ -> },
+    onSuperAppNavigate: (route: String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -97,42 +111,165 @@ fun HomeScreen(
         viewModel.loadHomeData(cityUiState.selectedCity?.name)
     }
     
+    val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli"
+
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Primary
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(PrimaryDark, Primary)
+                        )
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onMenuClick) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Menu",
-                            tint = OnSurface,
-                            modifier = Modifier.size(28.dp)
-                        )
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = onMenuClick,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Menu",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(
+                                text = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = if (isMarathi) "शहराचे सुपर अ‍ॅप" else "City Super App",
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = onNotificationsClick) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = "Notifications",
-                            tint = Primary,
-                            modifier = Modifier.size(28.dp)
-                        )
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            modifier = Modifier.clickable { showCityPicker = true },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = "City",
+                                    tint = WarningOrange,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "$cityDisplayName, MH",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "Change city",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onNotificationsClick,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "City Notices",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = Primary
-                )
-            )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp
+                ) {
+                    TextField(
+                        value = uiState.searchQuery,
+                        onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(
+                                text = if (isMarathi) "सेवा, दुकान, B2B, डॉक्टर किंवा जुनी वस्तू शोधा..." else "Search services, shops, B2B, doctors, old items...",
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search",
+                                tint = Primary
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.onSearchQueryChanged("")
+                                        viewModel.searchListings()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear",
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        ),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { viewModel.searchListings() }
+                        )
+                    )
+                }
+            }
         },
         containerColor = Color.White
     ) { paddingValues ->
@@ -142,144 +279,85 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 80.dp)
         ) {
-            // Combined Search bar with city selector - expands when focused
-            item(key = "search_with_location") {
-                var isSearchExpanded by remember { mutableStateOf(false) }
-                val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-                
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFFF5F5F5)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Location selector (hidden when search is expanded)
-                        AnimatedVisibility(
-                            visible = !isSearchExpanded,
-                            enter = fadeIn() + expandHorizontally(),
-                            exit = fadeOut() + shrinkHorizontally()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clickable { showCityPicker = true }
-                                    .padding(start = 8.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = "Location",
-                                    tint = Primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = OnSurface,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Change",
-                                    tint = OnSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                        
-                        // Divider (hidden when search is expanded)
-                        AnimatedVisibility(
-                            visible = !isSearchExpanded
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(24.dp)
-                                    .background(Color(0xFFE0E0E0))
-                            )
-                        }
-                        
-                        // Search input - expands to full width when focused
-                        TextField(
-                            value = uiState.searchQuery,
-                            onValueChange = { viewModel.onSearchQueryChanged(it) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(focusRequester)
-                                .onFocusChanged { focusState ->
-                                    isSearchExpanded = focusState.isFocused
-                                },
-                            placeholder = {
-                                Text(
-                                    text = if (isMarathi) "सेवा, व्यवसाय, नोकरी शोधा..." else "Search services, business, jobs...",
-                                    color = OnSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Search",
-                                    tint = if (isSearchExpanded) Primary else OnSurfaceVariant
-                                )
-                            },
-                            trailingIcon = {
-                                if (isSearchExpanded && uiState.searchQuery.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.onSearchQueryChanged("")
-                                            viewModel.loadHomeData(cityUiState.selectedCity?.name)
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "Clear",
-                                            tint = OnSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            },
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                imeAction = ImeAction.Search
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    viewModel.searchListings()
-                                }
-                            )
-                        )
-                    }
-                }
-            }
-            
-            // Banner Carousel from API - only show if banners available
+            // Banner Carousel from API
             if (uiState.banners.isNotEmpty()) {
                 item(key = "banner") {
+                    Spacer(modifier = Modifier.height(10.dp))
                     BannerCarousel(
                         banners = uiState.banners,
                         onBannerClick = { banner ->
                             banner.linkId?.let { onListingClick(it) }
                         }
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+
+            // 3x3 City Super App Service Category Grid
+            item(key = "super_app_grid") {
+                SuperAppServiceGrid(
+                    isMarathi = isMarathi,
+                    onDirectoryClick = { onViewAllClick("business") },
+                    onServicesClick = { onViewAllClick("services") },
+                    onB2bClick = { onSuperAppNavigate(Screen.B2bWholesale.route) },
+                    onOldMarketClick = { onViewAllClick("old") },
+                    onNearMeClick = { onSuperAppNavigate(Screen.NearMe.route) },
+                    onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
+                    onHealthClick = { onSuperAppNavigate(Screen.HealthEmergency.route) },
+                    onTransportClick = { onSuperAppNavigate(Screen.Transport.route) },
+                    onCityHubClick = { onSuperAppNavigate(Screen.CityHub.route) }
+                )
+            }
+
+            // Partner Growth & Monetization Quick Banner
+            item(key = "partner_promo_strip") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = SurfaceVariantLight,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Primary.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Primary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TrendingUp,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isMarathi) "हिंगोलीत व्यवसाय वाढवा • ₹199/महिना" else "Grow in Hingoli • ₹199/mo Partner Plan",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = PrimaryDark
+                            )
+                            Text(
+                                text = if (isMarathi) "₹99 रँक बिड स्लायडर + ₹99 जुनी जाहिरात" else "₹99/step Top Rank Bid • ₹99 Used Ad Fee",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Open Partner Hub",
+                            tint = Primary
+                        )
+                    }
                 }
             }
             
@@ -370,7 +448,9 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         BannerCarousel(
                             banners = uiState.bottomBanners,
-                            onBannerClick = { /* No action */ }
+                            onBannerClick = { banner ->
+                                banner.linkId?.let { onListingClick(it) }
+                            }
                         )
                     }
                 }
@@ -1351,4 +1431,124 @@ private fun StatText(
         color = OnSurface
     )
 }
+
+private data class SuperAppTile(
+    val titleEn: String,
+    val titleMr: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun SuperAppServiceGrid(
+    isMarathi: Boolean,
+    onDirectoryClick: () -> Unit,
+    onServicesClick: () -> Unit,
+    onB2bClick: () -> Unit,
+    onOldMarketClick: () -> Unit,
+    onNearMeClick: () -> Unit,
+    onFoodClick: () -> Unit,
+    onHealthClick: () -> Unit,
+    onTransportClick: () -> Unit,
+    onCityHubClick: () -> Unit
+) {
+    val tiles = listOf(
+        SuperAppTile("Local Directory", "स्थानिक व्यवसाय", "Justdial style", Icons.Default.MenuBook, Primary, onDirectoryClick),
+        SuperAppTile("Home Services", "घरगुती सेवा", "Urban Company", Icons.Default.Build, WarningOrange, onServicesClick),
+        SuperAppTile("Wholesale & B2B", "होलसेल व B2B", "IndiaMART style", Icons.Default.Inventory2, PrimaryDark, onB2bClick),
+        SuperAppTile("Buy & Sell (Old)", "जुने खरेदी-विक्री", "₹99 Listing Fee", Icons.Default.Sell, SuccessGreen, onOldMarketClick),
+        SuperAppTile("Near Me Map", "जवळपास शोधा", "Live Distance", Icons.Default.NearMe, ErrorRed, onNearMeClick),
+        SuperAppTile("Food & Dining", "खाद्य व हॉटेल्स", "Hotels & Dhabas", Icons.Default.Restaurant, Color(0xFFEA580C), onFoodClick),
+        SuperAppTile("Doctors & Health", "डॉक्टर व आरोग्य", "Clinics & Labs", Icons.Default.LocalHospital, Color(0xFFDC2626), onHealthClick),
+        SuperAppTile("Autos & Rides", "ऑटो व वाहतूक", "Auto & Mini-Truck", Icons.Default.DirectionsCar, PrimaryLight, onTransportClick),
+        SuperAppTile("Notice & Jobs", "सूचना व नोकरी", "Mandi & Civic", Icons.Default.Campaign, Secondary, onCityHubClick)
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isMarathi) "सर्व सेवा आणि विभाग" else "Explore Hingoli Super App",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+            Text(
+                text = if (isMarathi) "९ विभाग" else "9 City Hubs",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Primary
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        tiles.chunked(3).forEach { rowTiles ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowTiles.forEach { tile ->
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClick = tile.onClick),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tile.accent.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = tile.icon,
+                                    contentDescription = tile.titleEn,
+                                    tint = tile.accent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (isMarathi) tile.titleMr else tile.titleEn,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = tile.subtitle,
+                                fontSize = 9.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 
