@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delete Account - Hingoli Connect</title>
+    <title>Account &amp; Data Deletion - Hingoli Connect</title>
     <style>
         * {
             margin: 0;
@@ -13,46 +13,42 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            line-height: 1.8;
-            color: #333;
-            background: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            line-height: 1.7;
+            color: #1A1A1A;
+            background: #F8FAFC;
         }
 
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 40px 20px;
-        }
-
-        header {
-            background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
-            color: white;
-            padding: 40px 20px;
+        .header {
+            background: linear-gradient(135deg, #0D5A96 0%, #116DB6 100%);
+            color: #FFFFFF;
+            padding: 36px 20px 44px;
             text-align: center;
         }
 
-        header h1 {
-            font-size: 2rem;
-            margin-bottom: 10px;
+        .header h1 {
+            font-size: 1.9rem;
+            margin-bottom: 6px;
         }
 
-        header p {
-            opacity: 0.9;
+        .container {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 24px 16px 48px;
         }
 
         .content {
-            background: white;
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-            margin-top: -20px;
+            background: #FFFFFF;
+            padding: 30px 24px;
+            border-radius: 14px;
+            border: 1px solid #E5E7EB;
+            margin-top: -22px;
         }
 
         h2 {
-            color: #DC2626;
-            margin: 30px 0 15px;
-            font-size: 1.3rem;
+            color: #0D5A96;
+            margin: 24px 0 10px;
+            font-size: 1.18rem;
         }
 
         h2:first-child {
@@ -61,100 +57,202 @@
 
         p,
         li {
-            margin-bottom: 12px;
-            color: #555;
+            margin-bottom: 10px;
+            color: #374151;
+            font-size: 0.95rem;
         }
 
         ul {
-            padding-left: 25px;
+            padding-left: 22px;
         }
 
         .warning {
             background: #FEF2F2;
             border: 1px solid #FECACA;
-            padding: 20px;
-            border-radius: 8px;
-            margin: 20px 0;
+            border-radius: 10px;
+            padding: 16px;
+            margin: 16px 0;
         }
 
         .warning h3 {
-            color: #DC2626;
-            margin-bottom: 10px;
+            color: #B91C1C;
+            font-size: 1rem;
+            margin-bottom: 6px;
         }
 
-        .steps {
-            background: #F8FAFC;
-            padding: 25px;
+        .form-card {
+            background: #F0F7FC;
+            border: 1px solid #BFDBFE;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 18px 0;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #0D5A96;
+            margin-bottom: 5px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #CBD5E1;
             border-radius: 8px;
-            margin: 20px 0;
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+            font-family: inherit;
         }
 
-        .steps p {
-            margin-bottom: 15px;
+        button {
+            background: #DC2626;
+            color: #FFFFFF;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.96rem;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        button:hover {
+            background: #B91C1C;
+        }
+
+        #statusBox {
+            display: none;
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+
+        .ok {
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            color: #065F46;
+        }
+
+        .err {
+            background: #FEF2F2;
+            border: 1px solid #FECACA;
+            color: #991B1B;
+        }
+
+        a {
+            color: #116DB6;
         }
 
         footer {
             text-align: center;
-            padding: 30px;
-            color: #888;
-        }
-
-        a {
-            color: #1a73e8;
+            padding: 20px;
+            color: #6B7280;
+            font-size: 0.88rem;
         }
     </style>
 </head>
 
 <body>
-    <header>
-        <h1>Delete Your Account</h1>
-        <p>Hingoli Connect - Account Deletion Request</p>
-    </header>
+    <div class="header">
+        <h1>Account &amp; Data Deletion Request</h1>
+        <p>Hingoli Connect (<code>com.hingoli.hub</code>)</p>
+    </div>
+
     <div class="container">
         <div class="content">
-            <h2>Account Deletion</h2>
-            <p>We're sorry to see you go. If you wish to delete your Hingoli Connect account and all associated data,
-                please follow the instructions below.</p>
+            <h2>Request Permanent Account Deletion</h2>
+            <p>Users of <strong>Hingoli Connect</strong> can request permanent deletion of their account profile, uploaded media, active listings, bookings, and messaging data using this official web form or by contacting support.</p>
+
+            <div class="form-card">
+                <form id="deleteForm">
+                    <label for="phone">Registered Mobile Number *</label>
+                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" required>
+
+                    <label for="full_name">Full Name (Optional)</label>
+                    <input type="text" id="full_name" name="full_name" placeholder="Your registered name">
+
+                    <label for="reason">Deletion Scope / Reason</label>
+                    <select id="reason" name="reason">
+                        <option value="Delete entire account & all associated data">Delete entire account &amp; all associated data</option>
+                        <option value="Delete my business/service/old-item listings">Delete my listings &amp; uploaded photos only</option>
+                        <option value="No longer using Hingoli Connect">No longer using Hingoli Connect</option>
+                    </select>
+
+                    <label for="notes">Additional Details (Optional)</label>
+                    <textarea id="notes" name="notes" rows="3" placeholder="Any specific listing IDs or details..."></textarea>
+
+                    <button type="submit" id="submitBtn">Submit Account Deletion Request</button>
+                </form>
+                <div id="statusBox"></div>
+            </div>
 
             <div class="warning">
-                <h3>⚠️ Important Notice</h3>
-                <p>Account deletion is permanent and cannot be undone. Once deleted:</p>
+                <h3>What Data Is Deleted vs. Retained</h3>
                 <ul>
-                    <li>Your profile information will be permanently removed</li>
-                    <li>All your listings will be deleted</li>
-                    <li>Your chat history will be erased</li>
-                    <li>You will not be able to recover any data</li>
+                    <li><strong>Permanently Deleted within 7 Business Days:</strong> User profile details (name, phone number, email, avatar), active business/service/job/old-item listings, uploaded images, favorites, saved notifications, and chat thread associations.</li>
+                    <li><strong>Limited Statutory Retention:</strong> Billing receipts or GST/compliance records (e.g., &#8377;199 subscription or &#8377;99 boost/listing fee ledger records) may be anonymized and retained for up to 180 days strictly where required by Indian accounting and fraud-prevention law.</li>
                 </ul>
             </div>
 
-            <h2>How to Delete Your Account</h2>
-            <div class="steps">
-                <p><strong>Send an email to request account deletion:</strong></p>
-                <ul>
-                    <li><strong>Email:</strong> <a
-                            href="mailto:support@hellohingoli.com?subject=Delete My Account">support@hellohingoli.com</a>
-                    </li>
-                    <li><strong>Subject:</strong> "Delete My Account"</li>
-                    <li><strong>Include:</strong> Your registered phone number</li>
-                </ul>
-            </div>
-
-            <h2>Data Retention</h2>
-            <p>Upon receiving your deletion request, we will:</p>
+            <h2>Alternative Support Contact</h2>
+            <p>You can also email your deletion request directly from your registered email or mentioning your registered 10-digit mobile number to:</p>
             <ul>
-                <li>Process your request within <strong>7 business days</strong></li>
-                <li>Send you a confirmation email once deletion is complete</li>
-                <li>Remove all personal data from our active systems</li>
-                <li>Retain minimal data required for legal compliance (if any)</li>
+                <li><strong>Email:</strong> <a href="mailto:support@hellohingoli.com?subject=Delete%20My%20Account%20-%20Hingoli%20Connect">support@hellohingoli.com</a></li>
+                <li><strong>Privacy Policy:</strong> <a href="https://mpscabhyas.in/hingoliconnect/api/v1/privacy-policy.html">View Privacy Policy</a></li>
             </ul>
-
-            <h2>Contact Us</h2>
-            <p>For any questions regarding account deletion, please contact us at:</p>
-            <p><strong>Email:</strong> <a href="mailto:support@hellohingoli.com">support@hellohingoli.com</a></p>
-            <p><strong>Website:</strong> <a href="https://hellohingoli.com">hellohingoli.com</a></p>
         </div>
     </div>
-    <footer>© 2025 Hingoli Connect. All rights reserved.</footer>
+
+    <footer>&copy; 2026 Hingoli Connect. All rights reserved.</footer>
+
+    <script>
+        document.getElementById('deleteForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const statusBox = document.getElementById('statusBox');
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+            statusBox.style.display = 'none';
+
+            const payload = {
+                phone: document.getElementById('phone').value.trim(),
+                full_name: document.getElementById('full_name').value.trim(),
+                reason: document.getElementById('reason').value,
+                notes: document.getElementById('notes').value.trim()
+            };
+
+            try {
+                const res = await fetch('/hingoliconnect/api/v1/account-deletion', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                statusBox.style.display = 'block';
+                if (res.ok && data.success) {
+                    statusBox.className = 'ok';
+                    statusBox.textContent = data.message || 'Deletion request submitted.';
+                    document.getElementById('deleteForm').reset();
+                } else {
+                    statusBox.className = 'err';
+                    statusBox.textContent = data.message || 'Could not submit request. Please check your phone number.';
+                }
+            } catch (err) {
+                statusBox.style.display = 'block';
+                statusBox.className = 'err';
+                statusBox.textContent = 'Network error submitting form. Please email support@hellohingoli.com.';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Submit Account Deletion Request';
+            }
+        });
+    </script>
 </body>
 
 </html>

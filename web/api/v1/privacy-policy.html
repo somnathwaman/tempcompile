@@ -5,8 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Privacy Policy - Hingoli Connect</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -15,48 +13,47 @@
         }
 
         body {
-            font-family: 'Poppins', sans-serif;
-            line-height: 1.8;
-            color: #1e293b;
-            background: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            line-height: 1.7;
+            color: #1A1A1A;
+            background: #F8FAFC;
+        }
+
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+            padding: 28px 18px 48px;
         }
 
         .header {
-            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-            color: white;
-            padding: 60px 20px;
+            background: linear-gradient(135deg, #0D5A96 0%, #116DB6 100%);
+            color: #FFFFFF;
+            padding: 36px 20px 44px;
             text-align: center;
         }
 
         .header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
+            font-size: 2rem;
+            margin-bottom: 6px;
         }
 
         .header p {
-            opacity: 0.9;
-            font-size: 1.1rem;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 40px 20px;
+            opacity: 0.92;
+            font-size: 1rem;
         }
 
         .content {
-            background: white;
-            padding: 50px;
-            border-radius: 16px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
-            margin-top: -40px;
+            background: #FFFFFF;
+            padding: 32px 26px;
+            border-radius: 14px;
+            border: 1px solid #E5E7EB;
+            margin-top: -22px;
         }
 
         h2 {
-            color: #6366f1;
-            margin: 35px 0 15px;
-            font-size: 1.4rem;
-            font-weight: 600;
+            color: #0D5A96;
+            margin: 26px 0 10px;
+            font-size: 1.2rem;
         }
 
         h2:first-child {
@@ -65,131 +62,71 @@
 
         p,
         li {
-            margin-bottom: 15px;
-            color: #475569;
+            margin-bottom: 10px;
+            color: #374151;
+            font-size: 0.96rem;
         }
 
         ul {
-            padding-left: 25px;
-        }
-
-        li {
-            margin-bottom: 10px;
-        }
-
-        strong {
-            color: #1e293b;
+            padding-left: 22px;
         }
 
         .highlight {
-            background: #f1f5f9;
-            padding: 20px;
-            border-radius: 10px;
-            border-left: 4px solid #6366f1;
-            margin: 20px 0;
+            background: #F0F7FC;
+            border-left: 4px solid #116DB6;
+            padding: 14px 16px;
+            border-radius: 0 10px 10px 0;
+            margin: 14px 0;
         }
 
-        .updated {
-            text-align: center;
-            color: #94a3b8;
-            font-size: 0.9rem;
-            margin-top: 40px;
-            padding-top: 25px;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .back-btn {
-            display: inline-block;
-            margin-top: 30px;
-            padding: 12px 30px;
-            background: #6366f1;
-            color: white;
-            text-decoration: none;
-            border-radius: 50px;
-            font-weight: 500;
-            transition: all 0.3s;
-        }
-
-        .back-btn:hover {
-            background: #4f46e5;
-            transform: translateY(-2px);
-        }
-
-        footer {
-            text-align: center;
-            padding: 30px;
-            color: #94a3b8;
-        }
-
-        a {
-            color: #6366f1;
-        }
-
-        /* Responsive Table Styles */
         .table-container {
             width: 100%;
             overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            margin: 20px 0;
+            margin: 16px 0;
+            border-radius: 10px;
+            border: 1px solid #E5E7EB;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 500px;
+            min-width: 520px;
         }
 
         th,
         td {
-            padding: 12px 15px;
+            padding: 11px 14px;
             text-align: left;
-            border: 1px solid #e2e8f0;
-            font-size: 0.95rem;
+            border-bottom: 1px solid #E5E7EB;
+            font-size: 0.9rem;
         }
 
         th {
-            background: #f1f5f9;
+            background: #F0F7FC;
+            color: #0D5A96;
             font-weight: 600;
-            color: #1e293b;
-            white-space: nowrap;
         }
 
-        td {
-            color: #475569;
+        a {
+            color: #116DB6;
+            text-decoration: none;
         }
 
-        tr:nth-child(even) {
-            background: #f8fafc;
+        a:hover {
+            text-decoration: underline;
         }
 
-        tr:hover {
-            background: #f1f5f9;
+        .updated {
+            margin-top: 24px;
+            font-size: 0.88rem;
+            color: #6B7280;
         }
 
-        /* Mobile-specific adjustments */
-        @media (max-width: 600px) {
-            .content {
-                padding: 25px 15px;
-            }
-
-            .header h1 {
-                font-size: 1.8rem;
-            }
-
-            th,
-            td {
-                padding: 10px 12px;
-                font-size: 0.85rem;
-            }
-
-            h2 {
-                font-size: 1.2rem;
-            }
-
-            .highlight,
-            .warning {
-                padding: 15px;
-            }
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #6B7280;
+            font-size: 0.88rem;
         }
     </style>
 </head>
@@ -197,234 +134,118 @@
 <body>
     <div class="header">
         <h1>Privacy Policy</h1>
-        <p>Hingoli Connect - Your Local Marketplace</p>
+        <p>Hingoli Connect (हिंगोली कनेक्ट) &mdash; City Super App for Hingoli, Maharashtra</p>
     </div>
+
     <div class="container">
         <div class="content">
             <h2>1. Introduction</h2>
-            <p>Hingoli Connect ("we," "our," or "us") operates the Hingoli Connect mobile application and website
-                (hellohingoli.com). This Privacy Policy explains how we collect, use, disclose, and safeguard your
-                information when you use our platform.</p>
-            <p>By using Hingoli Connect, you agree to the collection and use of information in accordance with this
-                policy.</p>
+            <p><strong>Hingoli Connect</strong> (package ID: <code>com.hingoli.hub</code>) operates the Hingoli Connect Android mobile application and supporting APIs for Hingoli district, Maharashtra, India. This Privacy Policy explains how we collect, use, store, and safeguard your information.</p>
 
             <h2>2. Information We Collect</h2>
-            <p>We collect information you provide directly to us, including:</p>
             <ul>
-                <li><strong>Account Information:</strong> Name, phone number, email address, gender, and date of birth
-                    when you create an account.</li>
-                <li><strong>Profile Information:</strong> Profile photo, address, and other details you choose to
-                    provide.</li>
-                <li><strong>Listing Information:</strong> Details about services, products, businesses, or jobs you post
-                    including descriptions, images, and pricing.</li>
-                <li><strong>Transaction Data:</strong> Payment information, order history, and delivery addresses for
-                    purchases.</li>
-                <li><strong>Communication Data:</strong> Messages exchanged through our in-app chat feature.</li>
-                <li><strong>Device Information:</strong> Device type, operating system, unique device identifiers, and
-                    app version.</li>
-                <li><strong>Location Data:</strong> City and region information to provide localized services.</li>
+                <li><strong>Account &amp; Profile Details:</strong> Name, mobile phone number, optional email address, city/locality, and profile photo when you register, post a listing, or update your profile.</li>
+                <li><strong>Listings &amp; Marketplace Content:</strong> Details, photos, prices, and descriptions uploaded for local businesses, home services, B2B wholesale, job openings, or second-hand marketplace ads.</li>
+                <li><strong>Bookings, Quotes &amp; Civic Requests:</strong> Service booking time slots, pickup/drop routes for local transport requests, wholesale buy inquiries, and civic grievance submissions.</li>
+                <li><strong>Communication Data:</strong> In-app chat messages sent via our real-time messaging feature. Voice/phone calls and WhatsApp actions are handed off strictly to the user's native Android phone dialer or WhatsApp app &mdash; we do not record audio or access call logs.</li>
+                <li><strong>Location Information:</strong> Approximate or precise GPS location only when requested by you (e.g., to populate your shop/service address or sort "Near Me" city listings by distance).</li>
+                <li><strong>Device &amp; Notification Tokens:</strong> Firebase Cloud Messaging (FCM) device token, Android app version, and network status used solely to deliver alerts and keep services reliable.</li>
             </ul>
 
-            <h2>3. How We Use Your Information</h2>
-            <p>We use the collected information to:</p>
-            <ul>
-                <li>Provide, maintain, and improve our marketplace services</li>
-                <li>Process and complete transactions and send related information</li>
-                <li>Verify your identity and prevent fraud</li>
-                <li>Send you technical notices, updates, and support messages</li>
-                <li>Respond to your comments, questions, and customer service requests</li>
-                <li>Connect buyers with sellers in the Hingoli region</li>
-                <li>Monitor and analyze usage trends to improve user experience</li>
-                <li>Send promotional communications (with your consent)</li>
-            </ul>
-
-            <h2>4. Payment Information</h2>
+            <h2>3. Payments, Subscriptions &amp; Listing Fees</h2>
             <div class="highlight">
-                <p><strong>Secure Payment Processing:</strong> All payment transactions are processed through Razorpay,
-                    a PCI-DSS compliant payment gateway. We do not store your complete credit/debit card details or UPI
-                    credentials on our servers. Razorpay handles all sensitive payment information securely.</p>
+                <p><strong>No In-App Card/Bank Storage:</strong> Hingoli Connect does not collect or store credit cards, debit cards, CVV numbers, or net-banking passwords inside the mobile app. Platform partner plans (&#8377;199/month Business/Service listing plans), optional rank boosts (&#8377;99 per position step), and used-item classifieds fees (&#8377;99 per ad) are tracked via order records without storing sensitive banking credentials. Customer-to-provider service, clinic, and local transport bookings support <strong>Pay After Service / Direct Settlement</strong>.</p>
             </div>
 
-            <h2>5. Voice Calling Technology</h2>
-            <div class="highlight">
-                <p><strong>In-App Voice Calls:</strong> We use ZEGO Cloud technology to enable secure in-app voice
-                    calling between buyers and sellers. This allows users to communicate directly without sharing
-                    personal phone numbers.</p>
-                <p><strong>Call Data:</strong> Voice calls are encrypted end-to-end. Hingoli Connect does not record or
-                    store voice call content. ZEGO Cloud processes call data solely to facilitate the connection and
-                    ensure call quality.</p>
-            </div>
-
-            <h2>6. Information Sharing</h2>
-            <p>We do not sell, trade, or rent your personal information. We may share information:</p>
+            <h2>4. Permissions Used by the App</h2>
             <ul>
-                <li>With other users as necessary to facilitate transactions (e.g., seller contact information shared
-                    with buyers)</li>
-                <li>With service providers who assist in our operations (hosting, analytics, payment processing)</li>
-                <li>With Razorpay for payment processing</li>
-                <li>When required by law, legal process, or government request</li>
-                <li>To protect rights, privacy, safety, or property of Hingoli Connect, users, or the public</li>
+                <li><strong>INTERNET &amp; ACCESS_NETWORK_STATE:</strong> Connect to Hingoli Connect servers to load listings, notices, bookings, and chats.</li>
+                <li><strong>POST_NOTIFICATIONS:</strong> Send alerts for city notices, enquiries, bookings, and chat replies (optional; configurable in Android Settings).</li>
+                <li><strong>ACCESS_COARSE_LOCATION &amp; ACCESS_FINE_LOCATION:</strong> Discover nearby Hingoli services and auto-fill listing coordinates when explicitly tapped by the user.</li>
             </ul>
+            <p>We do <strong>not</strong> access microphone, background location, SMS inbox messages, contacts, or media videos.</p>
 
-            <h2>7. Data Security</h2>
-            <p>We implement appropriate technical and organizational security measures to protect your personal
-                information against unauthorized access, alteration, disclosure, or destruction. These measures include:
-            </p>
-            <ul>
-                <li>Encryption of data in transit using SSL/TLS</li>
-                <li>Secure authentication mechanisms including OTP verification</li>
-                <li>Regular security assessments and updates</li>
-                <li>Access controls to limit data access to authorized personnel</li>
-            </ul>
-
-            <h2>8. Data Retention</h2>
-            <p>We retain your personal information for as long as your account is active or as needed to provide
-                services. You may request deletion of your account and associated data at any time.</p>
-
-            <h2>9. Your Rights</h2>
-            <p>You have the right to:</p>
-            <ul>
-                <li>Access your personal data stored with us</li>
-                <li>Correct any inaccurate or incomplete data</li>
-                <li>Request deletion of your account and data</li>
-                <li>Opt-out of marketing communications</li>
-                <li>Withdraw consent for data processing</li>
-            </ul>
-
-            <h2>10. Third-Party Services</h2>
-            <p>We use the following third-party services to provide and improve our platform:</p>
-            <ul>
-                <li><strong>Razorpay:</strong> Payment processing. <a href="https://razorpay.com/privacy/"
-                        target="_blank">Privacy Policy</a></li>
-                <li><strong>ZEGO Cloud:</strong> Voice calling technology. <a
-                        href="https://www.zegocloud.com/policy?index=1" target="_blank">Privacy Policy</a></li>
-                <li><strong>Cloudflare Images:</strong> Image storage and delivery for profile pictures and listing
-                    photos. <a href="https://www.cloudflare.com/privacypolicy/" target="_blank">Privacy Policy</a></li>
-                <li><strong>Firebase (Google):</strong> Push notifications, authentication, and analytics. <a
-                        href="https://firebase.google.com/support/privacy" target="_blank">Privacy Policy</a></li>
-                <li><strong>Google Fonts:</strong> Typography styling. <a href="https://policies.google.com/privacy"
-                        target="_blank">Privacy Policy</a></li>
-            </ul>
-            <p>These service providers have their own privacy policies governing their use of your data. We encourage
-                you to review their privacy policies.</p>
-
-            <h2>11. Children's Privacy</h2>
-            <p>Hingoli Connect is not intended for individuals under 18 years of age. We do not knowingly collect personal
-                information from children. If we become aware that we have collected personal data from a child without
-                parental consent,
-                we will take steps to delete that information.</p>
-
-            <h2>12. App Permissions</h2>
-            <p>The Hingoli Connect mobile app requests the following permissions:</p>
-            <ul>
-                <li><strong>Internet & Network:</strong> To connect to our servers and display marketplace content.</li>
-                <li><strong>Notifications:</strong> To send you order updates, chat messages, incoming call alerts, and
-                    promotional offers (optional).</li>
-                <li><strong>Location:</strong> To auto-fill business location when creating listings. Location is only
-                    accessed when you tap "Use Current Location."</li>
-                <li><strong>Microphone:</strong> To enable voice calling between buyers and sellers within the app.</li>
-                <li><strong>Bluetooth:</strong> To support Bluetooth headsets during voice calls.</li>
-                <li><strong>Display Over Other Apps:</strong> To show incoming call notifications when the app is in
-                    background.</li>
-                <li><strong>Vibration:</strong> To alert you of incoming calls and notifications.</li>
-            </ul>
-            <p>You can manage these permissions in your device settings at any time.</p>
-
-            <h2>13. Data Deletion</h2>
-            <div class="highlight">
-                <p><strong>Your Right to Delete Data:</strong> You can request deletion of your account and all
-                    associated personal data at any time.</p>
-                <p><strong>How to Delete Your Data:</strong></p>
-                <ul>
-                    <li><strong>Email:</strong> Send a request to support@hellohingoli.com with subject "Delete My
-                        Account" and your registered phone number</li>\n <li><strong>Web Form:</strong> Visit <a
-                            href="https://hellohingoli.com/api/delete-account.html">hellohingoli.com/api/delete-account.html</a>
-                    </li>\n <li><strong>Email:</strong> Send a request to support@hellohingoli.com with subject "Delete
-                        My
-                        Account"</li>
-                    <li><strong>Response Time:</strong> Account deletion requests are processed within 7 business days
-                    </li>
-                </ul>
-                <p><strong>What Gets Deleted:</strong> Your profile information, listings, messages, order history, and
-                    all associated data will be permanently removed from our systems.</p>
-                <p><strong>Data Retention:</strong> Some data may be retained for legal compliance, fraud prevention, or
-                    legitimate business purposes as required by law.</p>
-            </div>
-
-            <h2>14. Data Safety (Google Play)</h2>
-            <p>In compliance with Google Play's Data Safety requirements:</p>
+            <h2>5. Google Play Data Safety Summary</h2>
             <div class="table-container">
                 <table>
                     <tr>
-                        <th>Data Type</th>
+                        <th>Data Category</th>
                         <th>Collected</th>
                         <th>Purpose</th>
-                        <th>Shared</th>
+                        <th>Shared / Optional</th>
                     </tr>
                     <tr>
-                        <td>Phone Number</td>
+                        <td>Name &amp; Phone Number</td>
                         <td>Yes</td>
-                        <td>Account creation, login, communication</td>
-                        <td>With sellers (for orders)</td>
+                        <td>App functionality, listings, bookings, seller/service contact</td>
+                        <td>Optional to browse; shown only on listings/inquiries you choose</td>
                     </tr>
                     <tr>
-                        <td>Name</td>
-                        <td>Yes</td>
-                        <td>Profile display, order processing</td>
-                        <td>With sellers (for orders)</td>
-                    </tr>
-                    <tr>
-                        <td>Location (City)</td>
-                        <td>Yes</td>
-                        <td>Show local services, delivery</td>
-                        <td>No</td>
+                        <td>Location (City / GPS)</td>
+                        <td>Yes (when enabled)</td>
+                        <td>Near Me discovery &amp; business address capture</td>
+                        <td>Optional; not sold to third parties</td>
                     </tr>
                     <tr>
                         <td>Photos</td>
-                        <td>Yes (optional)</td>
-                        <td>Listings, profile picture</td>
-                        <td>Publicly visible</td>
+                        <td>Yes (user-uploaded)</td>
+                        <td>Business storefronts, used item ads, and profile avatars</td>
+                        <td>Optional; listing photos are visible to app users</td>
                     </tr>
                     <tr>
-                        <td>Payment Info</td>
-                        <td>No (Razorpay handles)</td>
-                        <td>Transaction processing</td>
-                        <td>Razorpay only</td>
-                    </tr>
-                    <tr>
-                        <td>Messages</td>
+                        <td>In-App Messages</td>
                         <td>Yes</td>
-                        <td>In-app communication</td>
-                        <td>Between chat participants</td>
+                        <td>Buyer-seller &amp; support chat messaging</td>
+                        <td>Shared only with conversation participants</td>
                     </tr>
                     <tr>
-                        <td>Voice Calls</td>
-                        <td>No (ZEGO Cloud)</td>
-                        <td>Buyer-seller communication</td>
-                        <td>Not stored or shared</td>
+                        <td>Device IDs (FCM Token)</td>
+                        <td>Yes</td>
+                        <td>Push notifications, security, fraud prevention</td>
+                        <td>Processed via Google Firebase Cloud Messaging</td>
+                    </tr>
+                    <tr>
+                        <td>Financial Card / Bank Credentials</td>
+                        <td>No</td>
+                        <td>Not collected or stored</td>
+                        <td>N/A</td>
                     </tr>
                 </table>
             </div>
-            <p><strong>Data Encryption:</strong> All data is encrypted in transit using SSL/TLS. Sensitive data is
-                encrypted at rest.</p>
-            <p><strong>Data Deletion:</strong> Users can request account and data deletion as described above.</p>
 
-            <h2>15. Changes to This Policy</h2>
-            <p>We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new
-                policy on this page and updating the "Last Updated" date.</p>
+            <h2>6. Third-Party Infrastructure Providers</h2>
+            <ul>
+                <li><strong>Google Firebase (FCM &amp; Realtime Database):</strong> Push notifications and real-time chat delivery. (<a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase Privacy</a>)</li>
+                <li><strong>Cloudflare R2 Storage:</strong> Hosting of user-uploaded listing images and thumbnails. (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare Privacy</a>)</li>
+                <li><strong>External Handoffs:</strong> Tapping Call, WhatsApp, or Map Directions opens your device's Phone, WhatsApp, or Maps application directly.</li>
+            </ul>
 
-            <h2>16. Contact Us</h2>
-            <p>If you have questions about this Privacy Policy or our data practices, please contact us at:</p>
-            <p><strong>Hingoli Connect</strong><br>
-                Hingoli, Maharashtra, India<br>
-                <strong>Email:</strong> support@hellohingoli.com<br>
-                <strong>Website:</strong> <a href="https://hellohingoli.com">hellohingoli.com</a>
+            <h2>7. Children's Privacy</h2>
+            <p>Hingoli Connect is intended for users aged 18 and older (business owners, consumers, service seekers, and job applicants). We do not knowingly collect personal information from children under 13 (or minors under 18 without parental consent).</p>
+
+            <h2>8. Account &amp; Data Deletion</h2>
+            <div class="highlight">
+                <p>You can permanently request deletion of your Hingoli Connect account and associated personal data at any time:</p>
+                <ul>
+                    <li><strong>Online Web Request Form:</strong> <a href="https://mpscabhyas.in/hingoliconnect/api/v1/delete-account.html">https://mpscabhyas.in/hingoliconnect/api/v1/delete-account.html</a></li>
+                    <li><strong>Email Request:</strong> Send an email to <a href="mailto:support@hellohingoli.com?subject=Delete%20My%20Account%20-%20Hingoli%20Connect">support@hellohingoli.com</a> mentioning your registered 10-digit phone number.</li>
+                    <li><strong>Processing Time:</strong> Verified requests are processed within <strong>7 business days</strong>.</li>
+                </ul>
+            </div>
+
+            <h2>9. Contact Us</h2>
+            <p>
+                <strong>Hingoli Connect</strong><br>
+                Hingoli, Maharashtra 431513, India<br>
+                <strong>Support Email:</strong> <a href="mailto:support@hellohingoli.com">support@hellohingoli.com</a><br>
+                <strong>About &amp; Help:</strong> <a href="https://mpscabhyas.in/hingoliconnect/api/v1/about-app.html">About Hingoli Connect</a>
             </p>
 
-            <p class="updated">Last updated: December 21, 2025</p>
+            <p class="updated">Last updated: December 8, 2026</p>
         </div>
     </div>
-    <footer>Â© 2025 Hingoli Connect. All rights reserved.</footer>
+
+    <footer>&copy; 2026 Hingoli Connect. All rights reserved.</footer>
 </body>
 
 </html>

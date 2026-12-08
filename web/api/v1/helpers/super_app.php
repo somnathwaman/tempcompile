@@ -507,3 +507,44 @@ function handlePartnerDashboard(string $method): void {
         'recent_bookings' => array_map('hingoli_format_booking', $recentBookings)
     ]);
 }
+
+function handleAccountDeletionRequest(string $method): void {
+    if ($method !== 'POST') {
+        errorResponse('Method not allowed', 405);
+    }
+    $db = getDB();
+    $body = getJsonBody();
+    $phone = preg_replace('/\s+/', '', trim((string)($body['phone'] ?? '')));
+    $fullName = trim((string)($body['full_name'] ?? ''));
+    $reason = trim((string)($body['reason'] ?? 'User requested via Play Console Deletion URL'));
+    $notes = trim((string)($body['notes'] ?? ''));
+
+    if ($phone === '' || strlen(preg_replace('/\D/', '', $phone)) < 10) {
+        errorResponse('Please enter a valid 10-digit registered mobile number.', 400);
+    }
+
+    $last10 = substr(preg_replace('/\D/', '', $phone), -10);
+    $userStmt = $db->prepare("SELECT user_id FROM users WHERE RIGHT(REPLACE(REPLACE(phone, ' ', ''), '+91', ''), 10) = ? LIMIT 1");
+    $userStmt->execute([$last10]);
+    $matchedUserId = $userStmt->fetchColumn();
+
+    $stmt = $db->prepare("
+        INSERT INTO account_deletion_requests (user_id, phone, full_name, reason, notes, source, status)
+        VALUES (?, ?, ?, ?, ?, 'web_form', 'pending')
+    ");
+    $stmt->execute([
+        $matchedUserId ? (int)$matchedUserId : null,
+        $phone,
+        $fullName ?: null,
+        $reason ?: 'User requested account deletion',
+        $notes ?: null
+    ]);
+    $requestId = (int)$db->lastInsertId();
+
+    successResponse([
+        'request_id' => $requestId,
+        'phone' => $phone,
+        'status' => 'pending',
+        'sla_days' => 7
+    ], 'Account & data deletion request submitted. Reference ID #' . $requestId . ' will be processed within 7 business days.', 201);
+}

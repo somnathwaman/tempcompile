@@ -206,6 +206,10 @@ function routeRequest(string $method, array $segments): void {
                 errorResponse('Endpoint not found', 404);
             }
             break;
+
+        case 'account-deletion':
+            handleAccountDeletionRequest($method);
+            break;
             
         case 'test-notification':
             // Debug endpoint to test Firebase notification - returns detailed errors

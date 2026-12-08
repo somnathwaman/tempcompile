@@ -18,7 +18,7 @@
 | **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Legacy API Base (Delivery/Web)** | `https://hellohingoli.com/apiv5/` (`delivery-app/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
-| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **45 tables** active (`listing_boost_orders`, `city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings` added) |
+| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **46 tables** active (`listing_boost_orders`, `city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings`, `account_deletion_requests` added) |
 | **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
 ---
@@ -47,6 +47,10 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 5: Google Play Store Legal Pages & Account Deletion Endpoint (2026-12-08)
+- Added `account_deletion_requests` (`db/migrations/003_account_deletion.sql`) on `hingoliconnect_v1` (now **46 tables**) and `POST /account-deletion` handler in `web/api/v1/helpers/super_app.php` + `web/api/v1/index.php`.
+- Authored & deployed Play-Console-compliant HTML pages under `web/api/v1/` -> `/var/www/hingoliconnect/api/v1/` (`privacy-policy.html`, interactive `delete-account.html`, `terms-of-service.html`, `refund-policy.html`, `about-app.html`), removing stale Razorpay / ZegoCloud / COD / legacy-domain claims and verifying `HTTP 200` over HTTPS (`https://mpscabhyas.in/hingoliconnect/api/v1/...`).
 
 ### Milestone 4: Mockup-Exact UI Polish, Scroll Smoothness & Flow Bug Repairs (2026-12-08)
 - **Scroll & Rendering Performance:** Configured shared Coil `ImageLoaderFactory` (`HingoliHubApp.kt`: 22% RAM cache, 64 MB disk cache, hardware bitmaps, `crossfade(false)`), moved `BannerCarousel` pager offset reads strictly inside `graphicsLayer{}`, added `SmoothThumbImage` downsampling (`SuperAppIcons.kt`), replaced nested `LazyVerticalGrid` in `ListingDetailScreen.kt` with flat `chunked(3)` rows, and eliminated per-card dynamic shadow/star-loop bloat across scrolling lists.
