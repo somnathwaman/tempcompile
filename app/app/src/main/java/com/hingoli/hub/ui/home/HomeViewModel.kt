@@ -183,7 +183,8 @@ class HomeViewModel @Inject constructor(
             val filteredOld = sharedDataRepository.getOldProducts().filter { product ->
                 product.productName.lowercase().contains(queryLower) ||
                 (product.description?.lowercase()?.contains(queryLower) == true) ||
-                (product.brand?.lowercase()?.contains(queryLower) == true) ||
+                (product.categoryName?.lowercase()?.contains(queryLower) == true) ||
+                (product.businessName?.lowercase()?.contains(queryLower) == true) ||
                 (product.city?.lowercase()?.contains(queryLower) == true)
             }
             

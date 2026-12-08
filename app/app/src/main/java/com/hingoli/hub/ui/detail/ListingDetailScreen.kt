@@ -189,7 +189,7 @@ fun ListingDetailScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                val phone = listing.phone?.filter { it.isDigit() }
+                                val phone = listing.user?.phone?.filter { it.isDigit() }
                                 val msg = Uri.encode("Hi ${listing.title}, found your listing on Hingoli Connect!")
                                 val url = if (!phone.isNullOrBlank()) "https://wa.me/91${phone.takeLast(10)}?text=$msg" else "https://wa.me/?text=$msg"
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
