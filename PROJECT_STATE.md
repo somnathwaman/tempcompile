@@ -12,7 +12,7 @@
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #48035627675` (`Hingoli Connect Android CI`, commit `7a4349b`, APK `25.56 MB`) |
+| **Latest Green Android CI Run** | `Run #48051464514` (`Hingoli Connect Android CI`, commit `05fcd59`, APK `25.70 MB`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
@@ -47,6 +47,11 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 4: Mockup-Exact UI Polish, Scroll Smoothness & Flow Bug Repairs (2026-12-08)
+- **Scroll & Rendering Performance:** Configured shared Coil `ImageLoaderFactory` (`HingoliHubApp.kt`: 22% RAM cache, 64 MB disk cache, hardware bitmaps, `crossfade(false)`), moved `BannerCarousel` pager offset reads strictly inside `graphicsLayer{}`, added `SmoothThumbImage` downsampling (`SuperAppIcons.kt`), replaced nested `LazyVerticalGrid` in `ListingDetailScreen.kt` with flat `chunked(3)` rows, and eliminated per-card dynamic shadow/star-loop bloat across scrolling lists.
+- **Icons, Fonts & Mockup Fidelity:** Refined `Type.kt` geometric hierarchy on the locked sans-serif/Roboto family, created `HingoliConnectLogoMark` & multi-tone `IllustratedIconBadge` (`SuperAppIcons.kt`), aligned 5-tab bar (`Home`, `Market`, `Services`, `Directory`, `City Hub`), rebuilt Services (4×2 illustrated categories + Verified Local Experts + Quick Filters + Service Checkout sheet), Directory (5 underline tabs + 3×2 categories + Call/WhatsApp/Map/Boost cards), Market (2-column Used Grid + B2B tab), Jobs (4 filter tabs + Apply Now + 2×2 Helplines), Post Ad (Mockup category picker + `POST /old-products` ₹99 flow), Near Me Canvas map radar, Transport Canvas route map, Storefront circular actions, and Messages header tabs.
+- **Activity Link & Open-Login Flow Fixes:** Fixed `MainActivity.kt`, `ListingDetailScreen.kt`, `ListingDetailViewModel.kt`, `ProductDetailScreen.kt`, `ProductDetailViewModel.kt`, `ListingFormViewModel.kt`, `web/api/v1/index.php`, and `web/api/v1/helpers/reviews.php` so Drawer links, Help chat, Seller chat, Reviews, Used Ad submission, and all promotional banners (`handleBannerNavigation`) work end-to-end without Login blocking while login is disabled.
 
 ### Milestone 3: Hingoli Connect City Super App Transformation & DB/API Sync (2026-12-08)
 - Migrated `hingoliconnect_v1` via `db/migrations/002_super_app_schema_and_seed.sql` to **45 tables** (`city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings`), seeded Hingoli city listings (`383` active listings, `46` categorized `old_products` after backfilling 36 NULL category links, `Wholesale & B2B` category tree `150200..150205`, and 8 city notices / APMC Mandi rates).
