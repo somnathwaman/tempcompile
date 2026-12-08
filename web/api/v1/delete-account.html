@@ -203,8 +203,8 @@
             <h2>Alternative Support Contact</h2>
             <p>You can also email your deletion request directly from your registered email or mentioning your registered 10-digit mobile number to:</p>
             <ul>
-                <li><strong>Email:</strong> <a href="mailto:support@hellohingoli.com?subject=Delete%20My%20Account%20-%20Hingoli%20Connect">support@hellohingoli.com</a></li>
-                <li><strong>Privacy Policy:</strong> <a href="https://mpscabhyas.in/hingoliconnect/api/v1/privacy-policy.html">View Privacy Policy</a></li>
+                <li><strong>Email:</strong> <a href="mailto:support@hingoliconnect.in?subject=Delete%20My%20Account%20-%20Hingoli%20Connect">support@hingoliconnect.in</a></li>
+                <li><strong>Privacy Policy:</strong> <a href="https://hingoliconnect.in/privacy-policy.html">View Privacy Policy</a></li>
             </ul>
         </div>
     </div>
@@ -228,7 +228,10 @@
             };
 
             try {
-                const res = await fetch('/hingoliconnect/api/v1/account-deletion', {
+                const endpoint = window.location.hostname.endsWith('hingoliconnect.in')
+                    ? '/api/v1/account-deletion'
+                    : '/hingoliconnect/api/v1/account-deletion';
+                const res = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
@@ -246,7 +249,7 @@
             } catch (err) {
                 statusBox.style.display = 'block';
                 statusBox.className = 'err';
-                statusBox.textContent = 'Network error submitting form. Please email support@hellohingoli.com.';
+                statusBox.textContent = 'Network error submitting form. Please email support@hingoliconnect.in.';
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Submit Account Deletion Request';

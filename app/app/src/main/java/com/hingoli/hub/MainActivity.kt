@@ -136,7 +136,8 @@ class MainActivity : ComponentActivity() {
     
     /**
      * Parse reel ID from deep link intent
-     * Handles: https://hellohingoli.com/apiv5/reel/{id}
+     * Handles: https://hingoliconnect.in/reel/{id}
+     *          https://hingoliconnect.in/apiv5/reel/{id}
      *          hingoliconnect://reel/{id}
      *          hingolihub://reel/{id} (legacy)
      */
@@ -167,9 +168,9 @@ class MainActivity : ComponentActivity() {
                     Log.d("DeepLink", "Extracted reel ID from custom scheme: $id")
                     id
                 }
-                // HTTPS: https://hellohingoli.com/apiv5/reel/123
-                data.host == "hellohingoli.com" && data.path?.contains("/reel/") == true -> {
-                    Log.d("DeepLink", "Matched HTTPS hellohingoli.com/reel")
+                // HTTPS: https://hingoliconnect.in/reel/123 or https://hingoliconnect.in/apiv5/reel/123
+                data.host in listOf("hingoliconnect.in", "www.hingoliconnect.in") && data.path?.contains("/reel/") == true -> {
+                    Log.d("DeepLink", "Matched HTTPS hingoliconnect.in/reel")
                     val id = data.lastPathSegment?.toIntOrNull()
                     Log.d("DeepLink", "Extracted reel ID from HTTPS: $id")
                     id

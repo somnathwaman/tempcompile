@@ -280,7 +280,7 @@ function handleVerifyOTP(): void {
         
         $email = !empty(trim($data['email'] ?? '')) 
             ? trim($data['email']) 
-            : ($phone . '_' . $randomSuffix . '@temp.hellohingoli.com');
+            : ($phone . '_' . $randomSuffix . '@temp.hingoliconnect.in');
         
         $password = $data['password'] ?? '';
         $passwordHash = $password ? password_hash($password, PASSWORD_DEFAULT) : '';

@@ -1,7 +1,7 @@
 <?php
 /**
  * Hingoli Connect - API v1 Health Check
- * Endpoint: https://mpscabhyas.in/hingoliconnect/api/v1/health.php
+ * Endpoint: https://hingoliconnect.in/api/v1/health.php
  */
 
 declare(strict_types=1);

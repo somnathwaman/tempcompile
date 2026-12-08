@@ -2,7 +2,7 @@
 // Hingoli Connect Marketplace - API Client
 // =====================================================
 
-const API_BASE_URL = 'https://hellohingoli.com/api';
+const API_BASE_URL = 'https://hingoliconnect.in/api/v1';
 
 const api = {
     // Get auth headers if logged in

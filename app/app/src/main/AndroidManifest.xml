@@ -36,15 +36,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             
-            <!-- Deep Link: hellohingoli.com/apiv5/reel/{id} -->
+            <!-- Deep Link: hingoliconnect.in/reel/{id} and hingoliconnect.in/apiv5/reel/{id} -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="hellohingoli.com"
-                    android:pathPrefix="/apiv5/reel" />
+                <data android:scheme="https" />
+                <data android:host="hingoliconnect.in" />
+                <data android:host="www.hingoliconnect.in" />
+                <data android:pathPrefix="/reel" />
+                <data android:pathPrefix="/apiv5/reel" />
             </intent-filter>
             
             <!-- Custom Schemes: hingoliconnect://reel/{id} and legacy hingolihub://reel/{id} -->

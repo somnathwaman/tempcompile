@@ -48,7 +48,9 @@ fun EditProfileScreen(
     val context = LocalContext.current
     
     // Helper: detect auto-generated email
-    fun isSystemGeneratedEmail(email: String?) = email?.endsWith("@temp.hellohingoli.com") == true
+    fun isSystemGeneratedEmail(email: String?) =
+        email?.endsWith("@temp.hingoliconnect.in") == true ||
+            email?.endsWith("@temp.hellohingoli.com") == true
     
     // Helper: detect auto-generated username (e.g., "User1234_ab3f")
     fun isSystemGeneratedUsername(username: String?) = 

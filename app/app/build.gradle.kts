@@ -24,8 +24,8 @@ android {
         applicationId = "com.hingoli.hub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.6"
+        versionCode = 7
+        versionName = "1.0.7"
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -42,13 +42,13 @@ android {
         debug {
             isMinifyEnabled = false
             isShrinkResources = false
-            buildConfigField("String", "API_BASE_URL", "\"http://130.210.121.23/hingoliconnect/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hingoliconnect.in/api/v1/\"")
         }
         release {
             isMinifyEnabled = true      // Enable code shrinking
             isShrinkResources = true    // Enable resource shrinking
             signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_BASE_URL", "\"http://130.210.121.23/hingoliconnect/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hingoliconnect.in/api/v1/\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

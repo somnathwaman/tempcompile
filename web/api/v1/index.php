@@ -1,6 +1,6 @@
 <?php
 /**
- * Hello Hingoli API - Main Router
+ * Hingoli Connect API v1 - Main Router
  * Upload this entire 'api' folder to your Hostinger public_html directory
  * Cache-bust: 20260101-151230
  */
@@ -43,10 +43,9 @@ $requestUri = $_SERVER['REQUEST_URI'];
 // Remove query string and base path
 $path = parse_url($requestUri, PHP_URL_PATH);
 
-// Remove /apiv5, /apiv4 or /api prefix if present (adjust based on your hosting setup)
-$path = preg_replace('#^/hingoliconnect/api/v1#', '', $path);
-$path = preg_replace('#^/apiv5#', '', $path);
-$path = preg_replace('#^/apiv4#', '', $path);
+// Remove /hingoliconnect/api/v1, /api/v1, /apiv5, /apiv4 or /api prefix if present
+$path = preg_replace('#^/(?:hingoliconnect/)?api/v\d+#', '', $path);
+$path = preg_replace('#^/apiv\d+#', '', $path);
 $path = preg_replace('#^/api#', '', $path);
 $path = trim($path, '/');
 $segments = $path ? explode('/', $path) : [];
@@ -71,7 +70,7 @@ function routeRequest(string $method, array $segments): void {
     
     switch ($resource) {
         case '':
-            successResponse(['version' => '1.0.0', 'name' => 'Hello Hingoli API']);
+            successResponse(['version' => '1.0.0', 'name' => 'Hingoli Connect API']);
             break;
             
         case 'auth':
@@ -518,7 +517,7 @@ function handleVerifyOTP(): void {
         
         $email = !empty(trim($data['email'] ?? '')) 
             ? trim($data['email']) 
-            : ($phone . '_' . $randomSuffix . '@temp.hellohingoli.com');
+            : ($phone . '_' . $randomSuffix . '@temp.hingoliconnect.in');
         
         $password = $data['password'] ?? '';
         $passwordHash = $password ? password_hash($password, PASSWORD_DEFAULT) : '';

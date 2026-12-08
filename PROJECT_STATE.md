@@ -8,16 +8,16 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.6` (`versionCode = 6`) |
+| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.7` (`versionCode = 7`, `compileSdk/targetSdk = 36`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #48101833777` (`Hingoli Connect Android CI`, commit `9bb2826`, Release `connect-v1.0.6` AAB `27.26 MB` + APK `13.61 MB`) |
+| **Latest Green Android CI Run** | Pending `v1.0.7` (prev: `Run #48101833777`, Release `connect-v1.0.6`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
-| **Oracle API v1 Endpoint** | `http://130.210.121.23/hingoliconnect/api/v1/` (`https://mpscabhyas.in/hingoliconnect/api/v1/` also active; full `web/api/v1/` router deployed to `/var/www/hingoliconnect/api/v1/` backed by `hingoliconnect_v1`) |
-| **App API & Auth Mode** | `app/` using `http://130.210.121.23/hingoliconnect/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
-| **Legacy API Base (Delivery/Web)** | `https://hellohingoli.com/apiv5/` (`delivery-app/`) & `https://hellohingoli.com/api` (`website/js/api.js`) |
+| **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
+| **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
+| **Delivery / Web API Base** | `https://hingoliconnect.in/api/v1/` (`delivery-app/`, `website/js/api.js`, `website/*.html`) |
 | **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **46 tables** active (`listing_boost_orders`, `city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings`, `account_deletion_requests` added) |
 | **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
@@ -26,7 +26,7 @@
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `http://130.210.121.23/hingoliconnect/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
+- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 7`, `versionName = "1.0.7"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
 - **`delivery-app/` (`com.hingoli.delivery` — Hingoli Connect Delivery):** Jetpack Compose + Hilt + Retrofit + ZegoCloud (`compileSdk = 35`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
@@ -47,6 +47,11 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 6: Domain Migration (`hingoliconnect.in`), SSL & API 36 Release `v1.0.7` (2026-12-08)
+- Verified public DNS (`hingoliconnect.in` and `www.hingoliconnect.in` -> `130.210.121.23`) and provisioned Let's Encrypt HTTPS (`certbot --nginx`) on isolated `/etc/nginx/sites-available/hingoliconnect.in` (`HTTP 200` across `/`, `/privacy-policy.html`, `/delete-account.html`, `/terms-of-service.html`, `/refund-policy.html`, `/about-app.html`, `/api/v1/health.php`, and `/api/v1/`).
+- Migrated domain, support email (`support@hingoliconnect.in`), temp registration email domain (`@temp.hingoliconnect.in`), deep links (`hingoliconnect.in`, `www.hingoliconnect.in`), Play Store links, sitemap/robots, and legal pages across `app/`, `delivery-app/`, `web/api/v1/`, and `website/` while preserving Firebase RTDB URLs and `sms-gateway` package ID.
+- Bumped `app/` to `versionCode = 7`, `versionName = "1.0.7"`, `compileSdk = 36`, `targetSdk = 36`, and `BuildConfig.API_BASE_URL = "https://hingoliconnect.in/api/v1/"`.
 
 ### Milestone 5: Google Play Store Legal Pages & Account Deletion Endpoint (2026-12-08)
 - Added `account_deletion_requests` (`db/migrations/003_account_deletion.sql`) on `hingoliconnect_v1` (now **46 tables**) and `POST /account-deletion` handler in `web/api/v1/helpers/super_app.php` + `web/api/v1/index.php`.

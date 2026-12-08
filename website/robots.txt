@@ -1,11 +1,11 @@
 # Robots.txt for Hingoli Connect
-# https://hellohingoli.com/
+# https://hingoliconnect.in/
 
 User-agent: *
 Allow: /
 
 # Sitemap location
-Sitemap: https://hellohingoli.com/sitemap.xml
+Sitemap: https://hingoliconnect.in/sitemap.xml
 
 # Disallow private/user pages from indexing
 Disallow: /dashboard.html

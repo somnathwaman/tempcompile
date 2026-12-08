@@ -36,13 +36,13 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            buildConfigField("String", "API_BASE_URL", "\"https://hellohingoli.com/apiv5/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hingoliconnect.in/api/v1/\"")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "API_BASE_URL", "\"https://hellohingoli.com/apiv5/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://hingoliconnect.in/api/v1/\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

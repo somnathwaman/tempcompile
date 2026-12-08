@@ -14,5 +14,5 @@ return [
     'db_user'    => 'avnadmin',
     'db_pass'    => 'CHANGE_ME_AT_DEPLOY',
     'db_charset' => 'utf8mb4',
-    'api_base'   => 'https://mpscabhyas.in/hingoliconnect/api/v1/',
+    'api_base'   => 'https://hingoliconnect.in/api/v1/',
 ];
