@@ -2,26 +2,26 @@
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Handyman
-import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Slideshow
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.BusinessCenter
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Slideshow
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.hingoli.hub.ui.theme.*
 
 sealed class Screen(val route: String) {
     object Login : Screen("login")
@@ -112,45 +112,64 @@ data class BottomNavItem(
     val titleMr: String,
     val screen: Screen,
     val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val unselectedIcon: ImageVector,
+    val accentColor: Color
 )
 
-// Unified 5-tab Super App bottom navigation matching mockup layout: Home, Market, Services, Directory, City Hub
+object MiniAppFilters {
+    const val SEVA_ALL = "seva_all"
+    const val SEVA_HEALTH = "seva_health"
+    const val BAZAAR_ALL = "bazaar_all"
+    const val BAZAAR_SHOPS = "bazaar_shops"
+    const val BAZAAR_FOOD = "bazaar_food"
+    const val BAZAAR_B2B = "bazaar_b2b"
+    const val BAZAAR_OLD = "bazaar_old"
+    const val SHODH_DIRECTORY = "shodh_directory"
+    const val SHODH_JOBS = "shodh_jobs"
+    const val SHODH_BULLETIN = "shodh_bulletin"
+}
+
+// Color-coded 5-Tab Super App Navigation (Architecture Spec v1.0)
 val bottomNavItems = listOf(
     BottomNavItem(
         title = "Home",
         titleMr = "होम",
         screen = Screen.Home,
         selectedIcon = Icons.Filled.Home,
-        unselectedIcon = Icons.Outlined.Home
-    ),
-    BottomNavItem(
-        title = "Market",
-        titleMr = "बाजार",
-        screen = Screen.Old,
-        selectedIcon = Icons.Filled.Sell,
-        unselectedIcon = Icons.Outlined.Sell
+        unselectedIcon = Icons.Outlined.Home,
+        accentColor = HomeThemeColor
     ),
     BottomNavItem(
         title = "Services",
         titleMr = "सेवा",
         screen = Screen.Services,
         selectedIcon = Icons.Filled.Handyman,
-        unselectedIcon = Icons.Outlined.Handyman
+        unselectedIcon = Icons.Outlined.Handyman,
+        accentColor = SevaThemeColor
+    ),
+    BottomNavItem(
+        title = "Market",
+        titleMr = "बाजार",
+        screen = Screen.Old,
+        selectedIcon = Icons.Filled.ShoppingBag,
+        unselectedIcon = Icons.Outlined.ShoppingBag,
+        accentColor = BazaarThemeColor
+    ),
+    BottomNavItem(
+        title = "Rides",
+        titleMr = "प्रवास",
+        screen = Screen.Transport,
+        selectedIcon = Icons.Filled.DirectionsCar,
+        unselectedIcon = Icons.Outlined.DirectionsCar,
+        accentColor = PravasThemeColor
     ),
     BottomNavItem(
         title = "Directory",
-        titleMr = "व्यवसाय",
+        titleMr = "शोध/नोकरी",
         screen = Screen.Businesses,
-        selectedIcon = Icons.Filled.Business,
-        unselectedIcon = Icons.Outlined.Business
-    ),
-    BottomNavItem(
-        title = "City Hub",
-        titleMr = "शहर केंद्र",
-        screen = Screen.CityHub,
-        selectedIcon = Icons.Filled.AccountBalance,
-        unselectedIcon = Icons.Outlined.AccountBalance
+        selectedIcon = Icons.Filled.TravelExplore,
+        unselectedIcon = Icons.Outlined.TravelExplore,
+        accentColor = ShodhThemeColor
     )
 )
 

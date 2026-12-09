@@ -45,6 +45,9 @@ fun FullScreenDrawerContent(
     onHomeClick: () -> Unit,
     onChatsClick: () -> Unit,
     onMyListingsClick: () -> Unit,
+    onMyBookingsClick: () -> Unit = {},
+    onPartnerDashboardClick: () -> Unit = {},
+    onSavedFavoritesClick: () -> Unit = {},
     onJobsClick: () -> Unit = {},
     onOldItemsClick: () -> Unit = {},
     // Registration & Selling callbacks
@@ -256,6 +259,34 @@ fun FullScreenDrawerContent(
         HorizontalDivider(color = dividerColor)
         Spacer(modifier = Modifier.height(8.dp))
         
+        // Unified Order, Ride & Booking History ("माझे बुकिंग व ऑर्डर्स")
+        DrawerMenuRow(
+            icon = Icons.Default.ReceiptLong,
+            title = if (selectedLanguage == AppLanguage.MARATHI) "माझे बुकिंग व ऑर्डर्स" else "My Bookings & Orders",
+            onClick = onMyBookingsClick,
+            textColor = textColor,
+            subtitleColor = subtitleColor
+        )
+
+        // Merchant / Service Provider Dashboard
+        DrawerMenuRow(
+            icon = Icons.Default.Dashboard,
+            title = if (selectedLanguage == AppLanguage.MARATHI) "बिझनेस पार्टनर डॅशबोर्ड" else "Partner Dashboard",
+            badge = "₹99 / ₹199",
+            onClick = onPartnerDashboardClick,
+            textColor = textColor,
+            subtitleColor = subtitleColor
+        )
+
+        // Saved Favorites
+        DrawerMenuRow(
+            icon = Icons.Default.Bookmark,
+            title = if (selectedLanguage == AppLanguage.MARATHI) "जतन केलेले व्यवसाय" else "Saved Businesses",
+            onClick = onSavedFavoritesClick,
+            textColor = textColor,
+            subtitleColor = subtitleColor
+        )
+
         // My Listings (to see existing listings) - styled differently
         DrawerMenuRow(
             icon = Icons.Default.Inventory2,

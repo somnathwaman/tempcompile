@@ -51,7 +51,14 @@ fun AppNavigation(
     onMenuClick: () -> Unit = {},
     settingsManager: SettingsManager? = null,
     authRepository: AuthRepository? = null,
-    sellingCondition: String = "old"
+    sellingCondition: String = "old",
+    sevaFilter: String? = null,
+    onConsumeSevaFilter: () -> Unit = {},
+    bazaarFilter: String? = null,
+    onConsumeBazaarFilter: () -> Unit = {},
+    shodhMode: String? = null,
+    onConsumeShodhMode: () -> Unit = {},
+    onSwitchMiniAppTab: (String, String?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     NavHost(
@@ -87,13 +94,13 @@ fun AppNavigation(
                 },
                 onViewAllClick = { listingType ->
                     when (listingType) {
-                        "services" -> navController.navigate(Screen.Services.route)
-                        "selling" -> navController.navigate(Screen.Old.route)
-                        "business" -> navController.navigate(Screen.Businesses.route)
-                        "jobs" -> navController.navigate(Screen.Jobs.route)
-                        "old" -> navController.navigate(Screen.Old.route)
+                        "services" -> onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL)
+                        "selling", "old" -> onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD)
+                        "business" -> onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY)
+                        "jobs" -> onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_JOBS)
                     }
                 },
+                onSwitchMiniAppTab = onSwitchMiniAppTab,
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
@@ -126,6 +133,8 @@ fun AppNavigation(
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
                 },
+                preselectedFilter = sevaFilter,
+                onConsumePreselectedFilter = onConsumeSevaFilter,
                 settingsManager = settingsManager
             )
         }
@@ -165,6 +174,8 @@ fun AppNavigation(
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
                 },
+                preselectedFilter = bazaarFilter,
+                onConsumePreselectedFilter = onConsumeBazaarFilter,
                 settingsManager = settingsManager
             )
         }
@@ -260,6 +271,8 @@ fun AppNavigation(
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
                 },
+                preselectedFilter = shodhMode,
+                onConsumePreselectedFilter = onConsumeShodhMode,
                 settingsManager = settingsManager
             )
         }
@@ -608,7 +621,7 @@ fun AppNavigation(
 
         composable(Screen.Transport.route) {
             CityTransportScreen(
-                onBackClick = { navController.popBackStack() },
+                onMenuClick = onMenuClick,
                 settingsManager = settingsManager
             )
         }

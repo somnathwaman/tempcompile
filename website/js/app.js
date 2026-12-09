@@ -4,9 +4,72 @@
 
 // Configuration
 const CONFIG = {
-    SUPPORT_PHONE: '9096632830',
-    WHATSAPP_MESSAGE: (title) => `Hi, I'm interested in "${title}" on Hingoli Connect™.`,
-    LIVE_CHAT_ENABLED: true
+    SUPPORT_PHONE: '9595340263',
+    WHATSAPP_MESSAGE: (title) => `Hi, I'm interested in "${title}" on Hingoli Connect.`,
+    LIVE_CHAT_ENABLED: false
+};
+
+const MINI_APP_THEMES = {
+    home: {
+        grad: 'linear-gradient(135deg, #084B8C 0%, #0B63B8 100%)',
+        accent: '#0B63B8',
+        titleMr: 'हिंगोली कनेक्ट',
+        titleEn: 'Hingoli Connect',
+        subMr: 'हिंगोली, MH • सिटी सुपर अ‍ॅप',
+        subEn: 'Hingoli, MH • City Super App',
+        heroTitleMr: 'हिंगोलीचे ऑल-इन-वन सुपर अ‍ॅप',
+        heroTitleEn: "Hingoli's All-in-One City Super App",
+        heroDescMr: 'स्थानिक व्यवसाय, घरगुती सेवा, डॉक्टर व लॅब, होलसेल व B2B, जुन्या वस्तू, ऑटो/टेम्पो बुकिंग, नोकऱ्या आणि शहर सूचना.',
+        heroDescEn: 'Local businesses, doorstep services, clinics & labs, B2B wholesale, classifieds, rides, jobs & city bulletin.'
+    },
+    seva: {
+        grad: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
+        accent: '#0D9488',
+        titleMr: 'हिंगोली सेवा',
+        titleEn: 'Hingoli Seva',
+        subMr: 'घरगुती सेवा, डॉक्टर व लॅब',
+        subEn: 'Doorstep Services & Clinics',
+        heroTitleMr: 'घरपोच दर्जेदार सेवा • खात्रीशीर कामगार',
+        heroTitleEn: 'Trusted Home Services, Doctors & Labs',
+        heroDescMr: 'प्लंबर, इलेक्ट्रिशियन, AC रिपेअर, सलून, डॉक्टर OPD व रक्त तपासणी — Pay After Service.',
+        heroDescEn: 'Book electricians, plumbers, AC repair, salon, clinics and diagnostic labs in Hingoli.'
+    },
+    bazaar: {
+        grad: 'linear-gradient(135deg, #C2410C 0%, #EA580C 100%)',
+        accent: '#EA580C',
+        titleMr: 'हिंगोली बाजार',
+        titleEn: 'Hingoli Bazaar',
+        subMr: 'स्थानिक दुकाने, B2B व जुने वस्तू',
+        subEn: 'Local Shops, B2B & Used Market',
+        heroTitleMr: 'हिंगोली लोकल बाजार — थेट स्थानिक दुकानदार',
+        heroTitleEn: 'Shop Direct from Hingoli Stores & B2B Suppliers',
+        heroDescEn: 'Browse local grocery, hotels & food, bulk B2B wholesale, and ₹99 second-hand classifieds.',
+        heroDescMr: 'किराणा दुकाने, खाद्य व हॉटेल्स, होलसेल व B2B व्यापार आणि ₹99 जुनी वस्तू खरेदी-विक्री.'
+    },
+    pravas: {
+        grad: 'linear-gradient(135deg, #3730A3 0%, #4F46E5 100%)',
+        accent: '#4F46E5',
+        titleMr: 'हिंगोली प्रवास',
+        titleEn: 'Hingoli Pravas',
+        subMr: 'ऑटो, कॅब व टेम्पो बुकिंग',
+        subEn: 'Auto, Cab & Tempo Booking',
+        heroTitleMr: 'झटपट ऑटो रिक्षा, कार आणि टेम्पो बुकिंग',
+        heroTitleEn: 'Fast Auto Rickshaw, Cab & Goods Tempo Rides',
+        heroDescMr: 'गांधी चौक, बस स्टँड, रेल्वे स्टेशन आणि मार्केट यार्डसाठी त्वरित वाहतूक व मालवाहतूक.',
+        heroDescEn: 'Instant pickup across Gandhi Chowk, Bus Stand, Railway Station & Market Yard.'
+    },
+    shodh: {
+        grad: 'linear-gradient(135deg, #1E293B 0%, #6D28D9 100%)',
+        accent: '#6D28D9',
+        titleMr: 'हिंगोली शोध व नोकरी',
+        titleEn: 'Hingoli Directory & Jobs',
+        subMr: 'व्यवसाय शोध, नोकरी व शहर सूचना',
+        subEn: 'Directory, Jobs & City Bulletin',
+        heroTitleMr: 'हिंगोली व्यवसाय डिरेक्टरी, नोकरी व शहर सूचना',
+        heroTitleEn: 'Verified Businesses, Local Jobs & APMC Mandi Bulletin',
+        heroDescMr: 'हजारो स्थानिक दुकानदार (Call / WhatsApp / Map), खाजगी नोकऱ्या आणि दररोजचे बाजार भाव.',
+        heroDescEn: 'Find verified businesses, shop jobs, driver openings, emergency numbers and Mandi rates.'
+    }
 };
 
 const app = {
@@ -125,14 +188,152 @@ const app = {
     },
 
     // =====================================================
-    // Homepage
+    // Homepage (Super-App Web Portal)
     // =====================================================
-    async loadHomePage() {
-        // Load featured listings
-        await this.loadFeaturedListings();
+    lang: 'mr',
+    activeTab: 'home',
 
-        // Load recent listings by type
-        await this.loadRecentByType();
+    toggleWebsiteLanguage() {
+        this.lang = this.lang === 'mr' ? 'en' : 'mr';
+        document.querySelectorAll('[data-mr][data-en]').forEach(el => {
+            el.textContent = el.getAttribute(`data-${this.lang}`);
+        });
+        this.switchMiniApp(this.activeTab);
+    },
+
+    async switchMiniApp(tabKey, subFilter = '') {
+        this.activeTab = tabKey;
+        const theme = MINI_APP_THEMES[tabKey] || MINI_APP_THEMES.home;
+        const topbar = document.getElementById('hcTopbar');
+        const hero = document.getElementById('hcHero');
+        if (topbar) topbar.style.background = theme.grad;
+        if (hero) hero.style.background = theme.grad;
+
+        document.querySelectorAll('.hc-tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tabKey);
+        });
+
+        const isMr = this.lang === 'mr';
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt('hcHeaderTitle', isMr ? theme.titleMr : theme.titleEn);
+        setTxt('hcHeaderSub', isMr ? theme.subMr : theme.subEn);
+        setTxt('hcHeroTitle', isMr ? theme.heroTitleMr : theme.heroTitleEn);
+        setTxt('hcHeroDesc', isMr ? theme.heroDescMr : theme.heroDescEn);
+        const searchBtn = document.getElementById('hcSearchBtn');
+        if (searchBtn) searchBtn.style.background = theme.accent;
+
+        const panel = document.getElementById('miniAppCards');
+        const ctxBox = document.getElementById('miniAppContextBox');
+        const panelTitle = document.getElementById('panelTitle');
+        const viewAll = document.getElementById('panelViewAll');
+        if (!panel) return;
+
+        if (tabKey === 'pravas') {
+            if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली प्रवास • वाहन दर (अंदाजे)' : 'Hingoli Pravas • Rides & Tempo';
+            if (viewAll) viewAll.href = 'https://play.google.com/store/apps/details?id=com.hingoli.hub';
+            if (ctxBox) ctxBox.innerHTML = `<div class="hc-notice-card"><strong>📍 Pickup:</strong> Gandhi Chowk / Bus Stand / Railway Station &nbsp;•&nbsp; <strong>Payment:</strong> Cash / Direct UPI</div>`;
+            panel.innerHTML = [
+                { icon: '🛺', name: 'ऑटो रिक्षा (Auto Rickshaw)', desc: '3 mins away • City Rides', price: '₹40+' },
+                { icon: '🚗', name: 'कार / कॅब (Local & Outstation)', desc: '5 mins away • AC Cab', price: '₹199+' },
+                { icon: '🚚', name: 'टेम्पो / मालवाहतूक (Tempo)', desc: 'Market Yard & Shifting', price: '₹299+' }
+            ].map(v => `
+                <article class="listing-card" style="padding:16px;">
+                    <div style="font-size:2rem;margin-bottom:8px;">${v.icon}</div>
+                    <h3 class="listing-title">${v.name}</h3>
+                    <p style="font-size:0.8rem;color:#64748B;margin:4px 0 8px;">${v.desc}</p>
+                    <div class="listing-price" style="color:#4F46E5;font-weight:800;">${v.price}</div>
+                </article>
+            `).join('');
+            return;
+        }
+
+        if (ctxBox) ctxBox.innerHTML = '';
+        panel.innerHTML = Array(4).fill(components.listingCardSkeleton()).join('');
+
+        try {
+            let apiParams = { per_page: 8, status: 'active' };
+            let targetHref = 'listings.html';
+            if (tabKey === 'seva') {
+                if (subFilter === 'health') {
+                    apiParams.category_id = 150089;
+                    if (panelTitle) panelTitle.textContent = isMr ? 'डॉक्टर, क्लिनिक आणि लॅब' : 'Doctors, Clinics & Labs';
+                } else {
+                    apiParams.type = 'services';
+                    if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली घरगुती सेवा' : 'Hingoli Home Services';
+                }
+                targetHref = 'listings.html?type=services';
+            } else if (tabKey === 'bazaar') {
+                if (subFilter === 'food') {
+                    apiParams.category_id = 150086;
+                    if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली खाद्य व हॉटेल्स' : 'Hingoli Food & Dining';
+                } else if (subFilter === 'b2b') {
+                    apiParams.category_id = 150200;
+                    if (panelTitle) panelTitle.textContent = isMr ? 'होलसेल व B2B पुरवठादार' : 'Wholesale & B2B Suppliers';
+                } else if (subFilter === 'old') {
+                    const oldRes = await api.getOldProducts({ limit: 8 });
+                    const prods = oldRes.data?.products || [];
+                    if (panelTitle) panelTitle.textContent = isMr ? 'जुन्या वस्तू (₹99 Old Ad)' : 'Used Items Market';
+                    if (viewAll) viewAll.href = 'listings.html?type=selling';
+                    panel.innerHTML = prods.length ? prods.map(p => components.productCard(p)).join('') : components.emptyState('No items yet');
+                    return;
+                } else {
+                    apiParams.category_id = 150088;
+                    if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली बाजार व स्थानिक दुकाने' : 'Local Shops & Bazaar';
+                }
+                targetHref = 'listings.html?type=selling';
+            } else if (tabKey === 'shodh') {
+                if (subFilter === 'jobs') {
+                    apiParams.type = 'jobs';
+                    targetHref = 'listings.html?type=jobs';
+                    if (panelTitle) panelTitle.textContent = isMr ? 'नोकरी व भरती • हिंगोली' : 'Local Jobs & Recruitment';
+                } else {
+                    apiParams.type = 'business';
+                    targetHref = 'listings.html?type=business';
+                    if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली व्यवसाय डिरेक्टरी' : 'Hingoli Business Directory';
+                }
+            } else {
+                apiParams.is_featured = 1;
+                if (panelTitle) panelTitle.textContent = isMr ? 'प्रमुख सेवा व व्यवसाय (Live)' : 'Featured in Hingoli';
+            }
+
+            if (viewAll) {
+                viewAll.href = targetHref;
+                viewAll.style.color = theme.accent;
+            }
+            const res = await api.getListings(apiParams);
+            const list = Array.isArray(res.data) ? res.data : res.data?.listings || [];
+            panel.innerHTML = list.length ? list.map(l => components.listingCard(l)).join('') : components.emptyState('No listings found');
+        } catch (err) {
+            panel.innerHTML = components.errorState('Could not load Hingoli listings');
+        }
+    },
+
+    async loadCityBulletin() {
+        const grid = document.getElementById('cityBulletinGrid');
+        if (!grid) return;
+        try {
+            const res = await api.getSuperAppHub();
+            const notices = res.data?.notices || [];
+            if (notices.length > 0) {
+                grid.innerHTML = notices.slice(0, 6).map(n => `
+                    <article class="hc-notice-card">
+                        <span class="hc-notice-badge">${(n.notice_type || 'CITY').toUpperCase()}</span>
+                        <h3 style="font-size:0.9rem;font-weight:700;margin-bottom:4px;">${n.title || ''}</h3>
+                        <p style="font-size:0.78rem;color:#475569;line-height:1.45;">${n.body || ''}</p>
+                    </article>
+                `).join('');
+            }
+        } catch (e) {
+            console.log('City bulletin fallback');
+        }
+    },
+
+    async loadHomePage() {
+        await Promise.all([
+            this.switchMiniApp('home'),
+            this.loadRecentByType(),
+            this.loadCityBulletin()
+        ]);
     },
 
     async loadBanners() {

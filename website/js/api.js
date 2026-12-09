@@ -75,15 +75,24 @@ const api = {
     },
 
     // =====================================================
-    // Products (Buy & Sell)
+    // Products (Buy & Sell / Old Products)
     // =====================================================
     async getProducts(params = {}) {
         const queryString = new URLSearchParams(params).toString();
-        return this.request(`/products${queryString ? `?${queryString}` : ''}`);
+        return this.request(`/old-products${queryString ? `?${queryString}` : ''}`);
+    },
+
+    async getOldProducts(params = {}) {
+        const queryString = new URLSearchParams(params).toString();
+        return this.request(`/old-products${queryString ? `?${queryString}` : ''}`);
     },
 
     async getProductById(id) {
-        return this.request(`/products/${id}`);
+        return this.request(`/old-products/${id}`);
+    },
+
+    async getSuperAppHub() {
+        return this.request('/super-app-hub');
     },
 
     // =====================================================

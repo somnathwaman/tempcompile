@@ -18,20 +18,29 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -295,19 +304,41 @@ fun MainScreen(
     LaunchedEffect(currentDestination?.route) {
         if (currentDestination?.route in listOf(
                 Screen.Home.route, Screen.Services.route,
-                Screen.Old.route, Screen.Businesses.route, Screen.CityHub.route, Screen.Jobs.route
+                Screen.Old.route, Screen.Transport.route, Screen.Businesses.route,
+                Screen.CityHub.route, Screen.Jobs.route
             )) {
             currentUserName = authRepository.getCurrentUserName()
             currentUserPhone = authRepository.getCurrentUserPhone()
         }
     }
     
-    // Bottom bar visible consistently across all 5 Super App tabs
+    // Persistent 5-Tab Bottom Bar across the 5 root Super App screens
     val showBottomBar = remember(currentDestination) {
         currentDestination?.route in listOf(
             Screen.Home.route, Screen.Services.route,
-            Screen.Businesses.route, Screen.Old.route, Screen.CityHub.route
+            Screen.Old.route, Screen.Transport.route, Screen.Businesses.route
         )
+    }
+
+    // Lifted mini-app filter preselection so Home 3x3 grid routes directly into pre-filtered tabs
+    var sevaFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var bazaarFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var shodhMode by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val switchMiniAppTab: (String, String?) -> Unit = { targetRoute, filterKey ->
+        scope.launch { drawerState.close() }
+        when (targetRoute) {
+            Screen.Services.route -> if (filterKey != null) sevaFilter = filterKey
+            Screen.Old.route -> if (filterKey != null) bazaarFilter = filterKey
+            Screen.Businesses.route -> if (filterKey != null) shodhMode = filterKey
+        }
+        navController.navigate(targetRoute) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
     
     // Drawer enabled except on login screen
@@ -409,8 +440,11 @@ fun MainScreen(
                         onHomeClick = { navigateTo(Screen.Home.route, true) },
                         onChatsClick = { navigateWithAuth(Screen.ChatList.route) },
                         onMyListingsClick = { navigateWithAuth(Screen.MyListings.route) },
-                        onJobsClick = { navigateTo(Screen.Jobs.route, false) },
-                        onOldItemsClick = { navigateTo(Screen.Old.route, false) },
+                        onMyBookingsClick = { navigateWithAuth(Screen.MyBookings.route) },
+                        onPartnerDashboardClick = { navigateWithAuth(Screen.PartnerDashboard.route) },
+                        onSavedFavoritesClick = { navigateWithAuth(Screen.SavedFavorites.route) },
+                        onJobsClick = { switchMiniAppTab(Screen.Businesses.route, com.hingoli.hub.ui.navigation.MiniAppFilters.SHODH_JOBS) },
+                        onOldItemsClick = { switchMiniAppTab(Screen.Old.route, com.hingoli.hub.ui.navigation.MiniAppFilters.BAZAAR_OLD) },
                         // Registration & Selling callbacks
                         onServiceRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("services")) },
                         onBusinessRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("business")) },
@@ -497,7 +531,14 @@ fun MainScreen(
                 },
                 selectedLanguage = selectedLanguage,
                 settingsManager = settingsManager,
-                authRepository = authRepository
+                authRepository = authRepository,
+                sevaFilter = sevaFilter,
+                onConsumeSevaFilter = { sevaFilter = null },
+                bazaarFilter = bazaarFilter,
+                onConsumeBazaarFilter = { bazaarFilter = null },
+                shodhMode = shodhMode,
+                onConsumeShodhMode = { shodhMode = null },
+                onSwitchMiniAppTab = switchMiniAppTab
             )
         }
     } else {
@@ -508,7 +549,14 @@ fun MainScreen(
             currentDestination = currentDestination,
             selectedLanguage = selectedLanguage,
             settingsManager = settingsManager,
-            authRepository = authRepository
+            authRepository = authRepository,
+            sevaFilter = sevaFilter,
+            onConsumeSevaFilter = { sevaFilter = null },
+            bazaarFilter = bazaarFilter,
+            onConsumeBazaarFilter = { bazaarFilter = null },
+            shodhMode = shodhMode,
+            onConsumeShodhMode = { shodhMode = null },
+            onSwitchMiniAppTab = switchMiniAppTab
         )
     }
 }
@@ -522,7 +570,14 @@ private fun MainScaffold(
     onMenuClick: () -> Unit = {},
     selectedLanguage: AppLanguage = AppLanguage.MARATHI,
     settingsManager: SettingsManager? = null,
-    authRepository: AuthRepository? = null
+    authRepository: AuthRepository? = null,
+    sevaFilter: String? = null,
+    onConsumeSevaFilter: () -> Unit = {},
+    bazaarFilter: String? = null,
+    onConsumeBazaarFilter: () -> Unit = {},
+    shodhMode: String? = null,
+    onConsumeShodhMode: () -> Unit = {},
+    onSwitchMiniAppTab: (String, String?) -> Unit = { _, _ -> }
 ) {
     // State for selling condition toggle (old/new)
     var sellingCondition by remember { mutableStateOf("old") }
@@ -535,86 +590,82 @@ private fun MainScaffold(
                 enter = slideInVertically(initialOffsetY = { it }),
                 exit = slideOutVertically(targetOffsetY = { it })
             ) {
-                // Check if on Reels screen for transparent bottom bar
-                val isReelsScreen = currentDestination?.route == Screen.Reels.route
-                
-                // Bottom navigation - transparent on Reels to show content behind
-                Column(
-                    modifier = Modifier
-                        .background(
-                            if (isReelsScreen) 
-                                androidx.compose.ui.graphics.Color.Transparent 
-                            else 
-                                androidx.compose.ui.graphics.Color.White
-                        )
-                        .navigationBarsPadding() // Padding applied outside NavigationBar
+                val isMarathi = selectedLanguage == AppLanguage.MARATHI
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    shadowElevation = 8.dp
                 ) {
-                    NavigationBar(
-                        modifier = Modifier.height(64.dp),
-                        containerColor = if (isReelsScreen) 
-                            androidx.compose.ui.graphics.Color.Transparent 
-                        else 
-                            androidx.compose.ui.graphics.Color.White,
-                        tonalElevation = 0.dp
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
                     ) {
-                    val isMarathi = selectedLanguage == AppLanguage.MARATHI
-                    bottomNavItems.forEach { item ->
-                        val isSelected = currentDestination?.hierarchy?.any { 
-                            it.route == item.screen.route 
-                        } == true
-                        
-                        NavigationBarItem(
-                            icon = {
-                                Icon(
-                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = item.title,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = if (isMarathi) item.titleMr else item.title,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium
-                                )
-                            },
-                            selected = isSelected,
-                            onClick = {
-                                // Navigate to the selected tab with state preservation
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(Screen.Home.route) {
-                                        saveState = true
+                        HorizontalDivider(color = com.hingoli.hub.ui.theme.BorderLight, thickness = 1.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(66.dp)
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            bottomNavItems.forEach { item ->
+                                val isSelected = currentDestination?.hierarchy?.any {
+                                    it.route == item.screen.route
+                                } == true
+                                val accent = item.accentColor
+                                val inactiveColor = Color(0xFF64748B)
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable {
+                                            onSwitchMiniAppTab(item.screen.route, null)
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    // Top accent indicator bar per mini-app color
+                                    Box(
+                                        modifier = Modifier
+                                            .width(34.dp)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                                            .background(if (isSelected) accent else Color.Transparent)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    // Tinted icon pill highlighting the active mini-app
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isSelected) accent.copy(alpha = 0.13f) else Color.Transparent)
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                            contentDescription = if (isMarathi) item.titleMr else item.title,
+                                            tint = if (isSelected) accent else inactiveColor,
+                                            modifier = Modifier.size(21.dp)
+                                        )
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (isMarathi) item.titleMr else item.title,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (isSelected) accent else inactiveColor,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
                                 }
-                            },
-                            colors = if (isReelsScreen) {
-                                // Dark theme colors for Reels
-                                NavigationBarItemDefaults.colors(
-                                    selectedIconColor = androidx.compose.ui.graphics.Color.White,
-                                    selectedTextColor = androidx.compose.ui.graphics.Color.White,
-                                    unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF888888),
-                                    unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF888888),
-                                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                                )
-                            } else {
-                                // Light theme colors for other screens
-                                NavigationBarItemDefaults.colors(
-                                    selectedIconColor = com.hingoli.hub.ui.theme.Primary,
-                                    selectedTextColor = com.hingoli.hub.ui.theme.Primary,
-                                    unselectedIconColor = androidx.compose.ui.graphics.Color(0xFF9E9E9E),
-                                    unselectedTextColor = androidx.compose.ui.graphics.Color(0xFF9E9E9E),
-                                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                                )
                             }
-                        )
+                        }
                     }
-                    } // Close NavigationBar
-                } // Close Column
-            } // Close AnimatedVisibility
+                }
+            }
         }
     ) { innerPadding ->
         AppNavigation(
@@ -623,7 +674,14 @@ private fun MainScaffold(
             onMenuClick = onMenuClick,
             settingsManager = settingsManager,
             authRepository = authRepository,
-            sellingCondition = sellingCondition
+            sellingCondition = sellingCondition,
+            sevaFilter = sevaFilter,
+            onConsumeSevaFilter = onConsumeSevaFilter,
+            bazaarFilter = bazaarFilter,
+            onConsumeBazaarFilter = onConsumeBazaarFilter,
+            shodhMode = shodhMode,
+            onConsumeShodhMode = onConsumeShodhMode,
+            onSwitchMiniAppTab = onSwitchMiniAppTab
         )
     }
 }

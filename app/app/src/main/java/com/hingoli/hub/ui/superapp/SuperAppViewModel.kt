@@ -24,6 +24,8 @@ data class SuperAppUiState(
     val healthListings: List<Listing> = emptyList(),
     val featuredServiceExperts: List<Listing> = emptyList(),
     val featuredBusinesses: List<Listing> = emptyList(),
+    val jobListings: List<Listing> = emptyList(),
+    val localShops: List<Listing> = emptyList(),
     val marketOldProducts: List<OldProduct> = emptyList(),
     val favoriteListings: List<Listing> = emptyList(),
     val favoritesCount: Int = 0,
@@ -350,6 +352,32 @@ class SuperAppViewModel @Inject constructor(
                 val res = apiService.getListings(listingType = "business", perPage = 40)
                 _uiState.value = _uiState.value.copy(
                     featuredBusinesses = res.body()?.data ?: emptyList()
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun loadJobsDirectory() {
+        if (_uiState.value.jobListings.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListings(listingType = "jobs", perPage = 30)
+                _uiState.value = _uiState.value.copy(
+                    jobListings = res.body()?.data ?: emptyList()
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun loadLocalShops() {
+        if (_uiState.value.localShops.isNotEmpty()) return
+        viewModelScope.launch {
+            try {
+                val res = apiService.getListings(categoryId = 150088, perPage = 30)
+                _uiState.value = _uiState.value.copy(
+                    localShops = res.body()?.data ?: emptyList()
                 )
             } catch (_: Exception) {
             }

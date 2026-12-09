@@ -1,271 +1,226 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="mr">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hingoli Connect™ - Your Local Marketplace</title>
+    <title>हिंगोली कनेक्ट | Hingoli Connect™ — Hingoli City Super App</title>
     <meta name="description"
-        content="Hingoli Connect™ is your trusted local marketplace for Hingoli district. Find services, buy & sell products, discover local businesses, and explore job opportunities.">
-    <meta name="keywords" content="Hingoli, marketplace, local services, buy sell, jobs, businesses, Maharashtra">
+        content="Hingoli Connect (हिंगोली कनेक्ट) - Hingoli district's all-in-one city super app: Home Services, Local Bazaar, B2B Wholesale, Rides & Tempo, Directory, Jobs & City Bulletin.">
+    <meta name="theme-color" content="#0B63B8">
 
-    <!-- Open Graph -->
-    <meta property="og:title" content="Hingoli Connect™ - Your Local Marketplace">
+    <meta property="og:title" content="हिंगोली कनेक्ट | Hingoli Connect™ — Hingoli Super App">
     <meta property="og:description"
-        content="Find services, buy & sell products, discover local businesses, and explore job opportunities in Hingoli.">
+        content="Services, Doctors & Labs, Local Shops, Food, B2B Wholesale, Used Items, Rides & Tempo, Directory, Jobs & City Bulletin for Hingoli.">
     <meta property="og:type" content="website">
+    <meta property="og:url" content="https://hingoliconnect.in/">
 
-    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-        rel="stylesheet">
-
-    <!-- Styles -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
-<body>
-    <!-- Header -->
-    <header class="header">
-        <nav class="nav">
-            <a href="index.html" class="logo">
-                <img src="images/logo.jpg" alt="Hingoli Connect"
-                    style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
-                <span class="logo-text">Hingoli Connect™</span>
+<body class="superapp-body">
+    <!-- Dynamic Color Top Bar -->
+    <header class="hc-topbar" id="hcTopbar">
+        <div class="hc-topbar-inner">
+            <a href="index.html" class="hc-brand">
+                <img src="images/logo.jpg" alt="Hingoli Connect">
+                <div>
+                    <div class="hc-brand-title" id="hcHeaderTitle">हिंगोली कनेक्ट</div>
+                    <div class="hc-brand-sub" id="hcHeaderSub">हिंगोली, MH • सिटी सुपर अ‍ॅप</div>
+                </div>
             </a>
 
-            <ul class="nav-links">
-                <li><a href="index.html">Home</a></li>
-                <li><a href="listings.html?type=services">Services</a></li>
-                <li><a href="listings.html?type=selling">Buy & Sell</a></li>
-                <li><a href="listings.html?type=business">Businesses</a></li>
-                <li><a href="listings.html?type=jobs">Jobs</a></li>
-                <li><a href="about.html">About</a></li>
-                <li><a href="contact.html">Contact</a></li>
-            </ul>
-
-            <!-- Cart & Auth - Hidden on mobile -->
-            <div class="hide-mobile" style="display: flex; align-items: center; gap: var(--space-3);">
-                <a href="cart.html" style="position: relative; text-decoration: none; font-size: 1.3rem;">🛒<span
-                        id="cartBadge"
-                        style="display:none; position: absolute; top: -8px; right: -8px; background: #ff6b35; color: white; font-size: 10px; width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">0</span></a>
-                <div id="authNav">
-                    <a href="login.html" class="btn btn-white">👤 Login</a>
-                </div>
+            <div class="hc-top-actions">
+                <button type="button" class="hc-pill-btn" id="langToggleBtn" onclick="app.toggleWebsiteLanguage()">EN / मराठी</button>
+                <a href="listings.html" class="hc-pill-btn hide-mobile" data-mr="सर्व यादी" data-en="Explore All">सर्व यादी</a>
+                <a href="about-app.html" class="hc-pill-btn" data-mr="अ‍ॅप माहिती" data-en="Get App">अ‍ॅप माहिती</a>
             </div>
+        </div>
 
-            <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+        <!-- Persistent 5 Mini-App Tabs Strip matching Android App -->
+        <nav class="hc-miniapp-strip" aria-label="Super App Mini-Apps">
+            <div class="hc-miniapp-tabs">
+                <button type="button" class="hc-tab-btn active" data-tab="home" style="--tab-accent: #0B63B8;" onclick="app.switchMiniApp('home')">
+                    <span class="hc-tab-bar"></span>
+                    <span class="hc-tab-icon">🏠</span>
+                    <span data-mr="होम" data-en="Home">होम</span>
+                </button>
+                <button type="button" class="hc-tab-btn" data-tab="seva" style="--tab-accent: #0D9488;" onclick="app.switchMiniApp('seva')">
+                    <span class="hc-tab-bar"></span>
+                    <span class="hc-tab-icon">🛠️</span>
+                    <span data-mr="सेवा" data-en="Services">सेवा</span>
+                </button>
+                <button type="button" class="hc-tab-btn" data-tab="bazaar" style="--tab-accent: #EA580C;" onclick="app.switchMiniApp('bazaar')">
+                    <span class="hc-tab-bar"></span>
+                    <span class="hc-tab-icon">🛍️</span>
+                    <span data-mr="बाजार" data-en="Market">बाजार</span>
+                </button>
+                <button type="button" class="hc-tab-btn" data-tab="pravas" style="--tab-accent: #4F46E5;" onclick="app.switchMiniApp('pravas')">
+                    <span class="hc-tab-bar"></span>
+                    <span class="hc-tab-icon">🛺</span>
+                    <span data-mr="प्रवास" data-en="Rides">प्रवास</span>
+                </button>
+                <button type="button" class="hc-tab-btn" data-tab="shodh" style="--tab-accent: #6D28D9;" onclick="app.switchMiniApp('shodh')">
+                    <span class="hc-tab-bar"></span>
+                    <span class="hc-tab-icon">🧭</span>
+                    <span data-mr="शोध/नोकरी" data-en="Dir/Jobs">शोध/नोकरी</span>
+                </button>
+            </div>
         </nav>
     </header>
 
-    <!-- Mobile Menu Overlay -->
-    <div id="mobileMenu" class="mobile-menu">
-        <div class="mobile-menu-content">
-            <div class="mobile-menu-header">
-                <span style="font-weight: 700; font-size: 16px;">🏠 Hingoli Connect™</span>
-                <button class="mobile-menu-close" onclick="toggleMobileMenu()">✕</button>
-            </div>
-            <div class="mobile-menu-links">
-                <a href="index.html">🏠 Home</a>
-                <a href="listings.html?type=services">🔧 Services</a>
-                <a href="listings.html?type=selling">🛒 Buy & Sell</a>
-                <a href="listings.html?type=business">🏪 Businesses</a>
-                <a href="listings.html?type=jobs">💼 Jobs</a>
-                <a href="about.html">ℹ️ About Us</a>
-                <a href="contact.html">📞 Contact Us</a>
-                <a href="cart.html">🛒 Cart</a>
-                <a href="dashboard.html">👤 My Account</a>
-                <a href="login.html" class="btn btn-primary"
-                    style="text-align: center; color: white; margin-top: 12px;">Login / Register</a>
-            </div>
-        </div>
-    </div>
+    <!-- Dynamic Mini-App Hero & Global Cross-App Search -->
+    <section class="hc-hero" id="hcHero">
+        <div class="hc-hero-inner">
+            <span class="hc-hero-badge" id="hcHeroBadge">📍 हिंगोली जिल्हा • 5 Mini-Apps एकाच ठिकाणी</span>
+            <h1 id="hcHeroTitle">हिंगोलीचे ऑल-इन-वन सुपर अ‍ॅप</h1>
+            <p id="hcHeroDesc">स्थानिक व्यवसाय, घरगुती सेवा, डॉक्टर व लॅब, होलसेल व B2B, जुन्या वस्तू, ऑटो/टेम्पो बुकिंग, नोकऱ्या आणि शहर सूचना — थेट हिंगोलीसाठी.</p>
 
-    <script>
-        function toggleMobileMenu() {
-            const menu = document.getElementById('mobileMenu');
-            menu.classList.toggle('active');
-            document.body.style.overflow = menu.classList.contains('active') ? 'hidden' : '';
-        }
-        // Close menu when clicking outside
-        document.getElementById('mobileMenu')?.addEventListener('click', function (e) {
-            if (e.target === this) toggleMobileMenu();
-        });
-    </script>
-    <!-- Hero Section -->
-    <section class="hero">
-        <div class="hero-content">
-            <span class="hero-badge">🎉 #1 Local Marketplace in Hingoli</span>
-            <h1 class="hero-title">
-                Your Trusted<br>
-                <span>Local Marketplace</span>
-            </h1>
-            <p class="hero-description">
-                Discover services, buy & sell products, find local businesses, and explore job opportunities - all in
-                one place for Hingoli district.
-            </p>
-
-            <!-- Search Box -->
-            <form class="search-box" id="searchForm">
-                <input type="text" id="searchInput" placeholder="What are you looking for?">
+            <form class="hc-search-wrap" id="searchForm">
+                <input type="text" id="searchInput" placeholder="सेवा, दुकान, B2B, डॉक्टर किंवा जुनी वस्तू शोधा...">
                 <select id="categorySelect">
-                    <option value="">All Categories</option>
-                    <option value="services">Services</option>
-                    <option value="selling">Buy & Sell</option>
-                    <option value="business">Businesses</option>
-                    <option value="jobs">Jobs</option>
+                    <option value="">सर्व विभाग (All)</option>
+                    <option value="services">सेवा (Services)</option>
+                    <option value="business">व्यवसाय (Directory)</option>
+                    <option value="selling">बाजार / जुन्या वस्तू</option>
+                    <option value="jobs">नोकरी (Jobs)</option>
                 </select>
-                <button type="submit">Search</button>
+                <button type="submit" id="hcSearchBtn" data-mr="शोधा" data-en="Search">शोधा</button>
             </form>
         </div>
     </section>
 
-    <!-- Categories Section -->
-    <section class="categories">
-        <div class="section-header">
-            <p class="section-tag">Browse</p>
-            <h2 class="section-title">Explore Categories</h2>
-            <p class="section-description">Find what you need from our curated categories designed for Hingoli
-                district.</p>
-        </div>
-
-        <div class="category-grid">
-            <div class="category-card" onclick="app.goToListings('services')">
-                <div class="category-icon">🔧</div>
-                <h3 class="category-title">Services</h3>
-                <p class="category-count">Electricians, plumbers & more</p>
+    <main class="hc-container">
+        <!-- 3x3 Quick-Access Grid matching Tab 1 Launcher -->
+        <section>
+            <div class="hc-section-hdr">
+                <h2 data-mr="सर्व सेवा विभाग (Super-App Launcher)" data-en="All Services & Mini-Apps">सर्व सेवा विभाग (Super-App Launcher)</h2>
+                <span style="font-size:0.78rem;font-weight:700;color:#0B63B8;" data-mr="हिंगोली, MH" data-en="Hingoli, MH">हिंगोली, MH</span>
             </div>
 
-            <div class="category-card" onclick="app.goToListings('selling')">
-                <div class="category-icon">🛒</div>
-                <h3 class="category-title">Buy & Sell</h3>
-                <p class="category-count">New & used products</p>
+            <div class="hc-grid-9">
+                <div class="hc-hub-card" onclick="app.switchMiniApp('shodh', 'directory')">
+                    <div class="hc-hub-icon" style="background:#EEF2FF;color:#0B63B8;">📖</div>
+                    <div class="hc-hub-title" data-mr="स्थानिक व्यवसाय" data-en="Local Directory">स्थानिक व्यवसाय</div>
+                    <div class="hc-hub-sub">Justdial Style</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('seva', 'services')">
+                    <div class="hc-hub-icon" style="background:#CCFBF1;color:#0D9488;">🔧</div>
+                    <div class="hc-hub-title" data-mr="घरगुती सेवा" data-en="Home Services">घरगुती सेवा</div>
+                    <div class="hc-hub-sub" data-mr="प्लंबर • इलेक्ट्रिशियन" data-en="Pay After Service">प्लंबर • इलेक्ट्रिशियन</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('bazaar', 'b2b')">
+                    <div class="hc-hub-icon" style="background:#FFEDD5;color:#EA580C;">📦</div>
+                    <div class="hc-hub-title" data-mr="होलसेल व B2B" data-en="Wholesale & B2B">होलसेल व B2B</div>
+                    <div class="hc-hub-sub">IndiaMART Style</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('bazaar', 'old')">
+                    <div class="hc-hub-icon" style="background:#FEF3C7;color:#D97706;">🏷️</div>
+                    <div class="hc-hub-title" data-mr="जुने खरेदी-विक्री" data-en="Buy & Sell Old">जुने खरेदी-विक्री</div>
+                    <div class="hc-hub-sub">₹99 Old Ad</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('seva', 'health')">
+                    <div class="hc-hub-icon" style="background:#FEE2E2;color:#DC2626;">🩺</div>
+                    <div class="hc-hub-title" data-mr="डॉक्टर व आरोग्य" data-en="Doctors & Clinics">डॉक्टर व आरोग्य</div>
+                    <div class="hc-hub-sub">Clinics & Labs</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('bazaar', 'food')">
+                    <div class="hc-hub-icon" style="background:#FFEDD5;color:#EA580C;">🍽️</div>
+                    <div class="hc-hub-title" data-mr="खाद्य व हॉटेल्स" data-en="Food & Hotels">खाद्य व हॉटेल्स</div>
+                    <div class="hc-hub-sub" data-mr="हॉटेल्स व धाबे" data-en="Local Dining">हॉटेल्स व धाबे</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('pravas')">
+                    <div class="hc-hub-icon" style="background:#E0E7FF;color:#4F46E5;">🛺</div>
+                    <div class="hc-hub-title" data-mr="ऑटो व वाहतूक" data-en="Rides & Tempo">ऑटो व वाहतूक</div>
+                    <div class="hc-hub-sub">Auto • Cab • Tempo</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('shodh', 'jobs')">
+                    <div class="hc-hub-icon" style="background:#EDE9FE;color:#6D28D9;">💼</div>
+                    <div class="hc-hub-title" data-mr="नोकरी व भरती" data-en="Local Jobs">नोकरी व भरती</div>
+                    <div class="hc-hub-sub">Hingoli Careers</div>
+                </div>
+                <div class="hc-hub-card" onclick="app.switchMiniApp('shodh', 'bulletin')">
+                    <div class="hc-hub-icon" style="background:#E2E8F0;color:#1E293B;">📢</div>
+                    <div class="hc-hub-title" data-mr="शहर सूचना" data-en="City Bulletin">शहर सूचना</div>
+                    <div class="hc-hub-sub">APMC & Notices</div>
+                </div>
+                <div class="hc-hub-card" onclick="window.location.href='listings.html'">
+                    <div class="hc-hub-icon" style="background:#DBEAFE;color:#0B63B8;">📍</div>
+                    <div class="hc-hub-title" data-mr="जवळपास शोधा" data-en="Explore All">जवळपास शोधा</div>
+                    <div class="hc-hub-sub">Live City Feed</div>
+                </div>
             </div>
+        </section>
 
-            <div class="category-card" onclick="app.goToListings('business')">
-                <div class="category-icon">🏪</div>
-                <h3 class="category-title">Local Businesses</h3>
-                <p class="category-count">Shops, restaurants & more</p>
+        <!-- Dynamic Active Mini-App Showcase Panel -->
+        <section class="hc-panel" id="miniAppPanel">
+            <div class="hc-section-hdr">
+                <h2 id="panelTitle">प्रमुख सेवा व व्यवसाय (Live from Hingoli)</h2>
+                <a href="listings.html" id="panelViewAll" style="font-size:0.82rem;font-weight:700;color:#0B63B8;text-decoration:none;">सर्व पहा →</a>
             </div>
-
-            <div class="category-card" onclick="app.goToListings('jobs')">
-                <div class="category-icon">💼</div>
-                <h3 class="category-title">Jobs</h3>
-                <p class="category-count">Local job opportunities</p>
+            <div id="miniAppContextBox" style="margin-bottom:14px;"></div>
+            <div class="hc-cards-grid" id="miniAppCards">
+                <div class="listing-card"><div class="skeleton skeleton-image"></div></div>
+                <div class="listing-card"><div class="skeleton skeleton-image"></div></div>
+                <div class="listing-card"><div class="skeleton skeleton-image"></div></div>
+                <div class="listing-card"><div class="skeleton skeleton-image"></div></div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Featured Listings Section -->
-    <section class="listings-section">
-        <div class="section-header">
-            <p class="section-tag">Featured</p>
-            <h2 class="section-title">Popular Listings</h2>
-            <p class="section-description">Top-rated and verified listings from trusted sellers and service providers.
-            </p>
-        </div>
+        <!-- Partner & Merchant Growth Strip -->
+        <section class="hc-growth-banner">
+            <div>
+                <h3 style="font-size:1.05rem;font-weight:800;color:#084B8C;margin-bottom:4px;" data-mr="हिंगोलीत तुमचा व्यवसाय वाढवा" data-en="Grow Your Business in Hingoli">हिंगोलीत तुमचा व्यवसाय वाढवा</h3>
+                <p style="font-size:0.84rem;color:#475569;" data-mr="थेट कॉल, WhatsApp चौकशी आणि शहर शोध रँकिंग मिळवा." data-en="Direct calls, WhatsApp leads, and city-wide top rank visibility.">थेट कॉल, WhatsApp चौकशी आणि शहर शोध रँकिंग मिळवा.</p>
+            </div>
+            <div class="hc-plan-pills">
+                <span class="hc-plan-pill">✅ ₹199/महिना बिझनेस प्लॅन</span>
+                <span class="hc-plan-pill">🚀 ₹99/स्टेप रँक बिड स्लायडर</span>
+                <span class="hc-plan-pill">🏷️ ₹99 जुनी वस्तू जाहिरात</span>
+            </div>
+        </section>
 
-        <div class="listings-grid" id="featuredListings">
-            <!-- Listings will be loaded here by JavaScript -->
-        </div>
+        <!-- Used Marketplace Live Row -->
+        <section class="hc-panel">
+            <div class="hc-section-hdr">
+                <h2 data-mr="हिंगोली बाजार • जुन्या वस्तू (₹99 Old Ad)" data-en="Hingoli Bazaar • Used Marketplace">हिंगोली बाजार • जुन्या वस्तू (₹99 Old Ad)</h2>
+                <a href="listings.html?type=selling" style="font-size:0.82rem;font-weight:700;color:#EA580C;text-decoration:none;" data-mr="बाजार पहा →" data-en="View Market →">बाजार पहा →</a>
+            </div>
+            <div class="hc-cards-grid" id="sellingListings"></div>
+        </section>
 
-        <div class="text-center mt-8">
-            <a href="listings.html" class="btn btn-outline">View All Listings →</a>
-        </div>
-    </section>
+        <!-- City Bulletin & APMC Mandi Rates -->
+        <section class="hc-panel">
+            <div class="hc-section-hdr">
+                <h2 data-mr="शहर सूचना व बाजार समिती भाव" data-en="City Bulletin & APMC Mandi Rates">शहर सूचना व बाजार समिती भाव</h2>
+                <span style="font-size:0.78rem;color:#6D28D9;font-weight:700;">Live Update</span>
+            </div>
+            <div class="hc-cards-grid" id="cityBulletinGrid"></div>
+        </section>
+    </main>
 
-    <!-- Services Section -->
-    <section class="listings-section" style="background: white;">
-        <div class="section-header">
-            <p class="section-tag">Services</p>
-            <h2 class="section-title">Home & Professional Services</h2>
-            <p class="section-description">Find trusted service providers for all your needs.</p>
-        </div>
-
-        <div class="listings-grid" id="servicesListings">
-            <!-- Loaded by JavaScript -->
-        </div>
-
-        <div class="text-center mt-8">
-            <a href="listings.html?type=services" class="btn btn-outline">View All Services →</a>
-        </div>
-    </section>
-
-    <!-- Buy & Sell Section -->
-    <section class="listings-section">
-        <div class="section-header">
-            <p class="section-tag">Marketplace</p>
-            <h2 class="section-title">Buy & Sell Products</h2>
-            <p class="section-description">Great deals on new and pre-owned items from local sellers.</p>
-        </div>
-
-        <div class="listings-grid" id="sellingListings">
-            <!-- Loaded by JavaScript -->
-        </div>
-
-        <div class="text-center mt-8">
-            <a href="listings.html?type=selling" class="btn btn-outline">View All Products →</a>
-        </div>
-    </section>
-
-    <!-- Local Businesses Section -->
-    <section class="listings-section" style="background: white;">
-        <div class="section-header">
-            <p class="section-tag">Directory</p>
-            <h2 class="section-title">Local Businesses</h2>
-            <p class="section-description">Discover restaurants, shops, clinics and more in Hingoli.</p>
-        </div>
-
-        <div class="listings-grid" id="businessListings">
-            <!-- Loaded by JavaScript -->
-        </div>
-
-        <div class="text-center mt-8">
-            <a href="listings.html?type=business" class="btn btn-outline">View All Businesses →</a>
-        </div>
-    </section>
-
-    <!-- Jobs Section -->
-    <section class="listings-section">
-        <div class="section-header">
-            <p class="section-tag">Careers</p>
-            <h2 class="section-title">Job Opportunities</h2>
-            <p class="section-description">Find your next job opportunity in Hingoli district.</p>
-        </div>
-
-        <div class="listings-grid" id="jobsListings">
-            <!-- Loaded by JavaScript -->
-        </div>
-
-        <div class="text-center mt-8">
-            <a href="listings.html?type=jobs" class="btn btn-outline">View All Jobs →</a>
-        </div>
-    </section>
-
-    <!-- Download App CTA -->
-    <section class="cta-section">
+    <!-- App Download CTA -->
+    <section class="cta-section" style="background: linear-gradient(135deg, #084B8C 0%, #0B63B8 100%);">
         <div class="cta-content">
-            <h2>Get the Hingoli Connect™ App</h2>
-            <p>Download our app for the best experience. Post listings, chat with sellers, and get instant
-                notifications.</p>
+            <h2 data-mr="हिंगोली कनेक्ट अँड्रॉइड अ‍ॅप डाउनलोड करा" data-en="Get the Hingoli Connect Android App">हिंगोली कनेक्ट अँड्रॉइड अ‍ॅप डाउनलोड करा</h2>
+            <p data-mr="सर्व 5 मिनी-अ‍ॅप्स (सेवा, बाजार, प्रवास, व्यवसाय शोध व शहर सूचना) आता अँड्रॉइडवर उपलब्ध." data-en="All 5 mini-apps in one lightweight city super app — direct WhatsApp chat, service booking & classifieds.">सर्व 5 मिनी-अ‍ॅप्स (सेवा, बाजार, प्रवास, व्यवसाय शोध व शहर सूचना) आता अँड्रॉइडवर उपलब्ध.</p>
 
             <div class="cta-buttons">
-                <a href="https://play.google.com/store/apps/details?id=com.hingoli.hub" class="store-btn"
-                    target="_blank">
+                <a href="https://play.google.com/store/apps/details?id=com.hingoli.hub" class="store-btn" target="_blank" rel="noopener">
                     <span class="store-icon">▶️</span>
                     <div class="store-text">
                         <small>Get it on</small>
                         <strong>Google Play</strong>
                     </div>
                 </a>
-
-                <a href="https://play.googleapis.com/download/playconsole/AOTCm0Q3uRpq3beSflyBNzPeTXh26cHDoJcJDUNrnFOM2lGeEnHMF_wU9LHaHLttJG-IOP5cpo5t6sJNO1KWw6dSPYcZU4pV16eUSAEj-QfHhJ6me_m_eXXDM8f5IaoLAhWxNMknJEBa-ZTtK18yc5K6l1tN8km0xepq3E2NR2nPziifQQemK7TEG0iTPrEs"
-                    class="store-btn" target="_blank">
+                <a href="/about-app.html" class="store-btn">
                     <span class="store-icon">📱</span>
                     <div class="store-text">
-                        <small>Download</small>
-                        <strong>Android APK</strong>
+                        <small>Super App v1.0.8</small>
+                        <strong>App & Legal Info</strong>
                     </div>
                 </a>
             </div>
@@ -276,28 +231,28 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-brand">
-                <h3>🏠 Hingoli Connect™</h3>
-                <p>Your trusted local marketplace connecting the Hingoli community with services, products, businesses,
-                    and opportunities.</p>
+                <h3>🔗 हिंगोली कनेक्ट (Hingoli Connect™)</h3>
+                <p>Hingoli district's hyperlocal city super app connecting citizens with verified services, local bazaar, transport, businesses, and jobs.</p>
             </div>
 
             <div class="footer-links">
-                <h4>Browse</h4>
+                <h4>Mini-Apps</h4>
                 <ul>
-                    <li><a href="listings.html?type=services">Services</a></li>
-                    <li><a href="listings.html?type=selling">Buy & Sell</a></li>
-                    <li><a href="listings.html?type=business">Businesses</a></li>
-                    <li><a href="listings.html?type=jobs">Jobs</a></li>
+                    <li><a href="listings.html?type=services">सेवा (Services)</a></li>
+                    <li><a href="listings.html?type=selling">बाजार (Buy & Sell)</a></li>
+                    <li><a href="listings.html?type=business">व्यवसाय (Directory)</a></li>
+                    <li><a href="listings.html?type=jobs">नोकरी (Jobs)</a></li>
                 </ul>
             </div>
 
             <div class="footer-links">
-                <h4>Legal</h4>
+                <h4>Legal & Play Console</h4>
                 <ul>
-                    <li><a href="/api/privacy-policy.html">Privacy Policy</a></li>
-                    <li><a href="/api/terms-of-service.html">Terms of Service</a></li>
-                    <li><a href="/api/refund-policy.html">Refund Policy</a></li>
-                    <li><a href="shipping-policy.html">Shipping Policy</a></li>
+                    <li><a href="/privacy-policy.html">Privacy Policy</a></li>
+                    <li><a href="/delete-account.html">Account & Data Deletion</a></li>
+                    <li><a href="/terms-of-service.html">Terms of Service</a></li>
+                    <li><a href="/refund-policy.html">Refund Policy</a></li>
+                    <li><a href="/about-app.html">About Hingoli Connect</a></li>
                 </ul>
             </div>
 
@@ -306,18 +261,18 @@
                 <ul>
                     <li><a href="mailto:support@hingoliconnect.in">support@hingoliconnect.in</a></li>
                     <li><a href="tel:+919595340263">+91 9595340263</a></li>
-                    <li>Hingoli, Maharashtra</li>
+                    <li><a href="contact.html">Contact & Office</a></li>
+                    <li>Hingoli, Maharashtra 431513</li>
                 </ul>
             </div>
         </div>
 
         <div class="footer-bottom">
-            <p>© 2024 Hingoli Connect™. All rights reserved.</p>
+            <p>© 2026 Hingoli Connect (<code>hingoliconnect.in</code>). All rights reserved.</p>
             <p>Made with ❤️ in Hingoli</p>
         </div>
     </footer>
 
-    <!-- Scripts -->
     <script src="js/api.js"></script>
     <script src="js/components.js"></script>
     <script src="js/app.js"></script>

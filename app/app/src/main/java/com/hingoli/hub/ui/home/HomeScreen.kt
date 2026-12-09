@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.Notifications
+import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.navigation.Screen
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
@@ -86,6 +87,7 @@ fun HomeScreen(
     onNotificationsClick: () -> Unit = {},
     onViewAllClick: (listingType: String) -> Unit = {},
     onSearchClick: (query: String, filter: CategoryFilter) -> Unit = { _, _ -> },
+    onSwitchMiniAppTab: (route: String, filter: String?) -> Unit = { _, _ -> },
     onSuperAppNavigate: (route: String) -> Unit = {},
     onBannerClick: (Banner) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
@@ -125,7 +127,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(PrimaryDark, Primary)
+                            colors = listOf(HomeThemeDark, HomeThemeColor)
                         )
                     )
                     .statusBarsPadding()
@@ -155,18 +157,18 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = if (isMarathi) "हिंगोली" else "Hingoli",
-                                fontSize = 15.sp,
-                                lineHeight = 16.sp,
+                                text = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
+                                fontSize = 16.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                             Text(
-                                text = if (isMarathi) "कनेक्ट" else "Connect",
-                                fontSize = 13.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.9f)
+                                text = if (isMarathi) "तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये" else "City Super App • Hingoli, MH",
+                                fontSize = 10.5.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White.copy(alpha = 0.86f)
                             )
                         }
                     }
@@ -243,7 +245,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = Primary
+                                tint = HomeThemeColor
                             )
                         },
                         trailingIcon = {
@@ -280,7 +282,7 @@ fun HomeScreen(
                 }
             }
         },
-        containerColor = Color.White
+        containerColor = CanvasLight
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -306,19 +308,19 @@ fun HomeScreen(
                 }
             }
 
-            // 3x3 City Super App Service Category Grid
+            // 3x3 City Super App Service Category Grid (Deep-linked to mini-app tabs + filters)
             item(key = "super_app_grid") {
                 SuperAppServiceGrid(
                     isMarathi = isMarathi,
-                    onDirectoryClick = { onViewAllClick("business") },
-                    onServicesClick = { onViewAllClick("services") },
-                    onB2bClick = { onSuperAppNavigate(Screen.B2bWholesale.route) },
-                    onOldMarketClick = { onViewAllClick("old") },
+                    onDirectoryClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY) },
+                    onServicesClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
+                    onB2bClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_B2B) },
+                    onOldMarketClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD) },
                     onNearMeClick = { onSuperAppNavigate(Screen.NearMe.route) },
-                    onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
-                    onHealthClick = { onSuperAppNavigate(Screen.HealthEmergency.route) },
-                    onTransportClick = { onSuperAppNavigate(Screen.Transport.route) },
-                    onCityHubClick = { onSuperAppNavigate(Screen.CityHub.route) }
+                    onFoodClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_FOOD) },
+                    onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
+                    onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
+                    onCityHubClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_BULLETIN) }
                 )
             }
 

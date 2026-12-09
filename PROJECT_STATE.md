@@ -8,11 +8,11 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.7` (`versionCode = 7`, `compileSdk/targetSdk = 36`) |
+| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.8` (`versionCode = 8`, `compileSdk/targetSdk = 36`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #48112755120` (`Hingoli Connect Android CI`, commit `04ee8a6`, Release `connect-v1.0.7` AAB `27.26 MB` + APK `13.61 MB`) |
+| **Latest Green Android CI Run** | Building `v1.0.8` debug (prev release: `Run #48112755120`, Release `connect-v1.0.7` AAB `27.26 MB` + APK `13.61 MB`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -26,7 +26,7 @@
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 7`, `versionName = "1.0.7"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
+- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 8`, `versionName = "1.0.8"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
 - **`delivery-app/` (`com.hingoli.delivery` — Hingoli Connect Delivery):** Jetpack Compose + Hilt + Retrofit + ZegoCloud (`compileSdk = 35`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
@@ -47,6 +47,12 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 7: 5-Tab Color-Coded Mini-App Architecture (`v1.0.8`) & `hingoliconnect.in` Website (2026-12-09)
+- Implemented Super-App Architecture v1.0 across `app/` (`versionCode = 8`, `versionName = "1.0.8"`):
+  - Color-coded persistent 5-tab Bottom Bar (`होम #0B63B8`, `सेवा #0D9488`, `बाजार #EA580C`, `प्रवास #4F46E5`, `शोध/नोकरी #1E293B/#6D28D9`) with top accent indicator bars, tinted active pills, per-tab state preservation, and pre-selected filter deep-linking from Tab 1's 3×3 Super-App Launcher (`MainActivity.kt`, `Screen.kt`, `AppNavigation.kt`, `Color.kt`, `DrawerContent.kt`).
+  - Upgraded **Seva** (3×2 service verticals, Live Slot Booking widget, Provider onboarding, Clinics/Labs mode), **Bazaar** (cart/saved badge, 5 horizontal filter chips, 4-col core market categories, Grocery/Food/B2B/₹99 Old Ads sections), **Pravas** (GPS pickup, destination `"कोठे जायचे आहे?"`, Hingoli landmarks, Auto/Cab/Tempo booking), and **Shodh/Nokri** (Directory Call/WhatsApp/Map + Jobs Portal + City Bulletin/Mandi rates & grievance dialog).
+- Upgraded `website/` (`index.html`, `css/styles.css`, `js/api.js`, `js/app.js`, `listings.html`, `listing-detail.html`) into a bilingual Marathi/English live Super-App portal synced to `https://hingoliconnect.in/api/v1/` and deployed to `/var/www/hingoliconnect/` (`https://hingoliconnect.in/` returning `HTTP 200`).
 
 ### Milestone 6: Domain Migration (`hingoliconnect.in`), SSL & API 36 Release `v1.0.7` (2026-12-08)
 - Verified public DNS (`hingoliconnect.in` and `www.hingoliconnect.in` -> `130.210.121.23`) and provisioned Let's Encrypt HTTPS (`certbot --nginx`) on isolated `/etc/nginx/sites-available/hingoliconnect.in` (`HTTP 200` across `/`, `/privacy-policy.html`, `/delete-account.html`, `/terms-of-service.html`, `/refund-policy.html`, `/about-app.html`, `/api/v1/health.php`, and `/api/v1/`).

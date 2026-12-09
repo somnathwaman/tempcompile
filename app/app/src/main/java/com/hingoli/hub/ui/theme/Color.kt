@@ -88,3 +88,16 @@ val ChatBubbleOther = Color.White             // Other's message bubble
 val OverlayDark = Color(0x99000000)           // 60% black overlay
 val OverlayLight = Color(0x33000000)          // 20% black overlay
 
+// ============ SUPER-APP MINI-APP COLOR SYSTEM ============
+val CanvasLight = Color(0xFFF8FAFC)           // Neutral high-contrast canvas
+val HomeThemeColor = Color(0xFF0B63B8)        // Tab 1: होम (Brand Blue)
+val HomeThemeDark = Color(0xFF084B8C)
+val SevaThemeColor = Color(0xFF0D9488)        // Tab 2: सेवा (Emerald Teal)
+val SevaThemeDark = Color(0xFF0F766E)
+val BazaarThemeColor = Color(0xFFEA580C)      // Tab 3: बाजार (Vibrant Orange)
+val BazaarThemeDark = Color(0xFFC2410C)
+val PravasThemeColor = Color(0xFF4F46E5)      // Tab 4: प्रवास (Royal Indigo)
+val PravasThemeDark = Color(0xFF3730A3)
+val ShodhThemeColor = Color(0xFF6D28D9)       // Tab 5: शोध/नोकरी (Deep Slate + Purple-Blue)
+val ShodhThemeDark = Color(0xFF1E293B)
+
