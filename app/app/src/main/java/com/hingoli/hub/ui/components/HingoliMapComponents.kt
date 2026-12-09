@@ -553,7 +553,10 @@ fun HingoliMapView(
     pins: List<HingoliMapPin> = emptyList(),
     hasLocationPermission: Boolean = false,
     accentColor: Color = PravasThemeColor,
-    height: Dp = 190.dp,
+    height: Dp? = 190.dp,
+    cornerRadius: Dp = 16.dp,
+    mapContentPadding: PaddingValues = PaddingValues(0.dp),
+    centerPinColor: Color = Color(0xFFEF4444),
     pickModeHint: String? = null,
     mapTypeSatellite: Boolean = false,
     enableCenterPinSelection: Boolean = false,
@@ -575,12 +578,12 @@ fun HingoliMapView(
         }
     }
 
+    val boxShape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+            .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight())
+            .then(if (cornerRadius > 0.dp) Modifier.clip(boxShape).border(1.dp, accentColor.copy(alpha = 0.28f), boxShape) else Modifier)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (hasGoogleKey) {
@@ -667,12 +670,16 @@ fun HingoliMapView(
                     }
                 }
 
+                var wasGestureMove by remember { mutableStateOf(false) }
                 LaunchedEffect(enableCenterPinSelection, onCenterPinSettled) {
                     if (enableCenterPinSelection && onCenterPinSettled != null) {
                         snapshotFlow { cameraState.isMoving }
                             .distinctUntilChanged()
                             .collect { moving ->
-                                if (!moving && !isProgrammaticCameraMove) {
+                                if (moving) {
+                                    wasGestureMove = (cameraState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE)
+                                } else if (wasGestureMove && !isProgrammaticCameraMove) {
+                                    wasGestureMove = false
                                     val t = cameraState.position.target
                                     onCenterPinSettled(GeoPointWithFallback(t.latitude, t.longitude))
                                 }
@@ -690,6 +697,7 @@ fun HingoliMapView(
                     cameraPositionState = cameraState,
                     properties = mapProperties,
                     uiSettings = mapUiSettings,
+                    contentPadding = mapContentPadding,
                     onMapLoaded = { isMapLoaded = true },
                     onMapClick = { latLng ->
                         onMapCoordinateTap?.invoke(GeoPointWithFallback(latLng.latitude, latLng.longitude))
@@ -942,10 +950,11 @@ fun HingoliMapView(
                         }
                     }
 
-                    // Zoom In / Out Buttons on left edge for smooth satellite zoom control
+                    // Zoom In / Out Buttons on left edge for smooth map zoom control
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
+                            .padding(mapContentPadding)
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -954,9 +963,6 @@ fun HingoliMapView(
                                 .size(30.dp)
                                 .clickable {
                                     zoomFactor = (zoomFactor * 1.35f).coerceAtMost(4.5f)
-                                    if (enableCenterPinSelection) {
-                                        onCenterPinSettled?.invoke(resolveNearestLandmark(viewCenterLat, viewCenterLng))
-                                    }
                                 },
                             shape = CircleShape,
                             color = Color.White,
@@ -971,9 +977,6 @@ fun HingoliMapView(
                                 .size(30.dp)
                                 .clickable {
                                     zoomFactor = (zoomFactor / 1.35f).coerceAtLeast(0.75f)
-                                    if (enableCenterPinSelection) {
-                                        onCenterPinSettled?.invoke(resolveNearestLandmark(viewCenterLat, viewCenterLng))
-                                    }
                                 },
                             shape = CircleShape,
                             color = Color.White,
@@ -984,40 +987,28 @@ fun HingoliMapView(
                             }
                         }
                     }
-
-                    // Clear hint when MAPS_API_KEY was missing at build time
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.65f)
-                    ) {
-                        Text(
-                            text = "Offline Map (Add MAPS_API_KEY)",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            color = Color(0xFFFDE047),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
             }
 
             // Fixed Center Pin for Pan & Zoom Location Picking
             if (enableCenterPinSelection) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset(y = (-14).dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .fillMaxSize()
+                        .padding(mapContentPadding),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Center Pin",
-                        tint = Color(0xFFEF4444),
-                        modifier = Modifier.size(34.dp)
-                    )
+                    Column(
+                        modifier = Modifier.offset(y = (-14).dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "Center Pin",
+                            tint = centerPinColor,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
                 }
             }
 
