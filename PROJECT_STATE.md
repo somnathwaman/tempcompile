@@ -8,11 +8,11 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.8` (`versionCode = 8`, `compileSdk/targetSdk = 36`) |
+| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.9` (`versionCode = 9`, `compileSdk/targetSdk = 36`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #48220044914` (`Hingoli Connect Android CI`, commit `0fc7542`, Debug APK `HingoliConnect-v1.0.8-debug.apk` `25.78 MB`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
+| **Latest Green Android CI Run** | Building `v1.0.9` debug (prev debug: `Run #48220044914` `v1.0.8`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -26,7 +26,7 @@
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 8`, `versionName = "1.0.8"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
+- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Google Maps/Location + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 9`, `versionName = "1.0.9"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
 - **`delivery-app/` (`com.hingoli.delivery` — Hingoli Connect Delivery):** Jetpack Compose + Hilt + Retrofit + ZegoCloud (`compileSdk = 35`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
@@ -47,6 +47,13 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 8: Colorful SVG/Blinkit/Rapido Icons, Live GPS Maps & Distance Fares (`v1.0.9`) (2026-12-09)
+- Updated 5-Tab Bottom Bar & Home icons (`Screen.kt`, `MainActivity.kt`, `HomeScreen.kt`): renamed Tab 4 to **ऑटो (Auto)** with yellow-green auto art (`ic_rapido_auto`), Tab 2 **सेवा** with colorful Mechanic SVG (`ic_color_mechanic`), Tab 3 **बाजार** with colorful Shopping Bag (`ic_color_bag`), Tab 5 **शोध** (`ic_color_shodh`), and shifted **नोकरी (Jobs)** onto the Home screen.
+- Replaced photo grids in **Services (`सेवा`)** with categorized colorful worker SVG tiles (`ic_svc_*.xml` + `serviceCategorySvgRes`) and upgraded **Bazaar (`बाजार`)** categories to Blinkit-style colorful vector tiles (`ic_bz_*.xml` + `bazaarCategorySvgRes`).
+- Integrated `play-services-maps` / `maps-compose` (`MAPS_API_KEY` hook) + `FusedLocationProviderClient` real-time GPS permission & location tracking + Hingoli coordinate map (`HingoliMapComponents.kt`):
+  - **Auto (`ऑटो`):** Live map tap-to-pick + Geocoder/landmark search + distance-calculated fare & ETA across uploaded **Auto**, **Cab**, and **Parcel** cards.
+  - **Shodh (`शोध`):** Compact Hingoli map directly below the Search bar with live pins + GPS center button, followed immediately by category filter chips.
 
 ### Milestone 7: 5-Tab Color-Coded Mini-App Architecture (`v1.0.8`) & `hingoliconnect.in` Website (2026-12-09)
 - Implemented Super-App Architecture v1.0 across `app/` (`versionCode = 8`, `versionName = "1.0.8"`):

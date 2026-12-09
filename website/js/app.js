@@ -49,26 +49,26 @@ const MINI_APP_THEMES = {
     pravas: {
         grad: 'linear-gradient(135deg, #3730A3 0%, #4F46E5 100%)',
         accent: '#4F46E5',
-        titleMr: 'हिंगोली प्रवास',
-        titleEn: 'Hingoli Pravas',
-        subMr: 'ऑटो, कॅब व टेम्पो बुकिंग',
-        subEn: 'Auto, Cab & Tempo Booking',
-        heroTitleMr: 'झटपट ऑटो रिक्षा, कार आणि टेम्पो बुकिंग',
-        heroTitleEn: 'Fast Auto Rickshaw, Cab & Goods Tempo Rides',
-        heroDescMr: 'गांधी चौक, बस स्टँड, रेल्वे स्टेशन आणि मार्केट यार्डसाठी त्वरित वाहतूक व मालवाहतूक.',
-        heroDescEn: 'Instant pickup across Gandhi Chowk, Bus Stand, Railway Station & Market Yard.'
+        titleMr: 'हिंगोली ऑटो',
+        titleEn: 'Hingoli Auto',
+        subMr: 'ऑटो, कॅब व पार्सल बुकिंग',
+        subEn: 'Auto, Cab & Parcel Booking',
+        heroTitleMr: 'झटपट ऑटो रिक्षा, कॅब आणि पार्सल बुकिंग',
+        heroTitleEn: 'Fast Auto Rickshaw, Cab & Parcel Rides',
+        heroDescMr: 'अंतरानुसार थेट भाडे, GPS ट्रॅकिंग, गांधी चौक, बस स्टँड व रेल्वे स्टेशन.',
+        heroDescEn: 'Distance-based auto fare calculation & live GPS across Hingoli landmarks.'
     },
     shodh: {
         grad: 'linear-gradient(135deg, #1E293B 0%, #6D28D9 100%)',
         accent: '#6D28D9',
-        titleMr: 'हिंगोली शोध व नोकरी',
-        titleEn: 'Hingoli Directory & Jobs',
-        subMr: 'व्यवसाय शोध, नोकरी व शहर सूचना',
-        subEn: 'Directory, Jobs & City Bulletin',
-        heroTitleMr: 'हिंगोली व्यवसाय डिरेक्टरी, नोकरी व शहर सूचना',
-        heroTitleEn: 'Verified Businesses, Local Jobs & APMC Mandi Bulletin',
-        heroDescMr: 'हजारो स्थानिक दुकानदार (Call / WhatsApp / Map), खाजगी नोकऱ्या आणि दररोजचे बाजार भाव.',
-        heroDescEn: 'Find verified businesses, shop jobs, driver openings, emergency numbers and Mandi rates.'
+        titleMr: 'हिंगोली शोध',
+        titleEn: 'Hingoli Search',
+        subMr: 'हिंगोली नकाशा, व्यवसाय व शहर माहिती',
+        subEn: 'Hingoli Map, Directory & City Info',
+        heroTitleMr: 'हिंगोली नकाशा, व्यवसाय डिरेक्टरी व शहर सूचना',
+        heroTitleEn: 'Hingoli Map, Verified Businesses & APMC Mandi Bulletin',
+        heroDescMr: 'नकाशावर थेट व्यवसाय शोधा (Call / WhatsApp / Map) आणि दररोजचे बाजार भाव.',
+        heroDescEn: 'Find verified businesses on the Hingoli map with direct Call/WhatsApp & filters.'
     }
 };
 

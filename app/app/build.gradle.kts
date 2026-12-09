@@ -24,13 +24,20 @@ android {
         applicationId = "com.hingoli.hub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.8"
+        versionCode = 9
+        versionName = "1.0.9"
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
+        
+        // Location Services & Google Maps SDK for real-time tracking & map selection
+        val mapsApiKey = (project.findProperty("MAPS_API_KEY") as String?)
+            ?: System.getenv("MAPS_API_KEY")
+            ?: ""
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
         
         // NDK ABI filters - only include common architectures
         ndk {
@@ -139,8 +146,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.0.0")
     implementation("com.google.android.gms:play-services-auth-api-phone:18.0.2")
     
-    // Location Services for GPS coordinates
+    // Location Services & Google Maps Compose SDK
     implementation("com.google.android.gms:play-services-location:21.1.0")
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("com.google.maps.android:maps-compose:6.1.2")
     
     // ExifInterface for image orientation handling
     implementation("androidx.exifinterface:exifinterface:1.3.7")

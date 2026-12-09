@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.Category
 import com.hingoli.hub.data.model.Listing
@@ -80,13 +81,18 @@ fun CategoryScreen(
     var sevaQuery by remember { mutableStateOf("") }
     var showHealthMode by remember { mutableStateOf(false) }
     var selectedLiveSlot by remember { mutableStateOf("Electrician Available") }
-    var directoryTab by remember { mutableStateOf("Shops") }
+    var directoryTab by remember { mutableStateOf("All") }
     var directoryQuery by remember { mutableStateOf("") }
     var shodhSection by remember { mutableStateOf(MiniAppFilters.SHODH_DIRECTORY) }
+    var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(null) }
 
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
+
+    val locationTracker = rememberHingoliLocationTracker(autoStartIfGranted = true) { pt ->
+        liveUserLocation = pt
+    }
 
     val isServices = listingType == "services"
     val themeAccent = if (isServices) SevaThemeColor else ShodhThemeColor
@@ -98,10 +104,13 @@ fun CategoryScreen(
                 showHealthMode = (preselectedFilter == MiniAppFilters.SEVA_HEALTH)
                 if (showHealthMode) superAppViewModel.loadHealthListings()
             } else if (listingType == "business") {
-                shodhSection = preselectedFilter
-                when (preselectedFilter) {
-                    MiniAppFilters.SHODH_JOBS -> superAppViewModel.loadJobsDirectory()
-                    MiniAppFilters.SHODH_BULLETIN -> superAppViewModel.loadSuperAppHub()
+                shodhSection = if (preselectedFilter == MiniAppFilters.SHODH_BULLETIN) {
+                    MiniAppFilters.SHODH_BULLETIN
+                } else {
+                    MiniAppFilters.SHODH_DIRECTORY
+                }
+                if (shodhSection == MiniAppFilters.SHODH_BULLETIN) {
+                    superAppViewModel.loadSuperAppHub()
                 }
             }
             onConsumePreselectedFilter()
@@ -115,7 +124,6 @@ fun CategoryScreen(
             superAppViewModel.loadHealthListings()
         } else if (listingType == "business") {
             superAppViewModel.loadFeaturedBusinesses()
-            superAppViewModel.loadJobsDirectory()
             superAppViewModel.loadSuperAppHub()
         }
     }
@@ -202,7 +210,7 @@ fun CategoryScreen(
                             Text(
                                 text = when (listingType) {
                                     "services" -> if (isMarathi) "हिंगोली सेवा" else "Hingoli Seva"
-                                    "business" -> if (isMarathi) "हिंगोली शोध व नोकरी" else "Hingoli Directory & Jobs"
+                                    "business" -> if (isMarathi) "हिंगोली शोध" else "Hingoli Search"
                                     else -> "Hingoli Connect"
                                 },
                                 color = Color.White,
@@ -214,7 +222,7 @@ fun CategoryScreen(
                             Text(
                                 text = when (listingType) {
                                     "services" -> if (isMarathi) "घरगुती सेवा, डॉक्टर व लॅब बुकिंग" else "On-Demand Services & Clinics"
-                                    else -> if (isMarathi) "स्थानिक व्यवसाय, नोकरी व शहर सूचना" else "Businesses, Jobs & City Bulletin"
+                                    else -> if (isMarathi) "हिंगोली नकाशा, व्यवसाय व शहर माहिती" else "Hingoli Map, Directory & Info"
                                 },
                                 color = Color.White.copy(alpha = 0.85f),
                                 fontSize = 10.5.sp,
@@ -255,7 +263,7 @@ fun CategoryScreen(
                                 text = if (isServices) {
                                     if (isMarathi) "प्लंबर, इलेक्ट्रिशियन, डॉक्टर किंवा लॅब शोधा..." else "Search plumber, electrician, doctor or lab..."
                                 } else {
-                                    if (isMarathi) "व्यवसाय, दुकानदार, नोकरी किंवा शहर सूचना शोधा..." else "Search businesses, shops, jobs or bulletin..."
+                                    if (isMarathi) "हिंगोलीत व्यवसाय, दुकान किंवा सेवा शोधा..." else "Search businesses, shops or services in Hingoli..."
                                 },
                                 fontSize = 12.5.sp,
                                 color = TextSecondary,
@@ -279,41 +287,6 @@ fun CategoryScreen(
                         ),
                         singleLine = true
                     )
-                }
-
-                // Tab 5 Mode Switcher: व्यवसाय शोध | नोकरी व भरती | शहर सूचना
-                if (listingType == "business") {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            MiniAppFilters.SHODH_DIRECTORY to if (isMarathi) "व्यवसाय शोध" else "Directory",
-                            MiniAppFilters.SHODH_JOBS to if (isMarathi) "नोकरी व भरती" else "Jobs",
-                            MiniAppFilters.SHODH_BULLETIN to if (isMarathi) "शहर सूचना" else "City Bulletin"
-                        ).forEach { (key, lbl) ->
-                            val active = shodhSection == key
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable {
-                                        shodhSection = key
-                                        if (key == MiniAppFilters.SHODH_JOBS) superAppViewModel.loadJobsDirectory()
-                                        if (key == MiniAppFilters.SHODH_BULLETIN) superAppViewModel.loadSuperAppHub()
-                                    },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) Color.White else Color.White.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = lbl,
-                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 6.dp),
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (active) ShodhThemeDark else Color.White,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
                 }
             }
         },
@@ -409,7 +382,7 @@ fun CategoryScreen(
                             }
                         }
 
-                        if (uiState.topBanners.isNotEmpty()) {
+                        if (uiState.topBanners.isNotEmpty() && isServices) {
                             item(key = "top_banners") {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 BannerCarousel(banners = uiState.topBanners, onBannerClick = onBannerClick)
@@ -497,11 +470,13 @@ fun CategoryScreen(
                                                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                                                         horizontalAlignment = Alignment.CenterHorizontally
                                                     ) {
-                                                        IllustratedIconBadge(
-                                                            mainIcon = cat.icon,
-                                                            tint = cat.tint,
-                                                            containerSize = 42.dp,
-                                                            iconSize = 21.dp
+                                                        val (svgRes, svgBg) = serviceCategorySvgRes(cat.title, cat.id)
+                                                        ColorfulSvgBadge(
+                                                            iconRes = svgRes,
+                                                            contentDescription = cat.title,
+                                                            bgColor = svgBg,
+                                                            containerSize = 46.dp,
+                                                            iconSize = 30.dp
                                                         )
                                                         Spacer(modifier = Modifier.height(6.dp))
                                                         Text(
@@ -659,42 +634,89 @@ fun CategoryScreen(
                                 }
                             }
                         } else if (listingType == "business") {
-                            if (shodhSection == MiniAppFilters.SHODH_DIRECTORY) {
-                                item(key = "dir_tabs") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(Color.White)
-                                            .horizontalScroll(rememberScrollState())
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        listOf("Shops", "Services", "Hospitals", "Hotels", "Schools & Edu").forEach { tab ->
-                                            val isActive = directoryTab == tab
-                                            Column(
-                                                modifier = Modifier
-                                                    .clickable { directoryTab = tab }
-                                                    .padding(vertical = 8.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            ) {
-                                                Text(
-                                                    text = tab,
-                                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 13.sp,
-                                                    color = if (isActive) ShodhThemeColor else TextSecondary
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Box(
-                                                    modifier = Modifier
-                                                        .width(36.dp)
-                                                        .height(2.5.dp)
-                                                        .background(if (isActive) ShodhThemeColor else Color.Transparent)
-                                                )
-                                            }
-                                        }
+                            // Tab 5 (शोध): Compact Hingoli Map right below Search bar, then Filter Chips immediately below Map
+                            item(key = "shodh_hingoli_map") {
+                                val mapPins = remember(matchingDirListings) {
+                                    matchingDirListings.map { biz ->
+                                        HingoliMapPin(
+                                            id = biz.listingId,
+                                            point = inferListingGeoPoint(biz.title, biz.location),
+                                            title = biz.title,
+                                            subtitle = biz.location ?: biz.city ?: "Hingoli"
+                                        )
                                     }
                                 }
+                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                    HingoliMapView(
+                                        centerPoint = liveUserLocation ?: HINGOLI_CENTER,
+                                        liveUserLocation = liveUserLocation,
+                                        pins = mapPins,
+                                        hasLocationPermission = locationTracker.hasPermission,
+                                        accentColor = ShodhThemeColor,
+                                        height = 148.dp,
+                                        onPinClick = { pin -> onListingClick(pin.id) },
+                                        onRequestGpsClick = {
+                                            if (!locationTracker.hasPermission) {
+                                                locationTracker.requestLocationPermission()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
 
+                            item(key = "shodh_filters_bar") {
+                                val filterOptions = listOf(
+                                    "All" to if (isMarathi) "सर्व" else "All",
+                                    "Shops" to if (isMarathi) "दुकाने" else "Shops",
+                                    "Services" to if (isMarathi) "सेवा" else "Services",
+                                    "Hospitals" to if (isMarathi) "हॉस्पिटल" else "Hospitals",
+                                    "Hotels" to if (isMarathi) "हॉटेल्स" else "Hotels",
+                                    "Schools & Edu" to if (isMarathi) "शाळा व कॉलेज" else "Schools",
+                                    "Bulletin" to if (isMarathi) "शहर सूचना" else "City Info"
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    filterOptions.forEach { (key, label) ->
+                                        val isAct = if (shodhSection == MiniAppFilters.SHODH_BULLETIN) {
+                                            key == "Bulletin"
+                                        } else {
+                                            directoryTab == key
+                                        }
+                                        FilterChip(
+                                            selected = isAct,
+                                            onClick = {
+                                                if (key == "Bulletin") {
+                                                    shodhSection = MiniAppFilters.SHODH_BULLETIN
+                                                    superAppViewModel.loadSuperAppHub()
+                                                } else {
+                                                    shodhSection = MiniAppFilters.SHODH_DIRECTORY
+                                                    directoryTab = key
+                                                }
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isAct) FontWeight.Bold else FontWeight.Medium
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = ShodhThemeColor,
+                                                selectedLabelColor = Color.White,
+                                                containerColor = Color.White,
+                                                labelColor = TextPrimary
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (shodhSection == MiniAppFilters.SHODH_DIRECTORY) {
                                 val popularDirCats = listOf(
                                     QuickIconCategory(150088, if (isMarathi) "दुकाने व किराणा" else "Retail & Shopping", Icons.Default.Storefront, ShodhThemeColor, "business"),
                                     QuickIconCategory(150086, if (isMarathi) "खाद्य व मिठाई" else "Food & Sweets", Icons.Default.Restaurant, BazaarThemeColor, "business"),
@@ -1231,6 +1253,19 @@ private fun CategorySectionCard(
                     .padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val (mainSvgRes, mainSvgBg) = serviceCategorySvgRes(
+                    section.category.name,
+                    section.category.categoryId
+                )
+                ColorfulSvgBadge(
+                    iconRes = mainSvgRes,
+                    contentDescription = section.category.name,
+                    bgColor = mainSvgBg,
+                    containerSize = 36.dp,
+                    iconSize = 24.dp,
+                    cornerRadius = 10.dp
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = section.category.getLocalizedName(isMarathi),
                     style = MaterialTheme.typography.titleMedium,
@@ -1239,12 +1274,12 @@ private fun CategorySectionCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (section.category.listingCount > 0) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = Primary.copy(alpha = 0.1f)) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = SevaThemeColor.copy(alpha = 0.12f)) {
                         Text(
                             text = "${section.category.listingCount}",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Primary,
+                            color = SevaThemeDark,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1254,6 +1289,10 @@ private fun CategorySectionCard(
                 section.subcategories.chunked(4).forEach { rowItems ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         rowItems.forEach { subcategory ->
+                            val (subSvgRes, subSvgBg) = serviceCategorySvgRes(
+                                "${section.category.name} ${subcategory.name}",
+                                subcategory.categoryId
+                            )
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -1261,33 +1300,19 @@ private fun CategorySectionCard(
                                     .clickable { onSubcategoryClick(subcategory) },
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(58.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(SurfaceVariantLight),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (subcategory.imageUrl != null || subcategory.iconUrl != null) {
-                                        SmoothThumbImage(
-                                            url = subcategory.imageUrl ?: subcategory.iconUrl,
-                                            contentDescription = subcategory.getLocalizedName(isMarathi),
-                                            modifier = Modifier.fillMaxSize(),
-                                            targetWidthPx = 150,
-                                            targetHeightPx = 150
-                                        )
-                                    } else {
-                                        Text(
-                                            text = subcategory.getLocalizedName(isMarathi).take(2).uppercase(),
-                                            color = Primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
+                                ColorfulSvgBadge(
+                                    iconRes = subSvgRes,
+                                    contentDescription = subcategory.getLocalizedName(isMarathi),
+                                    bgColor = subSvgBg,
+                                    containerSize = 48.dp,
+                                    iconSize = 30.dp,
+                                    cornerRadius = 14.dp
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
                                 Text(
                                     text = subcategory.getLocalizedName(isMarathi),
                                     fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,

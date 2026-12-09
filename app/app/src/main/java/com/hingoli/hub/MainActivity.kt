@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -443,7 +446,7 @@ fun MainScreen(
                         onMyBookingsClick = { navigateWithAuth(Screen.MyBookings.route) },
                         onPartnerDashboardClick = { navigateWithAuth(Screen.PartnerDashboard.route) },
                         onSavedFavoritesClick = { navigateWithAuth(Screen.SavedFavorites.route) },
-                        onJobsClick = { switchMiniAppTab(Screen.Businesses.route, com.hingoli.hub.ui.navigation.MiniAppFilters.SHODH_JOBS) },
+                        onJobsClick = { navigateTo(Screen.Jobs.route, false) },
                         onOldItemsClick = { switchMiniAppTab(Screen.Old.route, com.hingoli.hub.ui.navigation.MiniAppFilters.BAZAAR_OLD) },
                         // Registration & Selling callbacks
                         onServiceRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("services")) },
@@ -635,19 +638,19 @@ private fun MainScaffold(
                                             .background(if (isSelected) accent else Color.Transparent)
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    // Tinted icon pill highlighting the active mini-app
+                                    // Tinted icon pill displaying full-color custom mini-app icon
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isSelected) accent.copy(alpha = 0.13f) else Color.Transparent)
-                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                            .background(if (isSelected) accent.copy(alpha = 0.16f) else Color.Transparent)
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                        Image(
+                                            painter = painterResource(id = item.colorIconRes),
                                             contentDescription = if (isMarathi) item.titleMr else item.title,
-                                            tint = if (isSelected) accent else inactiveColor,
-                                            modifier = Modifier.size(21.dp)
+                                            modifier = Modifier.size(25.dp),
+                                            contentScale = ContentScale.Fit
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))

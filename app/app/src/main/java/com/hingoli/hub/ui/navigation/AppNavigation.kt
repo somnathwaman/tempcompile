@@ -97,7 +97,7 @@ fun AppNavigation(
                         "services" -> onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL)
                         "selling", "old" -> onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD)
                         "business" -> onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY)
-                        "jobs" -> onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_JOBS)
+                        "jobs" -> navController.navigate(Screen.Jobs.route)
                     }
                 },
                 onSwitchMiniAppTab = onSwitchMiniAppTab,

@@ -3,7 +3,9 @@ package com.hingoli.hub.ui.components
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -23,12 +25,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
+import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.theme.*
@@ -118,6 +122,65 @@ fun IllustratedIconBadge(
                 )
             }
         }
+    }
+}
+
+/**
+ * Full-color Blinkit / UrbanCompany style soft pastel container with SVG vector drawable or PNG artwork.
+ */
+@Composable
+fun ColorfulSvgBadge(
+    @DrawableRes iconRes: Int,
+    contentDescription: String? = null,
+    bgColor: Color = Color(0xFFF0F9FF),
+    containerSize: Dp = 46.dp,
+    iconSize: Dp = 30.dp,
+    cornerRadius: Dp = 14.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(containerSize)
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(bgColor)
+            .border(1.dp, BorderLight.copy(alpha = 0.7f), RoundedCornerShape(cornerRadius)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = iconRes),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(iconSize),
+            contentScale = ContentScale.Fit
+        )
+    }
+}
+
+fun serviceCategorySvgRes(name: String, id: Int = 0): Pair<Int, Color> {
+    val n = name.lowercase()
+    return when {
+        n.contains("electr") || n.contains("wiring") || n.contains("इलेक्ट्रि") -> R.drawable.ic_svc_electrician to Color(0xFFFEF9C3)
+        n.contains("plumb") || n.contains("water") || n.contains("ro") || n.contains("प्लंबर") || n.contains("पाणी") -> R.drawable.ic_svc_plumber to Color(0xFFE0F2FE)
+        n.contains("ac") || n.contains("fridge") || n.contains("tv") || n.contains("wash") || n.contains("appli") || n.contains("electronics") || n.contains("फ्रिज") || n.contains("इलेक्ट्रॉनिक") -> R.drawable.ic_svc_appliances to Color(0xFFDBEAFE)
+        n.contains("carpenter") || n.contains("wood") || n.contains("furni") || n.contains("सुतार") -> R.drawable.ic_svc_carpenter to Color(0xFFFEF3C7)
+        n.contains("paint") || n.contains("पेंटर") -> R.drawable.ic_svc_painter to Color(0xFFFCE7F3)
+        n.contains("salon") || n.contains("beauty") || n.contains("parl") || n.contains("hair") || n.contains("सलून") || n.contains("ब्युटी") -> R.drawable.ic_svc_salon to Color(0xFFFCE7F3)
+        n.contains("clean") || n.contains("pest") || n.contains("maid") || n.contains("tank") || n.contains("सफाई") || n.contains("स्वच्छता") -> R.drawable.ic_svc_cleaning to Color(0xFFDCFCE7)
+        n.contains("doctor") || n.contains("clinic") || n.contains("health") || n.contains("lab") || n.contains("डॉक्टर") || n.contains("आरोग्य") || id == 150089 -> R.drawable.ic_svc_doctor to Color(0xFFFEE2E2)
+        n.contains("mechan") || n.contains("garage") || n.contains("repair") || n.contains("मेकॅनिक") || n.contains("दुरुस्ती") -> R.drawable.ic_color_mechanic to Color(0xFFCCFBF1)
+        else -> R.drawable.ic_svc_pro to Color(0xFFE0E7FF)
+    }
+}
+
+fun bazaarCategorySvgRes(name: String, id: Int = 0): Pair<Int, Color> {
+    val n = name.lowercase()
+    return when {
+        n.contains("groc") || n.contains("kirana") || n.contains("veg") || n.contains("dairy") || n.contains("किराणा") || n.contains("भाजी") -> R.drawable.ic_bz_grocery to Color(0xFFDCFCE7)
+        n.contains("food") || n.contains("hotel") || n.contains("sweet") || n.contains("restaur") || n.contains("खाद्य") || n.contains("हॉटेल") -> R.drawable.ic_color_food to Color(0xFFFFEDD5)
+        n.contains("whole") || n.contains("b2b") || n.contains("agro") || n.contains("grain") || n.contains("होलसेल") -> R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7)
+        n.contains("vehic") || n.contains("bike") || n.contains("car") || n.contains("scooter") || n.contains("auto") || n.contains("वाहन") -> R.drawable.ic_bz_vehicle to Color(0xFFFFEDD5)
+        n.contains("mobil") || n.contains("phone") || n.contains("laptop") || n.contains("electron") || n.contains("tv") || n.contains("मोबाईल") -> R.drawable.ic_bz_mobile to Color(0xFFE0F2FE)
+        n.contains("furn") || n.contains("bed") || n.contains("table") || n.contains("sofa") || n.contains("home") || n.contains("फर्निचर") -> R.drawable.ic_bz_furniture to Color(0xFFFEF3C7)
+        n.contains("fash") || n.contains("cloth") || n.contains("real") || n.contains("plot") || n.contains("प्रॉपर्टी") -> R.drawable.ic_bz_deals to Color(0xFFFCE7F3)
+        else -> R.drawable.ic_color_bag to Color(0xFFFFFBEB)
     }
 }
 

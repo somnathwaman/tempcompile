@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.OldProduct
@@ -331,18 +332,18 @@ fun OldCategoryScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val coreCats = listOf(
-                            Triple(if (isMarathi) "स्थानिक दुकाने" else "Local Shops", Icons.Default.ShoppingBag, MiniAppFilters.BAZAAR_SHOPS),
-                            Triple(if (isMarathi) "खाद्य व हॉटेल्स" else "Food & Hotels", Icons.Default.Restaurant, MiniAppFilters.BAZAAR_FOOD),
-                            Triple(if (isMarathi) "होलसेल व B2B" else "Wholesale", Icons.Default.Inventory2, MiniAppFilters.BAZAAR_B2B),
-                            Triple(if (isMarathi) "जुने वस्तू" else "Used Ads", Icons.Default.Sell, MiniAppFilters.BAZAAR_OLD)
+                            Triple(if (isMarathi) "स्थानिक दुकाने" else "Local Shops", R.drawable.ic_bz_grocery to Color(0xFFDCFCE7), MiniAppFilters.BAZAAR_SHOPS),
+                            Triple(if (isMarathi) "खाद्य व हॉटेल्स" else "Food & Hotels", R.drawable.ic_color_food to Color(0xFFFFEDD5), MiniAppFilters.BAZAAR_FOOD),
+                            Triple(if (isMarathi) "होलसेल व B2B" else "Wholesale", R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7), MiniAppFilters.BAZAAR_B2B),
+                            Triple(if (isMarathi) "जुने वस्तू" else "Used Ads", R.drawable.ic_color_bag to Color(0xFFFFFBEB), MiniAppFilters.BAZAAR_OLD)
                         )
-                        coreCats.forEachIndexed { idx, (label, icon, targetKey) ->
+                        coreCats.forEach { (label, iconPair, targetKey) ->
                             val isAct = activeFilter == targetKey
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clickable { activeFilter = targetKey },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = if (isAct) Color(0xFFFFF7ED) else Color.White,
                                 border = BorderStroke(if (isAct) 1.5.dp else 1.dp, if (isAct) BazaarThemeColor else BorderLight)
                             ) {
@@ -350,7 +351,13 @@ fun OldCategoryScreen(
                                     modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    IllustratedIconBadge(icon, if (idx == 2) PrimaryDark else BazaarThemeColor, containerSize = 38.dp, iconSize = 19.dp)
+                                    ColorfulSvgBadge(
+                                        iconRes = iconPair.first,
+                                        contentDescription = label,
+                                        bgColor = iconPair.second,
+                                        containerSize = 44.dp,
+                                        iconSize = 28.dp
+                                    )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = label,
@@ -487,7 +494,7 @@ fun OldCategoryScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IllustratedIconBadge(Icons.Default.AddBusiness, BazaarThemeColor, containerSize = 40.dp, iconSize = 20.dp)
+                            ColorfulSvgBadge(R.drawable.ic_color_bag, "Hingoli Bazaar", Color(0xFFFFEDD5), containerSize = 44.dp, iconSize = 28.dp)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -712,20 +719,25 @@ private fun OldCategorySectionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = section.category.getLocalizedName(isMarathi),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryDark
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    val (catRes, catBg) = bazaarCategorySvgRes(section.category.name, section.category.id)
+                    ColorfulSvgBadge(catRes, section.category.name, catBg, containerSize = 36.dp, iconSize = 22.dp, cornerRadius = 10.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = section.category.getLocalizedName(isMarathi),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BazaarThemeDark
+                    )
+                }
                 if (section.category.productCount > 0) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = SurfaceVariantLight) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFFFF7ED)) {
                         Text(
                             text = "${section.category.productCount} items",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Primary
+                            color = BazaarThemeColor
                         )
                     }
                 }
@@ -734,6 +746,7 @@ private fun OldCategorySectionCard(
                 section.subcategories.chunked(4).forEach { rowItems ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         rowItems.forEach { sub ->
+                            val (subRes, subBg) = bazaarCategorySvgRes("${section.category.name} ${sub.name}", sub.id)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -741,23 +754,19 @@ private fun OldCategorySectionCard(
                                     .clickable { onSubcategoryClick(sub) },
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(SurfaceVariantLight),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (sub.imageUrl != null) {
-                                        SmoothThumbImage(url = sub.imageUrl, contentDescription = sub.name, modifier = Modifier.fillMaxSize(), targetWidthPx = 140, targetHeightPx = 140)
-                                    } else {
-                                        Text(sub.getLocalizedName(isMarathi).take(2).uppercase(), color = Primary, fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                                ColorfulSvgBadge(
+                                    iconRes = subRes,
+                                    contentDescription = sub.getLocalizedName(isMarathi),
+                                    bgColor = subBg,
+                                    containerSize = 50.dp,
+                                    iconSize = 30.dp,
+                                    cornerRadius = 14.dp
+                                )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = sub.getLocalizedName(isMarathi),
                                     fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = TextPrimary,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,

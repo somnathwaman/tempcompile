@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.Notifications
+import com.hingoli.hub.R
 import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.navigation.Screen
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -320,7 +321,7 @@ fun HomeScreen(
                     onFoodClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_FOOD) },
                     onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
                     onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
-                    onCityHubClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_BULLETIN) }
+                    onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) }
                 )
             }
 
@@ -1456,9 +1457,8 @@ private data class SuperAppTile(
     val titleEn: String,
     val titleMr: String,
     val subtitle: String,
-    val icon: ImageVector,
-    val badgeIcon: ImageVector?,
-    val accent: Color,
+    val iconRes: Int,
+    val bgTint: Color,
     val onClick: () -> Unit
 )
 
@@ -1473,18 +1473,18 @@ private fun SuperAppServiceGrid(
     onFoodClick: () -> Unit,
     onHealthClick: () -> Unit,
     onTransportClick: () -> Unit,
-    onCityHubClick: () -> Unit
+    onJobsClick: () -> Unit
 ) {
     val tiles = listOf(
-        SuperAppTile("Local Directory", "स्थानिक व्यवसाय", "(Justdial style)", Icons.Default.MenuBook, Icons.Default.Storefront, Primary, onDirectoryClick),
-        SuperAppTile("Home Services", "घरगुती सेवा", "(UrbanCompany)", Icons.Default.Build, Icons.Default.Verified, WarningOrange, onServicesClick),
-        SuperAppTile("Wholesale & B2B", "होलसेल व B2B", "(IndiaMART style)", Icons.Default.Inventory2, Icons.Default.TrendingUp, PrimaryDark, onB2bClick),
-        SuperAppTile("Buy & Sell / OLX", "जुने खरेदी-विक्री", "(₹99 Old Ad)", Icons.Default.Sell, Icons.Default.ShoppingBag, SuccessGreen, onOldMarketClick),
-        SuperAppTile("Near Me Map", "जवळपास शोधा", "(Live Distance)", Icons.Default.NearMe, Icons.Default.LocationOn, ErrorRed, onNearMeClick),
-        SuperAppTile("Food & Dining", "खाद्य व हॉटेल्स", "(Local Hotels)", Icons.Default.Restaurant, Icons.Default.Star, Color(0xFFEA580C), onFoodClick),
-        SuperAppTile("Doctors & Health", "डॉक्टर व आरोग्य", "(Clinics & Labs)", Icons.Default.LocalHospital, Icons.Default.Verified, Color(0xFFDC2626), onHealthClick),
-        SuperAppTile("Autos & Transport", "ऑटो व वाहतूक", "(Rides & Tempo)", Icons.Default.DirectionsCar, Icons.Default.LocationOn, Color(0xFF0284C7), onTransportClick),
-        SuperAppTile("Jobs & Notice Board", "नोकरी व सूचना", "(City Bulletin)", Icons.Default.Campaign, Icons.Default.Work, Secondary, onCityHubClick)
+        SuperAppTile("Directory", "व्यवसाय शोध", "Map & Justdial", R.drawable.ic_color_shodh, Color(0xFFEDE9FE), onDirectoryClick),
+        SuperAppTile("Services", "घरगुती सेवा", "Mechanic & Pro", R.drawable.ic_color_mechanic, Color(0xFFCCFBF1), onServicesClick),
+        SuperAppTile("Wholesale B2B", "होलसेल व B2B", "Bulk Trading", R.drawable.ic_bz_wholesale, Color(0xFFFEF3C7), onB2bClick),
+        SuperAppTile("Market / Old", "बाजार व जुने", "₹99 Old Ad", R.drawable.ic_color_bag, Color(0xFFFFEDD5), onOldMarketClick),
+        SuperAppTile("Near Me", "जवळपास शोधा", "Live Distance", R.drawable.ic_color_nearme, Color(0xFFDBEAFE), onNearMeClick),
+        SuperAppTile("Food & Hotels", "खाद्य व हॉटेल्स", "Local Dining", R.drawable.ic_color_food, Color(0xFFFFEDD5), onFoodClick),
+        SuperAppTile("Doctors", "डॉक्टर व लॅब", "Clinics & OPD", R.drawable.ic_svc_doctor, Color(0xFFFEE2E2), onHealthClick),
+        SuperAppTile("Auto & Rides", "ऑटो व राईड", "Auto • Cab • Parcel", R.drawable.ic_rapido_auto, Color(0xFFFEF9C3), onTransportClick),
+        SuperAppTile("Jobs & Hiring", "नोकरी व भरती", "Hingoli Jobs", R.drawable.ic_color_jobs, Color(0xFFE0E7FF), onJobsClick)
     )
 
     Column(
@@ -1507,7 +1507,7 @@ private fun SuperAppServiceGrid(
                 text = if (isMarathi) "हिंगोली सुपर अ‍ॅप" else "All 9 Hubs",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Primary
+                color = HomeThemeColor
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
@@ -1533,13 +1533,12 @@ private fun SuperAppServiceGrid(
                                 .padding(horizontal = 6.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            IllustratedIconBadge(
-                                mainIcon = tile.icon,
-                                tint = tile.accent,
-                                badgeIcon = tile.badgeIcon,
-                                badgeTint = tile.accent,
-                                containerSize = 46.dp,
-                                iconSize = 23.dp
+                            ColorfulSvgBadge(
+                                iconRes = tile.iconRes,
+                                contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
+                                bgColor = tile.bgTint,
+                                containerSize = 50.dp,
+                                iconSize = 34.dp
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(

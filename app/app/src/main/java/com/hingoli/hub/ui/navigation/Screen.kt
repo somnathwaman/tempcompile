@@ -1,26 +1,10 @@
 ﻿package com.hingoli.hub.ui.navigation
 
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Handyman
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.Sell
-import androidx.compose.material.icons.outlined.BusinessCenter
-import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.hingoli.hub.R
 import com.hingoli.hub.ui.theme.*
 
 sealed class Screen(val route: String) {
@@ -107,12 +91,27 @@ sealed class Screen(val route: String) {
     object SavedFavorites : Screen("saved_favorites")
 }
 
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.BusinessCenter
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.TravelExplore
+
 data class BottomNavItem(
     val title: String,
     val titleMr: String,
     val screen: Screen,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
+    @DrawableRes val colorIconRes: Int,
     val accentColor: Color
 )
 
@@ -129,7 +128,7 @@ object MiniAppFilters {
     const val SHODH_BULLETIN = "shodh_bulletin"
 }
 
-// Color-coded 5-Tab Super App Navigation (Architecture Spec v1.0)
+// Color-coded 5-Tab Super App Navigation with Custom Colorful Icons
 val bottomNavItems = listOf(
     BottomNavItem(
         title = "Home",
@@ -137,6 +136,7 @@ val bottomNavItems = listOf(
         screen = Screen.Home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
+        colorIconRes = R.drawable.ic_color_home,
         accentColor = HomeThemeColor
     ),
     BottomNavItem(
@@ -145,6 +145,7 @@ val bottomNavItems = listOf(
         screen = Screen.Services,
         selectedIcon = Icons.Filled.Handyman,
         unselectedIcon = Icons.Outlined.Handyman,
+        colorIconRes = R.drawable.ic_color_mechanic,
         accentColor = SevaThemeColor
     ),
     BottomNavItem(
@@ -153,22 +154,25 @@ val bottomNavItems = listOf(
         screen = Screen.Old,
         selectedIcon = Icons.Filled.ShoppingBag,
         unselectedIcon = Icons.Outlined.ShoppingBag,
+        colorIconRes = R.drawable.ic_color_bag,
         accentColor = BazaarThemeColor
     ),
     BottomNavItem(
-        title = "Rides",
-        titleMr = "प्रवास",
+        title = "Auto",
+        titleMr = "ऑटो",
         screen = Screen.Transport,
         selectedIcon = Icons.Filled.DirectionsCar,
         unselectedIcon = Icons.Outlined.DirectionsCar,
-        accentColor = PravasThemeColor
+        colorIconRes = R.drawable.ic_rapido_auto,
+        accentColor = Color(0xFFEAB308)
     ),
     BottomNavItem(
-        title = "Directory",
-        titleMr = "शोध/नोकरी",
+        title = "Search",
+        titleMr = "शोध",
         screen = Screen.Businesses,
         selectedIcon = Icons.Filled.TravelExplore,
         unselectedIcon = Icons.Outlined.TravelExplore,
+        colorIconRes = R.drawable.ic_color_shodh,
         accentColor = ShodhThemeColor
     )
 )
