@@ -49,8 +49,10 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
+import com.google.android.gms.maps.model.RoundCap
 import com.google.maps.android.compose.*
 import com.hingoli.hub.BuildConfig
 import com.hingoli.hub.ui.theme.*
@@ -90,8 +92,23 @@ val HINGOLI_LANDMARKS = listOf(
     HingoliGeoPoint(19.7285, 77.1420, "Akola Road / Vasmat Phata", "अकोला रोड, हिंगोली"),
     HingoliGeoPoint(19.7010, 77.1498, "Nanded Road / Paltan", "नांदेड रोड, हिंगोली"),
     HingoliGeoPoint(19.7210, 77.1355, "Risod Road / Santosh Nagar", "रिसोड रोड, हिंगोली"),
-    HingoliGeoPoint(19.7128, 77.1506, "Station Road, Hingoli", "स्टेशन रोड, हिंगोली")
+    HingoliGeoPoint(19.7128, 77.1506, "Station Road, Hingoli", "स्टेशन रोड, हिंगोली"),
+    HingoliGeoPoint(19.7165, 77.1458, "Jawahar Nagar, Hingoli", "जवाहर नगर, हिंगोली"),
+    HingoliGeoPoint(19.7140, 77.1538, "Shastri Nagar, Hingoli", "शास्त्री नगर, हिंगोली"),
+    HingoliGeoPoint(19.7185, 77.1545, "Adarsh Colony, Hingoli", "आदर्श कॉलनी, हिंगोली"),
+    HingoliGeoPoint(19.7136, 77.1476, "Azad Maidan, Hingoli", "आझाद मैदान, हिंगोली"),
+    HingoliGeoPoint(19.7204, 77.1505, "Collector Office, Hingoli", "जिल्हाधिकारी कार्यालय, हिंगोली"),
+    HingoliGeoPoint(19.7270, 77.1585, "MIDC Area, Hingoli", "एमआयडीसी, हिंगोली")
 )
+
+data class HingoliRouteResult(
+    val points: List<HingoliGeoPoint>,
+    val distanceKm: Double,
+    val durationMins: Int
+)
+
+fun isInsideHingoliCity(lat: Double, lng: Double): Boolean =
+    calculateDistanceKm(HINGOLI_CENTER, HingoliGeoPoint(lat, lng, "")) <= 11.5
 
 fun calculateDistanceKm(from: HingoliGeoPoint, to: HingoliGeoPoint): Double {
     val r = 6371.0
@@ -197,8 +214,8 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
 
         val geoMatches = try {
             val geocoder = Geocoder(context, Locale.getDefault())
-            val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 5) ?: emptyList()
-            res.mapNotNull { addr ->
+            val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 6) ?: emptyList()
+            res.filter { isInsideHingoliCity(it.latitude, it.longitude) }.mapNotNull { addr ->
                 val title = listOfNotNull(addr.featureName, addr.subLocality, addr.locality)
                     .filter { it.isNotBlank() }
                     .distinct()
@@ -210,8 +227,9 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
         }
 
         val osmMatches = try {
-            val encoded = URLEncoder.encode(q, "UTF-8")
-            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=in&viewbox=76.90,19.95,77.50,19.40&limit=6")
+            val cityQuery = if (q.contains("hingoli", ignoreCase = true) || q.contains("हिंगोली")) q else "$q, Hingoli"
+            val encoded = URLEncoder.encode(cityQuery, "UTF-8")
+            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=in&bounded=1&viewbox=77.08,19.77,77.22,19.66&limit=8")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4000
                 readTimeout = 4000
@@ -224,6 +242,7 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
                     val item = arr.optJSONObject(i) ?: continue
                     val lat = item.optString("lat").toDoubleOrNull() ?: continue
                     val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                    if (!isInsideHingoliCity(lat, lon)) continue
                     val display = item.optString("display_name")
                         .split(",")
                         .map { it.trim() }
@@ -243,9 +262,132 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
         }
 
         (localMatches + osmMatches + geoMatches)
+            .filter { isInsideHingoliCity(it.lat, it.lng) }
             .distinctBy { "${(it.lat * 1000).roundToInt()}_${(it.lng * 1000).roundToInt()}" }
             .take(8)
     }
+
+suspend fun fetchRoadRoute(
+    pickup: HingoliGeoPoint,
+    drop: HingoliGeoPoint
+): HingoliRouteResult = withContext(Dispatchers.IO) {
+    // Primary: Live OpenStreetMap Road Routing via OSRM (exact city streets, no paid key gate)
+    try {
+        val url = URL(
+            "https://router.project-osrm.org/route/v1/driving/" +
+                "${pickup.lng},${pickup.lat};${drop.lng},${drop.lat}" +
+                "?overview=full&geometries=geojson"
+        )
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 4500
+            readTimeout = 4500
+            setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
+        }
+        if (conn.responseCode == 200) {
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val routeObj = json.optJSONArray("routes")?.optJSONObject(0)
+            val coords = routeObj?.optJSONObject("geometry")?.optJSONArray("coordinates")
+            if (coords != null && coords.length() >= 2) {
+                val pts = mutableListOf<HingoliGeoPoint>()
+                for (i in 0 until coords.length()) {
+                    val pair = coords.optJSONArray(i) ?: continue
+                    val lon = pair.optDouble(0, Double.NaN)
+                    val lat = pair.optDouble(1, Double.NaN)
+                    if (!lat.isNaN() && !lon.isNaN()) {
+                        pts.add(HingoliGeoPoint(lat, lon, ""))
+                    }
+                }
+                if (pts.size >= 2) {
+                    val distKm = (routeObj.optDouble("distance", 0.0) / 1000.0)
+                        .takeIf { it > 0.05 } ?: calculateDistanceKm(pickup, drop)
+                    val mins = (routeObj.optDouble("duration", 0.0) / 60.0)
+                        .roundToInt()
+                        .coerceIn(3, 60)
+                    return@withContext HingoliRouteResult(
+                        points = listOf(pickup) + pts + listOf(drop),
+                        distanceKm = distKm,
+                        durationMins = mins
+                    )
+                }
+            }
+        }
+    } catch (_: Exception) {
+    }
+
+    // Secondary: Google Directions API if enabled on project's MAPS_API_KEY
+    if (BuildConfig.MAPS_API_KEY.isNotBlank()) {
+        try {
+            val url = URL(
+                "https://maps.googleapis.com/maps/api/directions/json" +
+                    "?origin=${pickup.lat},${pickup.lng}" +
+                    "&destination=${drop.lat},${drop.lng}" +
+                    "&mode=driving&key=${BuildConfig.MAPS_API_KEY}"
+            )
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4500
+                readTimeout = 4500
+            }
+            if (conn.responseCode == 200) {
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val routeObj = json.optJSONArray("routes")?.optJSONObject(0)
+                val encoded = routeObj?.optJSONObject("overview_polyline")?.optString("points").orEmpty()
+                if (encoded.isNotBlank()) {
+                    val decoded = decodeGooglePolyline(encoded)
+                    if (decoded.size >= 2) {
+                        val leg = routeObj?.optJSONArray("legs")?.optJSONObject(0)
+                        val distKm = (leg?.optJSONObject("distance")?.optDouble("value", 0.0) ?: 0.0) / 1000.0
+                        val mins = ((leg?.optJSONObject("duration")?.optDouble("value", 0.0) ?: 0.0) / 60.0)
+                            .roundToInt().coerceIn(3, 60)
+                        return@withContext HingoliRouteResult(
+                            points = decoded,
+                            distanceKm = if (distKm > 0.05) distKm else calculateDistanceKm(pickup, drop),
+                            durationMins = mins
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    val fallbackDist = calculateDistanceKm(pickup, drop)
+    HingoliRouteResult(
+        points = listOf(pickup, drop),
+        distanceKm = fallbackDist,
+        durationMins = (fallbackDist * 3.4).roundToInt().coerceIn(4, 45)
+    )
+}
+
+private fun decodeGooglePolyline(encoded: String): List<HingoliGeoPoint> {
+    val poly = mutableListOf<HingoliGeoPoint>()
+    var index = 0
+    val len = encoded.length
+    var lat = 0
+    var lng = 0
+    while (index < len) {
+        var b: Int
+        var shift = 0
+        var result = 0
+        do {
+            b = encoded[index++].code - 63
+            result = result or ((b and 0x1f) shl shift)
+            shift += 5
+        } while (b >= 0x20 && index < len)
+        val dlat = if (result and 1 != 0) (result shr 1).inv() else result shr 1
+        lat += dlat
+        shift = 0
+        result = 0
+        do {
+            b = encoded[index++].code - 63
+            result = result or ((b and 0x1f) shl shift)
+            shift += 5
+        } while (b >= 0x20 && index < len)
+        val dlng = if (result and 1 != 0) (result shr 1).inv() else result shr 1
+        lng += dlng
+        poly.add(HingoliGeoPoint(lat / 1E5, lng / 1E5, ""))
+    }
+    return poly
+}
 
 fun inferListingGeoPoint(title: String, location: String?): HingoliGeoPoint {
     val text = "$title ${location.orEmpty()}".lowercase()
@@ -276,7 +418,8 @@ class HingoliLocationTrackerState(
     val hasPermission: Boolean,
     val isTracking: Boolean,
     val currentLocation: HingoliGeoPoint?,
-    val requestLocationPermission: () -> Unit
+    val requestLocationPermission: () -> Unit,
+    val detectNow: ((HingoliGeoPoint?) -> Unit) -> Unit = {}
 )
 
 @SuppressLint("MissingPermission")
@@ -352,6 +495,44 @@ fun rememberHingoliLocationTracker(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+        },
+        detectNow = { onResult ->
+            if (!hasPermission) {
+                launcher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+                onResult(null)
+            } else {
+                val client = LocationServices.getFusedLocationProviderClient(context)
+                client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { freshLoc ->
+                        if (freshLoc != null) {
+                            val pt = resolveNearestLandmark(freshLoc.latitude, freshLoc.longitude)
+                            currentLocation = pt
+                            onResult(pt)
+                        } else {
+                            client.lastLocation
+                                .addOnSuccessListener { last ->
+                                    val pt = last?.let { resolveNearestLandmark(it.latitude, it.longitude) }
+                                    if (pt != null) currentLocation = pt
+                                    onResult(pt ?: currentLocation)
+                                }
+                                .addOnFailureListener { onResult(currentLocation) }
+                        }
+                    }
+                    .addOnFailureListener {
+                        client.lastLocation
+                            .addOnSuccessListener { last ->
+                                val pt = last?.let { resolveNearestLandmark(it.latitude, it.longitude) }
+                                if (pt != null) currentLocation = pt
+                                onResult(pt ?: currentLocation)
+                            }
+                            .addOnFailureListener { onResult(currentLocation) }
+                    }
+            }
         }
     )
 }
@@ -365,6 +546,9 @@ fun HingoliMapView(
     centerPoint: HingoliGeoPoint,
     pickupPoint: HingoliGeoPoint? = null,
     dropPoint: HingoliGeoPoint? = null,
+    routePoints: List<HingoliGeoPoint> = emptyList(),
+    temporaryFocusPickup: Boolean = false,
+    focusTrigger: Int = 0,
     liveUserLocation: HingoliGeoPoint? = null,
     pins: List<HingoliMapPin> = emptyList(),
     hasLocationPermission: Boolean = false,
@@ -428,23 +612,32 @@ fun HingoliMapView(
                 LaunchedEffect(
                     pickupPoint?.lat, pickupPoint?.lng,
                     dropPoint?.lat, dropPoint?.lng,
+                    routePoints.size,
+                    temporaryFocusPickup,
+                    focusTrigger,
                     centerPoint.lat, centerPoint.lng,
                     isMapLoaded, mapWidthPx, mapHeightPx
                 ) {
                     isProgrammaticCameraMove = true
                     try {
-                        if (pickupPoint != null && dropPoint != null) {
-                            val latDiff = abs(pickupPoint.lat - dropPoint.lat)
-                            val lngDiff = abs(pickupPoint.lng - dropPoint.lng)
-                            if (latDiff < 0.0005 && lngDiff < 0.0005) {
+                        if (temporaryFocusPickup && pickupPoint != null) {
+                            cameraState.animate(
+                                CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), 16.5f)
+                            )
+                        } else if (pickupPoint != null && dropPoint != null) {
+                            val allPoints = if (routePoints.size >= 2) routePoints else listOf(pickupPoint, dropPoint)
+                            val latSpan = (allPoints.maxOf { it.lat } - allPoints.minOf { it.lat })
+                            val lngSpan = (allPoints.maxOf { it.lng } - allPoints.minOf { it.lng })
+                            if (latSpan < 0.0005 && lngSpan < 0.0005) {
                                 cameraState.animate(
                                     CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), 15.5f)
                                 )
                             } else if (isMapLoaded && mapWidthPx > 0 && mapHeightPx > 0) {
-                                val bounds = LatLngBounds.Builder()
+                                val builder = LatLngBounds.Builder()
                                     .include(LatLng(pickupPoint.lat, pickupPoint.lng))
                                     .include(LatLng(dropPoint.lat, dropPoint.lng))
-                                    .build()
+                                allPoints.forEach { pt -> builder.include(LatLng(pt.lat, pt.lng)) }
+                                val bounds = builder.build()
                                 val paddingPx = with(density) { 48.dp.roundToPx() }
                                     .coerceAtMost(minOf(mapWidthPx, mapHeightPx) / 3)
                                 cameraState.animate(
@@ -454,13 +647,13 @@ fun HingoliMapView(
                                 val midLat = (pickupPoint.lat + dropPoint.lat) / 2.0
                                 val midLng = (pickupPoint.lng + dropPoint.lng) / 2.0
                                 cameraState.animate(
-                                    CameraUpdateFactory.newLatLngZoom(LatLng(midLat, midLng), 13f)
+                                    CameraUpdateFactory.newLatLngZoom(LatLng(midLat, midLng), 13.5f)
                                 )
                             }
                         } else {
                             val cur = cameraState.position.target
                             val dist = abs(cur.latitude - centerPoint.lat) + abs(cur.longitude - centerPoint.lng)
-                            if (dist > 0.00015) {
+                            if (dist > 0.00015 || focusTrigger > 0) {
                                 cameraState.animate(
                                     CameraUpdateFactory.newLatLngZoom(
                                         LatLng(centerPoint.lat, centerPoint.lng),
@@ -521,10 +714,28 @@ fun HingoliMapView(
                         )
                     }
                     if (pickupPoint != null && dropPoint != null) {
+                        val polyLatLngs = remember(pickupPoint.lat, pickupPoint.lng, dropPoint.lat, dropPoint.lng, routePoints) {
+                            if (routePoints.size >= 2) {
+                                routePoints.map { LatLng(it.lat, it.lng) }
+                            } else {
+                                listOf(LatLng(pickupPoint.lat, pickupPoint.lng), LatLng(dropPoint.lat, dropPoint.lng))
+                            }
+                        }
                         Polyline(
-                            points = listOf(LatLng(pickupPoint.lat, pickupPoint.lng), LatLng(dropPoint.lat, dropPoint.lng)),
-                            color = accentColor,
-                            width = 8f
+                            points = polyLatLngs,
+                            color = Color(0xFF1E1B4B),
+                            width = 14f,
+                            jointType = JointType.ROUND,
+                            startCap = RoundCap(),
+                            endCap = RoundCap()
+                        )
+                        Polyline(
+                            points = polyLatLngs,
+                            color = Color(0xFF38BDF8),
+                            width = 8.5f,
+                            jointType = JointType.ROUND,
+                            startCap = RoundCap(),
+                            endCap = RoundCap()
                         )
                     }
                     pins.forEach { pin ->
@@ -550,13 +761,25 @@ fun HingoliMapView(
                 LaunchedEffect(
                     pickupPoint?.lat, pickupPoint?.lng,
                     dropPoint?.lat, dropPoint?.lng,
+                    routePoints.size,
+                    temporaryFocusPickup,
+                    focusTrigger,
                     centerPoint.lat, centerPoint.lng
                 ) {
-                    if (pickupPoint != null && dropPoint != null) {
-                        viewCenterLat = (pickupPoint.lat + dropPoint.lat) / 2.0
-                        viewCenterLng = (pickupPoint.lng + dropPoint.lng) / 2.0
-                        val reqLat = (abs(pickupPoint.lat - dropPoint.lat) * 1.45).coerceAtLeast(0.008)
-                        val reqLng = (abs(pickupPoint.lng - dropPoint.lng) * 1.45).coerceAtLeast(0.008)
+                    if (temporaryFocusPickup && pickupPoint != null) {
+                        viewCenterLat = pickupPoint.lat
+                        viewCenterLng = pickupPoint.lng
+                        zoomFactor = 1.65f
+                    } else if (pickupPoint != null && dropPoint != null) {
+                        val allPts = if (routePoints.size >= 2) routePoints else listOf(pickupPoint, dropPoint)
+                        val minLt = allPts.minOf { it.lat }
+                        val maxLt = allPts.maxOf { it.lat }
+                        val minLg = allPts.minOf { it.lng }
+                        val maxLg = allPts.maxOf { it.lng }
+                        viewCenterLat = (minLt + maxLt) / 2.0
+                        viewCenterLng = (minLg + maxLg) / 2.0
+                        val reqLat = ((maxLt - minLt) * 1.45).coerceAtLeast(0.008)
+                        val reqLng = ((maxLg - minLg) * 1.45).coerceAtLeast(0.008)
                         val zoomLat = 0.036 / reqLat
                         val zoomLng = 0.034 / reqLng
                         zoomFactor = minOf(zoomLat, zoomLng).coerceIn(0.35, 2.5).toFloat()
@@ -646,16 +869,26 @@ fun HingoliMapView(
                         drawLine(secRoadColor, chowk, station, strokeWidth = 7f)
 
                         if (pickupPoint != null && dropPoint != null) {
+                            val ptsToDraw = if (routePoints.size >= 2) routePoints else listOf(pickupPoint, dropPoint)
                             val p1 = project(pickupPoint, w, h)
                             val p2 = project(dropPoint, w, h)
                             val routePath = Path().apply {
-                                moveTo(p1.x, p1.y)
-                                quadraticBezierTo((p1.x + p2.x) / 2f, min(p1.y, p2.y) - 18f, p2.x, p2.y)
+                                val first = project(ptsToDraw.first(), w, h)
+                                moveTo(first.x, first.y)
+                                for (i in 1 until ptsToDraw.size) {
+                                    val next = project(ptsToDraw[i], w, h)
+                                    lineTo(next.x, next.y)
+                                }
                             }
                             drawPath(
                                 path = routePath,
-                                color = if (mapTypeSatellite) Color(0xFF38BDF8) else accentColor,
-                                style = Stroke(width = 7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f)))
+                                color = Color(0xFF0F172A),
+                                style = Stroke(width = 10f)
+                            )
+                            drawPath(
+                                path = routePath,
+                                color = Color(0xFF38BDF8),
+                                style = Stroke(width = 6f)
                             )
                             drawCircle(Color.White, 13f, p1)
                             drawCircle(SuccessGreen, 9f, p1)

@@ -58,6 +58,8 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.theme.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -599,6 +601,9 @@ fun CityTransportScreen(
 
     var pickupPoint by remember { mutableStateOf(HINGOLI_LANDMARKS[0]) }
     var dropPoint by remember { mutableStateOf<HingoliGeoPoint?>(null) }
+    var routePoints by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
+    var routeDistanceKm by remember { mutableStateOf<Double?>(null) }
+    var routeDurationMins by remember { mutableStateOf<Int?>(null) }
     var pickupText by remember { mutableStateOf("") }
     var dropText by remember { mutableStateOf("") }
     var activeField by remember { mutableStateOf("pickup") }
@@ -607,19 +612,42 @@ fun CityTransportScreen(
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(null) }
     var hasAutoSnappedGps by remember { mutableStateOf(false) }
+    var pendingGpsSnap by remember { mutableStateOf(false) }
+    var temporaryFocusPickup by remember { mutableStateOf(false) }
+    var gpsFocusNonce by remember { mutableIntStateOf(0) }
     var validationTip by remember { mutableStateOf<String?>(null) }
 
     val coroutineScope = rememberCoroutineScope()
 
     val locationTracker = rememberHingoliLocationTracker(autoStartIfGranted = true) { gpsPt ->
         liveGpsPoint = gpsPt
-        if (!hasAutoSnappedGps) {
+        if (!hasAutoSnappedGps || pendingGpsSnap) {
+            val isManualSnap = pendingGpsSnap
             hasAutoSnappedGps = true
+            pendingGpsSnap = false
             coroutineScope.launch {
                 val resolved = resolvePlaceName(context, gpsPt.lat, gpsPt.lng, isMarathi)
                 pickupPoint = resolved
                 pickupText = if (isMarathi) resolved.labelMr else resolved.label
+                if (isManualSnap) {
+                    temporaryFocusPickup = true
+                    gpsFocusNonce++
+                }
             }
+        }
+    }
+
+    LaunchedEffect(pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng) {
+        val dpPt = dropPoint
+        if (dpPt == null) {
+            routePoints = emptyList()
+            routeDistanceKm = null
+            routeDurationMins = null
+        } else {
+            val res = fetchRoadRoute(pickupPoint, dpPt)
+            routePoints = res.points
+            routeDistanceKm = res.distanceKm
+            routeDurationMins = res.durationMins
         }
     }
 
@@ -643,12 +671,12 @@ fun CityTransportScreen(
         }
     }
 
-    val distanceKm = remember(pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng) {
+    val distanceKm = remember(pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, routeDistanceKm) {
         val dpPt = dropPoint ?: return@remember 0.0
-        calculateDistanceKm(pickupPoint, dpPt)
+        routeDistanceKm ?: calculateDistanceKm(pickupPoint, dpPt)
     }
-    val etaMins = remember(distanceKm) {
-        if (distanceKm <= 0.0) 0 else kotlin.math.round(distanceKm * 3.4).toInt().coerceIn(4, 45)
+    val etaMins = remember(distanceKm, routeDurationMins) {
+        if (distanceKm <= 0.0) 0 else routeDurationMins ?: kotlin.math.round(distanceKm * 3.4).toInt().coerceIn(4, 45)
     }
     val autoFare = remember(distanceKm) { if (distanceKm <= 0.0) 30.0 else calculateAutoFare(distanceKm) }
     val cabFare = remember(distanceKm) { if (distanceKm <= 0.0) 99.0 else calculateCabFare(distanceKm) }
@@ -731,6 +759,7 @@ fun CityTransportScreen(
                         LocationDropdownField(
                             value = pickupText,
                             onValueChange = {
+                                hasAutoSnappedGps = true
                                 activeField = "pickup"
                                 isEditingSearch = true
                                 pickupText = it
@@ -743,15 +772,42 @@ fun CityTransportScreen(
                                 activeField = "pickup"
                             },
                             onClear = {
+                                hasAutoSnappedGps = true
                                 pickupText = ""
                                 activeField = "pickup"
                                 isEditingSearch = true
                             },
+                            onGpsClick = {
+                                if (!locationTracker.hasPermission) {
+                                    pendingGpsSnap = true
+                                    locationTracker.requestLocationPermission()
+                                } else {
+                                    locationTracker.detectNow { freshGps ->
+                                        val gps = freshGps ?: liveGpsPoint
+                                        if (gps != null) {
+                                            coroutineScope.launch {
+                                                val resolved = resolvePlaceName(context, gps.lat, gps.lng, isMarathi)
+                                                pickupPoint = resolved
+                                                pickupText = if (isMarathi) resolved.labelMr else resolved.label
+                                                activeField = "pickup"
+                                                hasAutoSnappedGps = true
+                                                temporaryFocusPickup = true
+                                                gpsFocusNonce++
+                                                validationTip = null
+                                                isEditingSearch = false
+                                                focusManager.clearFocus()
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            hasLocationPermission = locationTracker.hasPermission,
                             suggestions = searchSuggestions,
                             isExpanded = isEditingSearch && activeField == "pickup",
                             onDismiss = { isEditingSearch = false },
                             onSelectSuggestion = { spot ->
                                 val title = if (isMarathi) spot.labelMr else spot.label
+                                hasAutoSnappedGps = true
                                 pickupPoint = spot
                                 pickupText = title
                                 validationTip = null
@@ -766,6 +822,7 @@ fun CityTransportScreen(
                             value = dropText,
                             onValueChange = {
                                 activeField = "drop"
+                                temporaryFocusPickup = false
                                 isEditingSearch = true
                                 dropText = it
                             },
@@ -775,11 +832,16 @@ fun CityTransportScreen(
                             isActive = activeField == "drop",
                             onFocused = {
                                 activeField = "drop"
+                                temporaryFocusPickup = false
                                 isEditingSearch = true
                             },
                             onClear = {
                                 dropText = ""
                                 dropPoint = null
+                                routePoints = emptyList()
+                                routeDistanceKm = null
+                                routeDurationMins = null
+                                temporaryFocusPickup = false
                                 activeField = "drop"
                                 isEditingSearch = true
                             },
@@ -790,6 +852,7 @@ fun CityTransportScreen(
                                 val title = if (isMarathi) spot.labelMr else spot.label
                                 dropPoint = spot
                                 dropText = title
+                                temporaryFocusPickup = false
                                 validationTip = null
                                 isEditingSearch = false
                                 searchSuggestions = emptyList()
@@ -801,12 +864,15 @@ fun CityTransportScreen(
                 }
             }
 
-            // EXACTLY BELOW: Satellite Google Map (Auto Fits Bounds when Pickup & Drop Both Selected)
+            // EXACTLY BELOW: Satellite Google Map (Road Route & Auto-Fit Bounds)
             item {
                 HingoliMapView(
-                    centerPoint = if (activeField == "drop" && dropPoint != null) dropPoint!! else pickupPoint,
+                    centerPoint = if (temporaryFocusPickup) pickupPoint else if (activeField == "drop" && dropPoint != null) dropPoint!! else pickupPoint,
                     pickupPoint = pickupPoint,
                     dropPoint = dropPoint,
+                    routePoints = routePoints,
+                    temporaryFocusPickup = temporaryFocusPickup,
+                    focusTrigger = gpsFocusNonce,
                     liveUserLocation = liveGpsPoint,
                     hasLocationPermission = locationTracker.hasPermission,
                     accentColor = PravasThemeColor,
@@ -818,11 +884,13 @@ fun CityTransportScreen(
                         coroutineScope.launch {
                             val resolved = resolvePlaceName(context, centerGeo.lat, centerGeo.lng, isMarathi)
                             if (activeField == "pickup") {
+                                hasAutoSnappedGps = true
                                 pickupPoint = resolved
                                 pickupText = if (isMarathi) resolved.labelMr else resolved.label
                             } else {
                                 dropPoint = resolved
                                 dropText = if (isMarathi) resolved.labelMr else resolved.label
+                                temporaryFocusPickup = false
                             }
                             validationTip = null
                             isEditingSearch = false
@@ -832,31 +900,19 @@ fun CityTransportScreen(
                         coroutineScope.launch {
                             val resolved = resolvePlaceName(context, tapped.lat, tapped.lng, isMarathi)
                             if (activeField == "pickup") {
+                                hasAutoSnappedGps = true
                                 pickupPoint = resolved
                                 pickupText = if (isMarathi) resolved.labelMr else resolved.label
                             } else {
                                 dropPoint = resolved
                                 dropText = if (isMarathi) resolved.labelMr else resolved.label
+                                temporaryFocusPickup = false
                             }
                             validationTip = null
                             isEditingSearch = false
                         }
                     },
-                    onRequestGpsClick = {
-                        if (!locationTracker.hasPermission) {
-                            locationTracker.requestLocationPermission()
-                        } else {
-                            liveGpsPoint?.let { gps ->
-                                coroutineScope.launch {
-                                    val resolved = resolvePlaceName(context, gps.lat, gps.lng, isMarathi)
-                                    pickupPoint = resolved
-                                    pickupText = if (isMarathi) resolved.labelMr else resolved.label
-                                    activeField = "pickup"
-                                    isEditingSearch = false
-                                }
-                            }
-                        }
-                    }
+                    onRequestGpsClick = null
                 )
             }
 
@@ -979,6 +1035,8 @@ private fun LocationDropdownField(
     isActive: Boolean,
     onFocused: () -> Unit,
     onClear: () -> Unit,
+    onGpsClick: (() -> Unit)? = null,
+    hasLocationPermission: Boolean = false,
     suggestions: List<HingoliGeoPoint>,
     isExpanded: Boolean,
     onDismiss: () -> Unit,
@@ -986,6 +1044,7 @@ private fun LocationDropdownField(
     isMarathi: Boolean
 ) {
     var fieldWidthPx by remember { mutableIntStateOf(0) }
+    val focusRequester = remember { FocusRequester() }
     val density = LocalDensity.current
     val belowAnchorProvider = remember(density) {
         val gapPx = with(density) { 4.dp.roundToPx() }
@@ -1051,14 +1110,18 @@ private fun LocationDropdownField(
                     cursorBrush = SolidColor(PravasThemeColor),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(focusRequester)
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) onFocused()
                         }
                 )
             }
-            if (value.isNotEmpty() && isActive) {
+            if (value.isNotEmpty()) {
                 IconButton(
-                    onClick = onClear,
+                    onClick = {
+                        onClear()
+                        focusRequester.requestFocus()
+                    },
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
@@ -1066,6 +1129,19 @@ private fun LocationDropdownField(
                         contentDescription = "Clear",
                         tint = TextSecondary,
                         modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            onGpsClick?.let { onGps ->
+                IconButton(
+                    onClick = onGps,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Detect Current Location",
+                        tint = if (hasLocationPermission) SuccessGreen else PravasThemeColor,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
