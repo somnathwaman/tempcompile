@@ -366,7 +366,11 @@ fun CategoryScreen(
                     }
                     val matchingNotices = remember(superState.notices, directoryQuery) {
                         superState.notices.filter {
-                            directoryQuery.isBlank() || it.title.contains(directoryQuery, true) || it.body.contains(directoryQuery, true)
+                            directoryQuery.isBlank() ||
+                                it.title.contains(directoryQuery, true) ||
+                                (it.titleMr ?: "").contains(directoryQuery, true) ||
+                                (it.subtitle ?: "").contains(directoryQuery, true) ||
+                                (it.body ?: "").contains(directoryQuery, true)
                         }
                     }
 
@@ -907,7 +911,7 @@ fun CategoryScreen(
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Surface(shape = RoundedCornerShape(6.dp), color = ShodhThemeColor.copy(alpha = 0.12f)) {
                                                     Text(
-                                                        text = notice.noticeType.uppercase(),
+                                                        text = notice.category.uppercase(),
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         fontSize = 9.5.sp,
                                                         fontWeight = FontWeight.Bold,
@@ -917,9 +921,17 @@ fun CategoryScreen(
                                                 Text(notice.badgeText ?: "", fontSize = 10.5.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
                                             }
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text(notice.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = TextPrimary)
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(notice.body, fontSize = 12.sp, color = TextSecondary)
+                                            Text(
+                                                text = if (isMarathi && !notice.titleMr.isNullOrBlank()) notice.titleMr else notice.title,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.5.sp,
+                                                color = TextPrimary
+                                            )
+                                            val descText = notice.body?.takeIf { it.isNotBlank() } ?: notice.subtitle.orEmpty()
+                                            if (descText.isNotBlank()) {
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(descText, fontSize = 12.sp, color = TextSecondary)
+                                            }
                                         }
                                     }
                                 }

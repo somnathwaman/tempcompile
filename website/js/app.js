@@ -315,11 +315,12 @@ const app = {
             const res = await api.getSuperAppHub();
             const notices = res.data?.notices || [];
             if (notices.length > 0) {
+                const isMr = this.lang === 'mr';
                 grid.innerHTML = notices.slice(0, 6).map(n => `
                     <article class="hc-notice-card">
-                        <span class="hc-notice-badge">${(n.notice_type || 'CITY').toUpperCase()}</span>
-                        <h3 style="font-size:0.9rem;font-weight:700;margin-bottom:4px;">${n.title || ''}</h3>
-                        <p style="font-size:0.78rem;color:#475569;line-height:1.45;">${n.body || ''}</p>
+                        <span class="hc-notice-badge">${(n.category || n.notice_type || 'CITY').toUpperCase()}</span>
+                        <h3 style="font-size:0.9rem;font-weight:700;margin-bottom:4px;">${(isMr && n.title_mr) ? n.title_mr : (n.title || '')}</h3>
+                        <p style="font-size:0.78rem;color:#475569;line-height:1.45;">${n.body || n.subtitle || ''}</p>
                     </article>
                 `).join('');
             }
