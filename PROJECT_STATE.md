@@ -12,7 +12,7 @@
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | Building `v1.0.8` debug (prev release: `Run #48112755120`, Release `connect-v1.0.7` AAB `27.26 MB` + APK `13.61 MB`) |
+| **Latest Green Android CI Run** | `Run #48220044914` (`Hingoli Connect Android CI`, commit `0fc7542`, Debug APK `HingoliConnect-v1.0.8-debug.apk` `25.78 MB`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -52,7 +52,7 @@
 - Implemented Super-App Architecture v1.0 across `app/` (`versionCode = 8`, `versionName = "1.0.8"`):
   - Color-coded persistent 5-tab Bottom Bar (`होम #0B63B8`, `सेवा #0D9488`, `बाजार #EA580C`, `प्रवास #4F46E5`, `शोध/नोकरी #1E293B/#6D28D9`) with top accent indicator bars, tinted active pills, per-tab state preservation, and pre-selected filter deep-linking from Tab 1's 3×3 Super-App Launcher (`MainActivity.kt`, `Screen.kt`, `AppNavigation.kt`, `Color.kt`, `DrawerContent.kt`).
   - Upgraded **Seva** (3×2 service verticals, Live Slot Booking widget, Provider onboarding, Clinics/Labs mode), **Bazaar** (cart/saved badge, 5 horizontal filter chips, 4-col core market categories, Grocery/Food/B2B/₹99 Old Ads sections), **Pravas** (GPS pickup, destination `"कोठे जायचे आहे?"`, Hingoli landmarks, Auto/Cab/Tempo booking), and **Shodh/Nokri** (Directory Call/WhatsApp/Map + Jobs Portal + City Bulletin/Mandi rates & grievance dialog).
-- Upgraded `website/` (`index.html`, `css/styles.css`, `js/api.js`, `js/app.js`, `listings.html`, `listing-detail.html`) into a bilingual Marathi/English live Super-App portal synced to `https://hingoliconnect.in/api/v1/` and deployed to `/var/www/hingoliconnect/` (`https://hingoliconnect.in/` returning `HTTP 200`).
+- Upgraded `website/` (`index.html`, `css/styles.css`, `js/api.js`, `js/app.js`, `listings.html`, `listing-detail.html`) into a bilingual Marathi/English live Super-App portal synced to `https://hingoliconnect.in/api/v1/` and deployed to `/var/www/hingoliconnect/` (`https://hingoliconnect.in/` returning `HTTP 200`). Verified `app/` `v1.0.8` (`versionCode = 8`) Debug compile on GitHub Actions `Run #48220044914` (`success`, `3m50s`, `HingoliConnect-v1.0.8-debug.apk`).
 
 ### Milestone 6: Domain Migration (`hingoliconnect.in`), SSL & API 36 Release `v1.0.7` (2026-12-08)
 - Verified public DNS (`hingoliconnect.in` and `www.hingoliconnect.in` -> `130.210.121.23`) and provisioned Let's Encrypt HTTPS (`certbot --nginx`) on isolated `/etc/nginx/sites-available/hingoliconnect.in` (`HTTP 200` across `/`, `/privacy-policy.html`, `/delete-account.html`, `/terms-of-service.html`, `/refund-policy.html`, `/about-app.html`, `/api/v1/health.php`, and `/api/v1/`).
