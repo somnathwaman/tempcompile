@@ -665,10 +665,6 @@ fun CityTransportScreen(
                         IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                         }
-                    } else if (onMenuClick != null) {
-                        IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
-                        }
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Image(

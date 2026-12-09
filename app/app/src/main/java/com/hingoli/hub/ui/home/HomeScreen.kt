@@ -145,17 +145,6 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f)
                     ) {
-                        IconButton(
-                            onClick = onMenuClick,
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Menu,
-                                contentDescription = "Menu",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
                         HingoliConnectLogoMark(size = 32.dp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
@@ -318,7 +307,7 @@ fun HomeScreen(
                     onServicesClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
                     onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
                     onBazaarClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
-                    onDirectoryClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY) },
+                    onDirectoryClick = { onSuperAppNavigate(Screen.Businesses.route) },
                     onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
                     onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
                     onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,6 +45,7 @@ import com.hingoli.hub.ui.theme.*
 fun JobsScreen(
     onListingClick: (listingId: Long) -> Unit,
     onMenuClick: () -> Unit = {},
+    onBackClick: (() -> Unit)? = null,
     onPostClick: () -> Unit = {},
     viewModel: JobsViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
@@ -115,8 +117,10 @@ fun JobsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                        if (onBackClick != null) {
+                            IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                            }
                         }
                         HingoliConnectLogoMark(size = 28.dp)
                         Spacer(modifier = Modifier.width(8.dp))

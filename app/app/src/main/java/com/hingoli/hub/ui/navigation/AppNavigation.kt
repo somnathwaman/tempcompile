@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.hingoli.hub.MainActivity
 import com.hingoli.hub.data.repository.AuthRepository
+import com.hingoli.hub.ui.account.AccountScreen
 import com.hingoli.hub.ui.auth.LoginScreen
 import com.hingoli.hub.ui.category.CategoryScreen
 import com.hingoli.hub.ui.chat.ConversationsListScreen
@@ -51,6 +52,9 @@ fun AppNavigation(
     onMenuClick: () -> Unit = {},
     settingsManager: SettingsManager? = null,
     authRepository: AuthRepository? = null,
+    userName: String? = null,
+    userPhone: String? = null,
+    onLogoutClick: () -> Unit = {},
     sellingCondition: String = "old",
     sevaFilter: String? = null,
     onConsumeSevaFilter: () -> Unit = {},
@@ -96,7 +100,7 @@ fun AppNavigation(
                     when (listingType) {
                         "services" -> onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL)
                         "selling", "old" -> onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD)
-                        "business" -> onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY)
+                        "business" -> navController.navigate(Screen.Businesses.route)
                         "jobs" -> navController.navigate(Screen.Jobs.route)
                     }
                 },
@@ -253,7 +257,7 @@ fun AppNavigation(
             )
         }
         
-        // Businesses Screen - using unified CategoryScreen
+        // Businesses / Shodh Screen (opened from Home Search)
         composable(Screen.Businesses.route) {
             CategoryScreen(
                 listingType = "business",
@@ -262,7 +266,7 @@ fun AppNavigation(
                         Screen.Listings.createRoute("business", categoryId, categoryName)
                     )
                 },
-                onMenuClick = onMenuClick,
+                onBackClick = { navController.popBackStack() },
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("business"))
                 },
@@ -281,13 +285,24 @@ fun AppNavigation(
             )
         }
 
+        // Account Tab Screen (5th Bottom Tab replacing side drawer)
+        composable(Screen.Account.route) {
+            AccountScreen(
+                userName = userName,
+                userPhone = userPhone,
+                settingsManager = settingsManager,
+                onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
+                onLogoutClick = onLogoutClick
+            )
+        }
+
         // Jobs Screen - Direct listings with filter chips (no category selection)
         composable(Screen.Jobs.route) {
             com.hingoli.hub.ui.jobs.JobsScreen(
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
-                onMenuClick = onMenuClick,
+                onBackClick = { navController.popBackStack() },
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute("jobs"))
                 },

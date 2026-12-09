@@ -7,14 +7,14 @@ import androidx.compose.material.icons.filled.BusinessCenter
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hingoli.hub.R
@@ -99,6 +99,7 @@ sealed class Screen(val route: String) {
     object FoodDelivery : Screen("food_delivery")
     object HealthEmergency : Screen("health_emergency")
     object Transport : Screen("transport")
+    object Account : Screen("account")
     object PartnerDashboard : Screen("partner_dashboard")
     object MyBookings : Screen("my_bookings")
     object SavedFavorites : Screen("saved_favorites")
@@ -166,12 +167,12 @@ val bottomNavItems = listOf(
         accentColor = Color(0xFFEAB308)
     ),
     BottomNavItem(
-        title = "Search",
-        titleMr = "शोध",
-        screen = Screen.Businesses,
-        selectedIcon = Icons.Filled.TravelExplore,
-        unselectedIcon = Icons.Outlined.TravelExplore,
-        colorIconRes = R.drawable.ic_color_shodh,
+        title = "Account",
+        titleMr = "खाते",
+        screen = Screen.Account,
+        selectedIcon = Icons.Filled.Person,
+        unselectedIcon = Icons.Outlined.Person,
+        colorIconRes = R.drawable.ic_color_account,
         accentColor = ShodhThemeColor
     )
 )

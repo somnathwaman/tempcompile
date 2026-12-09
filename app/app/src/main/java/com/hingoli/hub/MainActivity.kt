@@ -246,7 +246,6 @@ fun MainScreen(
     val currentDestination = navBackStackEntry?.destination
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val selectedLanguage by settingsManager.languageFlow.collectAsState(initial = AppLanguage.MARATHI)
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     
@@ -319,17 +318,16 @@ fun MainScreen(
     val showBottomBar = remember(currentDestination) {
         currentDestination?.route in listOf(
             Screen.Home.route, Screen.Services.route,
-            Screen.Old.route, Screen.Transport.route, Screen.Businesses.route
+            Screen.Old.route, Screen.Transport.route, Screen.Account.route
         )
     }
 
-    // Lifted mini-app filter preselection so Home 3x3 grid routes directly into pre-filtered tabs
+    // Lifted mini-app filter preselection so Home tiles route directly into pre-filtered tabs
     var sevaFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var bazaarFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var shodhMode by rememberSaveable { mutableStateOf<String?>(null) }
 
     val switchMiniAppTab: (String, String?) -> Unit = { targetRoute, filterKey ->
-        scope.launch { drawerState.close() }
         when (targetRoute) {
             Screen.Services.route -> if (filterKey != null) sevaFilter = filterKey
             Screen.Old.route -> if (filterKey != null) bazaarFilter = filterKey
@@ -343,225 +341,39 @@ fun MainScreen(
             restoreState = true
         }
     }
-    
-    // Drawer enabled except on login screen
-    val showDrawer = currentDestination?.route != Screen.Login.route
-    
-    // Track login state
-    var isLoggedIn by remember { mutableStateOf(currentUserName != null) }
-    
-    // Update login state when user details change
-    LaunchedEffect(currentUserName) {
-        isLoggedIn = currentUserName != null
-    }
-    
-    // Open-login mode: do not block drawer or interactive flows with LoginScreen redirect
-    val requireLogin: () -> Boolean = { true }
-    
-    // Navigation helper - closes drawer and navigates to route
-    val navigateTo: (String, Boolean) -> Unit = { route, popToStart ->
-        scope.launch { drawerState.close() }
-        navController.navigate(route) {
-            if (popToStart) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            }
-            launchSingleTop = true
-        }
-    }
-    
-    // Navigation helper with auth check - only navigates if logged in
-    val navigateWithAuth: (String) -> Unit = { route ->
-        if (requireLogin()) {
-            scope.launch { drawerState.close() }
-            navController.navigate(route) { launchSingleTop = true }
-        }
-    }
-    
+
     // Logout handler
     val handleLogout: () -> Unit = {
         scope.launch {
             authRepository.logout()
-            // Clear all cached data to prevent data leakage between users
             sharedDataRepository.clearCache()
-            // Clear user state
             currentUserName = null
             currentUserPhone = null
-            isLoggedIn = false
-            drawerState.close()
             navController.navigate(Screen.Login.route) {
                 popUpTo(0) { inclusive = true }
             }
         }
     }
-    
-    // Placeholder click handler for coming soon features
-    val showComingSoon: () -> Unit = {
-        Toast.makeText(context, "Coming Soon!", Toast.LENGTH_SHORT).show()
-        scope.launch { drawerState.close() }
-    }
-    
-    // Share app handler
-    val handleShare: () -> Unit = {
-        val shareText = if (selectedLanguage == AppLanguage.MARATHI) {
-            "हिंगोली कनेक्ट - तुमचे स्थानिक मार्केटप्लेस!\n\nडाउनलोड करा: https://play.google.com/store/apps/details?id=com.hingoli.hub"
-        } else {
-            "Check out HINGOLI CONNECT - Your Local Marketplace!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
-        }
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "HINGOLI CONNECT App")
-            putExtra(Intent.EXTRA_TEXT, shareText)
-        }
-        context.startActivity(Intent.createChooser(shareIntent, if (selectedLanguage == AppLanguage.MARATHI) "शेअर करा" else "Share via"))
-        scope.launch { drawerState.close() }
-    }
-    
-    
-    if (showDrawer) {
-        
-        // Handle back button press - close drawer if open (must be inside the drawer scope)
-        BackHandler(enabled = drawerState.isOpen) {
-            scope.launch { drawerState.close() }
-        }
-        
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            gesturesEnabled = showBottomBar,
-            drawerContent = {
-                ModalDrawerSheet(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.85f), // 85% of screen width instead of full screen
-                    drawerContainerColor = androidx.compose.ui.graphics.Color.White
-                ) {
-                    FullScreenDrawerContent(
-                        userName = currentUserName,
-                        userPhone = currentUserPhone,
-                        selectedLanguage = selectedLanguage,
-                        onCloseClick = { scope.launch { drawerState.close() } },
-                        onEditProfileClick = { navigateWithAuth(Screen.EditProfile.route) },
-                        onHomeClick = { navigateTo(Screen.Home.route, true) },
-                        onChatsClick = { navigateWithAuth(Screen.ChatList.route) },
-                        onMyListingsClick = { navigateWithAuth(Screen.MyListings.route) },
-                        onMyBookingsClick = { navigateWithAuth(Screen.MyBookings.route) },
-                        onPartnerDashboardClick = { navigateWithAuth(Screen.PartnerDashboard.route) },
-                        onSavedFavoritesClick = { navigateWithAuth(Screen.SavedFavorites.route) },
-                        onJobsClick = { navigateTo(Screen.Jobs.route, false) },
-                        onOldItemsClick = { switchMiniAppTab(Screen.Old.route, com.hingoli.hub.ui.navigation.MiniAppFilters.BAZAAR_OLD) },
-                        // Registration & Selling callbacks
-                        onServiceRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("services")) },
-                        onBusinessRegistrationClick = { navigateWithAuth(Screen.PostListing.createRoute("business")) },
-                        onSellOldProductClick = { navigateWithAuth(Screen.PostListing.createRouteWithCondition("selling", "old")) },
-                        onHelpClick = {
-                            scope.launch { 
-                                drawerState.close()
-                                val userId = authRepository.getCurrentUserId() ?: 1L
-                                try {
-                                    val conversationId = chatRepository.getOrCreateSupportConversation(
-                                        currentUserId = userId
-                                    )
-                                    navController.navigate(Screen.Conversation.createRoute(conversationId, "Help & Support"))
-                                } catch (e: Exception) {
-                                    android.util.Log.e("MainActivity", "Failed to create support chat: ${e.message}")
-                                    navController.navigate(Screen.CityHub.route)
-                                }
-                            }
-                        },
-                        onRateUsClick = {
-                            scope.launch { drawerState.close() }
-                            // Open Play Store app page
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.hingoli.hub")))
-                            } catch (e: android.content.ActivityNotFoundException) {
-                                // Fall back to browser if Play Store not installed
-                                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.hingoli.hub")))
-                            }
-                        },
-                        onShareClick = handleShare,
-                        onPrivacyClick = {
-                            scope.launch { drawerState.close() }
-                            navController.navigate(
-                                Screen.WebPage.createRoute(
-                                    if (selectedLanguage == AppLanguage.MARATHI) "गोपनीयता धोरण" else "Privacy Policy",
-                                    "${BuildConfig.API_BASE_URL}privacy-policy.html"
-                                )
-                            )
-                        },
-                        onTermsClick = {
-                            scope.launch { drawerState.close() }
-                            navController.navigate(
-                                Screen.WebPage.createRoute(
-                                    if (selectedLanguage == AppLanguage.MARATHI) "सेवा अटी" else "Terms of Service",
-                                    "${BuildConfig.API_BASE_URL}terms-of-service.html"
-                                )
-                            )
-                        },
-                        onAboutClick = {
-                            scope.launch { drawerState.close() }
-                            navController.navigate(
-                                Screen.WebPage.createRoute( 
-                                    if (selectedLanguage == AppLanguage.MARATHI) "अ‍ॅप माहिती" else "About App",
-                                    "${BuildConfig.API_BASE_URL}about-app.html"
-                                )
-                            )
-                        },
-                        onRefundClick = {
-                            scope.launch { drawerState.close() }
-                            navController.navigate(
-                                Screen.WebPage.createRoute(
-                                    if (selectedLanguage == AppLanguage.MARATHI) "परतावा धोरण" else "Refund Policy",
-                                    "${BuildConfig.API_BASE_URL}refund-policy.html"
-                                )
-                            )
-                        },
-                        onLogoutClick = handleLogout,
-                        onLanguageChange = { language ->
-                            scope.launch {
-                                settingsManager.setLanguage(language)
-                            }
-                        }
-                    )
-                }
-            }
-        ) {
-            MainScaffold(
-                navController = navController,
-                startDestination = startDestination,
-                showBottomBar = showBottomBar,
-                currentDestination = currentDestination,
-                onMenuClick = { 
-                    scope.launch { drawerState.open() } 
-                },
-                selectedLanguage = selectedLanguage,
-                settingsManager = settingsManager,
-                authRepository = authRepository,
-                sevaFilter = sevaFilter,
-                onConsumeSevaFilter = { sevaFilter = null },
-                bazaarFilter = bazaarFilter,
-                onConsumeBazaarFilter = { bazaarFilter = null },
-                shodhMode = shodhMode,
-                onConsumeShodhMode = { shodhMode = null },
-                onSwitchMiniAppTab = switchMiniAppTab
-            )
-        }
-    } else {
-        MainScaffold(
-            navController = navController,
-            startDestination = startDestination,
-            showBottomBar = false,
-            currentDestination = currentDestination,
-            selectedLanguage = selectedLanguage,
-            settingsManager = settingsManager,
-            authRepository = authRepository,
-            sevaFilter = sevaFilter,
-            onConsumeSevaFilter = { sevaFilter = null },
-            bazaarFilter = bazaarFilter,
-            onConsumeBazaarFilter = { bazaarFilter = null },
-            shodhMode = shodhMode,
-            onConsumeShodhMode = { shodhMode = null },
-            onSwitchMiniAppTab = switchMiniAppTab
-        )
-    }
+
+    MainScaffold(
+        navController = navController,
+        startDestination = startDestination,
+        showBottomBar = showBottomBar && currentDestination?.route != Screen.Login.route,
+        currentDestination = currentDestination,
+        selectedLanguage = selectedLanguage,
+        settingsManager = settingsManager,
+        authRepository = authRepository,
+        userName = currentUserName,
+        userPhone = currentUserPhone,
+        onLogoutClick = handleLogout,
+        sevaFilter = sevaFilter,
+        onConsumeSevaFilter = { sevaFilter = null },
+        bazaarFilter = bazaarFilter,
+        onConsumeBazaarFilter = { bazaarFilter = null },
+        shodhMode = shodhMode,
+        onConsumeShodhMode = { shodhMode = null },
+        onSwitchMiniAppTab = switchMiniAppTab
+    )
 }
 
 @Composable
@@ -570,10 +382,12 @@ private fun MainScaffold(
     startDestination: String,
     showBottomBar: Boolean,
     currentDestination: androidx.navigation.NavDestination?,
-    onMenuClick: () -> Unit = {},
     selectedLanguage: AppLanguage = AppLanguage.MARATHI,
     settingsManager: SettingsManager? = null,
     authRepository: AuthRepository? = null,
+    userName: String? = null,
+    userPhone: String? = null,
+    onLogoutClick: () -> Unit = {},
     sevaFilter: String? = null,
     onConsumeSevaFilter: () -> Unit = {},
     bazaarFilter: String? = null,
@@ -678,9 +492,11 @@ private fun MainScaffold(
         AppNavigation(
             navController = navController,
             startDestination = startDestination,
-            onMenuClick = onMenuClick,
             settingsManager = settingsManager,
             authRepository = authRepository,
+            userName = userName,
+            userPhone = userPhone,
+            onLogoutClick = onLogoutClick,
             sellingCondition = sellingCondition,
             sevaFilter = sevaFilter,
             onConsumeSevaFilter = onConsumeSevaFilter,

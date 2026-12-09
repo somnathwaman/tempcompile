@@ -156,9 +156,6 @@ fun OldCategoryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
-                            }
                             HingoliConnectLogoMark(size = 28.dp)
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
