@@ -154,20 +154,74 @@ fun ColorfulSvgBadge(
     }
 }
 
-fun serviceCategorySvgRes(name: String, id: Int = 0): Pair<Int, Color> {
-    val n = name.lowercase()
-    return when {
-        n.contains("electr") || n.contains("wiring") || n.contains("इलेक्ट्रि") -> R.drawable.ic_svc_electrician to Color(0xFFFEF9C3)
-        n.contains("plumb") || n.contains("water") || n.contains("ro") || n.contains("प्लंबर") || n.contains("पाणी") -> R.drawable.ic_svc_plumber to Color(0xFFE0F2FE)
-        n.contains("ac") || n.contains("fridge") || n.contains("tv") || n.contains("wash") || n.contains("appli") || n.contains("electronics") || n.contains("फ्रिज") || n.contains("इलेक्ट्रॉनिक") -> R.drawable.ic_svc_appliances to Color(0xFFDBEAFE)
-        n.contains("carpenter") || n.contains("wood") || n.contains("furni") || n.contains("सुतार") -> R.drawable.ic_svc_carpenter to Color(0xFFFEF3C7)
-        n.contains("paint") || n.contains("पेंटर") -> R.drawable.ic_svc_painter to Color(0xFFFCE7F3)
-        n.contains("salon") || n.contains("beauty") || n.contains("parl") || n.contains("hair") || n.contains("सलून") || n.contains("ब्युटी") -> R.drawable.ic_svc_salon to Color(0xFFFCE7F3)
-        n.contains("clean") || n.contains("pest") || n.contains("maid") || n.contains("tank") || n.contains("सफाई") || n.contains("स्वच्छता") -> R.drawable.ic_svc_cleaning to Color(0xFFDCFCE7)
-        n.contains("doctor") || n.contains("clinic") || n.contains("health") || n.contains("lab") || n.contains("डॉक्टर") || n.contains("आरोग्य") || id == 150089 -> R.drawable.ic_svc_doctor to Color(0xFFFEE2E2)
-        n.contains("mechan") || n.contains("garage") || n.contains("repair") || n.contains("मेकॅनिक") || n.contains("दुरुस्ती") -> R.drawable.ic_color_mechanic to Color(0xFFCCFBF1)
-        else -> R.drawable.ic_svc_pro to Color(0xFFE0E7FF)
+fun serviceCategorySvgRes(
+    name: String,
+    id: Int = 0,
+    fallbackParentName: String = ""
+): Pair<Int, Color> {
+    fun matchText(text: String): Pair<Int, Color>? {
+        val n = text.lowercase()
+        return when {
+            n.contains("pest") || n.contains("spray") -> R.drawable.ic_svc_pest to Color(0xFFDCFCE7)
+            n.contains("clean") || n.contains("safai") || n.contains("maid") || n.contains("tank") || n.contains("swachh") || n.contains("सफाई") || n.contains("स्वच्छता") -> R.drawable.ic_svc_cleaning to Color(0xFFFEF9C3)
+            n.contains("electr") || n.contains("wiring") || n.contains("इलेक्ट्रि") -> R.drawable.ic_svc_electrician to Color(0xFFFEF9C3)
+            n.contains("plumb") || n.contains("purifier") || n.contains("ro/") || n.contains("प्लंबर") || n.contains("पाणी") -> R.drawable.ic_svc_plumber to Color(0xFFE0F2FE)
+            n.contains("ac") || n.contains("fridge") || n.contains("refrigerator") || n.contains("tv") || n.contains("wash") || n.contains("appli") || n.contains("फ्रिज") || n.contains("इलेक्ट्रॉनिक") -> R.drawable.ic_svc_appliances to Color(0xFFDBEAFE)
+            n.contains("carpenter") || n.contains("wood") || n.contains("furni") || n.contains("सुतार") -> R.drawable.ic_svc_carpenter to Color(0xFFFEF3C7)
+            n.contains("paint") || n.contains("पेंटर") -> R.drawable.ic_svc_painter to Color(0xFFFCE7F3)
+            n.contains("salon") || n.contains("beauty") || n.contains("parl") || n.contains("bridal") || n.contains("mehendi") || n.contains("spa") || n.contains("hair") || n.contains("सलून") || n.contains("ब्युटी") -> R.drawable.ic_svc_salon to Color(0xFFFCE7F3)
+            n.contains("doctor") || n.contains("clinic") || n.contains("health") || n.contains("lab") || n.contains("nurse") || n.contains("physio") || n.contains("ambulance") || n.contains("medical") || n.contains("डॉक्टर") || n.contains("आरोग्य") || id == 150089 || id == 120004 -> R.drawable.ic_svc_doctor to Color(0xFFFEE2E2)
+            n.contains("tractor") || n.contains("harvester") || n.contains("farm") || n.contains("agricult") || n.contains("borewell") || n.contains("शेती") -> R.drawable.ic_svc_tractor to Color(0xFFDCFCE7)
+            n.contains("bike") || n.contains("puncture") || n.contains("towing") || n.contains("auto electric") -> R.drawable.ic_svc_bike_repair to Color(0xFFE0F2FE)
+            n.contains("driver") || n.contains("taxi") || n.contains("cab") || n.contains("courier") || n.contains("delivery") -> R.drawable.ic_svc_driver to Color(0xFFDBEAFE)
+            n.contains("auto") || n.contains("packers") || n.contains("tempo") || n.contains("truck") || n.contains("transport") || n.contains("car ") || n.contains("vehicle") -> R.drawable.ic_bz_vehicle to Color(0xFFFFEDD5)
+            n.contains("computer") || n.contains("mobile") || n.contains("cctv") || n.contains("wifi") || n.contains("internet") || n.contains("website") || n.contains("online form") || n.contains("digital") -> R.drawable.ic_svc_computer to Color(0xFFE0F2FE)
+            n.contains("tutor") || n.contains("teacher") || n.contains("coaching") || n.contains("training") || n.contains("english") || n.contains("music") || n.contains("dance") || n.contains("yoga") || n.contains("educat") -> R.drawable.ic_svc_tutor to Color(0xFFE0E7FF)
+            n.contains("cook") || n.contains("chef") || n.contains("tiffin") || n.contains("catering") || n.contains("food") || n.contains("hotel") || n.contains("bakery") -> R.drawable.ic_svc_chef to Color(0xFFFFEDD5)
+            n.contains("milk") || n.contains("newspaper") || n.contains("daily") -> R.drawable.ic_svc_milk to Color(0xFFE0F2FE)
+            n.contains("guard") || n.contains("security") -> R.drawable.ic_svc_security to Color(0xFFDBEAFE)
+            n.contains("photo") || n.contains("video") || n.contains("wedding") || n.contains("tent") || n.contains("dj") || n.contains("event") || n.contains("flower") || n.contains("pandit") -> R.drawable.ic_svc_camera to Color(0xFFFCE7F3)
+            n.contains("mason") || n.contains("contractor") || n.contains("tile") || n.contains("fabricat") || n.contains("weld") || n.contains("interior") || n.contains("ceiling") || n.contains("alumin") || n.contains("construct") -> R.drawable.ic_svc_mason to Color(0xFFFEE2E2)
+            n.contains("account") || n.contains("ca/") || n.contains("tax") || n.contains("advocate") || n.contains("lawyer") || n.contains("insurance") || n.contains("loan") || n.contains("real estate") || n.contains("passport") || n.contains("photocopy") -> R.drawable.ic_svc_accountant to Color(0xFFCCFBF1)
+            n.contains("mechan") || n.contains("garage") || n.contains("repair") || n.contains("मेकॅनिक") || n.contains("दुरुस्ती") -> R.drawable.ic_color_mechanic to Color(0xFFCCFBF1)
+            else -> null
+        }
     }
+    return matchText(name) ?: fallbackParentName.takeIf { it.isNotBlank() }?.let { matchText(it) }
+        ?: (R.drawable.ic_svc_pro to Color(0xFFE0E7FF))
+}
+
+fun jobCategorySvgRes(title: String, categoryName: String = ""): Pair<Int, Color> {
+    fun matchJob(text: String): Pair<Int, Color>? {
+        val n = text.lowercase()
+        return when {
+            n.contains("safai") || n.contains("clean") || n.contains("swachh") || n.contains("maid") || n.contains("sweep") || n.contains("housekeep") || n.contains("सफाई") -> R.drawable.ic_svc_cleaning to Color(0xFFFEF9C3)
+            n.contains("account") || n.contains("ca ") || n.contains("tax") || n.contains("billing") || n.contains("finance") -> R.drawable.ic_svc_accountant to Color(0xFFCCFBF1)
+            n.contains("sales") || n.contains("marketing") || n.contains("fmcg") || n.contains("executive") || n.contains("business dev") -> R.drawable.ic_svc_sales to Color(0xFFDCFCE7)
+            n.contains("driver") || n.contains("delivery") || n.contains("courier") || n.contains("rider") -> R.drawable.ic_svc_driver to Color(0xFFDBEAFE)
+            n.contains("security") || n.contains("guard") || n.contains("watchman") -> R.drawable.ic_svc_security to Color(0xFFDBEAFE)
+            n.contains("computer") || n.contains("operator") || n.contains("data") || n.contains("it ") || n.contains("software") || n.contains("digital") || n.contains("mobile") -> R.drawable.ic_svc_computer to Color(0xFFE0F2FE)
+            n.contains("teacher") || n.contains("tutor") || n.contains("school") || n.contains("english") || n.contains("tuition") || n.contains("educat") -> R.drawable.ic_svc_tutor to Color(0xFFE0E7FF)
+            n.contains("cook") || n.contains("chef") || n.contains("hotel") || n.contains("bakery") || n.contains("food") || n.contains("kitchen") || n.contains("tadka") -> R.drawable.ic_svc_chef to Color(0xFFFFEDD5)
+            n.contains("doctor") || n.contains("clinic") || n.contains("nurse") || n.contains("health") || n.contains("medical") || n.contains("diagnostic") || n.contains("pharma") || n.contains("lab") -> R.drawable.ic_svc_doctor to Color(0xFFFEE2E2)
+            n.contains("electr") -> R.drawable.ic_svc_electrician to Color(0xFFFEF9C3)
+            n.contains("plumb") -> R.drawable.ic_svc_plumber to Color(0xFFE0F2FE)
+            n.contains("ac") || n.contains("fridge") || n.contains("tv") || n.contains("appli") || n.contains("electronics") -> R.drawable.ic_svc_appliances to Color(0xFFDBEAFE)
+            n.contains("furniture") || n.contains("carpenter") -> R.drawable.ic_svc_carpenter to Color(0xFFFEF3C7)
+            n.contains("paint") -> R.drawable.ic_svc_painter to Color(0xFFFCE7F3)
+            n.contains("bridal") || n.contains("salon") || n.contains("beauty") -> R.drawable.ic_svc_salon to Color(0xFFFCE7F3)
+            n.contains("photo") || n.contains("camera") || n.contains("wedding") || n.contains("event") -> R.drawable.ic_svc_camera to Color(0xFFFCE7F3)
+            n.contains("agro") || n.contains("farm") || n.contains("tractor") -> R.drawable.ic_svc_tractor to Color(0xFFDCFCE7)
+            n.contains("hardware") || n.contains("steel") || n.contains("cement") || n.contains("mason") || n.contains("depot") -> R.drawable.ic_svc_mason to Color(0xFFFEE2E2)
+            n.contains("auto") || n.contains("rickshaw") -> R.drawable.ic_rapido_auto to Color(0xFFFEF9C3)
+            n.contains("wholesale") || n.contains("grain") || n.contains("spice") || n.contains("b2b") -> R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7)
+            n.contains("kirana") || n.contains("general store") || n.contains("shop") || n.contains("retail") -> R.drawable.ic_color_bag to Color(0xFFFFEDD5)
+            n.contains("mechan") || n.contains("repair") -> R.drawable.ic_color_mechanic to Color(0xFFCCFBF1)
+            else -> null
+        }
+    }
+    return matchJob(title) ?: categoryName.takeIf { it.isNotBlank() }?.let { matchJob(it) }
+        ?: (R.drawable.ic_color_jobs to Color(0xFFE0E7FF))
 }
 
 fun bazaarCategorySvgRes(name: String, id: Int = 0): Pair<Int, Color> {
@@ -224,7 +278,8 @@ fun handleBannerNavigation(
 ) {
     when (banner.linkType?.lowercase()) {
         "listing" -> banner.linkId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
-        "old_product", "product" -> banner.linkId?.let { navController.navigate(Screen.OldProductDetail.createRoute(it)) }
+        "old_product" -> banner.linkId?.let { navController.navigate(Screen.OldProductDetail.createRoute(it, "old")) }
+        "product" -> banner.linkId?.let { navController.navigate(Screen.OldProductDetail.createRoute(it, "new")) }
         "category" -> banner.linkId?.let {
             navController.navigate(Screen.Listings.createRoute("business", it.toInt(), banner.title ?: "Category"))
         }

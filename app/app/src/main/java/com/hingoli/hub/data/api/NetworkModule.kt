@@ -320,4 +320,22 @@ class TokenManager @Inject constructor(
             .putString("user_name", newUserName)
             .apply()
     }
+
+    /**
+     * Always returns a non-zero userId so logged-in users keep their account ID
+     * and browsing guests get a persistent per-device ID for direct owner chats.
+     */
+    suspend fun getOrCreateEffectiveUserId(): Long {
+        getUserId()?.takeIf { it > 0L }?.let { return it }
+        val prefs = context.getSharedPreferences("auth_prefs", Context.MODE_PRIVATE)
+        val savedGuest = prefs.getLong("guest_user_id", 0L)
+        if (savedGuest > 0L) return savedGuest
+        val newGuest = 900000000L + kotlin.random.Random.nextLong(100000L, 999999L)
+        prefs.edit().putLong("guest_user_id", newGuest).apply()
+        return newGuest
+    }
+
+    suspend fun getEffectiveUserName(): String {
+        return getUserName()?.takeIf { it.isNotBlank() } ?: "Hingoli Buyer"
+    }
 }

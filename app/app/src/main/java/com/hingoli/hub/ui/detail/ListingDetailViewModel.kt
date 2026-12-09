@@ -345,13 +345,16 @@ class ListingDetailViewModel @Inject constructor(
     
     fun startChat(onSuccess: (conversationId: String, listingTitle: String) -> Unit) {
         val listing = _uiState.value.listing ?: return
-        val userId = _uiState.value.currentUserId
-        val effectiveUserId = if (userId > 0L) userId else 1L
-        val ownerId = listing.user?.userId ?: 2L
+        val ownerId = listing.user?.userId ?: 0L
         val ownerName = listing.user?.username ?: listing.title
-        val targetOwnerId = if (ownerId == effectiveUserId) 2L else ownerId
         
         viewModelScope.launch {
+            val effectiveUserId = tokenManager.getOrCreateEffectiveUserId()
+            if (ownerId <= 0L) {
+                _uiState.value = _uiState.value.copy(error = "Owner chat is unavailable")
+                return@launch
+            }
+            val targetOwnerId = ownerId
             _uiState.value = _uiState.value.copy(isCreatingChat = true)
             
             try {

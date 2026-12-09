@@ -54,8 +54,8 @@ class ConversationViewModel @Inject constructor(
     
     private fun loadMessages() {
         viewModelScope.launch {
-            val userId = tokenManager.getUserId() ?: return@launch
-            val userName = tokenManager.getUserName() ?: ""
+            val userId = tokenManager.getOrCreateEffectiveUserId()
+            val userName = tokenManager.getEffectiveUserName()
             _uiState.value = _uiState.value.copy(
                 currentUserId = userId,
                 currentUserName = userName,

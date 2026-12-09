@@ -7,7 +7,9 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Notifications
 import com.hingoli.hub.R
 import com.hingoli.hub.ui.navigation.MiniAppFilters
@@ -208,8 +211,20 @@ fun HomeScreen(
                         }
 
                         IconButton(
+                            onClick = { onSuperAppNavigate(Screen.ChatList.route) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChatBubbleOutline,
+                                contentDescription = "Chats",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(
                             onClick = onNotificationsClick,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Notifications,
@@ -309,18 +324,16 @@ fun HomeScreen(
                 }
             }
 
-            // 3x3 City Super App Service Category Grid (Deep-linked to mini-app tabs + filters)
+            // 7-Item City Super App Grid (Service, Book Auto, Bazaar, Search, Doctors, Hotels, Jobs)
             item(key = "super_app_grid") {
                 SuperAppServiceGrid(
                     isMarathi = isMarathi,
-                    onDirectoryClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY) },
                     onServicesClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
-                    onB2bClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_B2B) },
-                    onOldMarketClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD) },
-                    onNearMeClick = { onSuperAppNavigate(Screen.NearMe.route) },
-                    onFoodClick = { onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_FOOD) },
-                    onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
                     onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
+                    onBazaarClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
+                    onDirectoryClick = { onSwitchMiniAppTab(Screen.Businesses.route, MiniAppFilters.SHODH_DIRECTORY) },
+                    onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
+                    onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
                     onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) }
                 )
             }
@@ -1093,17 +1106,26 @@ private fun GridShopProductCard(
             
             Spacer(modifier = Modifier.height(2.dp))
             
-            // Price
-            Text(
-                text = if (product.discountedPrice != null && product.discountedPrice < product.price) {
-                    "\u20b9${String.format("%,.0f", product.discountedPrice)}"
-                } else {
-                    "\u20b9${String.format("%,.0f", product.price)}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                color = OnSurface
-            )
+            // Show Price for New items only; for Old items show Buy Now
+            if (product.condition == "old" || product.isOldProduct) {
+                Text(
+                    text = "Buy Now",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Primary
+                )
+            } else {
+                Text(
+                    text = if (product.discountedPrice != null && product.discountedPrice < product.price) {
+                        "\u20b9${String.format("%,.0f", product.discountedPrice)}"
+                    } else {
+                        "\u20b9${String.format("%,.0f", product.price)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = OnSurface
+                )
+            }
         }
     }
 }
@@ -1456,35 +1478,31 @@ private fun StatText(
 private data class SuperAppTile(
     val titleEn: String,
     val titleMr: String,
-    val subtitle: String,
     val iconRes: Int,
     val bgTint: Color,
+    val noCardBox: Boolean = false,
     val onClick: () -> Unit
 )
 
 @Composable
 private fun SuperAppServiceGrid(
     isMarathi: Boolean,
-    onDirectoryClick: () -> Unit,
     onServicesClick: () -> Unit,
-    onB2bClick: () -> Unit,
-    onOldMarketClick: () -> Unit,
-    onNearMeClick: () -> Unit,
-    onFoodClick: () -> Unit,
-    onHealthClick: () -> Unit,
     onTransportClick: () -> Unit,
+    onBazaarClick: () -> Unit,
+    onDirectoryClick: () -> Unit,
+    onHealthClick: () -> Unit,
+    onFoodClick: () -> Unit,
     onJobsClick: () -> Unit
 ) {
     val tiles = listOf(
-        SuperAppTile("Directory", "व्यवसाय शोध", "Map & Justdial", R.drawable.ic_color_shodh, Color(0xFFEDE9FE), onDirectoryClick),
-        SuperAppTile("Services", "घरगुती सेवा", "Mechanic & Pro", R.drawable.ic_color_mechanic, Color(0xFFCCFBF1), onServicesClick),
-        SuperAppTile("Wholesale B2B", "होलसेल व B2B", "Bulk Trading", R.drawable.ic_bz_wholesale, Color(0xFFFEF3C7), onB2bClick),
-        SuperAppTile("Market / Old", "बाजार व जुने", "₹99 Old Ad", R.drawable.ic_color_bag, Color(0xFFFFEDD5), onOldMarketClick),
-        SuperAppTile("Near Me", "जवळपास शोधा", "Live Distance", R.drawable.ic_color_nearme, Color(0xFFDBEAFE), onNearMeClick),
-        SuperAppTile("Food & Hotels", "खाद्य व हॉटेल्स", "Local Dining", R.drawable.ic_color_food, Color(0xFFFFEDD5), onFoodClick),
-        SuperAppTile("Doctors", "डॉक्टर व लॅब", "Clinics & OPD", R.drawable.ic_svc_doctor, Color(0xFFFEE2E2), onHealthClick),
-        SuperAppTile("Auto & Rides", "ऑटो व राईड", "Auto • Cab • Parcel", R.drawable.ic_rapido_auto, Color(0xFFFEF9C3), onTransportClick),
-        SuperAppTile("Jobs & Hiring", "नोकरी व भरती", "Hingoli Jobs", R.drawable.ic_color_jobs, Color(0xFFE0E7FF), onJobsClick)
+        SuperAppTile("Service", "सेवा", R.drawable.ic_color_mechanic, Color(0xFFCCFBF1), false, onServicesClick),
+        SuperAppTile("Book", "बुक", R.drawable.ic_rapido_auto, Color.Transparent, true, onTransportClick),
+        SuperAppTile("Bazaar", "बाजार", R.drawable.ic_color_bag, Color(0xFFFFEDD5), false, onBazaarClick),
+        SuperAppTile("Search", "शोध", R.drawable.ic_color_shodh, Color(0xFFEDE9FE), false, onDirectoryClick),
+        SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_svc_doctor, Color(0xFFFEE2E2), false, onHealthClick),
+        SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_color_food, Color(0xFFFFEDD5), false, onFoodClick),
+        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_color_jobs, Color(0xFFE0E7FF), false, onJobsClick)
     )
 
     Column(
@@ -1498,67 +1516,110 @@ private fun SuperAppServiceGrid(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (isMarathi) "सर्व सेवा विभाग" else "Service Category",
+                text = if (isMarathi) "सर्व सेवा विभाग" else "Explore Hingoli",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
             Text(
-                text = if (isMarathi) "हिंगोली सुपर अ‍ॅप" else "All 9 Hubs",
+                text = if (isMarathi) "हिंगोली सुपर अ‍ॅप" else "City Super App",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = HomeThemeColor
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
-        tiles.chunked(3).forEach { rowTiles ->
+
+        val rows = tiles.chunked(4)
+        rows.forEachIndexed { rowIdx, rowTiles ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                rowTiles.forEach { tile ->
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClick = tile.onClick),
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            ColorfulSvgBadge(
-                                iconRes = tile.iconRes,
-                                contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
-                                bgColor = tile.bgTint,
-                                containerSize = 50.dp,
-                                iconSize = 34.dp
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (isMarathi) tile.titleMr else tile.titleEn,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = tile.subtitle,
-                                fontSize = 9.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                if (rowIdx == 1 && rowTiles.size == 3) {
+                    Spacer(modifier = Modifier.weight(0.5f))
                 }
+                rowTiles.forEach { tile ->
+                    SuperAppTileItem(
+                        tile = tile,
+                        isMarathi = isMarathi,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowIdx == 1 && rowTiles.size == 3) {
+                    Spacer(modifier = Modifier.weight(0.5f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuperAppTileItem(
+    tile: SuperAppTile,
+    isMarathi: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (tile.noCardBox) {
+        // Auto ("Book") — NO square card box behind it, letting the Auto icon look big & clean
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = tile.onClick)
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = tile.iconRes),
+                contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
+                modifier = Modifier
+                    .height(60.dp)
+                    .fillMaxWidth(),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (isMarathi) tile.titleMr else tile.titleEn,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    } else {
+        Surface(
+            modifier = modifier.clickable(onClick = tile.onClick),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ColorfulSvgBadge(
+                    iconRes = tile.iconRes,
+                    contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
+                    bgColor = tile.bgTint,
+                    containerSize = 48.dp,
+                    iconSize = 32.dp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (isMarathi) tile.titleMr else tile.titleEn,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

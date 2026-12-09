@@ -83,7 +83,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onOldProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "old"))
                 },
                 onMenuClick = onMenuClick,
                 onPostClick = {
@@ -168,8 +168,11 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
-                onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                onProductClick = { productId, condition ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, condition))
+                },
+                onChatOpen = { conversationId, ownerName ->
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, ownerName))
                 },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
@@ -198,17 +201,21 @@ fun AppNavigation(
                 categoryName = categoryName,
                 onBackClick = { navController.popBackStack() },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "old"))
                 },
                 settingsManager = settingsManager
             )
         }
         
-        // Old Product Detail Screen - uses ProductDetailScreen for second-hand items
+        // Product Detail Screen - supports both New shop products and Old second-hand items
         composable(
             route = Screen.OldProductDetail.route,
             arguments = listOf(
-                navArgument("productId") { type = NavType.LongType }
+                navArgument("productId") { type = NavType.LongType },
+                navArgument("condition") {
+                    type = NavType.StringType
+                    defaultValue = "auto"
+                }
             )
         ) {
             ProductDetailScreen(
@@ -219,7 +226,7 @@ fun AppNavigation(
             )
         }
 
-        // Selling Screen (Old items only)
+        // Selling Screen (Bazaar)
         composable(Screen.Selling.route) {
             com.hingoli.hub.ui.old.OldCategoryScreen(
                 onCategoryClick = { categoryId, categoryName ->
@@ -239,8 +246,11 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
-                onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                onProductClick = { productId, condition ->
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, condition))
+                },
+                onChatOpen = { conversationId, ownerName ->
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, ownerName))
                 },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
@@ -314,7 +324,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "new"))
                 },
                 onBackClick = {
                     navController.popBackStack()
@@ -346,7 +356,7 @@ fun AppNavigation(
                     navController.navigate(Screen.EditProfileForAction.createRoute(actionType, listingId))
                 },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "new"))
                 },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
@@ -392,7 +402,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onShopProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "auto"))
                 },
                 onEditClick = { listingId ->
                     navController.navigate(Screen.EditListing.createRoute(listingId))

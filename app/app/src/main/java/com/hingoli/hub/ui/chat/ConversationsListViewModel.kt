@@ -43,16 +43,7 @@ class ConversationsListViewModel @Inject constructor(
     
     private fun loadConversations() {
         viewModelScope.launch {
-            val userId = tokenManager.getUserId()
-            
-            if (userId == null || userId == 0L) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    conversations = emptyList(),
-                    error = null
-                )
-                return@launch
-            }
+            val userId = tokenManager.getOrCreateEffectiveUserId()
             
             _uiState.value = _uiState.value.copy(currentUserId = userId, isLoading = true)
             

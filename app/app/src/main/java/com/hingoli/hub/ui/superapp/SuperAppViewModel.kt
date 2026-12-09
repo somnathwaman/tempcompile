@@ -3,7 +3,9 @@ package com.hingoli.hub.ui.superapp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
+import com.hingoli.hub.data.api.TokenManager
 import com.hingoli.hub.data.model.*
+import com.hingoli.hub.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +28,9 @@ data class SuperAppUiState(
     val featuredBusinesses: List<Listing> = emptyList(),
     val jobListings: List<Listing> = emptyList(),
     val localShops: List<Listing> = emptyList(),
+    val marketNewProducts: List<ShopProduct> = emptyList(),
     val marketOldProducts: List<OldProduct> = emptyList(),
+    val isCreatingChat: Boolean = false,
     val favoriteListings: List<Listing> = emptyList(),
     val favoritesCount: Int = 0,
     val partnerSummary: PartnerSummaryResponse? = null,
@@ -36,7 +40,9 @@ data class SuperAppUiState(
 
 @HiltViewModel
 class SuperAppViewModel @Inject constructor(
-    private val apiService: ApiService
+    private val apiService: ApiService,
+    private val chatRepository: ChatRepository,
+    private val tokenManager: TokenManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SuperAppUiState())
@@ -384,17 +390,70 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
+    fun loadMarketNewProducts(search: String? = null) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val res = apiService.getShopProducts(search = search, perPage = 50)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    marketNewProducts = res.body()?.data?.products ?: emptyList()
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
+            }
+        }
+    }
+
     fun loadMarketOldProducts(search: String? = null) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                val res = apiService.getOldProducts(search = search, limit = 40)
+                val res = apiService.getOldProducts(search = search, limit = 50)
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     marketOldProducts = res.body()?.data?.products ?: emptyList()
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
+            }
+        }
+    }
+
+    fun startDirectOwnerChat(
+        productId: Long,
+        productName: String,
+        productImage: String?,
+        ownerUserId: Long?,
+        ownerName: String?,
+        listingId: Long = 0L,
+        onOpenChat: (conversationId: String, title: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val sellerId = ownerUserId ?: 0L
+            if (sellerId <= 0L) {
+                _uiState.value = _uiState.value.copy(statusMessage = "Owner chat is unavailable for this item")
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(isCreatingChat = true)
+            try {
+                val effectiveUserId = tokenManager.getOrCreateEffectiveUserId()
+                val title = ownerName?.takeIf { it.isNotBlank() } ?: "Product Owner"
+                val conversationId = chatRepository.getOrCreateConversation(
+                    currentUserId = effectiveUserId,
+                    otherUserId = sellerId,
+                    listingId = if (listingId > 0L) listingId else productId,
+                    listingTitle = productName,
+                    listingImage = productImage,
+                    otherUserName = title
+                )
+                _uiState.value = _uiState.value.copy(isCreatingChat = false)
+                onOpenChat(conversationId, title)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isCreatingChat = false,
+                    statusMessage = e.message ?: "Failed to open chat"
+                )
             }
         }
     }

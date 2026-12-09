@@ -3,8 +3,19 @@
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <path android:fillColor="#10B981" android:pathData="M12,28 L36,28 L40,42 L8,42 Z"/>
-    <path android:fillColor="#D97706" android:pathData="M22,6 L26,6 L26,28 L22,28 Z"/>
-    <path android:fillColor="#38BDF8" android:pathData="M10,10 L13,15 L18,16 L13,18 L10,23 L8,18 L3,16 L8,15 Z"/>
-    <path android:fillColor="#FACC15" android:pathData="M36,8 L38,12 L42,13 L38,15 L36,19 L34,15 L30,13 L34,12 Z"/>
+    <!-- Tilted Jhadu (Indian Broom) handle -->
+    <path android:fillColor="#92400E" android:pathData="M31,5 L35,9 L22,22 L18,18 Z"/>
+    <!-- Red/Orange Grip Cap -->
+    <path android:fillColor="#EA580C" android:pathData="M32,4 C33.5,2.5 36.5,5.5 35,7 L31,11 L28,8 Z"/>
+    <!-- Binding Collar around Jhadu -->
+    <path android:fillColor="#DC2626" android:pathData="M17,17 L23,23 L21,25 L15,19 Z"/>
+    <path android:fillColor="#F59E0B" android:pathData="M15,19 L21,25 L20,26 L14,20 Z"/>
+    <!-- Fanned Golden Jhadu Bristles -->
+    <path android:fillColor="#FACC15" android:pathData="M14,20 L20,26 L12,42 L5,36 Z"/>
+    <path android:fillColor="#EAB308" android:pathData="M16,22 L18,24 L10,41 L8,39 Z"/>
+    <path android:fillColor="#CA8A04" android:pathData="M14,20 L16,22 L7,38 L5,36 Z"/>
+    <path android:fillColor="#CA8A04" android:pathData="M18,24 L20,26 L14,43 L11,42 Z"/>
+    <!-- Clean Sparkles -->
+    <path android:fillColor="#10B981" android:pathData="M37,24 L39,28 L43,29 L39,31 L37,35 L35,31 L31,29 L35,28 Z"/>
+    <path android:fillColor="#38BDF8" android:pathData="M11,10 L12.5,13 L15.5,14 L12.5,15 L11,18 L9.5,15 L6.5,14 L9.5,13 Z"/>
 </vector>

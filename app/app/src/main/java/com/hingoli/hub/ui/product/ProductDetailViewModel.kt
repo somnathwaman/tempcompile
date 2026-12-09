@@ -57,6 +57,7 @@ class ProductDetailViewModel @Inject constructor(
 ) : ViewModel() {
     
     private val productId: Long = checkNotNull(savedStateHandle["productId"])
+    private val productCondition: String = savedStateHandle["condition"] ?: "auto"
     
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState: StateFlow<ProductDetailUiState> = _uiState.asStateFlow()
@@ -69,8 +70,8 @@ class ProductDetailViewModel @Inject constructor(
     
     private fun loadCurrentUser() {
         viewModelScope.launch {
-            val userId = tokenManager.getUserId() ?: 0L
-            val userName = tokenManager.getUserName() ?: "User"
+            val userId = tokenManager.getOrCreateEffectiveUserId()
+            val userName = tokenManager.getEffectiveUserName()
             _uiState.value = _uiState.value.copy(
                 currentUserId = userId,
                 currentUserName = userName
@@ -86,52 +87,53 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                // First try old-products endpoint (second-hand items)
-                val oldRes = apiService.getOldProductById(productId)
-                if (oldRes.isSuccessful && oldRes.body()?.data != null) {
-                    val old = oldRes.body()!!.data!!
-                    val mapped = ShopProduct(
-                        productId = old.productId,
-                        listingId = 0L,
-                        productName = old.productName,
-                        description = old.description,
-                        categoryId = 0,
-                        categoryName = old.categoryName,
-                        subcategoryId = null,
-                        subcategoryName = null,
-                        price = old.price,
-                        discountedPrice = old.originalPrice,
-                        imageUrl = old.imageUrl,
-                        stockQty = 1,
-                        sellOnline = false,
-                        condition = old.condition,
-                        isOldProduct = true,
-                        businessName = old.sellerName ?: old.seller?.name,
-                        businessPhone = old.seller?.phone,
-                        city = old.city,
-                        userId = old.userId,
-                        createdAt = old.createdAt
-                    )
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        product = mapped,
-                        quantity = 1,
-                        minQty = 1,
-                        error = null
-                    )
-                    return@launch
+                suspend fun tryLoadOld(): ShopProduct? {
+                    val oldRes = apiService.getOldProductById(productId)
+                    val old = if (oldRes.isSuccessful) oldRes.body()?.data else null
+                    return old?.let {
+                        ShopProduct(
+                            productId = it.productId,
+                            listingId = 0L,
+                            productName = it.productName,
+                            description = it.description,
+                            categoryId = 0,
+                            categoryName = it.categoryName,
+                            subcategoryId = null,
+                            subcategoryName = null,
+                            price = it.price,
+                            discountedPrice = it.originalPrice,
+                            imageUrl = it.imageUrl,
+                            stockQty = 1,
+                            sellOnline = false,
+                            condition = "old",
+                            isOldProduct = true,
+                            businessName = it.sellerName ?: it.seller?.name,
+                            businessPhone = it.seller?.phone,
+                            city = it.city,
+                            userId = it.userId,
+                            createdAt = it.createdAt
+                        )
+                    }
                 }
 
-                // Fallback to shop product if present
-                val response = apiService.getShopProduct(productId)
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val product = response.body()!!.data!!
-                    val minQty = product.minQty.coerceAtLeast(1)
+                suspend fun tryLoadShop(): ShopProduct? {
+                    val response = apiService.getShopProduct(productId)
+                    return if (response.isSuccessful) response.body()?.data else null
+                }
+
+                val resolved: ShopProduct? = when (productCondition.lowercase()) {
+                    "new" -> tryLoadShop() ?: tryLoadOld()
+                    "old" -> tryLoadOld() ?: tryLoadShop()
+                    else -> tryLoadOld() ?: tryLoadShop()
+                }
+
+                if (resolved != null) {
+                    val minQty = resolved.minQty.coerceAtLeast(1)
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        product = product,
-                        quantity = minQty,
-                        minQty = minQty,
+                        product = resolved,
+                        quantity = if (resolved.isOldProduct) 1 else minQty,
+                        minQty = if (resolved.isOldProduct) 1 else minQty,
                         error = null
                     )
                 } else {
@@ -148,12 +150,16 @@ class ProductDetailViewModel @Inject constructor(
             }
         }
     }
-    
+
     private fun loadReviews() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingReviews = true)
             try {
-                val response = apiService.getProductReviews(productId)
+                val response = if (productCondition.equals("old", ignoreCase = true)) {
+                    apiService.getOldProductReviews(productId)
+                } else {
+                    apiService.getProductReviews(productId)
+                }
                 if (response.isSuccessful && response.body()?.data != null) {
                     val reviews = response.body()!!.data!!
                     val avgRating = if (reviews.isNotEmpty()) {
@@ -265,24 +271,28 @@ class ProductDetailViewModel @Inject constructor(
     }
     
     /**
-     * Start chat with seller (for old products)
+     * Start direct chat with the product's owning seller
      */
     fun startChat(onSuccess: (conversationId: String, sellerName: String) -> Unit) {
         val product = _uiState.value.product ?: return
-        val userId = _uiState.value.currentUserId
-        val effectiveUserId = if (userId > 0L) userId else 1L
-        val sellerId = product.userId ?: 2L
-        val sellerName = product.businessName ?: "Seller"
-        val targetSellerId = if (sellerId == effectiveUserId) 2L else sellerId
-        
+        val sellerId = product.userId ?: 0L
+        val sellerName = product.businessName ?: "Product Owner"
+
         viewModelScope.launch {
+            val effectiveUserId = tokenManager.getOrCreateEffectiveUserId()
+            if (sellerId <= 0L) {
+                _uiState.value = _uiState.value.copy(error = "Owner chat is unavailable for this item")
+                return@launch
+            }
+            val targetSellerId = sellerId
+
             _uiState.value = _uiState.value.copy(isCreatingChat = true)
             
             try {
                 val conversationId = chatRepository.getOrCreateConversation(
                     currentUserId = effectiveUserId,
                     otherUserId = targetSellerId,
-                    listingId = product.listingId,
+                    listingId = if (product.listingId > 0L) product.listingId else product.productId,
                     listingTitle = product.productName,
                     listingImage = product.imageUrl,
                     otherUserName = sellerName

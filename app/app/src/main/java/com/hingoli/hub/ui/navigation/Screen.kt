@@ -31,9 +31,9 @@ sealed class Screen(val route: String) {
             return "old_products/$categoryId/$encodedName"
         }
     }
-    object OldProductDetail : Screen("old_product/{productId}") {
-        fun createRoute(productId: Long): String {
-            return "old_product/$productId"
+    object OldProductDetail : Screen("old_product/{productId}?condition={condition}") {
+        fun createRoute(productId: Long, condition: String = "auto"): String {
+            return "old_product/$productId?condition=$condition"
         }
     }
     object Selling : Screen("selling")     // Legacy - redirects based on condition

@@ -191,7 +191,7 @@ class ChatRepository @Inject constructor(
         val now = System.currentTimeMillis()
         
         // Get current user's name to store in conversation
-        val currentUserName = tokenManager.getUserName() ?: "User"
+        val currentUserName = tokenManager.getEffectiveUserName()
         
         val conversation = mapOf(
             "participantIds" to listOf(currentUserId, otherUserId),

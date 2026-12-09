@@ -277,13 +277,14 @@ private fun MockupJobCard(job: Listing, onClick: () -> Unit) {
         border = BorderStroke(1.dp, BorderLight)
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            IllustratedIconBadge(
-                mainIcon = Icons.Default.Work,
-                tint = Primary,
-                badgeIcon = Icons.Default.Verified,
-                badgeTint = SuccessGreen,
-                containerSize = 48.dp,
-                iconSize = 24.dp
+            val (jobSvgRes, jobBgColor) = jobCategorySvgRes(job.title, job.categoryName ?: "")
+            ColorfulSvgBadge(
+                iconRes = jobSvgRes,
+                contentDescription = job.title,
+                bgColor = jobBgColor,
+                containerSize = 50.dp,
+                iconSize = 32.dp,
+                cornerRadius = 14.dp
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

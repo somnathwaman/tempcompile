@@ -1290,8 +1290,9 @@ private fun CategorySectionCard(
                     Row(modifier = Modifier.fillMaxWidth()) {
                         rowItems.forEach { subcategory ->
                             val (subSvgRes, subSvgBg) = serviceCategorySvgRes(
-                                "${section.category.name} ${subcategory.name}",
-                                subcategory.categoryId
+                                name = subcategory.name,
+                                id = subcategory.categoryId,
+                                fallbackParentName = section.category.name
                             )
                             Column(
                                 modifier = Modifier

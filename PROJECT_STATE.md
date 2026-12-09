@@ -8,7 +8,7 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.9` (`versionCode = 9`, `compileSdk/targetSdk = 36`) |
+| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.10` (`versionCode = 10`, `compileSdk/targetSdk = 36`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
@@ -26,7 +26,7 @@
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Google Maps/Location + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 9`, `versionName = "1.0.9"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
+- **`app/` (`com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Google Maps/Location + Media3 ExoPlayer (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 10`, `versionName = "1.0.10"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`. ZegoCloud calling, Razorpay, and new-product e-commerce removed; business/service ₹199/mo subscription + ₹99/step competitor position bid slider + paid second-hand (`old_products`) listings active; `Color.kt`/`Theme.kt`/`Type.kt` theme & Roboto font locked by user preference.
 - **`delivery-app/` (`com.hingoli.delivery` — Hingoli Connect Delivery):** Jetpack Compose + Hilt + Retrofit + ZegoCloud (`compileSdk = 35`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
@@ -47,6 +47,12 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 9: Clean 7-Item Home Launcher, Unique Job/Trade SVGs, Direct Bazaar (`New`/`Old`) & Owner Chat (`v1.0.10`) (2026-12-09)
+- **Home Grid Cleanup (`HomeScreen.kt`):** Removed Wholesale & Near Me; kept only **Service**, **Book** (large `ic_rapido_auto` with no square card box), **Bazaar** (no `"old"`), **Search**, **Doctors**, **Hotels**, and **Jobs** with clean 1-word titles + header Chat shortcut.
+- **Unique Trade/Job SVGs (`res/drawable/ic_svc_*.xml`, `SuperAppIcons.kt`, `JobsScreen.kt`, `CategoryScreen.kt`):** Upgraded `ic_svc_cleaning.xml` to a true *jhadu* broom SVG and added 13 unique colorful SVGs (`driver`, `computer`, `tutor`, `chef`, `security`, `sales`, `accountant`, `pest`, `camera`, `tractor`, `mason`, `bike_repair`, `milk`); matched subcategory & job titles before parent category so Services and Jobs never repeat icons.
+- **Direct Bazaar (`OldCategoryScreen.kt`, `SuperAppViewModel.kt`, `ProductDetailScreen.kt`):** Replaced shop/B2B directory sections with a clean direct product grid + **New / Old** toggle (**New** shows `shop_products` with `₹` prices + Chat; **Old** hides prices and shows **Buy Now** opening direct 1-on-1 owner chat).
+- **Direct Owner Chat Fix (`NetworkModule.kt`, `ProductDetailViewModel.kt`, `ConversationViewModel.kt`, `ConversationsListViewModel.kt`, `ListingDetailViewModel.kt`, `ChatRepository.kt`, `Screen.kt`, `AppNavigation.kt`):** Added condition-aware `old_product/{productId}?condition={condition}` routing to fix `shop_products`/`old_products` ID collisions and persistent guest user IDs (`TokenManager.getOrCreateEffectiveUserId()`) so both guests and logged-in buyers can open Firebase RTDB chat directly with listing owners.
 
 ### Milestone 8: Colorful SVG/Blinkit/Rapido Icons, Live GPS Maps & Distance Fares (`v1.0.9`) (2026-12-09)
 - Updated 5-Tab Bottom Bar & Home icons (`Screen.kt`, `MainActivity.kt`, `HomeScreen.kt`): renamed Tab 4 to **ऑटो (Auto)** with yellow-green auto art (`ic_rapido_auto`), Tab 2 **सेवा** with colorful Mechanic SVG (`ic_color_mechanic`), Tab 3 **बाजार** with colorful Shopping Bag (`ic_color_bag`), Tab 5 **शोध** (`ic_color_shodh`), and shifted **नोकरी (Jobs)** onto the Home screen.

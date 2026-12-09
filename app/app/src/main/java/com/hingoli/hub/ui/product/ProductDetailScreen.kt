@@ -78,11 +78,13 @@ fun ProductDetailScreen(
                             onClick = {
                                 val shareText = buildString {
                                     append("Check out \"${product.productName}\" on HINGOLI CONNECT!\n\n")
-                                    append("💰 Price: ₹${String.format("%,.0f", product.price)}\n")
-                                    product.discountedPrice?.let { original ->
-                                        if (original > product.price) {
-                                            val discount = ((original - product.price) / original * 100).toInt()
-                                            append("🏷️ $discount% OFF!\n")
+                                    if (!product.isOldProduct && product.condition != "old") {
+                                        append("💰 Price: ₹${String.format("%,.0f", product.price)}\n")
+                                        product.discountedPrice?.let { original ->
+                                            if (original > product.price) {
+                                                val discount = ((original - product.price) / original * 100).toInt()
+                                                append("🏷️ $discount% OFF!\n")
+                                            }
                                         }
                                     }
                                     product.city?.let { append("📍 $it\n") }
@@ -108,13 +110,16 @@ fun ProductDetailScreen(
         },
         bottomBar = {
             if (uiState.product != null && onChatClick != null) {
-                val productUserId = uiState.product!!.userId
+                val product = uiState.product!!
+                val productUserId = product.userId
                 val currentUserId = uiState.currentUserId
                 val isOwner = productUserId != null && productUserId == currentUserId
 
                 ContactSellerBar(
                     isCreatingChat = uiState.isCreatingChat,
                     isOwner = isOwner,
+                    isOldProduct = product.isOldProduct || product.condition == "old",
+                    price = product.price,
                     onChatClick = {
                         viewModel.startChat { conversationId, sellerName ->
                             onChatClick(conversationId, sellerName)
@@ -265,44 +270,59 @@ private fun ProductContent(
             
             Spacer(modifier = Modifier.height(8.dp))
             
-            // Price Section
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "₹${String.format("%,.0f", product.price)}",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Primary
-                )
-                
-                product.discountedPrice?.let { originalPrice ->
-                    if (originalPrice > product.price) {
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "₹${String.format("%,.0f", originalPrice)}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.Gray,
-                            textDecoration = TextDecoration.LineThrough
-                        )
-                        
-                        val discount = ((originalPrice - product.price) / originalPrice * 100).toInt()
-                        if (discount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                color = Color(0xFFE8F5E9),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = "$discount% OFF",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    color = Color(0xFF2E7D32),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+            // Price Section (shown for NEW products only; Old items show Buy Now & Chat Owner)
+            if (!isOldProduct && product.condition != "old") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "₹${String.format("%,.0f", product.price)}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Primary
+                    )
+                    
+                    product.discountedPrice?.let { originalPrice ->
+                        if (originalPrice > product.price) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "₹${String.format("%,.0f", originalPrice)}",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Color.Gray,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                            
+                            val discount = ((originalPrice - product.price) / originalPrice * 100).toInt()
+                            if (discount > 0) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    color = Color(0xFFE8F5E9),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = "$discount% OFF",
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        color = Color(0xFF2E7D32),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
+                }
+            } else {
+                Surface(
+                    color = Color(0xFFFFF7ED),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "Used Item • Direct Buy Now & Chat with Owner",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Color(0xFFC2410C),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             
@@ -636,6 +656,8 @@ private fun NotForSaleBar() {
 private fun ContactSellerBar(
     isCreatingChat: Boolean = false,
     isOwner: Boolean = false,
+    isOldProduct: Boolean = false,
+    price: Double = 0.0,
     onChatClick: () -> Unit
 ) {
     Surface(
@@ -661,32 +683,58 @@ private fun ContactSellerBar(
                 )
             }
 
-            Button(
-                onClick = onChatClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isOwner) Color.Gray else Primary,
-                    disabledContainerColor = Color.Gray
-                ),
-                enabled = !isCreatingChat && !isOwner
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (isCreatingChat) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = Color.White,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Chat,
-                        contentDescription = null,
-                        tint = Color.White
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Chat with Seller", fontWeight = FontWeight.Bold)
+                if (!isOldProduct && price > 0.0) {
+                    Column(modifier = Modifier.weight(0.65f)) {
+                        Text(
+                            text = "₹${String.format("%,.0f", price)}",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.sp,
+                            color = PrimaryDark
+                        )
+                        Text(
+                            text = "Direct Owner Deal",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onChatClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isOwner) Color.Gray else if (isOldProduct) Color(0xFFEA580C) else Primary,
+                        disabledContainerColor = Color.Gray
+                    ),
+                    enabled = !isCreatingChat && !isOwner
+                ) {
+                    if (isCreatingChat) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = null,
+                            tint = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isOldProduct) "Buy Now • Chat Owner" else "Chat with Owner",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
         }
