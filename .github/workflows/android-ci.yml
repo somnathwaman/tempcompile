@@ -76,6 +76,8 @@ jobs:
       - name: Compile Main App Debug APK
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'app' || inputs.app_target == 'all' }}
         working-directory: app
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           ./gradlew :app:compileDebugKotlin :app:assembleDebug \
             --no-daemon --stacktrace --console=plain \
@@ -224,6 +226,8 @@ jobs:
       - name: Build Main App Release APK & AAB
         if: ${{ inputs.app_target == 'app' || inputs.app_target == 'all' }}
         working-directory: app
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease \
             --no-daemon --stacktrace --console=plain \

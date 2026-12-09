@@ -33,8 +33,15 @@ android {
         }
         
         // Location Services & Google Maps SDK for real-time tracking & map selection
-        val mapsApiKey = (project.findProperty("MAPS_API_KEY") as String?)
-            ?: System.getenv("MAPS_API_KEY")
+        val localProperties = java.util.Properties().apply {
+            val localFile = rootProject.file("local.properties")
+            if (localFile.isFile) {
+                localFile.inputStream().use { load(it) }
+            }
+        }
+        val mapsApiKey = (localProperties.getProperty("MAPS_API_KEY")?.takeIf { it.isNotBlank() })
+            ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { it.isNotBlank() }
+            ?: System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
             ?: ""
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
