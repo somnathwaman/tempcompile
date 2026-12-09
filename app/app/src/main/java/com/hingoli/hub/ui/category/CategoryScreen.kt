@@ -442,6 +442,16 @@ fun CategoryScreen(
                         }
                     }
 
+                    val displayedSections = remember(uiState.categorySections, selectedMainServiceCatId, sevaQuery) {
+                        uiState.categorySections.filter { sec ->
+                            val matchesMain = selectedMainServiceCatId == null || sec.category.categoryId == selectedMainServiceCatId
+                            val matchesQuery = sevaQuery.isBlank() ||
+                                sec.category.name.contains(sevaQuery, true) ||
+                                sec.subcategories.any { it.name.contains(sevaQuery, true) }
+                            matchesMain && matchesQuery
+                        }
+                    }
+
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 92.dp),
@@ -486,16 +496,6 @@ fun CategoryScreen(
 
                         if (listingType == "services") {
                             // Sub-Services filtered by selected Main Service Category & search query
-                            val displayedSections = remember(uiState.categorySections, selectedMainServiceCatId, sevaQuery) {
-                                uiState.categorySections.filter { sec ->
-                                    val matchesMain = selectedMainServiceCatId == null || sec.category.categoryId == selectedMainServiceCatId
-                                    val matchesQuery = sevaQuery.isBlank() ||
-                                        sec.category.name.contains(sevaQuery, true) ||
-                                        sec.subcategories.any { it.name.contains(sevaQuery, true) }
-                                    matchesMain && matchesQuery
-                                }
-                            }
-
                             if (displayedSections.isNotEmpty()) {
                                 val selectedTitle = displayedSections.firstOrNull { it.category.categoryId == selectedMainServiceCatId }
                                     ?.category?.getLocalizedName(isMarathi)
