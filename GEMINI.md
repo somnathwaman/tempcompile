@@ -49,7 +49,8 @@ This configuration file (`GEMINI.md`) defines the architecture, build rules, dat
   - **Shared VPS Safety:** Never bind reserved ports (`80`, `443`, `8765`, `8790`, `8791`, `8792`, `29333`, `33060`), never run unguarded `systemctl restart mysql/nginx/php8.3-fpm`, and leave `>= 3 GiB` RAM available for MySQL.
 - **Always build and verify Android via GitHub Actions CI:**
   - Workflow: [`.github/workflows/android-ci.yml`](./.github/workflows/android-ci.yml) (JDK 17)
-  - Watch live builds on `main` with `python3 scripts/ci_watch.py --watch`
+  - **Fast Push-First Local Testing Workflow (Mandatory User Preference):** The user tests UI/code iterations live in Android Studio on their local laptop (`Ctrl + T` → **Run ▶**). Always commit (`git add <explicit files>`) and `git push origin main` **immediately** after making edits so the user can pull and test right away without delay.
+  - Only block/wait on `python3 scripts/ci_watch.py --watch` when producing a cloud Debug APK or Release `.aab`/APK milestone build (or when the user asks for cloud build verification).
   - Trigger manual compile/release builds with `python3 scripts/ci_watch.py --trigger --input build_release=true --input publish_release=false --watch`
   - Extract failed compiler/Gradle logs with `python3 scripts/ci_watch.py --logs-only`
 
@@ -65,7 +66,7 @@ This configuration file (`GEMINI.md`) defines the architecture, build rules, dat
 ## 5. Mandatory 4-Step End-of-Task Rule
 
 Before finishing any task in **Hingoli Connect** (`omwaman1/HINGOLIHUBAPP`):
-1. **Update `PROJECT_STATE.md`:** Record version changes, migrated endpoints/tables, and latest green CI Run ID.
-2. **Verify CI on Android Changes:** Run `python3 scripts/ci_watch.py --watch` after pushing any `app/**`, `delivery-app/**`, `sms-gateway/**`, or workflow edit and confirm `Conclusion: success`.
-3. **Clean Git Hygiene:** Stage explicit file paths only (`git add <file1> <file2> ...` — never `git add -A` or `git add .`), verify `git diff --cached`, commit, and push `main`.
+1. **Push Immediately for Local Testing:** Stage explicit file paths only (`git add <file1> <file2> ...` — never `git add -A` or `git add .`), verify `git diff --cached`, commit, and **`git push origin main` immediately** so the user can update (`Ctrl + T`) and test in Android Studio right away.
+2. **Update `PROJECT_STATE.md`:** Record version changes, migrated endpoints/tables, and latest green CI Run ID (for milestones/releases).
+3. **Verify CI on Release / Milestone Changes:** Run `python3 scripts/ci_watch.py --watch` when building a cloud Debug APK / Release bundle or when the user asks to verify CI, and confirm `Conclusion: success`.
 4. **Sync & Security Check:** Pull cleanly on Oracle VPS (`git -C /home/ubuntu/projects/hingolihubapp pull --ff-only`) and confirm zero secrets were staged or written to docs.

@@ -8,9 +8,10 @@ description: >-
 
 Use this skill whenever building, modernizing, debugging, or deploying `app/`, `delivery-app/`, `sms-gateway/`, `db/`, or `web/api/v1/` in `omwaman1/HINGOLIHUBAPP`.
 
-## 1. Cloud Build & CI Rules (Mandatory)
+## 1. Cloud Build, Fast Push-First Testing & CI Rules (Mandatory)
 - **NEVER run `./gradlew` on the Oracle ARM64 VPS** (`~11 GiB` RAM, `0 B` swap shared with live production MySQL).
-- Always compile and verify through `.github/workflows/android-ci.yml` (JDK 17) and `scripts/ci_watch.py`:
+- **Fast Push-First Local Testing (User Preference):** Always stage explicit files, commit, and `git push origin main` **immediately** after making edits so the user can press `Ctrl + T` → **Run ▶** in Android Studio on their local laptop to test right away without waiting for cloud CI.
+- Wait on `.github/workflows/android-ci.yml` (`python3 scripts/ci_watch.py --watch`) for cloud APK / Play Store Release milestones or when the user asks for CI verification:
   ```bash
   # Watch latest push build on main
   python3 scripts/ci_watch.py --watch
