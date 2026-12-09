@@ -12,7 +12,7 @@
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | Building `v1.0.9` debug (prev debug: `Run #48220044914` `v1.0.8`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
+| **Latest Green Android CI Run** | `Run #48224615654` (`Hingoli Connect Android CI`, commit `7271b92`, Debug APK `HingoliConnect-v1.0.9-debug.apk` `26.27 MB`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -53,7 +53,7 @@
 - Replaced photo grids in **Services (`सेवा`)** with categorized colorful worker SVG tiles (`ic_svc_*.xml` + `serviceCategorySvgRes`) and upgraded **Bazaar (`बाजार`)** categories to Blinkit-style colorful vector tiles (`ic_bz_*.xml` + `bazaarCategorySvgRes`).
 - Integrated `play-services-maps` / `maps-compose` (`MAPS_API_KEY` hook) + `FusedLocationProviderClient` real-time GPS permission & location tracking + Hingoli coordinate map (`HingoliMapComponents.kt`):
   - **Auto (`ऑटो`):** Live map tap-to-pick + Geocoder/landmark search + distance-calculated fare & ETA across uploaded **Auto**, **Cab**, and **Parcel** cards.
-  - **Shodh (`शोध`):** Compact Hingoli map directly below the Search bar with live pins + GPS center button, followed immediately by category filter chips.
+  - **Shodh (`शोध`):** Compact Hingoli map directly below the Search bar with live pins + GPS center button, followed immediately by category filter chips. Verified `v1.0.9` (`versionCode = 9`) via GitHub Actions `Run #48224615654` (`success`, `3m49s`, `HingoliConnect-v1.0.9-debug.apk`).
 
 ### Milestone 7: 5-Tab Color-Coded Mini-App Architecture (`v1.0.8`) & `hingoliconnect.in` Website (2026-12-09)
 - Implemented Super-App Architecture v1.0 across `app/` (`versionCode = 8`, `versionName = "1.0.8"`):
