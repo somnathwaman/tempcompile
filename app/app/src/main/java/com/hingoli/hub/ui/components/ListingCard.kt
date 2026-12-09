@@ -146,22 +146,29 @@ fun ListingCard(
                     }
                 }
 
-                if (isSubscribed || !listing.categoryName.isNullOrBlank()) {
+                val professionLabel = if (listing.listingType == "services") {
+                    inferServiceProfession(listing)
+                } else {
+                    listing.subcategoryName?.takeIf { it.isNotBlank() } ?: listing.categoryName
+                }
+
+                if (isSubscribed || !professionLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listing.categoryName?.takeIf { it.isNotBlank() }?.let { cat ->
+                        professionLabel?.takeIf { it.isNotBlank() }?.let { prof ->
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = PrimaryBlue.copy(alpha = 0.08f)
+                                color = if (listing.listingType == "services") SevaThemeColor.copy(alpha = 0.12f) else PrimaryBlue.copy(alpha = 0.08f)
                             ) {
                                 Text(
-                                    text = cat,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = prof,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = PrimaryBlue,
+                                    color = if (listing.listingType == "services") SevaThemeDark else PrimaryBlue,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -528,6 +535,35 @@ fun ListingCard(
                 }
             }
         }
+    }
+}
+
+fun inferServiceProfession(listing: Listing): String {
+    listing.subcategoryName?.takeIf { it.isNotBlank() }?.let { return it }
+    when (listing.subcategoryId) {
+        120013 -> return "Electrician"
+        120014 -> return "Plumber"
+        120015 -> return "Carpenter"
+        120016 -> return "Painter"
+        120017 -> return "AC Repair"
+        120043 -> return "Doctor & Lab"
+    }
+    val text = "${listing.title} ${listing.description ?: ""} ${listing.categoryName ?: ""}".lowercase()
+    return when {
+        text.contains("electr") || text.contains("wiring") -> "Electrician"
+        text.contains("plumb") || text.contains("pipe") || text.contains("water") -> "Plumber"
+        text.contains("ac ") || text.contains("ac&") || text.contains("fridge") || text.contains("cool") || text.contains("wash") || text.contains("appli") -> "AC & Appliance Repair"
+        text.contains("mechan") || text.contains("garage") || text.contains("auto") || text.contains("bike") || text.contains("car ") -> "Mechanic"
+        text.contains("carpenter") || text.contains("furniture") || text.contains("wood") -> "Carpenter"
+        text.contains("paint") -> "Painter"
+        text.contains("clean") || text.contains("swachh") || text.contains("safai") || text.contains("pest") -> "Cleaning"
+        text.contains("doctor") || text.contains("clinic") || text.contains("lab") || text.contains("health") || text.contains("medical") || text.contains("diagnostic") -> "Doctor & Lab"
+        text.contains("salon") || text.contains("bridal") || text.contains("beauty") || text.contains("parl") -> "Salon & Beauty"
+        text.contains("tuition") || text.contains("tutor") || text.contains("teacher") -> "Tutor"
+        text.contains("photo") || text.contains("wedding") || text.contains("event") -> "Photography"
+        text.contains("wholesale") || text.contains("agro") || text.contains("steel") || text.contains("grain") -> "Wholesale & Supply"
+        text.contains("hardware") || text.contains("depot") -> "Hardware & Supply"
+        else -> listing.categoryName ?: "Service Pro"
     }
 }
 

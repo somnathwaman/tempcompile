@@ -2,6 +2,9 @@ package com.hingoli.hub.ui.category
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,8 +83,14 @@ fun CategoryScreen(
     var showComplaintDialog by remember { mutableStateOf(false) }
     var selectedExpertFilter by remember { mutableStateOf("All") }
     var sevaQuery by remember { mutableStateOf("") }
-    var selectedMainServiceCatId by remember { mutableStateOf<Int?>(null) }
+    var selectedServiceFilterKey by remember { mutableStateOf("all") }
     var showHealthMode by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val isScrolledDown by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
+        }
+    }
     var directoryTab by remember { mutableStateOf("All") }
     var directoryQuery by remember { mutableStateOf("") }
     var shodhSection by remember { mutableStateOf(MiniAppFilters.SHODH_DIRECTORY) }
@@ -103,7 +113,7 @@ fun CategoryScreen(
             if (isServices) {
                 showHealthMode = (preselectedFilter == MiniAppFilters.SEVA_HEALTH)
                 if (showHealthMode) {
-                    selectedMainServiceCatId = 120004
+                    selectedServiceFilterKey = "doctor"
                     superAppViewModel.loadHealthListings()
                 }
             } else if (listingType == "business") {
@@ -198,59 +208,66 @@ fun CategoryScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                AnimatedVisibility(
+                    visible = !isScrolledDown,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
-                        }
-                        HingoliConnectLogoMark(size = 28.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = when (listingType) {
-                                    "services" -> if (isMarathi) "हिंगोली सेवा" else "Hingoli Seva"
-                                    "business" -> if (isMarathi) "हिंगोली शोध" else "Hingoli Search"
-                                    else -> "Hingoli Connect"
-                                },
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = when (listingType) {
-                                    "services" -> if (isMarathi) "घरगुती सेवा, डॉक्टर व लॅब बुकिंग" else "On-Demand Services & Clinics"
-                                    else -> if (isMarathi) "हिंगोली नकाशा, व्यवसाय व शहर माहिती" else "Hingoli Map, Directory & Info"
-                                },
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 10.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.clickable { showCityPicker = true },
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.16f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                            }
+                            HingoliConnectLogoMark(size = 28.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = when (listingType) {
+                                        "services" -> if (isMarathi) "हिंगोली सेवा" else "Hingoli Seva"
+                                        "business" -> if (isMarathi) "हिंगोली शोध" else "Hingoli Search"
+                                        else -> "Hingoli Connect"
+                                    },
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = when (listingType) {
+                                        "services" -> if (isMarathi) "घरगुती सेवा, डॉक्टर व लॅब बुकिंग" else "On-Demand Services & Clinics"
+                                        else -> if (isMarathi) "हिंगोली नकाशा, व्यवसाय व शहर माहिती" else "Hingoli Map, Directory & Info"
+                                    },
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.clickable { showCityPicker = true },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.16f)
                         ) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("$cityDisplayName, MH", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("$cityDisplayName, MH", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
                 val activeQuery = if (isServices) sevaQuery else directoryQuery
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -291,98 +308,6 @@ fun CategoryScreen(
                         singleLine = true
                     )
                 }
-
-                // Horizontal Main Service Categories Bar (like Bazaar tab)
-                if (isServices && uiState.categorySections.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color.White)
-                            .padding(vertical = 8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "seva_cat_all") {
-                            val selected = selectedMainServiceCatId == null
-                            Surface(
-                                modifier = Modifier.clickable {
-                                    selectedMainServiceCatId = null
-                                    showHealthMode = false
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) Color(0xFFF0FDFA) else CanvasLight,
-                                border = BorderStroke(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) SevaThemeColor else BorderLight
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    ColorfulSvgBadge(
-                                        iconRes = com.hingoli.hub.R.drawable.ic_color_mechanic,
-                                        contentDescription = if (isMarathi) "सर्व" else "All",
-                                        bgColor = if (selected) SevaThemeColor.copy(alpha = 0.14f) else Color(0xFFCCFBF1),
-                                        containerSize = 26.dp,
-                                        iconSize = 18.dp,
-                                        cornerRadius = 8.dp
-                                    )
-                                    Text(
-                                        text = if (isMarathi) "सर्व सेवा" else "All",
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (selected) SevaThemeDark else TextPrimary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
-                        items(uiState.categorySections, key = { "main_svc_${it.category.categoryId}" }) { section ->
-                            val cat = section.category
-                            val selected = selectedMainServiceCatId == cat.categoryId
-                            val label = cat.getLocalizedName(isMarathi)
-                            val (catIconRes, catBgColor) = serviceCategorySvgRes(cat.name, cat.categoryId)
-                            Surface(
-                                modifier = Modifier.clickable {
-                                    selectedMainServiceCatId = cat.categoryId
-                                    showHealthMode = (cat.categoryId == 120004)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) Color(0xFFF0FDFA) else CanvasLight,
-                                border = BorderStroke(
-                                    width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) SevaThemeColor else BorderLight
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    ColorfulSvgBadge(
-                                        iconRes = catIconRes,
-                                        contentDescription = label,
-                                        bgColor = if (selected) SevaThemeColor.copy(alpha = 0.14f) else catBgColor,
-                                        containerSize = 26.dp,
-                                        iconSize = 18.dp,
-                                        cornerRadius = 8.dp
-                                    )
-                                    Text(
-                                        text = label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                        color = if (selected) SevaThemeDark else TextPrimary,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
         },
         containerColor = CanvasLight
@@ -404,15 +329,41 @@ fun CategoryScreen(
                     } else {
                         superState.featuredServiceExperts
                     }
-                    val filteredExperts = remember(baseExperts, selectedExpertFilter, sevaQuery) {
+                    val serviceFilters = remember {
+                        listOf(
+                            Triple("all", "All", "सर्व सेवा") to listOf<String>(),
+                            Triple("electrician", "Electrician", "इलेक्ट्रिशियन") to listOf("electr", "wiring"),
+                            Triple("plumber", "Plumber", "प्लंबर") to listOf("plumb", "pipe", "water"),
+                            Triple("mechanic", "Mechanic", "मेकॅनिक") to listOf("mechan", "garage", "auto", "bike", "car "),
+                            Triple("ac", "AC Repair", "AC दुरुस्ती") to listOf("ac ", "ac&", "fridge", "cool", "wash", "appli"),
+                            Triple("carpenter", "Carpenter", "सुतार") to listOf("carpenter", "furniture", "wood"),
+                            Triple("cleaning", "Cleaning", "सफाई") to listOf("clean", "swachh", "safai", "pest"),
+                            Triple("doctor", "Doctors", "डॉक्टर व लॅब") to listOf("doctor", "clinic", "lab", "health", "medical", "diagnostic"),
+                            Triple("salon", "Salon", "सलून") to listOf("salon", "bridal", "beauty", "parl"),
+                            Triple("painter", "Painter", "पेंटर") to listOf("paint"),
+                            Triple("tutor", "Tutor", "ट्यूशन") to listOf("tuition", "tutor", "teacher"),
+                            Triple("photo", "Events", "फोटोग्राफी") to listOf("photo", "wedding", "event")
+                        )
+                    }
+                    val filteredExperts = remember(baseExperts, selectedServiceFilterKey, selectedExpertFilter, sevaQuery) {
+                        val activeDef = serviceFilters.firstOrNull { it.first.first == selectedServiceFilterKey }
+                        val kws = activeDef?.second ?: emptyList()
                         baseExperts.filter { item ->
+                            val prof = inferServiceProfession(item)
+                            val catOk = kws.isEmpty() || run {
+                                val hay = "${item.title} ${item.categoryName ?: ""} $prof ${item.description ?: ""}".lowercase()
+                                kws.any { hay.contains(it) }
+                            }
                             val filterOk = when (selectedExpertFilter) {
                                 "Verified" -> item.isVerified
                                 "Top Rated" -> item.avgRating >= 4.0
                                 else -> true
                             }
-                            val qOk = sevaQuery.isBlank() || item.title.contains(sevaQuery, true) || (item.categoryName ?: "").contains(sevaQuery, true)
-                            filterOk && qOk
+                            val qOk = sevaQuery.isBlank() ||
+                                item.title.contains(sevaQuery, true) ||
+                                prof.contains(sevaQuery, true) ||
+                                (item.categoryName ?: "").contains(sevaQuery, true)
+                            catOk && filterOk && qOk
                         }
                     }
                     val matchingDirListings = remember(superState.featuredBusinesses, directoryTab, directoryQuery) {
@@ -442,21 +393,83 @@ fun CategoryScreen(
                         }
                     }
 
-                    val displayedSections = remember(uiState.categorySections, selectedMainServiceCatId, sevaQuery) {
-                        uiState.categorySections.filter { sec ->
-                            val matchesMain = selectedMainServiceCatId == null || sec.category.categoryId == selectedMainServiceCatId
-                            val matchesQuery = sevaQuery.isBlank() ||
-                                sec.category.name.contains(sevaQuery, true) ||
-                                sec.subcategories.any { it.name.contains(sevaQuery, true) }
-                            matchesMain && matchesQuery
-                        }
-                    }
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 92.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(CanvasLight)
                     ) {
+                        // Top Service Category Filter on Page Background (icons on top, names below, zero overlap)
+                        if (isServices) {
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(CanvasLight)
+                                    .padding(top = 8.dp, bottom = 6.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(serviceFilters, key = { "svc_top_${it.first.first}" }) { (meta, _) ->
+                                    val (key, labelEn, labelMr) = meta
+                                    val selected = selectedServiceFilterKey == key
+                                    val label = if (isMarathi) labelMr else labelEn
+                                    val (svgRes, svgBg) = serviceCategorySvgRes(if (key == "all") "mechanic" else labelEn)
+                                    Column(
+                                        modifier = Modifier
+                                            .width(68.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                selectedServiceFilterKey = key
+                                                showHealthMode = (key == "doctor")
+                                                if (key == "doctor") superAppViewModel.loadHealthListings()
+                                            }
+                                            .padding(vertical = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (selected) Color(0xFFF0FDFA) else Color.White,
+                                            border = BorderStroke(
+                                                width = if (selected) 2.dp else 1.dp,
+                                                color = if (selected) SevaThemeColor else BorderLight
+                                            )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                ColorfulSvgBadge(
+                                                    iconRes = svgRes,
+                                                    contentDescription = label,
+                                                    bgColor = if (selected) SevaThemeColor.copy(alpha = 0.14f) else svgBg,
+                                                    containerSize = 36.dp,
+                                                    iconSize = 24.dp,
+                                                    cornerRadius = 10.dp
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) SevaThemeDark else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(top = 6.dp, bottom = 92.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                         superState.statusMessage?.let { msg ->
                             item(key = "status_msg") {
                                 Surface(
@@ -495,80 +508,23 @@ fun CategoryScreen(
                         }
 
                         if (listingType == "services") {
-                            // Sub-Services filtered by selected Main Service Category & search query
-                            if (displayedSections.isNotEmpty()) {
-                                val selectedTitle = displayedSections.firstOrNull { it.category.categoryId == selectedMainServiceCatId }
-                                    ?.category?.getLocalizedName(isMarathi)
-                                    ?: if (isMarathi) "सर्व उप-सेवा" else "All Sub-Services"
-
-                                item(key = "seva_sub_header") {
-                                    Text(
-                                        text = selectedTitle,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                                    )
-                                }
-
-                                items(displayedSections, key = { "subsec_${it.category.categoryId}" }) { section ->
-                                    val filteredSubSection = remember(section, sevaQuery) {
-                                        if (sevaQuery.isBlank()) section
-                                        else {
-                                            val matchingSubs = section.subcategories.filter { it.name.contains(sevaQuery, true) }
-                                            if (matchingSubs.isNotEmpty()) section.copy(subcategories = matchingSubs) else section
-                                        }
-                                    }
-                                    CategorySectionCard(
-                                        section = filteredSubSection,
-                                        isMarathi = isMarathi,
-                                        onSubcategoryClick = { sub ->
-                                            onCategoryClick(sub.categoryId, sub.getLocalizedName(isMarathi))
-                                        }
-                                    )
-                                }
-                            }
-
-                            // Verified Local Experts or Health Clinics horizontal strip
-                            if (filteredExperts.isNotEmpty()) {
-                                item(key = "verified_experts_header") {
-                                    Row(
+                            // Direct Service Listings feed with profession tags (no electrician/plumber/sutar cards)
+                            if (filteredExperts.isEmpty()) {
+                                item(key = "seva_empty_listings") {
+                                    EmptyView(
+                                        message = if (isMarathi) "या विभागातील सेवा उपलब्ध नाहीत" else "No service listings found in this category",
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (showHealthMode) {
-                                                if (isMarathi) "डॉक्टर, क्लिनिक आणि लॅब" else "Doctors, Clinics & Labs"
-                                            } else {
-                                                if (isMarathi) "खात्रीशीर स्थानिक कामगार" else "Verified Local Experts"
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.5.sp,
-                                            color = TextPrimary
-                                        )
-                                        Row(
-                                            modifier = Modifier.clickable {
-                                                if (showHealthMode) onSuperAppNavigate(Screen.HealthEmergency.route)
-                                                else onCategoryClick(120001, "Home Services")
-                                            },
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(if (isMarathi) "सर्व पहा" else "See all", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SevaThemeColor)
-                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = SevaThemeColor, modifier = Modifier.size(14.dp))
-                                        }
-                                    }
+                                            .padding(28.dp)
+                                    )
                                 }
-                                item(key = "verified_experts_row") {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        items(filteredExperts.take(12), key = { it.listingId }) { expert ->
-                                            ExpertCard(listing = expert, onClick = { onListingClick(expert.listingId) })
-                                        }
+                            } else {
+                                items(filteredExperts, key = { "svc_listing_${it.listingId}" }) { listing ->
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        ListingCard(
+                                            listing = listing,
+                                            onClick = { onListingClick(listing.listingId) }
+                                        )
                                     }
                                 }
                             }
@@ -989,6 +945,7 @@ fun CategoryScreen(
                             item(key = "bottom_banners") {
                                 BannerCarousel(banners = uiState.bottomBanners, onBannerClick = onBannerClick)
                             }
+                        }
                         }
                     }
                 }

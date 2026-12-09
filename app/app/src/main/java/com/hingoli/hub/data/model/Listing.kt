@@ -82,6 +82,9 @@ data class Listing(
 
     @SerializedName("category_name")
     val categoryName: String? = null,
+
+    @SerializedName("subcategory_name")
+    val subcategoryName: String? = null,
     
     @SerializedName("view_count")
     val viewCount: Int = 0,

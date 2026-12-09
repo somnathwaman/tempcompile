@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -230,68 +231,84 @@ fun OldCategoryScreen(
                         singleLine = true
                     )
                 }
-
-                // Main Product Categories Bar
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.White)
-                        .padding(vertical = 8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(BAZAAR_MAIN_CATEGORIES, key = { it.key }) { category ->
-                        val selected = selectedCategoryKey == category.key
-                        val label = if (isMarathi) category.labelMr else category.labelEn
-                        val (catIconRes, catBgColor) = bazaarCategorySvgRes(category.labelEn)
+            }
+        },
+        containerColor = CanvasLight
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(CanvasLight)
+        ) {
+            // Main Product Categories Bar on clean Page Background (icons on top, names below)
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CanvasLight)
+                    .padding(top = 8.dp, bottom = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(BAZAAR_MAIN_CATEGORIES, key = { it.key }) { category ->
+                    val selected = selectedCategoryKey == category.key
+                    val label = if (isMarathi) category.labelMr else category.labelEn
+                    val (catIconRes, catBgColor) = bazaarCategorySvgRes(category.labelEn)
+                    Column(
+                        modifier = Modifier
+                            .width(66.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { selectedCategoryKey = category.key }
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Surface(
-                            modifier = Modifier.clickable { selectedCategoryKey = category.key },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0xFFFFF7ED) else CanvasLight,
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) Color(0xFFFFF7ED) else Color.White,
                             border = BorderStroke(
-                                width = if (selected) 1.5.dp else 1.dp,
+                                width = if (selected) 2.dp else 1.dp,
                                 color = if (selected) BazaarThemeColor else BorderLight
                             )
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Box(
+                                modifier = Modifier.padding(8.dp),
+                                contentAlignment = Alignment.Center
                             ) {
                                 ColorfulSvgBadge(
                                     iconRes = catIconRes,
                                     contentDescription = label,
                                     bgColor = if (selected) BazaarThemeColor.copy(alpha = 0.14f) else catBgColor,
-                                    containerSize = 26.dp,
-                                    iconSize = 18.dp,
-                                    cornerRadius = 8.dp
-                                )
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (selected) BazaarThemeDark else TextPrimary,
-                                    maxLines = 1
+                                    containerSize = 36.dp,
+                                    iconSize = 24.dp,
+                                    cornerRadius = 10.dp
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = label,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) BazaarThemeDark else TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
-        },
-        containerColor = CanvasLight
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 if (superState.isLoading && filteredProducts.isEmpty()) {
                     item(key = "loading_products") {
                         Box(
@@ -365,6 +382,7 @@ fun OldCategoryScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
