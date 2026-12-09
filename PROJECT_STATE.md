@@ -12,7 +12,7 @@
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | Pending `v1.0.7` (prev: `Run #48101833777`, Release `connect-v1.0.6`) |
+| **Latest Green Android CI Run** | `Run #48112755120` (`Hingoli Connect Android CI`, commit `04ee8a6`, Release `connect-v1.0.7` AAB `27.26 MB` + APK `13.61 MB`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -51,7 +51,7 @@
 ### Milestone 6: Domain Migration (`hingoliconnect.in`), SSL & API 36 Release `v1.0.7` (2026-12-08)
 - Verified public DNS (`hingoliconnect.in` and `www.hingoliconnect.in` -> `130.210.121.23`) and provisioned Let's Encrypt HTTPS (`certbot --nginx`) on isolated `/etc/nginx/sites-available/hingoliconnect.in` (`HTTP 200` across `/`, `/privacy-policy.html`, `/delete-account.html`, `/terms-of-service.html`, `/refund-policy.html`, `/about-app.html`, `/api/v1/health.php`, and `/api/v1/`).
 - Migrated domain, support email (`support@hingoliconnect.in`), temp registration email domain (`@temp.hingoliconnect.in`), deep links (`hingoliconnect.in`, `www.hingoliconnect.in`), Play Store links, sitemap/robots, and legal pages across `app/`, `delivery-app/`, `web/api/v1/`, and `website/` while preserving Firebase RTDB URLs and `sms-gateway` package ID.
-- Bumped `app/` to `versionCode = 7`, `versionName = "1.0.7"`, `compileSdk = 36`, `targetSdk = 36`, and `BuildConfig.API_BASE_URL = "https://hingoliconnect.in/api/v1/"`.
+- Bumped `app/` to `versionCode = 7`, `versionName = "1.0.7"`, `compileSdk = 36`, `targetSdk = 36`, and `BuildConfig.API_BASE_URL = "https://hingoliconnect.in/api/v1/"`, verified via GitHub Actions `Run #48112755120` (`success`, `19m42s`) publishing signed release tag `connect-v1.0.7`.
 
 ### Milestone 5: Google Play Store Legal Pages & Account Deletion Endpoint (2026-12-08)
 - Added `account_deletion_requests` (`db/migrations/003_account_deletion.sql`) on `hingoliconnect_v1` (now **46 tables**) and `POST /account-deletion` handler in `web/api/v1/helpers/super_app.php` + `web/api/v1/index.php`.
