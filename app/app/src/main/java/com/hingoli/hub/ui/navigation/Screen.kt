@@ -186,12 +186,6 @@ data class DrawerMenuItem(
 
 val drawerMenuItems = listOf(
     DrawerMenuItem(
-        title = "Old Items",
-        titleMr = "जुन्या वस्तू",
-        screen = Screen.Old,
-        icon = Icons.Filled.Sell
-    ),
-    DrawerMenuItem(
         title = "Jobs",
         titleMr = "नोकरी",
         screen = Screen.Jobs,

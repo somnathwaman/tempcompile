@@ -91,7 +91,7 @@ fun MyListingsScreen(
                 onClick = { 
                     // Navigate based on current filter
                     when (uiState.selectedFilter) {
-                        "selling" -> onPostProductClick("selling", "old")  // Default to old for selling
+                        "selling" -> onPostProductClick("selling", "new")
                         else -> onPostClick(uiState.selectedFilter.takeIf { it != "all" } ?: "services")
                     }
                 },

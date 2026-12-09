@@ -102,20 +102,17 @@ fun ListingDetailScreen(
             
     Scaffold(
                 bottomBar = {
-                    // Bottom Chat Bar - Only show if NOT a job
-                    if (listing.listingType != "jobs") {
+                    // Bottom Call Bar - Show direct call button if phone available (owner chat removed)
+                    val phone = listing.phone
+                    if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
                         BottomActionBar(
                             listing = listing,
                             isOwnListing = uiState.isOwnListing,
-                            isCreatingChat = uiState.isCreatingChat,
+                            isCreatingChat = false,
                             isMarathi = isMarathi,
                             onChatClick = {
-                                if (!uiState.isOwnListing) {
-                                    viewModel.logEnquiry("chat")
-                                    viewModel.startChat { conversationId, listingTitle ->
-                                        onChatClick(conversationId, listingTitle)
-                                    }
-                                }
+                                viewModel.logEnquiry("call")
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
                             }
                         )
                     }
@@ -943,22 +940,14 @@ private fun BottomActionBar(
                     disabledContainerColor = disabledColor
                 )
             ) {
-                if (isCreatingChat) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Chat,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Filled.Call,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isOwnListing) Strings.yourListing(isMarathi) else Strings.chatNow(isMarathi),
+                    text = if (isOwnListing) Strings.yourListing(isMarathi) else if (isMarathi) "कॉल करा" else "Call Now",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold
                 )

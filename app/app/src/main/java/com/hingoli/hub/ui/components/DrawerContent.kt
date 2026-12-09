@@ -167,7 +167,7 @@ fun FullScreenDrawerContent(
         
         Spacer(modifier = Modifier.height(24.dp))
         
-        // Quick Action Buttons (2x2 Grid)
+        // Quick Action Buttons (Home & Jobs)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -176,30 +176,6 @@ fun FullScreenDrawerContent(
                 icon = Icons.Default.Home,
                 label = if (selectedLanguage == AppLanguage.MARATHI) "होम" else "Home",
                 onClick = onHomeClick,
-                borderColor = cardBorderColor,
-                textColor = textColor,
-                modifier = Modifier.weight(1f)
-            )
-            QuickActionButton(
-                icon = Icons.AutoMirrored.Filled.Chat,
-                label = if (selectedLanguage == AppLanguage.MARATHI) "चॅट्स" else "Chats",
-                onClick = onChatsClick,
-                borderColor = cardBorderColor,
-                textColor = textColor,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            QuickActionButton(
-                icon = Icons.Default.Sell,
-                label = if (selectedLanguage == AppLanguage.MARATHI) "जुन्या वस्तू" else "Old Items",
-                onClick = onOldItemsClick,
                 borderColor = cardBorderColor,
                 textColor = textColor,
                 modifier = Modifier.weight(1f)
@@ -216,9 +192,9 @@ fun FullScreenDrawerContent(
         
         Spacer(modifier = Modifier.height(20.dp))
         
-        // Registration & Selling Section Header
+        // Registration Section Header
         Text(
-            text = if (selectedLanguage == AppLanguage.MARATHI) "नोंदणी आणि विक्री" else "Register & Sell",
+            text = if (selectedLanguage == AppLanguage.MARATHI) "नोंदणी करा" else "Register Business",
             style = MaterialTheme.typography.labelMedium,
             color = subtitleColor,
             fontWeight = FontWeight.SemiBold,
@@ -241,16 +217,6 @@ fun FullScreenDrawerContent(
             title = if (selectedLanguage == AppLanguage.MARATHI) "व्यवसाय नोंदणी" else "Business Registration",
             badge = if (selectedLanguage == AppLanguage.MARATHI) "₹199/महिना" else "₹199/mo",
             onClick = onBusinessRegistrationClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-        
-        // Sell Old Product (Paid listing fee)
-        DrawerMenuRow(
-            icon = Icons.Default.Recycling,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "जुने प्रोडक्ट विका" else "Sell Old Product",
-            badge = if (selectedLanguage == AppLanguage.MARATHI) "₹99 फी" else "₹99 Fee",
-            onClick = onSellOldProductClick,
             textColor = textColor,
             subtitleColor = subtitleColor
         )

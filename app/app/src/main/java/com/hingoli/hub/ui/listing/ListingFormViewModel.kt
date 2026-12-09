@@ -75,8 +75,8 @@ data class ListingFormUiState(
     val experienceRequired: String = "0",
     val educationRequired: String = "",
     
-    // Selling-specific (default to 'old' for used products)
-    val condition: String = "old",
+    // Selling-specific (new products only)
+    val condition: String = "new",
     val discountedPrice: String = "",  // MRP (original price before discount)
     val stockQty: String = "",          // Stock quantity
     val sellOnline: Boolean = true,     // Available for online purchase

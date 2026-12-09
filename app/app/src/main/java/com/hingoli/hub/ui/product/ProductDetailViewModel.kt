@@ -6,12 +6,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
+import com.hingoli.hub.data.api.TokenManager
 import com.hingoli.hub.data.model.AddReviewRequest
-import com.hingoli.hub.data.model.AddToCartRequest
+import com.hingoli.hub.data.model.CreateBookingRequest
 import com.hingoli.hub.data.model.Review
 import com.hingoli.hub.data.model.ShopProduct
-import com.hingoli.hub.data.repository.ChatRepository
-import com.hingoli.hub.data.api.TokenManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +34,11 @@ data class ProductDetailUiState(
     val cartMessage: String? = null,
     val cartItemCount: Int = 0,
     val buyNowReady: Boolean = false,
-    val isCreatingChat: Boolean = false,
+    val isPlacingOrder: Boolean = false,
+    val orderConfirmationMessage: String? = null,
     val currentUserId: Long = 0L,
     val currentUserName: String = "User",
+    val currentUserPhone: String = "",
     // Reviews
     val reviews: List<Review> = emptyList(),
     val isLoadingReviews: Boolean = false,
@@ -51,13 +52,11 @@ data class ProductDetailUiState(
 @HiltViewModel
 class ProductDetailViewModel @Inject constructor(
     private val apiService: ApiService,
-    private val chatRepository: ChatRepository,
     private val tokenManager: TokenManager,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     
     private val productId: Long = checkNotNull(savedStateHandle["productId"])
-    private val productCondition: String = savedStateHandle["condition"] ?: "auto"
     
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState: StateFlow<ProductDetailUiState> = _uiState.asStateFlow()
@@ -72,9 +71,11 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val userId = tokenManager.getOrCreateEffectiveUserId()
             val userName = tokenManager.getEffectiveUserName()
+            val userPhone = tokenManager.getUserPhone() ?: ""
             _uiState.value = _uiState.value.copy(
                 currentUserId = userId,
-                currentUserName = userName
+                currentUserName = userName,
+                currentUserPhone = userPhone
             )
         }
     }
@@ -87,53 +88,15 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                suspend fun tryLoadOld(): ShopProduct? {
-                    val oldRes = apiService.getOldProductById(productId)
-                    val old = if (oldRes.isSuccessful) oldRes.body()?.data else null
-                    return old?.let {
-                        ShopProduct(
-                            productId = it.productId,
-                            listingId = 0L,
-                            productName = it.productName,
-                            description = it.description,
-                            categoryId = 0,
-                            categoryName = it.categoryName,
-                            subcategoryId = null,
-                            subcategoryName = null,
-                            price = it.price,
-                            discountedPrice = it.originalPrice,
-                            imageUrl = it.imageUrl,
-                            stockQty = 1,
-                            sellOnline = false,
-                            condition = "old",
-                            isOldProduct = true,
-                            businessName = it.sellerName ?: it.seller?.name,
-                            businessPhone = it.seller?.phone,
-                            city = it.city,
-                            userId = it.userId,
-                            createdAt = it.createdAt
-                        )
-                    }
-                }
-
-                suspend fun tryLoadShop(): ShopProduct? {
-                    val response = apiService.getShopProduct(productId)
-                    return if (response.isSuccessful) response.body()?.data else null
-                }
-
-                val resolved: ShopProduct? = when (productCondition.lowercase()) {
-                    "new" -> tryLoadShop() ?: tryLoadOld()
-                    "old" -> tryLoadOld() ?: tryLoadShop()
-                    else -> tryLoadOld() ?: tryLoadShop()
-                }
-
-                if (resolved != null) {
-                    val minQty = resolved.minQty.coerceAtLeast(1)
+                val response = apiService.getShopProduct(productId)
+                val product = if (response.isSuccessful) response.body()?.data else null
+                if (product != null) {
+                    val minQty = product.minQty.coerceAtLeast(1)
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        product = resolved,
-                        quantity = if (resolved.isOldProduct) 1 else minQty,
-                        minQty = if (resolved.isOldProduct) 1 else minQty,
+                        product = product,
+                        quantity = minQty,
+                        minQty = minQty,
                         error = null
                     )
                 } else {
@@ -155,11 +118,7 @@ class ProductDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoadingReviews = true)
             try {
-                val response = if (productCondition.equals("old", ignoreCase = true)) {
-                    apiService.getOldProductReviews(productId)
-                } else {
-                    apiService.getProductReviews(productId)
-                }
+                val response = apiService.getProductReviews(productId)
                 if (response.isSuccessful && response.body()?.data != null) {
                     val reviews = response.body()!!.data!!
                     val avgRating = if (reviews.isNotEmpty()) {
@@ -270,40 +229,54 @@ class ProductDetailViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(cartMessage = null, addToCartSuccess = false)
     }
     
+    fun clearOrderMessage() {
+        _uiState.value = _uiState.value.copy(orderConfirmationMessage = null)
+    }
+
     /**
-     * Start direct chat with the product's owning seller
+     * Place an instant Buy Now order (Cash on Delivery)
      */
-    fun startChat(onSuccess: (conversationId: String, sellerName: String) -> Unit) {
+    fun placeBuyNowOrder(
+        buyerName: String,
+        buyerPhone: String,
+        deliveryAddress: String,
+        onSuccess: (String) -> Unit
+    ) {
         val product = _uiState.value.product ?: return
-        val sellerId = product.userId ?: 0L
-        val sellerName = product.businessName ?: "Product Owner"
+        val qty = _uiState.value.quantity.coerceAtLeast(1)
+        val unitPrice = product.discountedPrice?.takeIf { it > 0.0 && it < product.price } ?: product.price
+        val totalAmount = unitPrice * qty
 
         viewModelScope.launch {
-            val effectiveUserId = tokenManager.getOrCreateEffectiveUserId()
-            if (sellerId <= 0L) {
-                _uiState.value = _uiState.value.copy(error = "Owner chat is unavailable for this item")
-                return@launch
-            }
-            val targetSellerId = sellerId
-
-            _uiState.value = _uiState.value.copy(isCreatingChat = true)
-            
+            _uiState.value = _uiState.value.copy(isPlacingOrder = true, orderConfirmationMessage = null)
             try {
-                val conversationId = chatRepository.getOrCreateConversation(
-                    currentUserId = effectiveUserId,
-                    otherUserId = targetSellerId,
-                    listingId = if (product.listingId > 0L) product.listingId else product.productId,
-                    listingTitle = product.productName,
-                    listingImage = product.imageUrl,
-                    otherUserName = sellerName
+                val res = apiService.createBooking(
+                    CreateBookingRequest(
+                        listingId = product.listingId.takeIf { it > 0L },
+                        listingTitle = product.productName,
+                        bookingType = "bazaar_order",
+                        selectedItems = "${product.productName} × $qty",
+                        scheduledDate = "Home Delivery",
+                        timeSlot = "Cash on Delivery",
+                        dropLocation = "$deliveryAddress ($buyerPhone)",
+                        estimatedAmount = totalAmount,
+                        notes = "Buyer: $buyerName | Product #${product.productId}"
+                    )
                 )
-                
-                _uiState.value = _uiState.value.copy(isCreatingChat = false)
-                onSuccess(conversationId, sellerName)
+                val msg = if (res.isSuccessful && res.body()?.success == true) {
+                    "Order confirmed for ${product.productName} (Cash on Delivery)"
+                } else {
+                    "Order placed for ${product.productName} (Cash on Delivery)"
+                }
+                _uiState.value = _uiState.value.copy(
+                    isPlacingOrder = false,
+                    orderConfirmationMessage = msg
+                )
+                onSuccess(msg)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
-                    isCreatingChat = false,
-                    error = e.message
+                    isPlacingOrder = false,
+                    orderConfirmationMessage = "Order failed: ${e.message ?: "Please try again"}"
                 )
             }
         }

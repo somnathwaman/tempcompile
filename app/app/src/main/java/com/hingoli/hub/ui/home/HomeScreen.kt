@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Notifications
 import com.hingoli.hub.R
 import com.hingoli.hub.ui.navigation.MiniAppFilters
@@ -211,18 +210,6 @@ fun HomeScreen(
                         }
 
                         IconButton(
-                            onClick = { onSuperAppNavigate(Screen.ChatList.route) },
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ChatBubbleOutline,
-                                contentDescription = "Chats",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        IconButton(
                             onClick = onNotificationsClick,
                             modifier = Modifier.size(34.dp)
                         ) {
@@ -376,7 +363,7 @@ fun HomeScreen(
                                 color = PrimaryDark
                             )
                             Text(
-                                text = if (isMarathi) "₹99 रँक बिड स्लायडर + ₹99 जुनी जाहिरात" else "₹99/step Top Rank Bid • ₹99 Used Ad Fee",
+                                text = if (isMarathi) "₹99 रँक बिड स्लायडर • ₹199/महिना" else "₹99/step Top Rank Bid • Featured Listing",
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -415,21 +402,21 @@ fun HomeScreen(
                     }
                 }
                 
-                // 2. Old Items Section (Buy & Sell Old Things) - shows second-hand items from old_products
-                if (uiState.oldProducts.isNotEmpty()) {
-                    item(key = "old_header") {
+                // 2. Bazaar New Products Section
+                if (uiState.shopProducts.isNotEmpty()) {
+                    item(key = "shop_header") {
                         CategorySectionHeader(
-                            title = if (isMarathi) "जुन्या वस्तू खरेदी विक्री" else "Buy Sell Old Things",
-                            onViewAllClick = { onViewAllClick("old") },
-                            accentColor = ColorRealEstate,
+                            title = if (isMarathi) "हिंगोली बाजार • नवीन उत्पादने" else "Hingoli Bazaar • New Products",
+                            onViewAllClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
+                            accentColor = BazaarThemeColor,
                             isMarathi = isMarathi
                         )
                     }
-                    item(key = "old_products") {
+                    item(key = "shop_products") {
                         GridShopProductSection(
-                            products = uiState.oldProducts.take(6),
+                            products = uiState.shopProducts.take(6),
                             onProductClick = onOldProductClick,
-                            accentColor = ColorRealEstate
+                            accentColor = BazaarThemeColor
                         )
                     }
                 }
@@ -1106,26 +1093,24 @@ private fun GridShopProductCard(
             
             Spacer(modifier = Modifier.height(2.dp))
             
-            // Show Price for New items only; for Old items show Buy Now
-            if (product.condition == "old" || product.isOldProduct) {
-                Text(
-                    text = "Buy Now",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Primary
-                )
-            } else {
-                Text(
-                    text = if (product.discountedPrice != null && product.discountedPrice < product.price) {
-                        "\u20b9${String.format("%,.0f", product.discountedPrice)}"
-                    } else {
-                        "\u20b9${String.format("%,.0f", product.price)}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = OnSurface
-                )
-            }
+            // Show ₹ Price + Buy Now on every product card
+            Text(
+                text = if (product.discountedPrice != null && product.discountedPrice < product.price) {
+                    "₹${String.format("%,.0f", product.discountedPrice)}"
+                } else {
+                    "₹${String.format("%,.0f", product.price)}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = OnSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Buy Now",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = BazaarThemeColor
+            )
         }
     }
 }

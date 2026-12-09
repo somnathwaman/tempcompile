@@ -83,7 +83,7 @@ fun AppNavigation(
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
                 onOldProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "old"))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "new"))
                 },
                 onMenuClick = onMenuClick,
                 onPostClick = {
@@ -163,16 +163,13 @@ fun AppNavigation(
                 },
                 onMenuClick = onMenuClick,
                 onPostClick = {
-                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
+                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "new"))
                 },
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
                 onProductClick = { productId, condition ->
                     navController.navigate(Screen.OldProductDetail.createRoute(productId, condition))
-                },
-                onChatOpen = { conversationId, ownerName ->
-                    navController.navigate(Screen.Conversation.createRoute(conversationId, ownerName))
                 },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
@@ -201,7 +198,7 @@ fun AppNavigation(
                 categoryName = categoryName,
                 onBackClick = { navController.popBackStack() },
                 onProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "old"))
+                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "new"))
                 },
                 settingsManager = settingsManager
             )
@@ -241,16 +238,13 @@ fun AppNavigation(
                 },
                 onMenuClick = onMenuClick,
                 onPostClick = {
-                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
+                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "new"))
                 },
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
                 onProductClick = { productId, condition ->
                     navController.navigate(Screen.OldProductDetail.createRoute(productId, condition))
-                },
-                onChatOpen = { conversationId, ownerName ->
-                    navController.navigate(Screen.Conversation.createRoute(conversationId, ownerName))
                 },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
@@ -456,12 +450,12 @@ fun AppNavigation(
                 },
                 navArgument("condition") { 
                     type = NavType.StringType
-                    defaultValue = "old"
+                    defaultValue = "new"
                 }
             )
         ) { backStackEntry ->
             val listingType = backStackEntry.arguments?.getString("listingType") ?: "selling"
-            val condition = backStackEntry.arguments?.getString("condition") ?: "old"
+            val condition = backStackEntry.arguments?.getString("condition") ?: "new"
             com.hingoli.hub.ui.listing.ListingFormScreen(
                 listingType = listingType,
                 listingId = null,
