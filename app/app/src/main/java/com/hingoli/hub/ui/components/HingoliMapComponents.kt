@@ -12,12 +12,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,7 +49,13 @@ import com.google.maps.android.compose.*
 import com.hingoli.hub.BuildConfig
 import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.*
 
@@ -126,12 +136,43 @@ suspend fun resolvePlaceName(context: Context, lat: Double, lng: Double, isMarat
             val geocoder = Geocoder(context, Locale.getDefault())
             val results = geocoder.getFromLocation(lat, lng, 1)
             val addr = results?.firstOrNull()
-            val area = listOfNotNull(addr?.subLocality, addr?.thoroughfare, addr?.locality)
-                .filter { it.isNotBlank() }
+            val area = listOfNotNull(addr?.subLocality, addr?.thoroughfare, addr?.featureName, addr?.locality)
+                .filter { it.isNotBlank() && !it.equals("Unnamed Road", ignoreCase = true) }
                 .distinct()
+                .take(3)
                 .joinToString(", ")
             if (area.isNotBlank()) {
                 return@withContext HingoliGeoPoint(lat, lng, area, area)
+            }
+        } catch (_: Exception) {
+        }
+        // Fallback live reverse geocode via OpenStreetMap Nominatim
+        try {
+            val url = URL("https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=17&addressdetails=1")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3500
+                readTimeout = 3500
+                setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
+            }
+            if (conn.responseCode == 200) {
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val addrObj = json.optJSONObject("address")
+                val parts = listOfNotNull(
+                    addrObj?.optString("road")?.takeIf { it.isNotBlank() },
+                    addrObj?.optString("neighbourhood")?.takeIf { it.isNotBlank() },
+                    addrObj?.optString("suburb")?.takeIf { it.isNotBlank() },
+                    addrObj?.optString("village")?.takeIf { it.isNotBlank() },
+                    addrObj?.optString("town")?.takeIf { it.isNotBlank() }
+                        ?: addrObj?.optString("city")?.takeIf { it.isNotBlank() }
+                ).distinct()
+                val title = if (parts.isNotEmpty()) {
+                    parts.take(3).joinToString(", ")
+                } else {
+                    json.optString("display_name").split(",").take(2).joinToString(",").trim()
+                }
+                if (title.isNotBlank()) {
+                    return@withContext HingoliGeoPoint(lat, lng, title, title)
+                }
             }
         } catch (_: Exception) {
         }
@@ -143,12 +184,14 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
     withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isBlank()) return@withContext HINGOLI_LANDMARKS
+
         val localMatches = HINGOLI_LANDMARKS.filter {
             it.label.contains(q, ignoreCase = true) || it.labelMr.contains(q, ignoreCase = true)
         }
+
         val geoMatches = try {
             val geocoder = Geocoder(context, Locale.getDefault())
-            val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 4) ?: emptyList()
+            val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 5) ?: emptyList()
             res.mapNotNull { addr ->
                 val title = listOfNotNull(addr.featureName, addr.subLocality, addr.locality)
                     .filter { it.isNotBlank() }
@@ -159,7 +202,43 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
         } catch (_: Exception) {
             emptyList()
         }
-        (localMatches + geoMatches).distinctBy { "${(it.lat * 1000).roundToInt()}_${(it.lng * 1000).roundToInt()}" }
+
+        val osmMatches = try {
+            val encoded = URLEncoder.encode(q, "UTF-8")
+            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=in&viewbox=76.90,19.95,77.50,19.40&limit=6")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 4000
+                setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
+            }
+            if (conn.responseCode == 200) {
+                val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                val out = mutableListOf<HingoliGeoPoint>()
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val lat = item.optString("lat").toDoubleOrNull() ?: continue
+                    val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                    val display = item.optString("display_name")
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .take(3)
+                        .joinToString(", ")
+                    if (display.isNotBlank()) {
+                        out.add(HingoliGeoPoint(lat, lon, display, display))
+                    }
+                }
+                out
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+        (localMatches + osmMatches + geoMatches)
+            .distinctBy { "${(it.lat * 1000).roundToInt()}_${(it.lng * 1000).roundToInt()}" }
+            .take(8)
     }
 
 fun inferListingGeoPoint(title: String, location: String?): HingoliGeoPoint {
@@ -286,6 +365,9 @@ fun HingoliMapView(
     accentColor: Color = PravasThemeColor,
     height: Dp = 190.dp,
     pickModeHint: String? = null,
+    mapTypeSatellite: Boolean = false,
+    enableCenterPinSelection: Boolean = false,
+    onCenterPinSettled: ((HingoliGeoPoint) -> Unit)? = null,
     onMapCoordinateTap: ((HingoliGeoPoint) -> Unit)? = null,
     onPinClick: ((HingoliMapPin) -> Unit)? = null,
     onRequestGpsClick: (() -> Unit)? = null,
@@ -298,29 +380,65 @@ fun HingoliMapView(
             .fillMaxWidth()
             .height(height),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFEAF2F8),
+        color = if (mapTypeSatellite) Color(0xFF13222A) else Color(0xFFEAF2F8),
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (hasGoogleKey) {
                 val cameraState = rememberCameraPositionState {
-                    position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 14f)
+                    position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 15.5f)
                 }
+                var isProgrammaticCameraMove by remember { mutableStateOf(false) }
+
                 LaunchedEffect(centerPoint.lat, centerPoint.lng) {
-                    cameraState.animate(
-                        CameraUpdateFactory.newLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 14f)
-                    )
+                    val cur = cameraState.position.target
+                    val dist = abs(cur.latitude - centerPoint.lat) + abs(cur.longitude - centerPoint.lng)
+                    if (dist > 0.00015) {
+                        isProgrammaticCameraMove = true
+                        try {
+                            cameraState.animate(
+                                CameraUpdateFactory.newLatLngZoom(
+                                    LatLng(centerPoint.lat, centerPoint.lng),
+                                    cameraState.position.zoom.coerceAtLeast(15f)
+                                )
+                            )
+                        } finally {
+                            isProgrammaticCameraMove = false
+                        }
+                    }
                 }
+
+                LaunchedEffect(enableCenterPinSelection, onCenterPinSettled) {
+                    if (enableCenterPinSelection && onCenterPinSettled != null) {
+                        snapshotFlow { cameraState.isMoving }
+                            .distinctUntilChanged()
+                            .collect { moving ->
+                                if (!moving && !isProgrammaticCameraMove) {
+                                    val t = cameraState.position.target
+                                    onCenterPinSettled(GeoPointWithFallback(t.latitude, t.longitude))
+                                }
+                            }
+                    }
+                }
+
                 GoogleMap(
                     modifier = Modifier.fillMaxSize(),
                     cameraPositionState = cameraState,
-                    properties = MapProperties(isMyLocationEnabled = hasLocationPermission),
-                    uiSettings = MapUiSettings(myLocationButtonEnabled = false, zoomControlsEnabled = false),
+                    properties = MapProperties(
+                        mapType = if (mapTypeSatellite) MapType.SATELLITE else MapType.NORMAL,
+                        isMyLocationEnabled = hasLocationPermission
+                    ),
+                    uiSettings = MapUiSettings(
+                        myLocationButtonEnabled = false,
+                        zoomControlsEnabled = true,
+                        zoomGesturesEnabled = true,
+                        scrollGesturesEnabled = true
+                    ),
                     onMapClick = { latLng ->
                         onMapCoordinateTap?.invoke(GeoPointWithFallback(latLng.latitude, latLng.longitude))
                     }
                 ) {
-                    if (pickupPoint != null) {
+                    if (!enableCenterPinSelection && pickupPoint != null) {
                         Marker(
                             state = remember(pickupPoint.lat, pickupPoint.lng) {
                                 MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng))
@@ -358,30 +476,54 @@ fun HingoliMapView(
                     }
                 }
             } else {
-                // Interactive Hingoli Real-Coordinate Street Canvas (Active until MAPS_API_KEY is added)
-                val minLat = 19.696
-                val maxLat = 19.734
-                val minLng = 77.129
-                val maxLng = 77.162
+                // Interactive Pan & Zoom Satellite-Style Hingoli Real-Coordinate Map Canvas
+                var viewCenterLat by remember { mutableDoubleStateOf(centerPoint.lat) }
+                var viewCenterLng by remember { mutableDoubleStateOf(centerPoint.lng) }
+                var zoomFactor by remember { mutableFloatStateOf(1.25f) }
+
+                LaunchedEffect(centerPoint.lat, centerPoint.lng) {
+                    viewCenterLat = centerPoint.lat
+                    viewCenterLng = centerPoint.lng
+                }
+
+                val baseLatSpan = 0.036 / zoomFactor
+                val baseLngSpan = 0.034 / zoomFactor
+                val minLat = viewCenterLat - baseLatSpan / 2.0
+                val maxLat = viewCenterLat + baseLatSpan / 2.0
+                val minLng = viewCenterLng - baseLngSpan / 2.0
+                val maxLng = viewCenterLng + baseLngSpan / 2.0
 
                 fun project(pt: HingoliGeoPoint, w: Float, h: Float): Offset {
-                    val x = ((pt.lng - minLng) / (maxLng - minLng)).toFloat().coerceIn(0.04f, 0.96f) * w
-                    val y = (1f - ((pt.lat - minLat) / (maxLat - minLat)).toFloat().coerceIn(0.06f, 0.94f)) * h
+                    val x = ((pt.lng - minLng) / (maxLng - minLng)).toFloat() * w
+                    val y = (1f - ((pt.lat - minLat) / (maxLat - minLat)).toFloat()) * h
                     return Offset(x, y)
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(onMapCoordinateTap) {
-                            detectTapGestures { tap ->
-                                onMapCoordinateTap?.let { callback ->
-                                    val fracX = (tap.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                    val fracY = (1f - (tap.y / size.height.toFloat())).coerceIn(0f, 1f)
-                                    val lat = minLat + fracY * (maxLat - minLat)
-                                    val lng = minLng + fracX * (maxLng - minLng)
-                                    callback(resolveNearestLandmark(lat, lng))
+                        .pointerInput(enableCenterPinSelection, baseLatSpan, baseLngSpan) {
+                            detectDragGestures(
+                                onDragEnd = {
+                                    if (enableCenterPinSelection) {
+                                        onCenterPinSettled?.invoke(resolveNearestLandmark(viewCenterLat, viewCenterLng))
+                                    }
                                 }
+                            ) { change, dragAmount ->
+                                change.consume()
+                                val dLng = -(dragAmount.x / size.width.toFloat()) * baseLngSpan
+                                val dLat = (dragAmount.y / size.height.toFloat()) * baseLatSpan
+                                viewCenterLat = (viewCenterLat + dLat).coerceIn(19.65, 19.78)
+                                viewCenterLng = (viewCenterLng + dLng).coerceIn(77.08, 77.22)
+                            }
+                        }
+                        .pointerInput(onMapCoordinateTap, minLat, maxLat, minLng, maxLng) {
+                            detectTapGestures { tap ->
+                                val fracX = (tap.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                val fracY = (1f - (tap.y / size.height.toFloat())).coerceIn(0f, 1f)
+                                val lat = minLat + fracY * (maxLat - minLat)
+                                val lng = minLng + fracX * (maxLng - minLng)
+                                onMapCoordinateTap?.invoke(resolveNearestLandmark(lat, lng))
                             }
                         }
                 ) {
@@ -389,17 +531,23 @@ fun HingoliMapView(
                         val w = size.width
                         val h = size.height
 
-                        // Green park & Kayadhu water tint zones
-                        drawRect(Color(0xFFEDF4FA))
-                        drawLine(Color(0xFFBAE6FD), Offset(0f, h * 0.86f), Offset(w, h * 0.72f), strokeWidth = 18f)
-
-                        // Minor street grid
-                        for (i in 1..4) {
-                            drawLine(Color.White.copy(alpha = 0.65f), Offset(0f, h * i / 5f), Offset(w, h * i / 5f), strokeWidth = 3f)
-                            drawLine(Color.White.copy(alpha = 0.65f), Offset(w * i / 5f, 0f), Offset(w * i / 5f, h), strokeWidth = 3f)
+                        if (mapTypeSatellite) {
+                            // Satellite Earth & Terrain Canvas Aesthetic
+                            drawRect(Color(0xFF15252B))
+                            drawRect(Color(0xFF1A3428), topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.45f))
+                            drawRect(Color(0xFF1B3A2C), topLeft = Offset(w * 0.58f, h * 0.55f), size = androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.45f))
+                            drawLine(Color(0xFF0E4A6F), Offset(0f, h * 0.88f), Offset(w, h * 0.72f), strokeWidth = 22f)
+                        } else {
+                            drawRect(Color(0xFFEDF4FA))
+                            drawLine(Color(0xFFBAE6FD), Offset(0f, h * 0.86f), Offset(w, h * 0.72f), strokeWidth = 18f)
                         }
 
-                        // Hingoli main highways (Akola Rd <-> Nanded Rd, Risod Rd <-> Station Rd)
+                        val roadMinorColor = if (mapTypeSatellite) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+                        for (i in 1..5) {
+                            drawLine(roadMinorColor, Offset(0f, h * i / 6f), Offset(w, h * i / 6f), strokeWidth = 2.5f)
+                            drawLine(roadMinorColor, Offset(w * i / 6f, 0f), Offset(w * i / 6f, h), strokeWidth = 2.5f)
+                        }
+
                         val akola = project(HINGOLI_LANDMARKS[5], w, h)
                         val chowk = project(HINGOLI_LANDMARKS[0], w, h)
                         val nanded = project(HINGOLI_LANDMARKS[6], w, h)
@@ -407,13 +555,14 @@ fun HingoliMapView(
                         val station = project(HINGOLI_LANDMARKS[2], w, h)
                         val busStand = project(HINGOLI_LANDMARKS[1], w, h)
 
-                        drawLine(Color(0xFFFDE68A), akola, chowk, strokeWidth = 11f)
-                        drawLine(Color(0xFFFDE68A), chowk, nanded, strokeWidth = 11f)
-                        drawLine(Color.White, risod, busStand, strokeWidth = 9f)
-                        drawLine(Color.White, busStand, chowk, strokeWidth = 9f)
-                        drawLine(Color.White, chowk, station, strokeWidth = 9f)
+                        val mainHighwayColor = if (mapTypeSatellite) Color(0xFFF59E0B).copy(alpha = 0.85f) else Color(0xFFFDE68A)
+                        val secRoadColor = if (mapTypeSatellite) Color(0xFFCBD5E1).copy(alpha = 0.65f) else Color.White
+                        drawLine(mainHighwayColor, akola, chowk, strokeWidth = 10f)
+                        drawLine(mainHighwayColor, chowk, nanded, strokeWidth = 10f)
+                        drawLine(secRoadColor, risod, busStand, strokeWidth = 7f)
+                        drawLine(secRoadColor, busStand, chowk, strokeWidth = 7f)
+                        drawLine(secRoadColor, chowk, station, strokeWidth = 7f)
 
-                        // Live Pickup -> Drop Route Polyline
                         if (pickupPoint != null && dropPoint != null) {
                             val p1 = project(pickupPoint, w, h)
                             val p2 = project(dropPoint, w, h)
@@ -423,7 +572,7 @@ fun HingoliMapView(
                             }
                             drawPath(
                                 path = routePath,
-                                color = accentColor,
+                                color = if (mapTypeSatellite) Color(0xFF38BDF8) else accentColor,
                                 style = Stroke(width = 7f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f)))
                             )
                             drawCircle(Color.White, 13f, p1)
@@ -432,15 +581,13 @@ fun HingoliMapView(
                             drawCircle(ErrorRed, 9f, p2)
                         }
 
-                        // Real-time User GPS Blue Dot
                         liveUserLocation?.let { gps ->
                             val gpsOff = project(gps, w, h)
-                            drawCircle(Color(0xFF2563EB).copy(alpha = 0.22f), 24f, gpsOff)
+                            drawCircle(Color(0xFF38BDF8).copy(alpha = 0.28f), 24f, gpsOff)
                             drawCircle(Color.White, 10f, gpsOff)
                             drawCircle(Color(0xFF2563EB), 7f, gpsOff)
                         }
 
-                        // Directory / City Pins
                         pins.take(14).forEach { pin ->
                             val pOff = project(pin.point, w, h)
                             drawCircle(Color.White, 9f, pOff)
@@ -448,39 +595,97 @@ fun HingoliMapView(
                         }
                     }
 
-                    // Key Landmark Badges for clarity
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .clickable { onMapCoordinateTap?.invoke(HINGOLI_CENTER) },
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, BorderLight)
-                    ) {
-                        Text("गांधी चौक", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = DarkSlate)
+                    // Dynamic Landmark Labels mapped to current pan/zoom viewport
+                    listOf(
+                        Triple(HINGOLI_LANDMARKS[0], "गांधी चौक", Alignment.TopStart),
+                        Triple(HINGOLI_LANDMARKS[1], "बस स्टँड", Alignment.TopStart),
+                        Triple(HINGOLI_LANDMARKS[2], "रेल्वे स्टेशन", Alignment.TopStart)
+                    ).forEach { (pt, title, _) ->
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(
+                                    x = (((pt.lng - minLng) / (maxLng - minLng)).toFloat() * 240f).coerceIn(8f, 220f).dp,
+                                    y = ((1f - ((pt.lat - minLat) / (maxLat - minLat)).toFloat()) * 140f).coerceIn(10f, 155f).dp
+                                )
+                                .clickable {
+                                    viewCenterLat = pt.lat
+                                    viewCenterLng = pt.lng
+                                    onMapCoordinateTap?.invoke(pt)
+                                },
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (mapTypeSatellite) Color.Black.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, if (mapTypeSatellite) Color.White.copy(alpha = 0.25f) else BorderLight)
+                        ) {
+                            Text(
+                                text = title,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (mapTypeSatellite) Color.White else DarkSlate
+                            )
+                        }
                     }
-                    Surface(
+
+                    // Zoom In / Out Buttons on left edge for smooth satellite zoom control
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 10.dp, top = 8.dp)
-                            .clickable { onMapCoordinateTap?.invoke(HINGOLI_LANDMARKS[1]) },
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, BorderLight)
+                            .align(Alignment.BottomStart)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("बस स्टँड", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                        Surface(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable {
+                                    zoomFactor = (zoomFactor * 1.35f).coerceAtMost(4.5f)
+                                    if (enableCenterPinSelection) {
+                                        onCenterPinSettled?.invoke(resolveNearestLandmark(viewCenterLat, viewCenterLng))
+                                    }
+                                },
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 3.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Add, contentDescription = "Zoom In", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clickable {
+                                    zoomFactor = (zoomFactor / 1.35f).coerceAtLeast(0.75f)
+                                    if (enableCenterPinSelection) {
+                                        onCenterPinSettled?.invoke(resolveNearestLandmark(viewCenterLat, viewCenterLng))
+                                    }
+                                },
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 3.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Remove, contentDescription = "Zoom Out", tint = TextPrimary, modifier = Modifier.size(16.dp))
+                            }
+                        }
                     }
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 36.dp)
-                            .clickable { onMapCoordinateTap?.invoke(HINGOLI_LANDMARKS[2]) },
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, BorderLight)
-                    ) {
-                        Text("रेल्वे स्टेशन", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                    }
+                }
+            }
+
+            // Fixed Center Pin for Pan & Zoom Location Picking
+            if (enableCenterPinSelection) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = (-14).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = "Center Pin",
+                        tint = Color(0xFFEF4444),
+                        modifier = Modifier.size(34.dp)
+                    )
                 }
             }
 
@@ -491,7 +696,7 @@ fun HingoliMapView(
                         .align(Alignment.TopCenter)
                         .padding(top = 8.dp),
                     shape = RoundedCornerShape(999.dp),
-                    color = accentColor
+                    color = accentColor.copy(alpha = 0.92f)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

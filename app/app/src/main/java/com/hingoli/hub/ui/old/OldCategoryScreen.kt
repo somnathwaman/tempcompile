@@ -1,6 +1,8 @@
 package com.hingoli.hub.ui.old
 
-import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,9 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +58,8 @@ private val BAZAAR_MAIN_CATEGORIES = listOf(
 
 /**
  * Hingoli Bazaar Screen — 3-Column New Products Grid + Main Product Categories
- * - New products only (old-product selling and owner chat removed)
- * - Every product card displays its ₹ price + crisp "Buy Now" button
+ * - Collapses title row on scroll so the Search bar shifts cleanly to the top for max product visibility
+ * - Shows Product Image, Name & ₹ Price only on grid cards (tapping opens ProductDetailScreen with Buy Now)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,13 +80,18 @@ fun OldCategoryScreen(
 ) {
     val cityUiState by cityViewModel.uiState.collectAsState()
     val superState by superAppViewModel.uiState.collectAsState()
-    val context = LocalContext.current
 
     var showCityPicker by remember { mutableStateOf(false) }
     var selectedCategoryKey by remember { mutableStateOf("all") }
     var bazaarQuery by remember { mutableStateOf("") }
     var showBottomPromo by remember { mutableStateOf(true) }
-    var checkoutProduct by remember { mutableStateOf<ShopProduct?>(null) }
+
+    val listState = rememberLazyListState()
+    val isScrolledDown by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
+        }
+    }
 
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
@@ -101,13 +107,6 @@ fun OldCategoryScreen(
         superAppViewModel.loadMarketNewProducts()
     }
 
-    LaunchedEffect(superState.statusMessage) {
-        superState.statusMessage?.let { msg ->
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            superAppViewModel.clearStatusMessage()
-        }
-    }
-
     if (showCityPicker) {
         CitySelectionBottomSheet(
             onDismiss = { showCityPicker = false },
@@ -119,112 +118,6 @@ fun OldCategoryScreen(
 
     val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi)
         ?: if (isMarathi) "हिंगोली" else "Hingoli"
-
-    checkoutProduct?.let { prod ->
-        val unitPrice = prod.discountedPrice?.takeIf { it > 0.0 && it < prod.price } ?: prod.price
-        var qty by remember(prod.productId) { mutableIntStateOf(prod.minQty.coerceAtLeast(1)) }
-        var buyerName by remember { mutableStateOf("") }
-        var buyerPhone by remember { mutableStateOf("") }
-        var buyerAddress by remember { mutableStateOf("Gandhi Chowk, $cityDisplayName") }
-
-        ModalBottomSheet(onDismissRequest = { checkoutProduct = null }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = if (isMarathi) "खरेदी करा • ${prod.productName}" else "Buy Now • ${prod.productName}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = TextPrimary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "₹${String.format("%,.0f", unitPrice * qty)}",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = PrimaryDark
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedIconButton(
-                            onClick = { if (qty > prod.minQty.coerceAtLeast(1)) qty-- },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Default.Remove, contentDescription = "Decrease", modifier = Modifier.size(16.dp))
-                        }
-                        Text(
-                            text = "$qty",
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                        OutlinedIconButton(
-                            onClick = { if (qty < 10) qty++ },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Increase", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = buyerName,
-                    onValueChange = { buyerName = it },
-                    label = { Text(if (isMarathi) "तुमचे नाव" else "Your Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = buyerPhone,
-                    onValueChange = { buyerPhone = it },
-                    label = { Text(if (isMarathi) "मोबाईल नंबर" else "Mobile Number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = buyerAddress,
-                    onValueChange = { buyerAddress = it },
-                    label = { Text(if (isMarathi) "पत्ता (हिंगोली)" else "Delivery Address") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        superAppViewModel.createBooking(
-                            listingId = prod.listingId.takeIf { it > 0L },
-                            listingTitle = prod.productName,
-                            bookingType = "bazaar_order",
-                            selectedItems = "${prod.productName} × $qty",
-                            scheduledDate = "Home Delivery",
-                            timeSlot = "Cash on Delivery",
-                            dropLocation = "$buyerAddress ($buyerPhone)",
-                            estimatedAmount = unitPrice * qty,
-                            notes = "Buyer: ${buyerName.ifBlank { "Hingoli Customer" }} | Product #${prod.productId}"
-                        )
-                        checkoutProduct = null
-                    },
-                    enabled = !superState.isSubmitting,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BazaarThemeColor)
-                ) {
-                    Text(
-                        text = if (isMarathi) "ऑर्डर कन्फर्म करा (COD)" else "Confirm Order (Cash on Delivery)",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-        }
-    }
 
     val filteredProducts = remember(superState.marketNewProducts, selectedCategoryKey, bazaarQuery) {
         val catDef = BAZAAR_MAIN_CATEGORIES.firstOrNull { it.key == selectedCategoryKey }
@@ -249,55 +142,61 @@ fun OldCategoryScreen(
                     .background(Brush.verticalGradient(listOf(BazaarThemeDark, BazaarThemeColor)))
                     .statusBarsPadding()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                AnimatedVisibility(
+                    visible = !isScrolledDown,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
-                        }
-                        HingoliConnectLogoMark(size = 28.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = if (isMarathi) "हिंगोली बाजार" else "Hingoli Bazaar",
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp
-                            )
-                            Text(
-                                text = if (isMarathi) "$cityDisplayName, MH • नवीन उत्पादने" else "$cityDisplayName, MH • Brand New Products",
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 10.5.sp
-                            )
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.clickable { showCityPicker = true },
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.16f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            IconButton(onClick = onMenuClick, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                            }
+                            HingoliConnectLogoMark(size = 28.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = if (isMarathi) "हिंगोली बाजार" else "Hingoli Bazaar",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp
+                                )
+                                Text(
+                                    text = if (isMarathi) "$cityDisplayName, MH • नवीन उत्पादने" else "$cityDisplayName, MH • Brand New Products",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 10.5.sp
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.clickable { showCityPicker = true },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.16f)
                         ) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(cityDisplayName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(cityDisplayName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
 
-                // Orange Bazaar Search Bar
+                // Orange Bazaar Search Bar (moves to very top on scroll)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .padding(bottom = 10.dp),
+                        .padding(top = if (isScrolledDown) 8.dp else 0.dp, bottom = 10.dp),
                     shape = RoundedCornerShape(12.dp),
                     color = Color.White
                 ) {
@@ -388,6 +287,7 @@ fun OldCategoryScreen(
                 .padding(paddingValues)
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -424,10 +324,8 @@ fun OldCategoryScreen(
                             triple.forEach { prod ->
                                 BazaarThreeGridProductCard(
                                     product = prod,
-                                    isMarathi = isMarathi,
                                     modifier = Modifier.weight(1f),
-                                    onCardClick = { onProductClick(prod.productId, "new") },
-                                    onBuyNowClick = { checkoutProduct = prod }
+                                    onCardClick = { onProductClick(prod.productId, "new") }
                                 )
                             }
                             repeat(3 - triple.size) {
@@ -475,10 +373,8 @@ fun OldCategoryScreen(
 @Composable
 private fun BazaarThreeGridProductCard(
     product: ShopProduct,
-    isMarathi: Boolean,
     modifier: Modifier = Modifier,
-    onCardClick: () -> Unit,
-    onBuyNowClick: () -> Unit
+    onCardClick: () -> Unit
 ) {
     val activePrice = product.discountedPrice?.takeIf { it > 0.0 && it < product.price } ?: product.price
     Surface(
@@ -493,7 +389,7 @@ private fun BazaarThreeGridProductCard(
                 contentDescription = product.productName,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(94.dp)
+                    .height(98.dp)
                     .background(Color(0xFFF1F5F9))
                     .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
                 targetWidthPx = 240,
@@ -502,7 +398,7 @@ private fun BazaarThreeGridProductCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 7.dp, vertical = 7.dp)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = product.productName,
@@ -522,38 +418,19 @@ private fun BazaarThreeGridProductCard(
                     Text(
                         text = "₹${String.format("%,.0f", activePrice)}",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         color = PrimaryDark,
                         maxLines = 1
                     )
                     if (product.discountedPrice != null && product.discountedPrice < product.price) {
                         Text(
                             text = "₹${String.format("%,.0f", product.price)}",
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             color = Color.Gray,
                             textDecoration = TextDecoration.LineThrough,
                             maxLines = 1
                         )
                     }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Button(
-                    onClick = onBuyNowClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(28.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                    shape = RoundedCornerShape(7.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BazaarThemeColor)
-                ) {
-                    Text(
-                        text = if (isMarathi) "बाय नाऊ" else "Buy Now",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
                 }
             }
         }

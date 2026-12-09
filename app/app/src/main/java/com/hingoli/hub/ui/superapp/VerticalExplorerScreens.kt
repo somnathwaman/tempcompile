@@ -43,6 +43,8 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.theme.*
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -581,10 +583,11 @@ fun CityTransportScreen(
 
     var pickupPoint by remember { mutableStateOf(HINGOLI_LANDMARKS[0]) }
     var dropPoint by remember { mutableStateOf(HINGOLI_LANDMARKS[2]) }
-    var locationSearchQuery by remember { mutableStateOf("") }
-    var searchFieldMode by remember { mutableStateOf("drop") }
-    var pickOnMapMode by remember { mutableStateOf("drop") }
-    var searchSuggestions by remember { mutableStateOf(HINGOLI_LANDMARKS) }
+    var pickupText by remember { mutableStateOf("") }
+    var dropText by remember { mutableStateOf("") }
+    var activeField by remember { mutableStateOf("pickup") }
+    var isEditingSearch by remember { mutableStateOf(false) }
+    var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(null) }
     var hasAutoSnappedGps by remember { mutableStateOf(false) }
@@ -596,17 +599,29 @@ fun CityTransportScreen(
         if (!hasAutoSnappedGps) {
             hasAutoSnappedGps = true
             coroutineScope.launch {
-                pickupPoint = resolvePlaceName(context, gpsPt.lat, gpsPt.lng, isMarathi)
+                val resolved = resolvePlaceName(context, gpsPt.lat, gpsPt.lng, isMarathi)
+                pickupPoint = resolved
+                pickupText = if (isMarathi) resolved.labelMr else resolved.label
             }
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.loadBookings("transport")
+        if (!locationTracker.hasPermission) {
+            locationTracker.requestLocationPermission()
+        }
+        pickupText = if (isMarathi) pickupPoint.labelMr else pickupPoint.label
     }
 
-    LaunchedEffect(locationSearchQuery) {
-        searchSuggestions = searchHingoliPlaces(context, locationSearchQuery)
+    val activeSearchQuery = if (activeField == "pickup") pickupText else dropText
+    LaunchedEffect(activeSearchQuery, isEditingSearch, activeField) {
+        if (!isEditingSearch || activeSearchQuery.isBlank()) {
+            searchSuggestions = emptyList()
+        } else {
+            delay(250)
+            searchSuggestions = searchHingoliPlaces(context, activeSearchQuery)
+        }
     }
 
     val distanceKm = remember(pickupPoint.lat, pickupPoint.lng, dropPoint.lat, dropPoint.lng) {
@@ -719,69 +734,13 @@ fun CityTransportScreen(
                 }
             }
 
+            // TOP: Pickup & Drop Location Card (with Live GPS Auto-Detect & Dynamic Auto-Suggest)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = pickOnMapMode == "pickup",
-                            onClick = { pickOnMapMode = "pickup" },
-                            label = {
-                                Text(
-                                    text = if (isMarathi) "नकाशावर पिकअप निवडा" else "Tap Map: Pickup",
-                                    fontSize = 11.sp
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = pickOnMapMode == "drop",
-                            onClick = { pickOnMapMode = "drop" },
-                            label = {
-                                Text(
-                                    text = if (isMarathi) "नकाशावर ड्रॉप निवडा" else "Tap Map: Drop",
-                                    fontSize = 11.sp
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    HingoliMapView(
-                        centerPoint = if (pickOnMapMode == "pickup") pickupPoint else dropPoint,
-                        pickupPoint = pickupPoint,
-                        dropPoint = dropPoint,
-                        liveUserLocation = liveGpsPoint,
-                        hasLocationPermission = locationTracker.hasPermission,
-                        accentColor = PravasThemeColor,
-                        height = 196.dp,
-                        pickModeHint = if (pickOnMapMode == "pickup") {
-                            if (isMarathi) "पिकअपसाठी नकाशावर टॅप करा" else "Tap map to set Pickup"
-                        } else {
-                            if (isMarathi) "गंतव्यासाठी नकाशावर टॅप करा" else "Tap map to set Drop"
-                        },
-                        onMapCoordinateTap = { tapped ->
-                            coroutineScope.launch {
-                                val resolved = resolvePlaceName(context, tapped.lat, tapped.lng, isMarathi)
-                                if (pickOnMapMode == "pickup") pickupPoint = resolved else dropPoint = resolved
-                            }
-                        },
-                        onRequestGpsClick = {
-                            if (!locationTracker.hasPermission) {
-                                locationTracker.requestLocationPermission()
-                            } else {
-                                liveGpsPoint?.let { gps ->
-                                    coroutineScope.launch {
-                                        pickupPoint = resolvePlaceName(context, gps.lat, gps.lng, isMarathi)
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-            }
-
-            item {
-                Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, PravasThemeColor.copy(alpha = 0.25f))) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PravasThemeColor.copy(alpha = 0.25f))
+                ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -789,7 +748,7 @@ fun CityTransportScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isMarathi) "ठिकाण व अंतर गणना" else "Route & Distance",
+                                text = if (isMarathi) "पिकअप आणि ड्रॉप ठिकाण" else "Pickup & Drop Location",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = PravasThemeDark
@@ -805,82 +764,172 @@ fun CityTransportScreen(
                             }
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.dp, BorderLight),
-                            modifier = Modifier.fillMaxWidth().clickable { searchFieldMode = "pickup" }
-                        ) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.MyLocation, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isMarathi) "पिकअप (Pickup)" else "Pickup", fontSize = 10.sp, color = TextSecondary)
-                                    Text(if (isMarathi) pickupPoint.labelMr else pickupPoint.label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.dp, BorderLight),
-                            modifier = Modifier.fillMaxWidth().clickable { searchFieldMode = "drop" }
-                        ) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(if (isMarathi) "ड्रॉप (Drop)" else "Drop", fontSize = 10.sp, color = TextSecondary)
-                                    Text(if (isMarathi) dropPoint.labelMr else dropPoint.label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-
+                        // Pickup Location Input (Auto-filled from Customer GPS + Searchable)
                         OutlinedTextField(
-                            value = locationSearchQuery,
-                            onValueChange = { locationSearchQuery = it },
-                            placeholder = {
-                                Text(
-                                    text = if (searchFieldMode == "pickup") {
-                                        if (isMarathi) "पिकअप ठिकाण शोधा..." else "Search pickup in Hingoli..."
-                                    } else {
-                                        if (isMarathi) "कोठे जायचे आहे? (बस स्टँड, स्टेशन...)" else "Search destination in Hingoli..."
-                                    },
-                                    fontSize = 12.sp
-                                )
+                            value = pickupText,
+                            onValueChange = {
+                                activeField = "pickup"
+                                isEditingSearch = true
+                                pickupText = it
                             },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PravasThemeColor, modifier = Modifier.size(18.dp)) },
+                            label = { Text(if (isMarathi) "पिकअप ठिकाण (GPS स्वयंचलित)" else "Pickup Location (Auto GPS)", fontSize = 11.sp) },
+                            placeholder = { Text(if (isMarathi) "पिकअप ठिकाण शोधा..." else "Search pickup location...", fontSize = 12.sp) },
+                            leadingIcon = { Icon(Icons.Default.MyLocation, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(18.dp)) },
                             trailingIcon = {
-                                if (locationSearchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { locationSearchQuery = "" }) {
+                                if (pickupText.isNotEmpty() && activeField == "pickup") {
+                                    IconButton(onClick = { pickupText = ""; activeField = "pickup"; isEditingSearch = true }) {
                                         Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused) activeField = "pickup"
+                                },
                             singleLine = true
                         )
 
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            searchSuggestions.take(6).forEach { spot ->
-                                val title = if (isMarathi) spot.labelMr else spot.label
-                                FilterChip(
-                                    selected = (searchFieldMode == "drop" && dropPoint.label == spot.label) ||
-                                        (searchFieldMode == "pickup" && pickupPoint.label == spot.label),
-                                    onClick = {
-                                        if (searchFieldMode == "pickup") pickupPoint = spot else dropPoint = spot
-                                        locationSearchQuery = ""
-                                    },
-                                    label = { Text(title, fontSize = 11.sp) }
-                                )
+                        // Drop Location Input (Searchable with Live Auto-Suggest)
+                        OutlinedTextField(
+                            value = dropText,
+                            onValueChange = {
+                                activeField = "drop"
+                                isEditingSearch = true
+                                dropText = it
+                            },
+                            label = { Text(if (isMarathi) "ड्रॉप ठिकाण" else "Drop Location", fontSize = 11.sp) },
+                            placeholder = { Text(if (isMarathi) "कोठे जायचे आहे? ठिकाण टाइप करा..." else "Where to? Type location name...", fontSize = 12.sp) },
+                            leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                if (dropText.isNotEmpty() && activeField == "drop") {
+                                    IconButton(onClick = { dropText = ""; activeField = "drop"; isEditingSearch = true }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { focusState ->
+                                    if (focusState.isFocused) activeField = "drop"
+                                },
+                            singleLine = true
+                        )
+
+                        // Dynamic Live Auto-Suggest Dropdown based on Search Query
+                        if (searchSuggestions.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, BorderLight),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column {
+                                    searchSuggestions.forEachIndexed { idx, spot ->
+                                        val title = if (isMarathi) spot.labelMr else spot.label
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    if (activeField == "pickup") {
+                                                        pickupPoint = spot
+                                                        pickupText = title
+                                                    } else {
+                                                        dropPoint = spot
+                                                        dropText = title
+                                                    }
+                                                    isEditingSearch = false
+                                                    searchSuggestions = emptyList()
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Place,
+                                                contentDescription = null,
+                                                tint = PravasThemeColor,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = title,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (idx < searchSuggestions.lastIndex) {
+                                            HorizontalDivider(color = BorderLight, thickness = 0.7.dp)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            // EXACTLY BELOW: Satellite Google Map with Pan & Zoom Pin Selection
+            item {
+                HingoliMapView(
+                    centerPoint = if (activeField == "pickup") pickupPoint else dropPoint,
+                    pickupPoint = pickupPoint,
+                    dropPoint = dropPoint,
+                    liveUserLocation = liveGpsPoint,
+                    hasLocationPermission = locationTracker.hasPermission,
+                    accentColor = PravasThemeColor,
+                    height = 240.dp,
+                    mapTypeSatellite = true,
+                    enableCenterPinSelection = true,
+                    pickModeHint = if (activeField == "pickup") {
+                        if (isMarathi) "पिकअपसाठी नकाशा सरकवा व झूम करा" else "Pan & zoom map to point Pickup pin"
+                    } else {
+                        if (isMarathi) "ड्रॉपसाठी नकाशा सरकवा व झूम करा" else "Pan & zoom map to point Drop pin"
+                    },
+                    onCenterPinSettled = { centerGeo ->
+                        coroutineScope.launch {
+                            val resolved = resolvePlaceName(context, centerGeo.lat, centerGeo.lng, isMarathi)
+                            if (activeField == "pickup") {
+                                pickupPoint = resolved
+                                pickupText = if (isMarathi) resolved.labelMr else resolved.label
+                            } else {
+                                dropPoint = resolved
+                                dropText = if (isMarathi) resolved.labelMr else resolved.label
+                            }
+                            isEditingSearch = false
+                        }
+                    },
+                    onMapCoordinateTap = { tapped ->
+                        coroutineScope.launch {
+                            val resolved = resolvePlaceName(context, tapped.lat, tapped.lng, isMarathi)
+                            if (activeField == "pickup") {
+                                pickupPoint = resolved
+                                pickupText = if (isMarathi) resolved.labelMr else resolved.label
+                            } else {
+                                dropPoint = resolved
+                                dropText = if (isMarathi) resolved.labelMr else resolved.label
+                            }
+                            isEditingSearch = false
+                        }
+                    },
+                    onRequestGpsClick = {
+                        if (!locationTracker.hasPermission) {
+                            locationTracker.requestLocationPermission()
+                        } else {
+                            liveGpsPoint?.let { gps ->
+                                coroutineScope.launch {
+                                    val resolved = resolvePlaceName(context, gps.lat, gps.lng, isMarathi)
+                                    pickupPoint = resolved
+                                    pickupText = if (isMarathi) resolved.labelMr else resolved.label
+                                    activeField = "pickup"
+                                    isEditingSearch = false
+                                }
+                            }
+                        }
+                    }
+                )
             }
 
             item {

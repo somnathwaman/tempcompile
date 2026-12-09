@@ -1093,7 +1093,7 @@ private fun GridShopProductCard(
             
             Spacer(modifier = Modifier.height(2.dp))
             
-            // Show ₹ Price + Buy Now on every product card
+            // Show ₹ Price cleanly with product name
             Text(
                 text = if (product.discountedPrice != null && product.discountedPrice < product.price) {
                     "₹${String.format("%,.0f", product.discountedPrice)}"
@@ -1103,13 +1103,6 @@ private fun GridShopProductCard(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 color = OnSurface
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Buy Now",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = BazaarThemeColor
             )
         }
     }

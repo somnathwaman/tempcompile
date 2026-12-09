@@ -649,7 +649,11 @@ private fun MainScaffold(
                                         Image(
                                             painter = painterResource(id = item.colorIconRes),
                                             contentDescription = if (isMarathi) item.titleMr else item.title,
-                                            modifier = Modifier.size(25.dp),
+                                            modifier = if (item.screen == Screen.Transport) {
+                                                Modifier.width(34.dp).height(26.dp)
+                                            } else {
+                                                Modifier.size(25.dp)
+                                            },
                                             contentScale = ContentScale.Fit
                                         )
                                     }
