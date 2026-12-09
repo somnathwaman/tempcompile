@@ -103,7 +103,7 @@ fun ListingDetailScreen(
     Scaffold(
                 bottomBar = {
                     // Bottom Call Bar - Show direct call button if phone available (owner chat removed)
-                    val phone = listing.phone
+                    val phone = listing.user?.phone
                     if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
                         BottomActionBar(
                             listing = listing,
