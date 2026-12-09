@@ -33,22 +33,26 @@ android {
         }
         
         // Location Services & Google Maps SDK for real-time tracking & map selection
-        val localFile = rootProject.file("local.properties")
-        val localMapsApiKey = if (localFile.isFile) {
-            localFile.readLines()
-                .map { line -> line.trim() }
-                .firstOrNull { line ->
-                    !line.startsWith("#") &&
-                        !line.startsWith("!") &&
-                        line.substringBefore("=").trim() == "MAPS_API_KEY"
-                }
-                ?.substringAfter("=")
-                ?.trim()
-                ?.removeSurrounding("\"")
-        } else {
-            null
-        }
-        val mapsApiKey = localMapsApiKey?.takeIf { value -> value.isNotBlank() }
+        val localFiles = listOfNotNull(
+            rootProject.file("local.properties"),
+            rootProject.projectDir.parentFile?.resolve("local.properties")
+        )
+        val localMapsApiKey = localFiles
+            .firstNotNullOfOrNull { candidate ->
+                if (!candidate.isFile) return@firstNotNullOfOrNull null
+                candidate.readLines()
+                    .map { line -> line.trim() }
+                    .firstOrNull { line ->
+                        !line.startsWith("#") &&
+                            !line.startsWith("!") &&
+                            line.substringBefore("=").trim() == "MAPS_API_KEY"
+                    }
+                    ?.substringAfter("=")
+                    ?.trim()
+                    ?.removeSurrounding("\"")
+                    ?.takeIf { value -> value.isNotBlank() }
+            }
+        val mapsApiKey = localMapsApiKey
             ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { value -> value.isNotBlank() }
             ?: System.getenv("MAPS_API_KEY")?.takeIf { value -> value.isNotBlank() }
             ?: ""

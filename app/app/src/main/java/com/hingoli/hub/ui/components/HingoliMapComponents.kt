@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.*
@@ -373,15 +375,24 @@ fun HingoliMapView(
     onRequestGpsClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val hasGoogleKey = remember { BuildConfig.MAPS_API_KEY.isNotBlank() }
 
-    Surface(
+    LaunchedEffect(hasGoogleKey) {
+        if (hasGoogleKey) {
+            try {
+                MapsInitializer.initialize(context.applicationContext, MapsInitializer.Renderer.LATEST) { }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
-        shape = RoundedCornerShape(16.dp),
-        color = if (mapTypeSatellite) Color(0xFF13222A) else Color(0xFFEAF2F8),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
+            .height(height)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (hasGoogleKey) {
@@ -389,6 +400,22 @@ fun HingoliMapView(
                     position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 15.5f)
                 }
                 var isProgrammaticCameraMove by remember { mutableStateOf(false) }
+                val mapProperties = remember(mapTypeSatellite, hasLocationPermission) {
+                    MapProperties(
+                        mapType = if (mapTypeSatellite) MapType.HYBRID else MapType.NORMAL,
+                        isMyLocationEnabled = hasLocationPermission
+                    )
+                }
+                val mapUiSettings = remember {
+                    MapUiSettings(
+                        myLocationButtonEnabled = false,
+                        zoomControlsEnabled = true,
+                        zoomGesturesEnabled = true,
+                        scrollGesturesEnabled = true,
+                        tiltGesturesEnabled = true,
+                        mapToolbarEnabled = false
+                    )
+                }
 
                 LaunchedEffect(centerPoint.lat, centerPoint.lng) {
                     val cur = cameraState.position.target
@@ -424,16 +451,8 @@ fun HingoliMapView(
                 GoogleMap(
                     modifier = Modifier.fillMaxSize(),
                     cameraPositionState = cameraState,
-                    properties = MapProperties(
-                        mapType = if (mapTypeSatellite) MapType.SATELLITE else MapType.NORMAL,
-                        isMyLocationEnabled = hasLocationPermission
-                    ),
-                    uiSettings = MapUiSettings(
-                        myLocationButtonEnabled = false,
-                        zoomControlsEnabled = true,
-                        zoomGesturesEnabled = true,
-                        scrollGesturesEnabled = true
-                    ),
+                    properties = mapProperties,
+                    uiSettings = mapUiSettings,
                     onMapClick = { latLng ->
                         onMapCoordinateTap?.invoke(GeoPointWithFallback(latLng.latitude, latLng.longitude))
                     }
@@ -502,6 +521,7 @@ fun HingoliMapView(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .background(if (mapTypeSatellite) Color(0xFF13222A) else Color(0xFFEAF2F8))
                         .pointerInput(enableCenterPinSelection, baseLatSpan, baseLngSpan) {
                             detectDragGestures(
                                 onDragEnd = {
@@ -669,6 +689,23 @@ fun HingoliMapView(
                             }
                         }
                     }
+
+                    // Clear hint when MAPS_API_KEY was missing at build time
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Black.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = "Offline Map (Add MAPS_API_KEY)",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            color = Color(0xFFFDE047),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
 
@@ -713,7 +750,7 @@ fun HingoliMapView(
             onRequestGpsClick?.let { onGps ->
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopEnd)
                         .padding(10.dp)
                         .clickable(onClick = onGps),
                     shape = CircleShape,

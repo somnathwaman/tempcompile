@@ -29,13 +29,17 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Listing
@@ -576,6 +580,7 @@ fun CityTransportScreen(
     settingsManager: SettingsManager? = null
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val uiState by viewModel.uiState.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = com.hingoli.hub.data.settings.AppLanguage.MARATHI)
         ?: remember { mutableStateOf(com.hingoli.hub.data.settings.AppLanguage.MARATHI) }
@@ -616,10 +621,12 @@ fun CityTransportScreen(
 
     val activeSearchQuery = if (activeField == "pickup") pickupText else dropText
     LaunchedEffect(activeSearchQuery, isEditingSearch, activeField) {
-        if (!isEditingSearch || activeSearchQuery.isBlank()) {
+        if (!isEditingSearch) {
             searchSuggestions = emptyList()
+        } else if (activeSearchQuery.isBlank()) {
+            searchSuggestions = HINGOLI_LANDMARKS
         } else {
-            delay(250)
+            delay(180)
             searchSuggestions = searchHingoliPlaces(context, activeSearchQuery)
         }
     }
@@ -691,25 +698,6 @@ fun CityTransportScreen(
                             fontSize = 10.5.sp
                         )
                     }
-                    Surface(
-                        modifier = Modifier.clickable { locationTracker.requestLocationPermission() },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (locationTracker.hasPermission) Color(0xFF22C55E).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.18f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = Color(0xFFFDE047), modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (locationTracker.hasPermission) "GPS" else if (isMarathi) "GPS अनुमती" else "Allow GPS",
-                                color = Color.White,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
                 }
             }
         },
@@ -760,109 +748,76 @@ fun CityTransportScreen(
                             }
                         }
 
-                        // Pickup Location Input (Auto-filled from Customer GPS + Searchable)
-                        OutlinedTextField(
+                        // Pickup Location Input (Auto-filled from Customer GPS + Dropdown Auto-Suggest)
+                        LocationDropdownField(
                             value = pickupText,
                             onValueChange = {
                                 activeField = "pickup"
                                 isEditingSearch = true
                                 pickupText = it
                             },
-                            label = { Text(if (isMarathi) "पिकअप ठिकाण (GPS स्वयंचलित)" else "Pickup Location (Auto GPS)", fontSize = 11.sp) },
-                            placeholder = { Text(if (isMarathi) "पिकअप ठिकाण शोधा..." else "Search pickup location...", fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.MyLocation, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (pickupText.isNotEmpty() && activeField == "pickup") {
-                                    IconButton(onClick = { pickupText = ""; activeField = "pickup"; isEditingSearch = true }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                    }
-                                }
+                            label = if (isMarathi) "पिकअप ठिकाण (GPS स्वयंचलित)" else "Pickup Location (Auto GPS)",
+                            placeholder = if (isMarathi) "पिकअप ठिकाण शोधा..." else "Search pickup location...",
+                            leadingIcon = Icons.Default.MyLocation,
+                            leadingTint = SuccessGreen,
+                            isActive = activeField == "pickup",
+                            onFocused = {
+                                activeField = "pickup"
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { focusState ->
-                                    if (focusState.isFocused) activeField = "pickup"
-                                },
-                            singleLine = true
+                            onClear = {
+                                pickupText = ""
+                                activeField = "pickup"
+                                isEditingSearch = true
+                            },
+                            suggestions = searchSuggestions,
+                            isExpanded = isEditingSearch && activeField == "pickup",
+                            onDismiss = { isEditingSearch = false },
+                            onSelectSuggestion = { spot ->
+                                val title = if (isMarathi) spot.labelMr else spot.label
+                                pickupPoint = spot
+                                pickupText = title
+                                isEditingSearch = false
+                                searchSuggestions = emptyList()
+                                focusManager.clearFocus()
+                            },
+                            isMarathi = isMarathi
                         )
 
-                        // Drop Location Input (Searchable with Live Auto-Suggest)
-                        OutlinedTextField(
+                        // Drop Location Input (Searchable with Dropdown Auto-Suggest)
+                        LocationDropdownField(
                             value = dropText,
                             onValueChange = {
                                 activeField = "drop"
                                 isEditingSearch = true
                                 dropText = it
                             },
-                            label = { Text(if (isMarathi) "ड्रॉप ठिकाण" else "Drop Location", fontSize = 11.sp) },
-                            placeholder = { Text(if (isMarathi) "कोठे जायचे आहे? ठिकाण टाइप करा..." else "Where to? Type location name...", fontSize = 12.sp) },
-                            leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (dropText.isNotEmpty() && activeField == "drop") {
-                                    IconButton(onClick = { dropText = ""; activeField = "drop"; isEditingSearch = true }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                                    }
-                                }
+                            label = if (isMarathi) "ड्रॉप ठिकाण" else "Drop Location",
+                            placeholder = if (isMarathi) "कोठे जायचे आहे? ठिकाण टाइप करा..." else "Where to? Type location name...",
+                            leadingIcon = Icons.Default.LocationOn,
+                            leadingTint = ErrorRed,
+                            isActive = activeField == "drop",
+                            onFocused = {
+                                activeField = "drop"
+                                isEditingSearch = true
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { focusState ->
-                                    if (focusState.isFocused) activeField = "drop"
-                                },
-                            singleLine = true
+                            onClear = {
+                                dropText = ""
+                                activeField = "drop"
+                                isEditingSearch = true
+                            },
+                            suggestions = searchSuggestions,
+                            isExpanded = isEditingSearch && activeField == "drop",
+                            onDismiss = { isEditingSearch = false },
+                            onSelectSuggestion = { spot ->
+                                val title = if (isMarathi) spot.labelMr else spot.label
+                                dropPoint = spot
+                                dropText = title
+                                isEditingSearch = false
+                                searchSuggestions = emptyList()
+                                focusManager.clearFocus()
+                            },
+                            isMarathi = isMarathi
                         )
-
-                        // Dynamic Live Auto-Suggest Dropdown based on Search Query
-                        if (searchSuggestions.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFF8FAFC),
-                                border = BorderStroke(1.dp, BorderLight),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column {
-                                    searchSuggestions.forEachIndexed { idx, spot ->
-                                        val title = if (isMarathi) spot.labelMr else spot.label
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    if (activeField == "pickup") {
-                                                        pickupPoint = spot
-                                                        pickupText = title
-                                                    } else {
-                                                        dropPoint = spot
-                                                        dropText = title
-                                                    }
-                                                    isEditingSearch = false
-                                                    searchSuggestions = emptyList()
-                                                }
-                                                .padding(horizontal = 10.dp, vertical = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Place,
-                                                contentDescription = null,
-                                                tint = PravasThemeColor,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = title,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = TextPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (idx < searchSuggestions.lastIndex) {
-                                            HorizontalDivider(color = BorderLight, thickness = 0.7.dp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -879,11 +834,7 @@ fun CityTransportScreen(
                     height = 240.dp,
                     mapTypeSatellite = true,
                     enableCenterPinSelection = true,
-                    pickModeHint = if (activeField == "pickup") {
-                        if (isMarathi) "पिकअपसाठी नकाशा सरकवा व झूम करा" else "Pan & zoom map to point Pickup pin"
-                    } else {
-                        if (isMarathi) "ड्रॉपसाठी नकाशा सरकवा व झूम करा" else "Pan & zoom map to point Drop pin"
-                    },
+                    pickModeHint = null,
                     onCenterPinSettled = { centerGeo ->
                         coroutineScope.launch {
                             val resolved = resolvePlaceName(context, centerGeo.lat, centerGeo.lng, isMarathi)
@@ -1031,6 +982,95 @@ fun CityTransportScreen(
                             Text("${b.pickupLocation ?: "Hingoli"} → ${b.dropLocation ?: "Destination"}", fontSize = 12.sp, color = TextSecondary)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationDropdownField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    leadingIcon: ImageVector,
+    leadingTint: Color,
+    isActive: Boolean,
+    onFocused: () -> Unit,
+    onClear: () -> Unit,
+    suggestions: List<HingoliGeoPoint>,
+    isExpanded: Boolean,
+    onDismiss: () -> Unit,
+    onSelectSuggestion: (HingoliGeoPoint) -> Unit,
+    isMarathi: Boolean
+) {
+    var fieldWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label, fontSize = 11.sp) },
+            placeholder = { Text(placeholder, fontSize = 12.sp) },
+            leadingIcon = { Icon(leadingIcon, contentDescription = null, tint = leadingTint, modifier = Modifier.size(18.dp)) },
+            trailingIcon = {
+                if (value.isNotEmpty() && isActive) {
+                    IconButton(onClick = onClear) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coords -> fieldWidthPx = coords.size.width }
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) onFocused()
+                },
+            singleLine = true
+        )
+
+        DropdownMenu(
+            expanded = isExpanded && suggestions.isNotEmpty(),
+            onDismissRequest = onDismiss,
+            properties = PopupProperties(focusable = false),
+            modifier = Modifier
+                .then(
+                    if (fieldWidthPx > 0) {
+                        Modifier.width(with(density) { fieldWidthPx.toDp() })
+                    } else {
+                        Modifier.fillMaxWidth(0.86f)
+                    }
+                )
+                .heightIn(max = 240.dp)
+                .background(Color.White)
+        ) {
+            suggestions.forEachIndexed { idx, spot ->
+                val title = if (isMarathi) spot.labelMr else spot.label
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = title,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = null,
+                            tint = PravasThemeColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = { onSelectSuggestion(spot) }
+                )
+                if (idx < suggestions.lastIndex) {
+                    HorizontalDivider(color = BorderLight, thickness = 0.6.dp)
                 }
             }
         }
