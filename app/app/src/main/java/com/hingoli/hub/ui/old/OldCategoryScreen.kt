@@ -292,7 +292,7 @@ fun OldCategoryScreen(
                     } else if (filteredNewProducts.isEmpty()) {
                         item(key = "empty_new") {
                             EmptyView(
-                                title = if (isMarathi) "नवीन वस्तू उपलब्ध नाहीत" else "No new products found",
+                                message = if (isMarathi) "नवीन वस्तू उपलब्ध नाहीत" else "No new products found",
                                 modifier = Modifier.fillMaxWidth().padding(28.dp)
                             )
                         }
@@ -338,7 +338,7 @@ fun OldCategoryScreen(
                     } else if (filteredOldProducts.isEmpty()) {
                         item(key = "empty_old") {
                             EmptyView(
-                                title = if (isMarathi) "जुन्या वस्तू उपलब्ध नाहीत" else "No old items found",
+                                message = if (isMarathi) "जुन्या वस्तू उपलब्ध नाहीत" else "No old items found",
                                 modifier = Modifier.fillMaxWidth().padding(28.dp)
                             )
                         }

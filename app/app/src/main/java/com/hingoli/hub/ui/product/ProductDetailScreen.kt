@@ -29,6 +29,7 @@ import com.hingoli.hub.ui.components.ShimmerDetailScreen
 import com.hingoli.hub.ui.detail.AddProductReviewDialog
 import com.hingoli.hub.ui.detail.components.ReviewsTab
 import com.hingoli.hub.ui.theme.Primary
+import com.hingoli.hub.ui.theme.PrimaryDark
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -694,7 +695,7 @@ private fun ContactSellerBar(
                             text = "₹${String.format("%,.0f", price)}",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 19.sp,
-                            color = PrimaryDark
+                            color = Primary
                         )
                         Text(
                             text = "Direct Owner Deal",
