@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -45,8 +47,10 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.*
 import com.hingoli.hub.BuildConfig
 import com.hingoli.hub.ui.theme.*
@@ -400,6 +404,10 @@ fun HingoliMapView(
                     position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 15.5f)
                 }
                 var isProgrammaticCameraMove by remember { mutableStateOf(false) }
+                var isMapLoaded by remember { mutableStateOf(false) }
+                var mapWidthPx by remember { mutableIntStateOf(0) }
+                var mapHeightPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
                 val mapProperties = remember(mapTypeSatellite, hasLocationPermission) {
                     MapProperties(
                         mapType = if (mapTypeSatellite) MapType.HYBRID else MapType.NORMAL,
@@ -417,21 +425,52 @@ fun HingoliMapView(
                     )
                 }
 
-                LaunchedEffect(centerPoint.lat, centerPoint.lng) {
-                    val cur = cameraState.position.target
-                    val dist = abs(cur.latitude - centerPoint.lat) + abs(cur.longitude - centerPoint.lng)
-                    if (dist > 0.00015) {
-                        isProgrammaticCameraMove = true
-                        try {
-                            cameraState.animate(
-                                CameraUpdateFactory.newLatLngZoom(
-                                    LatLng(centerPoint.lat, centerPoint.lng),
-                                    cameraState.position.zoom.coerceAtLeast(15f)
+                LaunchedEffect(
+                    pickupPoint?.lat, pickupPoint?.lng,
+                    dropPoint?.lat, dropPoint?.lng,
+                    centerPoint.lat, centerPoint.lng,
+                    isMapLoaded, mapWidthPx, mapHeightPx
+                ) {
+                    isProgrammaticCameraMove = true
+                    try {
+                        if (pickupPoint != null && dropPoint != null) {
+                            val latDiff = abs(pickupPoint.lat - dropPoint.lat)
+                            val lngDiff = abs(pickupPoint.lng - dropPoint.lng)
+                            if (latDiff < 0.0005 && lngDiff < 0.0005) {
+                                cameraState.animate(
+                                    CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), 15.5f)
                                 )
-                            )
-                        } finally {
-                            isProgrammaticCameraMove = false
+                            } else if (isMapLoaded && mapWidthPx > 0 && mapHeightPx > 0) {
+                                val bounds = LatLngBounds.Builder()
+                                    .include(LatLng(pickupPoint.lat, pickupPoint.lng))
+                                    .include(LatLng(dropPoint.lat, dropPoint.lng))
+                                    .build()
+                                val paddingPx = with(density) { 48.dp.roundToPx() }
+                                    .coerceAtMost(minOf(mapWidthPx, mapHeightPx) / 3)
+                                cameraState.animate(
+                                    CameraUpdateFactory.newLatLngBounds(bounds, mapWidthPx, mapHeightPx, paddingPx)
+                                )
+                            } else {
+                                val midLat = (pickupPoint.lat + dropPoint.lat) / 2.0
+                                val midLng = (pickupPoint.lng + dropPoint.lng) / 2.0
+                                cameraState.animate(
+                                    CameraUpdateFactory.newLatLngZoom(LatLng(midLat, midLng), 13f)
+                                )
+                            }
+                        } else {
+                            val cur = cameraState.position.target
+                            val dist = abs(cur.latitude - centerPoint.lat) + abs(cur.longitude - centerPoint.lng)
+                            if (dist > 0.00015) {
+                                cameraState.animate(
+                                    CameraUpdateFactory.newLatLngZoom(
+                                        LatLng(centerPoint.lat, centerPoint.lng),
+                                        cameraState.position.zoom.coerceAtLeast(15.5f)
+                                    )
+                                )
+                            }
                         }
+                    } finally {
+                        isProgrammaticCameraMove = false
                     }
                 }
 
@@ -449,20 +488,27 @@ fun HingoliMapView(
                 }
 
                 GoogleMap(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            mapWidthPx = coords.size.width
+                            mapHeightPx = coords.size.height
+                        },
                     cameraPositionState = cameraState,
                     properties = mapProperties,
                     uiSettings = mapUiSettings,
+                    onMapLoaded = { isMapLoaded = true },
                     onMapClick = { latLng ->
                         onMapCoordinateTap?.invoke(GeoPointWithFallback(latLng.latitude, latLng.longitude))
                     }
                 ) {
-                    if (!enableCenterPinSelection && pickupPoint != null) {
+                    if (pickupPoint != null) {
                         Marker(
                             state = remember(pickupPoint.lat, pickupPoint.lng) {
                                 MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng))
                             },
-                            title = pickupPoint.label
+                            title = pickupPoint.label,
+                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
                         )
                     }
                     if (dropPoint != null) {
@@ -470,7 +516,8 @@ fun HingoliMapView(
                             state = remember(dropPoint.lat, dropPoint.lng) {
                                 MarkerState(position = LatLng(dropPoint.lat, dropPoint.lng))
                             },
-                            title = dropPoint.label
+                            title = dropPoint.label,
+                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
                     }
                     if (pickupPoint != null && dropPoint != null) {
@@ -500,9 +547,24 @@ fun HingoliMapView(
                 var viewCenterLng by remember { mutableDoubleStateOf(centerPoint.lng) }
                 var zoomFactor by remember { mutableFloatStateOf(1.25f) }
 
-                LaunchedEffect(centerPoint.lat, centerPoint.lng) {
-                    viewCenterLat = centerPoint.lat
-                    viewCenterLng = centerPoint.lng
+                LaunchedEffect(
+                    pickupPoint?.lat, pickupPoint?.lng,
+                    dropPoint?.lat, dropPoint?.lng,
+                    centerPoint.lat, centerPoint.lng
+                ) {
+                    if (pickupPoint != null && dropPoint != null) {
+                        viewCenterLat = (pickupPoint.lat + dropPoint.lat) / 2.0
+                        viewCenterLng = (pickupPoint.lng + dropPoint.lng) / 2.0
+                        val reqLat = (abs(pickupPoint.lat - dropPoint.lat) * 1.45).coerceAtLeast(0.008)
+                        val reqLng = (abs(pickupPoint.lng - dropPoint.lng) * 1.45).coerceAtLeast(0.008)
+                        val zoomLat = 0.036 / reqLat
+                        val zoomLng = 0.034 / reqLng
+                        zoomFactor = minOf(zoomLat, zoomLng).coerceIn(0.35, 2.5).toFloat()
+                    } else {
+                        viewCenterLat = centerPoint.lat
+                        viewCenterLng = centerPoint.lng
+                        zoomFactor = 1.35f
+                    }
                 }
 
                 val baseLatSpan = 0.036 / zoomFactor
