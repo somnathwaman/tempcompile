@@ -227,13 +227,16 @@ fun jobCategorySvgRes(title: String, categoryName: String = ""): Pair<Int, Color
 fun bazaarCategorySvgRes(name: String, id: Int = 0): Pair<Int, Color> {
     val n = name.lowercase()
     return when {
-        n.contains("groc") || n.contains("kirana") || n.contains("veg") || n.contains("dairy") || n.contains("किराणा") || n.contains("भाजी") -> R.drawable.ic_bz_grocery to Color(0xFFDCFCE7)
+        n == "all" || n == "सर्व" -> R.drawable.ic_color_bag to Color(0xFFFFEDD5)
+        n.contains("mobil") || n.contains("phone") || n.contains("मोबाईल") -> R.drawable.ic_bz_mobile to Color(0xFFE0F2FE)
+        n.contains("electr") || n.contains("appli") || n.contains("इलेक्ट्रॉनिक") -> R.drawable.ic_svc_appliances to Color(0xFFDBEAFE)
+        n.contains("groc") || n.contains("kirana") || n.contains("fruit") || n.contains("veg") || n.contains("dairy") || n.contains("किराणा") || n.contains("भाजी") -> R.drawable.ic_bz_grocery to Color(0xFFDCFCE7)
         n.contains("food") || n.contains("hotel") || n.contains("sweet") || n.contains("restaur") || n.contains("खाद्य") || n.contains("हॉटेल") -> R.drawable.ic_color_food to Color(0xFFFFEDD5)
-        n.contains("whole") || n.contains("b2b") || n.contains("agro") || n.contains("grain") || n.contains("होलसेल") -> R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7)
+        n.contains("whole") || n.contains("b2b") || n.contains("business") || n.contains("industrial") || n.contains("agro") || n.contains("grain") || n.contains("होलसेल") || n.contains("व्यवसाय") -> R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7)
         n.contains("vehic") || n.contains("bike") || n.contains("car") || n.contains("scooter") || n.contains("auto") || n.contains("वाहन") -> R.drawable.ic_bz_vehicle to Color(0xFFFFEDD5)
-        n.contains("mobil") || n.contains("phone") || n.contains("laptop") || n.contains("electron") || n.contains("tv") || n.contains("मोबाईल") -> R.drawable.ic_bz_mobile to Color(0xFFE0F2FE)
-        n.contains("furn") || n.contains("bed") || n.contains("table") || n.contains("sofa") || n.contains("home") || n.contains("फर्निचर") -> R.drawable.ic_bz_furniture to Color(0xFFFEF3C7)
-        n.contains("fash") || n.contains("cloth") || n.contains("real") || n.contains("plot") || n.contains("प्रॉपर्टी") -> R.drawable.ic_bz_deals to Color(0xFFFCE7F3)
+        n.contains("furn") || n.contains("bed") || n.contains("table") || n.contains("sofa") || n.contains("home") || n.contains("kitchen") || n.contains("फर्निचर") || n.contains("घर") -> R.drawable.ic_bz_furniture to Color(0xFFFEF3C7)
+        n.contains("book") || n.contains("station") || n.contains("sport") || n.contains("पुस्तक") || n.contains("स्टेशनरी") -> R.drawable.ic_svc_tutor to Color(0xFFEDE9FE)
+        n.contains("fash") || n.contains("cloth") || n.contains("apparel") || n.contains("real") || n.contains("plot") || n.contains("फॅशन") -> R.drawable.ic_bz_deals to Color(0xFFFCE7F3)
         else -> R.drawable.ic_color_bag to Color(0xFFFFFBEB)
     }
 }
