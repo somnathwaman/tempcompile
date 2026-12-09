@@ -2,6 +2,19 @@
 
 import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.BusinessCenter
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hingoli.hub.R
@@ -90,20 +103,6 @@ sealed class Screen(val route: String) {
     object MyBookings : Screen("my_bookings")
     object SavedFavorites : Screen("saved_favorites")
 }
-
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Handyman
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material.icons.filled.ShoppingBag
-import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material.icons.outlined.TravelExplore
 
 data class BottomNavItem(
     val title: String,
