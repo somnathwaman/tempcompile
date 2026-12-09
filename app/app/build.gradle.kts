@@ -7,8 +7,6 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-import java.util.Properties
-
 android {
     namespace = "com.hingoli.hub"
     compileSdk = 36
@@ -35,12 +33,22 @@ android {
         }
         
         // Location Services & Google Maps SDK for real-time tracking & map selection
-        val localProperties = Properties()
         val localFile = rootProject.file("local.properties")
-        if (localFile.isFile) {
-            localFile.inputStream().use { stream -> localProperties.load(stream) }
+        val localMapsApiKey = if (localFile.isFile) {
+            localFile.readLines()
+                .map { line -> line.trim() }
+                .firstOrNull { line ->
+                    !line.startsWith("#") &&
+                        !line.startsWith("!") &&
+                        line.substringBefore("=").trim() == "MAPS_API_KEY"
+                }
+                ?.substringAfter("=")
+                ?.trim()
+                ?.removeSurrounding("\"")
+        } else {
+            null
         }
-        val mapsApiKey = localProperties.getProperty("MAPS_API_KEY")?.takeIf { value -> value.isNotBlank() }
+        val mapsApiKey = localMapsApiKey?.takeIf { value -> value.isNotBlank() }
             ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { value -> value.isNotBlank() }
             ?: System.getenv("MAPS_API_KEY")?.takeIf { value -> value.isNotBlank() }
             ?: ""
