@@ -1,7 +1,19 @@
 ﻿package com.hingoli.hub.ui.home
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -121,6 +133,22 @@ fun HomeScreen(
         viewModel.loadHomeData(cityUiState.selectedCity?.name)
     }
     
+    val context = LocalContext.current
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.onSearchQueryChanged(spoken)
+                viewModel.searchListings()
+            }
+        }
+    }
+
     val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli"
 
     Scaffold(
@@ -263,6 +291,26 @@ fun HomeScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
+                            } else {
+                                IconButton(
+                                    onClick = {
+                                        try {
+                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isMarathi) "mr-IN" else "en-IN")
+                                            }
+                                            voiceLauncher.launch(intent)
+                                        } catch (_: Exception) {
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = "Voice Search",
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         },
                         colors = TextFieldDefaults.colors(
@@ -290,10 +338,10 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 80.dp)
         ) {
-            // Banner Carousel from API
-            if (uiState.banners.isNotEmpty()) {
-                item(key = "banner") {
-                    Spacer(modifier = Modifier.height(10.dp))
+            // Banner Carousel from API (or illustrated Hingoli Hub promo fallback)
+            item(key = "banner") {
+                Spacer(modifier = Modifier.height(10.dp))
+                if (uiState.banners.isNotEmpty()) {
                     BannerCarousel(
                         banners = uiState.banners,
                         onBannerClick = { banner ->
@@ -304,11 +352,16 @@ fun HomeScreen(
                             }
                         }
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
+                    DefaultPromotionalBanner(
+                        isMarathi = isMarathi,
+                        onBannerAction = { onSwitchMiniAppTab(Screen.Old.route, null) }
+                    )
                 }
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // 7-Item City Super App Grid (Service, Book Auto, Bazaar, Search, Doctors, Hotels, Jobs)
+            // Mockup-matched Hero Split (बुक + बाजार) + 5-Column Quick Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी)
             item(key = "super_app_grid") {
                 SuperAppServiceGrid(
                     isMarathi = isMarathi,
@@ -322,26 +375,51 @@ fun HomeScreen(
                 )
             }
 
-            // Partner Growth & Monetization Quick Banner
+            // Blue Gradient Merchant Growth Banner ("हिंगोलीत व्यवसाय वाढवा • ₹199/महिना")
             item(key = "partner_promo_strip") {
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceVariantLight,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Primary.copy(alpha = 0.25f))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(Color(0xFF0A4DA2), Color(0xFF1D74D8))
+                            )
+                        )
+                        .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) }
                 ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val w = size.width
+                        val h = size.height
+                        val path = Path().apply {
+                            moveTo(w * 0.56f, h * 0.85f)
+                            lineTo(w * 0.68f, h * 0.58f)
+                            lineTo(w * 0.74f, h * 0.68f)
+                            lineTo(w * 0.85f, h * 0.24f)
+                        }
+                        drawPath(
+                            path = path,
+                            color = Color.White.copy(alpha = 0.14f),
+                            style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.08f),
+                            radius = h * 0.6f,
+                            center = Offset(w * 0.92f, h * 0.5f)
+                        )
+                    }
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Primary),
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color.White.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -355,23 +433,36 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (isMarathi) "हिंगोलीत व्यवसाय वाढवा • ₹199/महिना" else "Grow in Hingoli • ₹199/mo Partner Plan",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = PrimaryDark,
-                                maxLines = 2,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                color = Color.White,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = if (isMarathi) "₹99 रँक बिड स्लायडर • ₹199/महिना" else "₹99/step Top Rank Bid • Featured Listing",
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Open Partner Hub",
-                            tint = Primary
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Open Partner Hub",
+                                tint = Color(0xFF0A4DA2),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -577,55 +668,99 @@ private fun HorizontalListingRow(
 }
 
 @Composable
-private fun DefaultPromotionalBanner() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .height(160.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Primary.copy(alpha = 0.9f),
-                        Primary.copy(alpha = 0.7f)
+private fun DefaultPromotionalBanner(
+    isMarathi: Boolean = true,
+    onBannerAction: () -> Unit = {}
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(146.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFFFF4E0))
+                .clickable(onClick = onBannerAction)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_home_banner_hingoli),
+                contentDescription = if (isMarathi) "हिंगोली हब" else "Hingoli Hub",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF451A03).copy(alpha = 0.25f),
+                                Color.Transparent,
+                                Color(0xFF451A03).copy(alpha = 0.12f)
+                            )
+                        )
                     )
-                )
             )
-    ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(24.dp)
-        ) {
-            Text(
-                text = "Local Talent, Global",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-            Text(
-                text = "Reach. Discover More!",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            repeat(3) { index ->
-                Box(
-                    modifier = Modifier
-                        .size(if (index == 0) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (index == 0) Color.White else Color.White.copy(alpha = 0.5f))
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFFFFBEB).copy(alpha = 0.92f)
+                ) {
+                    Text(
+                        text = if (isMarathi) "स्थानिक खरेदी-विक्री" else "Shop Local in Hingoli",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF78350F)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFFFFBEB).copy(alpha = 0.92f)
+                ) {
+                    Text(
+                        text = if (isMarathi) "हिंगोली हब" else "Hingoli Hub",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFB45309)
+                    )
+                }
             }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(18.dp)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(HomeThemeColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFCBD5E1))
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFCBD5E1))
+            )
         }
     }
 }
@@ -1484,14 +1619,12 @@ private fun SuperAppServiceGrid(
     onFoodClick: () -> Unit,
     onJobsClick: () -> Unit
 ) {
-    val tiles = listOf(
-        SuperAppTile("Service", "सेवा", R.drawable.ic_color_mechanic, Color(0xFFCCFBF1), false, onServicesClick),
-        SuperAppTile("Book", "बुक", R.drawable.ic_rapido_auto, Color.Transparent, true, onTransportClick),
-        SuperAppTile("Bazaar", "बाजार", R.drawable.ic_color_bag, Color(0xFFFFEDD5), false, onBazaarClick),
+    val quickRowTiles = listOf(
+        SuperAppTile("Service", "सेवा", R.drawable.ic_color_mechanic, Color(0xFFFEF3C7), false, onServicesClick),
         SuperAppTile("Search", "शोध", R.drawable.ic_color_shodh, Color(0xFFEDE9FE), false, onDirectoryClick),
         SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_svc_doctor, Color(0xFFFEE2E2), false, onHealthClick),
         SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_color_food, Color(0xFFFFEDD5), false, onFoodClick),
-        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_color_jobs, Color(0xFFE0E7FF), false, onJobsClick)
+        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_color_jobs, Color(0xFFDBEAFE), false, onJobsClick)
     )
 
     Column(
@@ -1507,7 +1640,7 @@ private fun SuperAppServiceGrid(
             Text(
                 text = if (isMarathi) "सर्व सेवा विभाग" else "Explore Hingoli",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 color = TextPrimary
             )
             Text(
@@ -1519,28 +1652,128 @@ private fun SuperAppServiceGrid(
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = tiles.chunked(4)
-        rows.forEachIndexed { rowIdx, rowTiles ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        // Top 2 Illustrated Hero Split Cards ("बुक" Auto + "बाजार" Local Market)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            HomeHeroSplitCard(
+                title = if (isMarathi) "बुक" else "Book Ride",
+                subtitle = if (isMarathi) "ऑटो व राइड बुकिंग" else "Auto & Cab Rides",
+                pillLabel = if (isMarathi) "जलद बुक करा" else "Quick Book",
+                imageRes = R.drawable.img_home_hero_auto,
+                bgColors = listOf(Color(0xFFF3FDF8), Color(0xFFDFF7EC)),
+                borderColor = Color(0xFFC5EEDF),
+                pillBg = Color(0xFFD1FAE5),
+                pillBorder = Color(0xFF86EFAC),
+                pillTextColor = Color(0xFF15803D),
+                onClick = onTransportClick,
+                modifier = Modifier.weight(1f)
+            )
+            HomeHeroSplitCard(
+                title = if (isMarathi) "बाजार" else "Bazaar",
+                subtitle = if (isMarathi) "स्थानिक बाजारपेठ" else "Local Marketplace",
+                pillLabel = if (isMarathi) "स्थानिक दुकाने" else "Local Shops",
+                imageRes = R.drawable.img_home_hero_bazaar,
+                bgColors = listOf(Color(0xFFFFFAF4), Color(0xFFFEEAD6)),
+                borderColor = Color(0xFFFAD3B0),
+                pillBg = Color(0xFFFFEDD5),
+                pillBorder = Color(0xFFFDBA74),
+                pillTextColor = Color(0xFFC2410C),
+                onClick = onBazaarClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // 5-Column Compact Service Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            quickRowTiles.forEach { tile ->
+                SuperAppTileItem(
+                    tile = tile,
+                    isMarathi = isMarathi,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeroSplitCard(
+    title: String,
+    subtitle: String,
+    pillLabel: String,
+    imageRes: Int,
+    bgColors: List<Color>,
+    borderColor: Color,
+    pillBg: Color,
+    pillBorder: Color,
+    pillTextColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(114.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.horizontalGradient(bgColors))
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Image(
+            painter = painterResource(id = imageRes),
+            contentDescription = title,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 2.dp, bottom = 2.dp)
+                .size(width = 86.dp, height = 84.dp),
+            contentScale = ContentScale.Fit
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(start = 12.dp, top = 12.dp, end = 64.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = pillBg,
+                border = BorderStroke(1.dp, pillBorder)
             ) {
-                if (rowIdx == 1 && rowTiles.size == 3) {
-                    Spacer(modifier = Modifier.weight(0.5f))
-                }
-                rowTiles.forEach { tile ->
-                    SuperAppTileItem(
-                        tile = tile,
-                        isMarathi = isMarathi,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (rowIdx == 1 && rowTiles.size == 3) {
-                    Spacer(modifier = Modifier.weight(0.5f))
-                }
+                Text(
+                    text = pillLabel,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pillTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1552,64 +1785,35 @@ private fun SuperAppTileItem(
     isMarathi: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (tile.noCardBox) {
-        // Auto ("Book") — NO square card box behind it, letting the Auto icon look big & clean
+    Surface(
+        modifier = modifier.clickable(onClick = tile.onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 1.dp
+    ) {
         Column(
-            modifier = modifier
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(onClick = tile.onClick)
-                .padding(horizontal = 2.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = tile.iconRes),
+            ColorfulSvgBadge(
+                iconRes = tile.iconRes,
                 contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
-                modifier = Modifier
-                    .height(60.dp)
-                    .fillMaxWidth(),
-                contentScale = ContentScale.Fit
+                bgColor = tile.bgTint,
+                containerSize = 42.dp,
+                iconSize = 26.dp
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = if (isMarathi) tile.titleMr else tile.titleEn,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    } else {
-        Surface(
-            modifier = modifier.clickable(onClick = tile.onClick),
-            shape = RoundedCornerShape(14.dp),
-            color = Color.White,
-            border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                ColorfulSvgBadge(
-                    iconRes = tile.iconRes,
-                    contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
-                    bgColor = tile.bgTint,
-                    containerSize = 48.dp,
-                    iconSize = 32.dp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (isMarathi) tile.titleMr else tile.titleEn,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }
