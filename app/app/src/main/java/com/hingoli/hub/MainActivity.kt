@@ -422,7 +422,7 @@ private fun MainScaffold(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(66.dp)
+                                .height(68.dp)
                                 .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically

@@ -147,27 +147,33 @@ fun HomeScreen(
                     ) {
                         HingoliConnectLogoMark(size = 32.dp)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
                                 fontSize = 16.sp,
                                 lineHeight = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (isMarathi) "तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये" else "City Super App • Hingoli, MH",
                                 fontSize = 10.5.sp,
                                 lineHeight = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.86f)
+                                color = Color.White.copy(alpha = 0.86f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            modifier = Modifier.clickable { showCityPicker = true },
+                            modifier = Modifier
+                                .widthIn(max = 112.dp)
+                                .clickable { showCityPicker = true },
                             shape = RoundedCornerShape(16.dp),
                             color = Color.White.copy(alpha = 0.16f)
                         ) {
@@ -187,7 +193,9 @@ fun HomeScreen(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White,
-                                    maxLines = 1
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
@@ -349,7 +357,9 @@ fun HomeScreen(
                                 text = if (isMarathi) "हिंगोलीत व्यवसाय वाढवा • ₹199/महिना" else "Grow in Hingoli • ₹199/mo Partner Plan",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = PrimaryDark
+                                color = PrimaryDark,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (isMarathi) "₹99 रँक बिड स्लायडर • ₹199/महिना" else "₹99/step Top Rank Bid • Featured Listing",
@@ -519,7 +529,12 @@ private fun CategorySectionHeader(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = OnSurface
+            color = OnSurface,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
         // Clean minimalist pill button
         Surface(
@@ -898,8 +913,10 @@ private fun GridListingCard(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = OnSurface,
+                modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             
             // Compact Rating Pill
@@ -941,7 +958,10 @@ private fun GridListingCard(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
                 color = OnSurface,
-                maxLines = 1
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         }
     }
@@ -1076,8 +1096,10 @@ private fun GridShopProductCard(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = OnSurface,
+                modifier = Modifier.fillMaxWidth(),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             
             Spacer(modifier = Modifier.height(2.dp))
