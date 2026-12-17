@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Lab test tube rack -->
+    <path android:fillColor="#475569" android:pathData="M7,18 L41,18 L41,21 L7,21 Z" />
+    <path android:fillColor="#334155" android:pathData="M6,37 L42,37 L42,40 L6,40 Z" />
+    <path android:fillColor="#64748B" android:pathData="M8,18 L11,18 L11,38 L8,38 Z" />
+    <path android:fillColor="#64748B" android:pathData="M37,18 L40,18 L40,38 L37,38 Z" />
+    <!-- Test tube 1 (Red blood sample) -->
+    <path android:fillColor="#E2E8F0" android:pathData="M13,9 L19,9 L19,33 C19,34.7 17.7,36 16,36 C14.3,36 13,34.7 13,33 Z" />
+    <path android:fillColor="#EF4444" android:pathData="M14,22 L18,22 L18,33 C18,34.1 17.1,35 16,35 C14.9,35 14,34.1 14,33 Z" />
+    <path android:fillColor="#0284C7" android:pathData="M12,7 L20,7 L20,10 L12,10 Z" />
+    <!-- Test tube 2 (Teal serum sample) -->
+    <path android:fillColor="#E2E8F0" android:pathData="M21,9 L27,9 L27,33 C27,34.7 25.7,36 24,36 C22.3,36 21,34.7 21,33 Z" />
+    <path android:fillColor="#0D9488" android:pathData="M22,20 L26,20 L26,33 C26,34.1 25.1,35 24,35 C22.9,35 22,34.1 22,33 Z" />
+    <path android:fillColor="#0284C7" android:pathData="M20,7 L28,7 L28,10 L20,10 Z" />
+    <!-- Test tube 3 (Amber plasma sample) -->
+    <path android:fillColor="#E2E8F0" android:pathData="M29,9 L35,9 L35,33 C35,34.7 33.7,36 32,36 C30.3,36 29,34.7 29,33 Z" />
+    <path android:fillColor="#F59E0B" android:pathData="M30,24 L34,24 L34,33 C34,34.1 33.1,35 32,35 C30.9,35 30,34.1 30,33 Z" />
+    <path android:fillColor="#0284C7" android:pathData="M28,7 L36,7 L36,10 L28,10 Z" />
+</vector>

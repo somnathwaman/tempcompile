@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Crossed amber wrench and teal screwdriver -->
+    <path android:fillColor="#EA580C" android:pathData="M14,10 L18,14 L15,17 L35,37 L32,40 L12,20 L9,17 Z" />
+    <path android:fillColor="#D97706" android:pathData="M11,11 C13,9 16,9 18,11 L15,15 L19,15 C20,17 19,20 17,21 C14,22 10,19 9,15 C9,13 10,12 11,11 Z" />
+    <path android:fillColor="#0284C7" android:pathData="M32,12 L36,16 L16,36 L12,32 Z" />
+    <path android:fillColor="#F59E0B" android:pathData="M33,9 L39,15 L36,18 L30,12 Z" />
+</vector>

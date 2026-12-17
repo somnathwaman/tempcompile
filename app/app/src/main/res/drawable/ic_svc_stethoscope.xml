@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Stethoscope chestpiece & tubing -->
+    <path
+        android:strokeColor="#334155"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M14,10 L14,20 C14,26 18,30 22,30 C26,30 30,26 30,20 L30,10" />
+    <path
+        android:strokeColor="#0D9488"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M22,30 L22,36 C22,40 26,42 30,42 C34,42 37,39 37,35 L37,26" />
+    <!-- Earpieces -->
+    <path android:fillColor="#0F172A" android:pathData="M11,8 L16,8 L16,12 L11,12 Z" />
+    <path android:fillColor="#0F172A" android:pathData="M28,8 L33,8 L33,12 L28,12 Z" />
+    <!-- Metallic chestpiece -->
+    <path android:fillColor="#64748B" android:pathData="M37,21 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <path android:fillColor="#38BDF8" android:pathData="M37,21 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" />
+</vector>

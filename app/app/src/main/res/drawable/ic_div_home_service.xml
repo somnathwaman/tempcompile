@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Clean house outline -->
+    <path android:fillColor="#FFFFFF" android:pathData="M10,22 L24,10 L38,22 L38,39 L10,39 Z" />
+    <path
+        android:strokeColor="#0284C7"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M7,23 L24,9 L41,23 M12,21 L12,39 L36,39 L36,21" />
+    <!-- Wrench + screwdriver inside home -->
+    <path android:fillColor="#F59E0B" android:pathData="M20,24 L30,34 L27,37 L17,27 Z" />
+    <path android:fillColor="#0284C7" android:pathData="M28,24 L18,34 L21,37 L31,27 Z" />
+</vector>

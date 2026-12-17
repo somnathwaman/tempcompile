@@ -40,6 +40,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.*
+import com.hingoli.hub.ui.category.QuickServiceBookingSheet
+import com.hingoli.hub.ui.category.SevaEmerald
+import com.hingoli.hub.ui.category.SevaEmeraldDark
+import com.hingoli.hub.ui.category.SevaEmeraldSoft
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.detail.components.*
 import com.hingoli.hub.ui.superapp.SuperAppViewModel
@@ -104,7 +108,21 @@ fun ListingDetailScreen(
                 bottomBar = {
                     // Bottom Call Bar - Show direct call button if phone available (owner chat removed)
                     val phone = listing.user?.phone
-                    if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
+                    if (listing.listingType == "services") {
+                        BottomActionBar(
+                            listing = listing,
+                            isOwnListing = uiState.isOwnListing,
+                            isCreatingChat = false,
+                            isMarathi = isMarathi,
+                            onChatClick = {
+                                val dial = phone?.filter { it.isDigit() }?.takeLast(10)
+                                val tel = if (!dial.isNullOrBlank()) dial else "02456221144"
+                                viewModel.logEnquiry("call")
+                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                            },
+                            onBookClick = { showBookDialog = true }
+                        )
+                    } else if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
                         BottomActionBar(
                             listing = listing,
                             isOwnListing = uiState.isOwnListing,
@@ -245,51 +263,23 @@ fun ListingDetailScreen(
                     }
 
                     if (showBookDialog) {
-                        var notes by remember { mutableStateOf("Visit / Service Request") }
-                        var slot by remember { mutableStateOf("12:00 PM - 02:00 PM") }
-                        AlertDialog(
-                            onDismissRequest = { showBookDialog = false },
-                            title = { Text("Book with ${listing.title}", fontWeight = FontWeight.Bold) },
-                            text = {
-                                Column {
-                                    Text("Payment Mode: Pay After Service", color = SuccessGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = notes,
-                                        onValueChange = { notes = it },
-                                        label = { Text("Service / Appointment Note") },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = slot,
-                                        onValueChange = { slot = it },
-                                        label = { Text("Preferred Time Slot") },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
-                                        val isHealth = listing.categoryName?.contains("Health", ignoreCase = true) == true
-                                        superAppViewModel.createBooking(
-                                            listingId = listing.listingId,
-                                            listingTitle = listing.title,
-                                            bookingType = if (isHealth) "doctor" else "service",
-                                            selectedItems = notes,
-                                            scheduledDate = "Today",
-                                            timeSlot = slot
-                                        )
-                                        showBookDialog = false
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
-                                ) {
-                                    Text("Confirm")
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { showBookDialog = false }) { Text("Cancel") }
+                        QuickServiceBookingSheet(
+                            listing = listing,
+                            isMarathi = isMarathi,
+                            onDismiss = { showBookDialog = false },
+                            onConfirm = { selectedItems, dateStr, slotStr, total, notes ->
+                                val isHealth = listing.categoryName?.contains("Health", ignoreCase = true) == true
+                                superAppViewModel.createBooking(
+                                    listingId = listing.listingId,
+                                    listingTitle = listing.title,
+                                    bookingType = if (isHealth) "doctor" else "service",
+                                    selectedItems = selectedItems,
+                                    scheduledDate = dateStr,
+                                    timeSlot = slotStr,
+                                    estimatedAmount = total,
+                                    notes = notes
+                                )
+                                showBookDialog = false
                             }
                         )
                     }
@@ -910,10 +900,12 @@ private fun BottomActionBar(
     isOwnListing: Boolean = false,
     isCreatingChat: Boolean = false,
     isMarathi: Boolean = false,
-    onChatClick: () -> Unit
+    onChatClick: () -> Unit,
+    onBookClick: (() -> Unit)? = null
 ) {
     val disabledColor = Color.Gray.copy(alpha = 0.5f)
-    val chatButtonColor = if (isOwnListing) disabledColor else PrimaryBlue
+    val isService = listing.listingType == "services"
+    val primaryColor = if (isOwnListing) disabledColor else if (isService) SevaEmerald else PrimaryBlue
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -925,32 +917,59 @@ private fun BottomActionBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
                 onClick = onChatClick,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(48.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(12.dp),
                 enabled = !isOwnListing && !isCreatingChat,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = chatButtonColor,
+                    containerColor = primaryColor,
                     disabledContainerColor = disabledColor
                 )
             ) {
                 Icon(
                     imageVector = Icons.Filled.Call,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (isOwnListing) Strings.yourListing(isMarathi) else if (isMarathi) "कॉल करा" else "Call Now",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
                 )
+            }
+
+            if (onBookClick != null && !isOwnListing) {
+                OutlinedButton(
+                    onClick = onBookClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, SevaEmerald),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = SevaEmeraldSoft,
+                        contentColor = SevaEmeraldDark
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EventAvailable,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isMarathi) "बुक करा" else "Book Slot",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp
+                    )
+                }
             }
         }
     }

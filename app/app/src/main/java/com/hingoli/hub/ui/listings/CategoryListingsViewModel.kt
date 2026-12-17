@@ -14,6 +14,8 @@ import com.hingoli.hub.data.repository.ListingRepository
 import com.hingoli.hub.data.repository.ListingResult
 import com.hingoli.hub.data.repository.SharedDataRepository
 import com.hingoli.hub.ui.base.BaseViewModel
+import com.hingoli.hub.ui.category.findServiceKeywordsForNegativeId
+import com.hingoli.hub.ui.category.matchesServiceKeywords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +42,8 @@ data class CategoryListingsUiState(
     val competitorsData: CompetitorsResponse? = null,
     val isLoadingCompetitors: Boolean = false,
     val isSubmittingBoost: Boolean = false,
-    val boostMessage: String? = null
+    val boostMessage: String? = null,
+    val activeServiceRouteId: Int? = null
 )
 
 /**
@@ -79,7 +82,12 @@ class CategoryListingsViewModel @Inject constructor(
         
         viewModelScope.launch {
             val isSellingType = listingType == "selling"
-            _uiState.value = CategoryListingsUiState(isLoading = true, currentCity = city, isSellingType = isSellingType)
+            _uiState.value = CategoryListingsUiState(
+                isLoading = true,
+                currentCity = city,
+                isSellingType = isSellingType,
+                activeServiceRouteId = if (categoryId <= 0) categoryId else null
+            )
             
             // For selling type, load products instead of listings
             if (isSellingType) {
@@ -113,6 +121,40 @@ class CategoryListingsViewModel @Inject constructor(
     }
     
     private suspend fun loadListingsForCategory(listingType: String, categoryId: Int, city: String? = null) {
+        if (categoryId <= 0) {
+            try {
+                val res = apiService.getListings(
+                    listingType = listingType,
+                    city = city,
+                    perPage = 60
+                )
+                val all = if (res.isSuccessful && res.body()?.success == true) {
+                    res.body()?.data ?: emptyList()
+                } else {
+                    emptyList()
+                }
+                val keywords = findServiceKeywordsForNegativeId(categoryId)
+                val filtered = if (!keywords.isNullOrEmpty()) {
+                    all.filter { it.matchesServiceKeywords(keywords) }.ifEmpty { all }
+                } else {
+                    all
+                }
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    listings = filtered,
+                    currentPage = 1,
+                    hasMorePages = false,
+                    activeServiceRouteId = categoryId
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = e.message ?: "Failed to load listings"
+                )
+            }
+            return
+        }
+
         when (val result = listingRepository.getListings(
             listingType = listingType,
             subcategoryId = categoryId,
@@ -133,6 +175,19 @@ class CategoryListingsViewModel @Inject constructor(
                     error = result.message
                 )
             }
+        }
+    }
+
+    fun selectServiceFilter(routeId: Int) {
+        val type = currentListingType ?: return
+        currentCategoryId = routeId
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            activeServiceRouteId = routeId,
+            selectedSubcategory = null
+        )
+        viewModelScope.launch {
+            loadListingsForCategory(type, routeId, currentCity)
         }
     }
     
@@ -258,6 +313,7 @@ class CategoryListingsViewModel @Inject constructor(
     fun loadMoreListings() {
         val type = currentListingType ?: return
         val categoryId = currentCategoryId ?: return
+        if (categoryId <= 0) return
         
         if (_uiState.value.isLoadingMore || !_uiState.value.hasMorePages) return
         

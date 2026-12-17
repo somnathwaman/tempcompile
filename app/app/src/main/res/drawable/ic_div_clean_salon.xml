@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sparkling home cleaning bucket & mop/broom -->
+    <path android:fillColor="#4F46E5" android:pathData="M12,22 L32,22 L29,39 L15,39 Z" />
+    <path android:fillColor="#818CF8" android:pathData="M10,20 L34,20 L34,24 L10,24 Z" />
+    <!-- Mop handle -->
+    <path android:fillColor="#F59E0B" android:pathData="M24,7 L28,7 L28,22 L24,22 Z" />
+    <!-- Sparkle stars -->
+    <path android:fillColor="#FBBF24" android:pathData="M36,12 L37.5,16 L41.5,17.5 L37.5,19 L36,23 L34.5,19 L30.5,17.5 L34.5,16 Z" />
+    <path android:fillColor="#38BDF8" android:pathData="M14,10 L15,12.5 L17.5,13.5 L15,14.5 L14,17 L13,14.5 L10.5,13.5 L13,12.5 Z" />
+</vector>
