@@ -1,18 +1,24 @@
 package com.hingoli.hub.ui.old
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,46 +27,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
-import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
-import com.hingoli.hub.ui.components.*
-import com.hingoli.hub.ui.navigation.Screen
+import com.hingoli.hub.ui.components.EmptyView
+import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import com.hingoli.hub.ui.theme.*
 
-private data class BazaarMainCategory(
-    val key: String,
-    val labelEn: String,
-    val labelMr: String,
-    val keywords: List<String>
-)
-
-private val BAZAAR_MAIN_CATEGORIES = listOf(
-    BazaarMainCategory("all", "All", "सर्व", emptyList()),
-    BazaarMainCategory("electronics", "Electronics", "इलेक्ट्रॉनिक्स", listOf("electr", "appli", "fridge", "ac ", "wash", "tv", "mixer", "laptop", "computer")),
-    BazaarMainCategory("mobiles", "Mobiles", "मोबाईल", listOf("mobil", "phone", "iphone", "samsung", "redmi", "oneplus", "vivo", "oppo")),
-    BazaarMainCategory("furniture", "Furniture", "फर्निचर", listOf("furn", "home", "kitchen", "table", "sofa", "bed", "chair", "almirah")),
-    BazaarMainCategory("grocery", "Grocery", "किराणा", listOf("groc", "fruit", "veg", "kirana", "dairy", "atta", "rice", "dal", "masala", "snack", "beverage")),
-    BazaarMainCategory("books", "Books", "पुस्तके", listOf("book", "station", "sport", "hobbi", "पुस्तक", "संभाजी", "अग्निपंख", "अंत")),
-    BazaarMainCategory("fashion", "Fashion", "फॅशन", listOf("fash", "cloth", "apparel", "shirt", "saree", "shoe", "watch")),
-    BazaarMainCategory("business", "Business", "व्यवसाय", listOf("business", "industrial", "agro", "whole", "machine", "mill"))
-)
-
 /**
- * Hingoli Bazaar Screen — 3-Column New Products Grid + Main Product Categories
- * - Collapses title row on scroll so the Search bar shifts cleanly to the top for max product visibility
- * - Shows Product Image, Name & ₹ Price only on grid cards (tapping opens ProductDetailScreen with Buy Now)
+ * Tab 3: हिंगोली बाजार (Hingoli Bazaar Mini-App)
+ * Quick-commerce layout matching the orange Hingoli Bazaar architecture with
+ * horizontal 2-row 3D shopping category cards (without Auto/Bill Pay),
+ * Super Saver Festival banner, Hot Deals carousel, live Product Grid & Cart checkout.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,30 +70,34 @@ fun OldCategoryScreen(
     viewModel: OldCategoryViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
+    cartViewModel: BazaarCartViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
-    val cityUiState by cityViewModel.uiState.collectAsState()
     val superState by superAppViewModel.uiState.collectAsState()
-
-    var showCityPicker by remember { mutableStateOf(false) }
-    var selectedCategoryKey by remember { mutableStateOf("all") }
-    var bazaarQuery by remember { mutableStateOf("") }
-    var showBottomPromo by remember { mutableStateOf(true) }
-
-    val listState = rememberLazyListState()
-    val isScrolledDown by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
-        }
-    }
-
+    val cityUiState by cityViewModel.uiState.collectAsState()
+    val cartItems by cartViewModel.items.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
+    val context = LocalContext.current
 
-    LaunchedEffect(preselectedFilter) {
-        if (!preselectedFilter.isNullOrBlank()) {
-            onConsumePreselectedFilter()
+    var searchQuery by remember { mutableStateOf("") }
+    var showCitySelector by remember { mutableStateOf(false) }
+    var showPartnerStrip by remember { mutableStateOf(true) }
+    var showCartSheet by remember { mutableStateOf(false) }
+    var selectedQuickCategory by remember { mutableStateOf<BazaarShoppingCategory?>(null) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                searchQuery = spoken
+            }
         }
     }
 
@@ -108,346 +105,657 @@ fun OldCategoryScreen(
         superAppViewModel.loadMarketNewProducts()
     }
 
-    if (showCityPicker) {
-        CitySelectionBottomSheet(
-            onDismiss = { showCityPicker = false },
-            onCitySelected = { },
-            isMarathi = isMarathi,
-            viewModel = cityViewModel
-        )
+    LaunchedEffect(preselectedFilter) {
+        when (preselectedFilter) {
+            MiniAppFilters.BAZAAR_SHOPS, MiniAppFilters.BAZAAR_FOOD -> {
+                selectedQuickCategory = BAZAAR_SHOPPING_CATEGORIES.firstOrNull { it.id == -2 }
+                onConsumePreselectedFilter()
+            }
+            MiniAppFilters.BAZAAR_B2B -> {
+                selectedQuickCategory = BAZAAR_SHOPPING_CATEGORIES.firstOrNull { it.id == -4 }
+                onConsumePreselectedFilter()
+            }
+            MiniAppFilters.BAZAAR_ALL, MiniAppFilters.BAZAAR_OLD -> {
+                selectedQuickCategory = null
+                onConsumePreselectedFilter()
+            }
+        }
     }
 
     val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi)
         ?: if (isMarathi) "हिंगोली" else "Hingoli"
 
-    val filteredProducts = remember(superState.marketNewProducts, selectedCategoryKey, bazaarQuery) {
-        val catDef = BAZAAR_MAIN_CATEGORIES.firstOrNull { it.key == selectedCategoryKey }
-        superState.marketNewProducts.filter { item ->
-            val matchesQuery = bazaarQuery.isBlank() ||
-                item.productName.contains(bazaarQuery, ignoreCase = true) ||
-                (item.categoryName ?: "").contains(bazaarQuery, ignoreCase = true) ||
-                (item.businessName ?: "").contains(bazaarQuery, ignoreCase = true)
-            val matchesCat = catDef == null || catDef.key == "all" || run {
-                val haystack = "${item.categoryName ?: ""} ${item.productName}".lowercase()
-                catDef.keywords.any { kw -> haystack.contains(kw) }
+    val totalCartItems = cartItems.sumOf { it.quantity }
+    val totalCartAmount = cartItems.sumOf { (p, q) -> p.bazaarPrices().first * q }
+    val cartQtyMap = remember(cartItems) { cartItems.associate { it.product.productId to it.quantity } }
+
+    val allProducts = superState.marketNewProducts
+    val filteredProducts = remember(allProducts, searchQuery, selectedQuickCategory) {
+        val catFiltered = selectedQuickCategory?.let { cat ->
+            val exact = allProducts.filter { it.matchesBazaarCategory(cat) }
+            exact.ifEmpty { allProducts }
+        } ?: allProducts
+
+        if (searchQuery.isBlank()) {
+            catFiltered
+        } else {
+            val q = searchQuery.trim().lowercase()
+            catFiltered.filter {
+                it.productName.lowercase().contains(q) ||
+                    it.categoryName.orEmpty().lowercase().contains(q) ||
+                    it.subcategoryName.orEmpty().lowercase().contains(q) ||
+                    it.businessName.orEmpty().lowercase().contains(q)
             }
-            matchesQuery && matchesCat
         }
     }
 
-    Scaffold(
-        topBar = {
-            Column(
+    val hotDealProducts = remember(allProducts) {
+        allProducts
+            .sortedByDescending { it.bazaarDiscountPercent() }
+            .take(10)
+    }
+
+    val categoryColumns = remember { BAZAAR_SHOPPING_CATEGORIES.chunked(2) }
+    val productRows = remember(filteredProducts) { filteredProducts.chunked(2) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BazaarCanvas)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Orange Quick-Commerce Header
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(BazaarThemeDark, BazaarThemeColor)))
+                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(BazaarOrangeDark, BazaarOrange, BazaarOrangeBright)
+                        )
+                    )
                     .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                AnimatedVisibility(
-                    visible = !isScrolledDown,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            HingoliConnectLogoMark(size = 28.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("⚡", fontSize = 16.sp)
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (isMarathi) "हिंगोली बाजार" else "Hingoli Bazaar",
+                                    text = if (isMarathi) "१२ मिनिटांत डिलिव्हरी" else "12 Mins Delivery",
                                     color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = if (isMarathi) "$cityDisplayName, MH • नवीन उत्पादने" else "$cityDisplayName, MH • Brand New Products",
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 10.5.sp
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                        }
-                        Surface(
-                            modifier = Modifier.clickable { showCityPicker = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White.copy(alpha = 0.16f)
-                        ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showCitySelector = true }
+                                    .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    imageVector = Icons.Default.LocationOn,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.92f),
+                                    modifier = Modifier.size(13.dp)
+                                )
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text(cityDisplayName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-
-                // Orange Bazaar Search Bar (moves to very top on scroll)
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(top = if (isScrolledDown) 8.dp else 0.dp, bottom = 10.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White
-                ) {
-                    TextField(
-                        value = bazaarQuery,
-                        onValueChange = { bazaarQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                text = if (isMarathi) "इलेक्ट्रॉनिक्स, मोबाईल, किराणा शोधा..." else "Search electronics, mobiles, groceries...",
-                                fontSize = 12.5.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = BazaarThemeColor) },
-                        trailingIcon = {
-                            if (bazaarQuery.isNotEmpty()) {
-                                IconButton(onClick = { bazaarQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        singleLine = true
-                    )
-                }
-            }
-        },
-        containerColor = CanvasLight
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(CanvasLight)
-        ) {
-            // Main Product Categories Bar on clean Page Background (icons on top, names below)
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CanvasLight)
-                    .padding(top = 8.dp, bottom = 6.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(BAZAAR_MAIN_CATEGORIES, key = { it.key }) { category ->
-                    val selected = selectedCategoryKey == category.key
-                    val label = if (isMarathi) category.labelMr else category.labelEn
-                    val (catIconRes, catBgColor) = bazaarCategorySvgRes(category.labelEn)
-                    Column(
-                        modifier = Modifier
-                            .width(66.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { selectedCategoryKey = category.key }
-                            .padding(vertical = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (selected) Color(0xFFFFF7ED) else Color.White,
-                            border = BorderStroke(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) BazaarThemeColor else BorderLight
-                            )
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ColorfulSvgBadge(
-                                    iconRes = catIconRes,
-                                    contentDescription = label,
-                                    bgColor = if (selected) BazaarThemeColor.copy(alpha = 0.14f) else catBgColor,
-                                    containerSize = 36.dp,
-                                    iconSize = 24.dp,
-                                    cornerRadius = 10.dp
+                                Text(
+                                    text = "$cityDisplayName, MH",
+                                    color = Color.White.copy(alpha = 0.95f),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "Select city",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = label,
-                            fontSize = 10.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) BazaarThemeDark else TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
+
+                        BazaarCartBadgeButton(
+                            itemCount = totalCartItems,
+                            onClick = { showCartSheet = true }
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // White Pill Search Bar
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        shadowElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = if (isMarathi) "किराणा, मोबाईल, फॅशन, औषधे शोधा..." else "Search grocery, mobile, fashion...",
+                                        color = TextSecondary,
+                                        fontSize = 13.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = TextPrimary, fontSize = 13.5.sp),
+                                    cursorBrush = SolidColor(BazaarOrange),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(17.dp))
+                                }
+                            } else {
+                                IconButton(
+                                    onClick = {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isMarathi) "mr-IN" else "en-IN")
+                                        }
+                                        runCatching { voiceLauncher.launch(intent) }
+                                    },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(Icons.Default.Mic, contentDescription = "Voice Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(Color(0xFFE5E7EB))
+                            )
+                            IconButton(
+                                onClick = {
+                                    onCategoryClick(-1, if (isMarathi) "सर्व डील्स" else "All Deals")
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Tune, contentDescription = "All Categories", tint = BazaarOrange, modifier = Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = if (totalCartItems > 0) 96.dp else 28.dp)
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                if (superState.isLoading && filteredProducts.isEmpty()) {
-                    item(key = "loading_products") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = BazaarThemeColor)
-                        }
-                    }
-                } else if (filteredProducts.isEmpty()) {
-                    item(key = "empty_products") {
-                        EmptyView(
-                            message = if (isMarathi) "या श्रेणीत उत्पादने उपलब्ध नाहीत" else "No products found in this category",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp)
+                if (searchQuery.isBlank()) {
+                    // Super Saver Festival Banner
+                    item {
+                        SuperSaverFestivalBanner(
+                            isMarathi = isMarathi,
+                            onShopNow = {
+                                onCategoryClick(-1, if (isMarathi) "हॉट डील्स" else "Hot Deals")
+                            }
                         )
                     }
-                } else {
-                    val rows = filteredProducts.chunked(3)
-                    items(rows, key = { row -> "new_${row.first().productId}" }) { triple ->
+
+                    // Shopping Categories Header
+                    item {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            triple.forEach { prod ->
-                                BazaarThreeGridProductCard(
-                                    product = prod,
-                                    modifier = Modifier.weight(1f),
-                                    onCardClick = { onProductClick(prod.productId, "new") }
+                            Text(
+                                text = if (isMarathi) "शॉपिंग श्रेण्या" else "Shop by Category",
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        onCategoryClick(-1, if (isMarathi) "सर्व उत्पादने" else "All Products")
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "सर्व पहा" else "View All",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BazaarOrange
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = BazaarOrange,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
-                            repeat(3 - triple.size) {
+                        }
+                    }
+
+                    // Horizontal Scrollable 2-Row Pastel Category Cards (No Auto / No Bill Pay)
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(categoryColumns, key = { pair -> pair.first().id }) { pair ->
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    pair.forEach { cat ->
+                                        BazaarCategoryTile(
+                                            category = cat,
+                                            isMarathi = isMarathi,
+                                            isSelected = selectedQuickCategory?.id == cat.id,
+                                            onClick = {
+                                                onCategoryClick(
+                                                    cat.id,
+                                                    if (isMarathi) cat.titleMr else cat.titleEn
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+
+                    // Hot Deals Horizontal Section
+                    if (hotDealProducts.isNotEmpty()) {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "हॉट डील्स • ५०% पर्यंत सूट" else "Hot Deals • Up to 50% OFF",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            onCategoryClick(-1, if (isMarathi) "हॉट डील्स • ५०% पर्यंत सूट" else "Hot Deals")
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isMarathi) "सर्व पहा" else "See all",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BazaarOrange
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = BazaarOrange,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(hotDealProducts, key = { "deal_${it.productId}" }) { product ->
+                                    val qty = cartQtyMap[product.productId] ?: 0
+                                    BazaarProductQuickCard(
+                                        product = product,
+                                        quantityInCart = qty,
+                                        isMarathi = isMarathi,
+                                        modifier = Modifier.width(146.dp),
+                                        onCardClick = { onProductClick(product.productId, "new") },
+                                        onAddClick = { cartViewModel.addProduct(product) },
+                                        onIncrementClick = { cartViewModel.increment(product.productId) },
+                                        onDecrementClick = { cartViewModel.decrement(product.productId) }
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                }
+
+                // Active quick filter badge or section title for browseable grid
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = when {
+                                searchQuery.isNotBlank() -> if (isMarathi) "शोध परिणाम (${filteredProducts.size})" else "Results (${filteredProducts.size})"
+                                selectedQuickCategory != null -> if (isMarathi) selectedQuickCategory!!.titleMr else selectedQuickCategory!!.titleEn
+                                else -> if (isMarathi) "हिंगोली बाजार • नवीन उत्पादने" else "Hingoli Bazaar • New Products"
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        )
+                        if (selectedQuickCategory != null) {
+                            TextButton(onClick = { selectedQuickCategory = null }) {
+                                Text(
+                                    text = if (isMarathi) "सर्व दाखवा" else "Show All",
+                                    color = BazaarOrange,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (superState.isLoading && allProducts.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(40.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = BazaarOrange)
+                        }
+                    }
+                } else if (filteredProducts.isEmpty()) {
+                    item {
+                        EmptyView(
+                            message = if (isMarathi) "या शोधासाठी उत्पादने आढळली नाहीत" else "No products found",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(36.dp)
+                        )
+                    }
+                } else {
+                    items(productRows, key = { row -> row.joinToString("_") { it.productId.toString() } }) { row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            row.forEach { product ->
+                                val qty = cartQtyMap[product.productId] ?: 0
+                                BazaarProductQuickCard(
+                                    product = product,
+                                    quantityInCart = qty,
+                                    isMarathi = isMarathi,
+                                    modifier = Modifier.weight(1f),
+                                    onCardClick = { onProductClick(product.productId, "new") },
+                                    onAddClick = { cartViewModel.addProduct(product) },
+                                    onIncrementClick = { cartViewModel.increment(product.productId) },
+                                    onDecrementClick = { cartViewModel.decrement(product.productId) }
+                                )
+                            }
+                            if (row.size == 1) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
-            }
 
-            if (showBottomPromo) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp)
-                        .clickable { onSuperAppNavigate(Screen.PostListing.createRoute("business")) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFFFF7ED),
-                    border = BorderStroke(1.dp, BazaarThemeColor)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Storefront, contentDescription = null, tint = BazaarThemeColor, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isMarathi) "तुमची नवीन उत्पादने विका • ₹199/महिना →" else "Sell Your New Products • ₹199/mo Partner →",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            color = BazaarThemeDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = { showBottomPromo = false }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BazaarThemeDark, modifier = Modifier.size(16.dp))
+                // Compact Merchant Onboarding Strip
+                if (showPartnerStrip && searchQuery.isBlank()) {
+                    item {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp)
+                                .clickable(onClick = onPostClick),
+                            shape = RoundedCornerShape(14.dp),
+                            color = BazaarOrangeSoft,
+                            border = BorderStroke(1.dp, BazaarOrange.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.Storefront, contentDescription = null, tint = BazaarOrange, modifier = Modifier.size(20.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isMarathi) "तुमची उत्पादने बाजारात विका • ₹199/महिना →" else "Sell your products in Bazaar • ₹199/mo →",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BazaarOrangeDark
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showPartnerStrip = false },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Dismiss", tint = BazaarOrangeDark, modifier = Modifier.size(16.dp))
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // Sticky Floating Cart Bar
+        BazaarFloatingCartBar(
+            itemCount = totalCartItems,
+            totalAmount = totalCartAmount,
+            isMarathi = isMarathi,
+            onViewCartClick = { showCartSheet = true },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
+    if (showCitySelector) {
+        CitySelectionBottomSheet(
+            onDismiss = { showCitySelector = false },
+            onCitySelected = { city ->
+                cityViewModel.selectCity(city)
+                showCitySelector = false
+            },
+            isMarathi = isMarathi,
+            viewModel = cityViewModel
+        )
+    }
+
+    if (showCartSheet) {
+        BazaarCartBottomSheet(
+            onDismiss = { showCartSheet = false },
+            isMarathi = isMarathi,
+            viewModel = cartViewModel,
+            onOrderPlaced = { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        )
+    }
+}
+
+@Composable
+private fun SuperSaverFestivalBanner(
+    isMarathi: Boolean,
+    onShopNow: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .clickable(onClick = onShopNow),
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFFC2410C), Color(0xFFEA580C), Color(0xFFF59E0B))
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1.25f)) {
+                    Text(
+                        text = if (isMarathi) "सुपर सेव्हर फेस्टिव्हल" else "Super Saver Festival",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 22.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (isMarathi) "महा बचत उत्सव • ५०% पर्यंत सूट!" else "Mega Savings • Up to 50% OFF!",
+                        color = Color(0xFFFEF08A),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (isMarathi) "किराणा, मोबाईल व सर्व शॉपिंगवर बंपर सूट" else "Bumper offers on grocery, electronics & more",
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        modifier = Modifier.clickable(onClick = onShopNow),
+                        shape = RoundedCornerShape(50),
+                        color = Color.White
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isMarathi) "आता खरेदी करा" else "Shop Now",
+                                color = BazaarOrangeDark,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = BazaarOrangeDark,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Image(
+                    painter = painterResource(id = R.drawable.img_bazaar_festival_banner),
+                    contentDescription = "Super Saver Festival",
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .height(114.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
     }
 }
 
 @Composable
-private fun BazaarThreeGridProductCard(
-    product: ShopProduct,
-    modifier: Modifier = Modifier,
-    onCardClick: () -> Unit
+private fun BazaarCategoryTile(
+    category: BazaarShoppingCategory,
+    isMarathi: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit
 ) {
-    val activePrice = product.discountedPrice?.takeIf { it > 0.0 && it < product.price } ?: product.price
-    Surface(
-        modifier = modifier.clickable(onClick = onCardClick),
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BorderLight)
+    Column(
+        modifier = Modifier
+            .width(82.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column {
-            SmoothThumbImage(
-                url = product.imageUrl,
-                contentDescription = product.productName,
+        Surface(
+            modifier = Modifier.size(width = 80.dp, height = 74.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = if (isSelected) BorderStroke(2.dp, BazaarOrangeDark) else null,
+            shadowElevation = if (isSelected) 3.dp else 0.5.dp
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(98.dp)
-                    .background(Color(0xFFF1F5F9))
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)),
-                targetWidthPx = 240,
-                targetHeightPx = 220
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = product.productName,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp,
-                    color = TextPrimary,
-                    maxLines = 2,
-                    minLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "₹${String.format("%,.0f", activePrice)}",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
-                        color = PrimaryDark,
-                        maxLines = 1
-                    )
-                    if (product.discountedPrice != null && product.discountedPrice < product.price) {
-                        Text(
-                            text = "₹${String.format("%,.0f", product.price)}",
-                            fontSize = 9.5.sp,
-                            color = Color.Gray,
-                            textDecoration = TextDecoration.LineThrough,
-                            maxLines = 1
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(category.gradientTop, category.gradientBottom)
                         )
-                    }
-                }
+                    )
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = category.iconRes),
+                    contentDescription = if (isMarathi) category.titleMr else category.titleEn,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = if (isMarathi) category.titleMr else category.titleEn,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isSelected) BazaarOrangeDark else TextPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

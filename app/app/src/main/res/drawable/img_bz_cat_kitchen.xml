@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Mixer base -->
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M20,58 L54,58 L58,78 L16,78 Z" />
+    <path
+        android:fillColor="#BE123C"
+        android:pathData="M16,74 L58,74 L58,80 L16,80 Z" />
+    <!-- Rotary dial -->
+    <path
+        android:fillColor="#FFF1F2"
+        android:pathData="M37,65 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <!-- Stainless steel / glass jar -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M24,24 L50,24 L47,58 L27,58 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M38,24 L50,24 L47,58 L38,58 Z" />
+    <!-- Lid -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M22,20 L52,20 L50,24 L24,24 Z" />
+    <path
+        android:fillColor="#475569"
+        android:pathData="M32,15 L42,15 L44,20 L30,20 Z" />
+    <!-- Skillet pan on right -->
+    <path
+        android:fillColor="#334155"
+        android:pathData="M56,64 A16,9 0 1,0 88,64 A16,9 0 1,0 56,64 Z" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M59,63 A13,6 0 1,0 85,63 A13,6 0 1,0 59,63 Z" />
+    <!-- Wooden handle -->
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M82,58 L92,48 L95,51 L85,61 Z" />
+</vector>

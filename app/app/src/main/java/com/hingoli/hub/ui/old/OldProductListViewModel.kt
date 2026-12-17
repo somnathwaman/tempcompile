@@ -2,7 +2,9 @@ package com.hingoli.hub.ui.old
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.model.OldProduct
+import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.data.repository.SharedDataRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,94 +13,210 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class BazaarSortOption(val labelMr: String, val labelEn: String) {
+    POPULAR("लोकप्रिय", "Popular"),
+    DISCOUNT("जास्त सूट", "Max Discount"),
+    PRICE_LOW("कमी किंमत", "Price: Low-High"),
+    PRICE_HIGH("जास्त किंमत", "Price: High-Low")
+}
+
 data class OldProductListUiState(
-    val categoryName: String = "",
-    val products: List<OldProduct> = emptyList(),
     val isLoading: Boolean = true,
-    val isLoadingMore: Boolean = false,
     val error: String? = null,
-    val currentPage: Int = 1,
-    val hasMorePages: Boolean = true
+    val allProducts: List<ShopProduct> = emptyList(),
+    val filteredProducts: List<ShopProduct> = emptyList(),
+    val selectedCategoryId: Int = -1,
+    val searchQuery: String = "",
+    val sortOption: BazaarSortOption = BazaarSortOption.POPULAR,
+    val hotDealsOnly: Boolean = false,
+    val isShowingFallbackCatalog: Boolean = false
 )
 
-/**
- * ViewModel for Old Product List screen.
- * Loads products from old_products table by category.
- */
 @HiltViewModel
 class OldProductListViewModel @Inject constructor(
+    private val apiService: ApiService,
     private val sharedDataRepository: SharedDataRepository
 ) : ViewModel() {
-    
+
     private val _uiState = MutableStateFlow(OldProductListUiState())
     val uiState: StateFlow<OldProductListUiState> = _uiState.asStateFlow()
-    
-    private var currentCategoryId: Int? = null
-    
+
+    private var loadedForCategory: Int? = null
+
     fun loadProducts(categoryId: Int, categoryName: String) {
-        if (categoryId == currentCategoryId && _uiState.value.products.isNotEmpty()) {
+        if (loadedForCategory == categoryId && _uiState.value.allProducts.isNotEmpty()) {
             return
         }
-        currentCategoryId = categoryId
-        
+        loadedForCategory = categoryId
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            error = null,
+            selectedCategoryId = categoryId,
+            hotDealsOnly = categoryId == -1 && categoryName.contains("डील्स", ignoreCase = true)
+        )
+
         viewModelScope.launch {
-            _uiState.value = OldProductListUiState(
-                categoryName = categoryName,
-                isLoading = true
-            )
-            
             try {
-                val products = sharedDataRepository.getOldProductsList(
-                    categoryId = categoryId,
-                    page = 1
-                )
-                
+                // Start with cached products for immediate responsiveness, then refresh from API
+                val cached = runCatching { sharedDataRepository.getShopProducts() }.getOrDefault(emptyList())
+                val apiProducts = runCatching {
+                    val res = apiService.getShopProducts(perPage = 100)
+                    if (res.isSuccessful && res.body()?.success == true) {
+                        res.body()?.data?.products ?: emptyList()
+                    } else {
+                        emptyList()
+                    }
+                }.getOrDefault(emptyList())
+
+                var catalog = (apiProducts + cached).distinctBy { it.productId }
+
+                // Legacy positive categoryId support if catalog is empty or categoryId > 0
+                if (categoryId > 0 && catalog.none { it.categoryId == categoryId || it.shopCategoryId == categoryId }) {
+                    val legacyItems = runCatching {
+                        sharedDataRepository.getOldProductsList(categoryId = categoryId, page = 1)
+                    }.getOrDefault(emptyList())
+                    if (legacyItems.isNotEmpty()) {
+                        catalog = (catalog + legacyItems.map { it.toShopProduct(categoryId) })
+                            .distinctBy { it.productId }
+                    }
+                }
+
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    products = products,
-                    currentPage = 1,
-                    hasMorePages = products.size >= 20
+                    allProducts = catalog
                 )
+                applyFiltersAndSort()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Failed to load products"
+                    error = e.message ?: "Failed to load Bazaar products"
                 )
             }
         }
     }
-    
-    fun loadMoreProducts() {
-        val categoryId = currentCategoryId ?: return
-        if (_uiState.value.isLoadingMore || !_uiState.value.hasMorePages) return
-        
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoadingMore = true)
-            
-            try {
-                val nextPage = _uiState.value.currentPage + 1
-                val moreProducts = sharedDataRepository.getOldProductsList(
-                    categoryId = categoryId,
-                    page = nextPage
-                )
-                
-                _uiState.value = _uiState.value.copy(
-                    isLoadingMore = false,
-                    products = _uiState.value.products + moreProducts,
-                    currentPage = nextPage,
-                    hasMorePages = moreProducts.size >= 20
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoadingMore = false)
+
+    fun selectCategory(categoryId: Int) {
+        _uiState.value = _uiState.value.copy(
+            selectedCategoryId = categoryId,
+            hotDealsOnly = if (categoryId != -1) false else _uiState.value.hotDealsOnly
+        )
+        applyFiltersAndSort()
+    }
+
+    fun updateSearchQuery(query: String) {
+        _uiState.value = _uiState.value.copy(searchQuery = query)
+        applyFiltersAndSort()
+    }
+
+    fun updateSortOption(option: BazaarSortOption) {
+        _uiState.value = _uiState.value.copy(sortOption = option)
+        applyFiltersAndSort()
+    }
+
+    fun toggleHotDealsOnly() {
+        _uiState.value = _uiState.value.copy(hotDealsOnly = !_uiState.value.hotDealsOnly)
+        applyFiltersAndSort()
+    }
+
+    private fun applyFiltersAndSort() {
+        val state = _uiState.value
+        val catalog = state.allProducts
+        val selectedCat = findBazaarCategoryByIdOrName(state.selectedCategoryId, "")
+
+        val categoryMatched: List<ShopProduct>
+        var showingFallback = false
+
+        when {
+            state.selectedCategoryId == -1 -> {
+                categoryMatched = catalog
+            }
+            selectedCat != null -> {
+                val exact = catalog.filter { it.matchesBazaarCategory(selectedCat) }
+                if (exact.isNotEmpty() || state.searchQuery.isNotBlank()) {
+                    categoryMatched = exact
+                } else {
+                    categoryMatched = catalog
+                    showingFallback = true
+                }
+            }
+            state.selectedCategoryId > 0 -> {
+                val exact = catalog.filter {
+                    it.categoryId == state.selectedCategoryId || it.shopCategoryId == state.selectedCategoryId
+                }
+                if (exact.isNotEmpty() || state.searchQuery.isNotBlank()) {
+                    categoryMatched = exact
+                } else {
+                    categoryMatched = catalog
+                    showingFallback = true
+                }
+            }
+            else -> categoryMatched = catalog
+        }
+
+        val query = state.searchQuery.trim().lowercase()
+        val searchFiltered = if (query.isBlank()) {
+            categoryMatched
+        } else {
+            categoryMatched.filter { p ->
+                p.productName.lowercase().contains(query) ||
+                    p.categoryName.orEmpty().lowercase().contains(query) ||
+                    p.subcategoryName.orEmpty().lowercase().contains(query) ||
+                    p.businessName.orEmpty().lowercase().contains(query)
             }
         }
-    }
-    
-    fun refresh() {
-        currentCategoryId?.let { categoryId ->
-            val categoryName = _uiState.value.categoryName
-            currentCategoryId = null
-            loadProducts(categoryId, categoryName)
+
+        val dealFiltered = if (state.hotDealsOnly) {
+            val discounted = searchFiltered.filter { it.bazaarDiscountPercent() > 0 }
+            discounted.ifEmpty { searchFiltered }
+        } else {
+            searchFiltered
         }
+
+        val sorted = when (state.sortOption) {
+            BazaarSortOption.POPULAR -> {
+                if (state.selectedCategoryId == -1) {
+                    dealFiltered.sortedByDescending { it.bazaarDiscountPercent() }
+                } else {
+                    dealFiltered
+                }
+            }
+            BazaarSortOption.DISCOUNT -> dealFiltered.sortedByDescending { it.bazaarDiscountPercent() }
+            BazaarSortOption.PRICE_LOW -> dealFiltered.sortedBy { it.bazaarPrices().first }
+            BazaarSortOption.PRICE_HIGH -> dealFiltered.sortedByDescending { it.bazaarPrices().first }
+        }
+
+        _uiState.value = state.copy(
+            filteredProducts = sorted,
+            isShowingFallbackCatalog = showingFallback
+        )
+    }
+
+    private fun OldProduct.toShopProduct(catId: Int): ShopProduct {
+        return ShopProduct(
+            productId = productId,
+            listingId = 0L,
+            productName = productName,
+            description = description,
+            categoryId = catId,
+            shopCategoryId = null,
+            categoryName = categoryName,
+            subcategoryId = null,
+            subcategoryName = null,
+            price = price,
+            discountedPrice = originalPrice,
+            imageUrl = imageUrl,
+            stockQty = 1,
+            minQty = 1,
+            sellOnline = true,
+            condition = condition,
+            isOldProduct = false,
+            productSource = "bazaar",
+            businessName = sellerName,
+            businessPhone = null,
+            city = city,
+            userId = userId,
+            deliveryBy = deliveryBy,
+            createdAt = createdAt
+        )
     }
 }

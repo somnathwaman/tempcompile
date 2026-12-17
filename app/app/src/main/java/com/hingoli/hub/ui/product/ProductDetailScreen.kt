@@ -28,6 +28,15 @@ import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.ui.components.ShimmerDetailScreen
 import com.hingoli.hub.ui.detail.AddProductReviewDialog
 import com.hingoli.hub.ui.detail.components.ReviewsTab
+import com.hingoli.hub.ui.old.BazaarCartBadgeButton
+import com.hingoli.hub.ui.old.BazaarCartBottomSheet
+import com.hingoli.hub.ui.old.BazaarCartViewModel
+import com.hingoli.hub.ui.old.BazaarDealGreen
+import com.hingoli.hub.ui.old.BazaarOrange
+import com.hingoli.hub.ui.old.BazaarOrangeDark
+import com.hingoli.hub.ui.old.BazaarOrangeSoft
+import com.hingoli.hub.ui.old.bazaarDiscountPercent
+import com.hingoli.hub.ui.old.bazaarPrices
 import com.hingoli.hub.ui.theme.Primary
 import com.hingoli.hub.ui.theme.PrimaryDark
 import java.text.SimpleDateFormat
@@ -38,12 +47,16 @@ import java.util.*
 fun ProductDetailScreen(
     onBack: () -> Unit,
     onChatClick: ((conversationId: String, sellerName: String) -> Unit)? = null,
-    viewModel: ProductDetailViewModel = hiltViewModel()
+    viewModel: ProductDetailViewModel = hiltViewModel(),
+    cartViewModel: BazaarCartViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val cartItems by cartViewModel.items.collectAsState()
+    val totalCartItems = cartItems.sumOf { it.quantity }
     val context = LocalContext.current
     var showAddReviewDialog by remember { mutableStateOf(false) }
     var showBuyNowSheet by remember { mutableStateOf(false) }
+    var showCartSheet by remember { mutableStateOf(false) }
     
     // Show cart message toast
     LaunchedEffect(uiState.cartMessage) {
@@ -74,25 +87,43 @@ fun ProductDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Product Details") },
+                title = {
+                    Column {
+                        Text(
+                            text = uiState.product?.productName ?: "हिंगोली बाजार",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "⚡ १२ मिनिटांत डिलिव्हरी • हिंगोली बाजार",
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontSize = 11.sp
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
                     }
                 },
                 actions = {
                     // Share button
                     uiState.product?.let { product ->
+                        val (sellPrice, mrpPrice) = product.bazaarPrices()
+                        val pctOff = product.bazaarDiscountPercent()
                         IconButton(
                             onClick = {
                                 val shareText = buildString {
                                     append("Check out \"${product.productName}\" on HINGOLI CONNECT!\n\n")
-                                    append("💰 Price: ₹${String.format("%,.0f", product.price)}\n")
-                                    product.discountedPrice?.let { original ->
-                                        if (original > product.price) {
-                                            val discount = ((original - product.price) / original * 100).toInt()
-                                            append("🏷️ $discount% OFF!\n")
-                                        }
+                                    append("💰 Price: ₹${String.format("%,.0f", sellPrice)}\n")
+                                    if (mrpPrice != null && pctOff > 0) {
+                                        append("🏷️ $pctOff% OFF (MRP ₹${String.format("%,.0f", mrpPrice)})\n")
                                     }
                                     product.city?.let { append("📍 $it\n") }
                                     append("\n🔗 Download HINGOLI CONNECT:\n")
@@ -106,21 +137,33 @@ fun ProductDetailScreen(
                                 context.startActivity(android.content.Intent.createChooser(shareIntent, "Share via"))
                             }
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = "Share")
+                            Icon(Icons.Default.Share, contentDescription = "Share", tint = Color.White)
                         }
                     }
+                    BazaarCartBadgeButton(
+                        itemCount = totalCartItems,
+                        onClick = { showCartSheet = true },
+                        modifier = Modifier.padding(end = 6.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = BazaarOrange
                 )
             )
         },
         bottomBar = {
             uiState.product?.let { product ->
-                val activeUnitPrice = product.discountedPrice?.takeIf { it > 0.0 && it < product.price } ?: product.price
+                val activeUnitPrice = product.bazaarPrices().first
+                val itemQtyInCart = cartItems.firstOrNull { it.product.productId == product.productId }?.quantity ?: 0
                 BuyNowBottomBar(
                     totalPrice = activeUnitPrice * uiState.quantity,
+                    cartQuantity = itemQtyInCart,
                     isPlacingOrder = uiState.isPlacingOrder,
+                    onAddToCartClick = {
+                        cartViewModel.addProduct(product, uiState.quantity)
+                        Toast.makeText(context, "कार्टमध्ये जोडले गेले!", Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenCartClick = { showCartSheet = true },
                     onBuyNowClick = { showBuyNowSheet = true }
                 )
             }
@@ -180,7 +223,7 @@ fun ProductDetailScreen(
 
     if (showBuyNowSheet && uiState.product != null) {
         val product = uiState.product!!
-        val unitPrice = product.discountedPrice?.takeIf { it > 0.0 && it < product.price } ?: product.price
+        val unitPrice = product.bazaarPrices().first
         var buyerName by remember { mutableStateOf(uiState.currentUserName.takeIf { it.isNotBlank() && it != "User" } ?: "") }
         var buyerPhone by remember { mutableStateOf(uiState.currentUserPhone) }
         var buyerAddress by remember { mutableStateOf("Gandhi Chowk, ${product.city ?: "Hingoli"}") }
@@ -193,7 +236,7 @@ fun ProductDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Buy Now • ${product.productName}",
+                    text = "आता खरेदी करा • ${product.productName}",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = Color(0xFF0F172A)
@@ -202,26 +245,26 @@ fun ProductDetailScreen(
                     text = "Qty: ${uiState.quantity} × ₹${String.format("%,.0f", unitPrice)} = ₹${String.format("%,.0f", unitPrice * uiState.quantity)}",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp,
-                    color = Primary
+                    color = BazaarOrangeDark
                 )
                 OutlinedTextField(
                     value = buyerName,
                     onValueChange = { buyerName = it },
-                    label = { Text("Your Name") },
+                    label = { Text("तुमचे नाव / Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = buyerPhone,
                     onValueChange = { buyerPhone = it },
-                    label = { Text("Mobile Number") },
+                    label = { Text("मोबाईल नंबर / Mobile") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = buyerAddress,
                     onValueChange = { buyerAddress = it },
-                    label = { Text("Delivery Address in Hingoli") },
+                    label = { Text("हिंगोलीतील पत्ता / Address") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(
@@ -239,10 +282,10 @@ fun ProductDetailScreen(
                         .fillMaxWidth()
                         .height(50.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C))
+                    colors = ButtonDefaults.buttonColors(containerColor = BazaarOrange)
                 ) {
                     Text(
-                        text = "Confirm Order (Cash on Delivery)",
+                        text = "ऑर्डर कन्फर्म करा (COD) • ₹${String.format("%,.0f", unitPrice * uiState.quantity)}",
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -250,6 +293,17 @@ fun ProductDetailScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
+
+    if (showCartSheet) {
+        BazaarCartBottomSheet(
+            onDismiss = { showCartSheet = false },
+            isMarathi = true,
+            viewModel = cartViewModel,
+            onOrderPlaced = { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        )
     }
 }
 
@@ -341,44 +395,71 @@ private fun ProductContent(
             
             Spacer(modifier = Modifier.height(8.dp))
             
-            // Price Section (New products)
+            // Price Section (Bazaar Quick-Commerce normalized)
+            val (sellingPrice, mrpPrice) = product.bazaarPrices()
+            val discountPct = product.bazaarDiscountPercent()
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "₹${String.format("%,.0f", product.price)}",
+                    text = "₹${String.format("%,.0f", sellingPrice)}",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Primary
+                    fontWeight = FontWeight.ExtraBold,
+                    color = BazaarOrangeDark
                 )
-                
-                product.discountedPrice?.let { originalPrice ->
-                    if (originalPrice > product.price) {
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "₹${String.format("%,.0f", originalPrice)}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.Gray,
-                            textDecoration = TextDecoration.LineThrough
-                        )
-                        
-                        val discount = ((originalPrice - product.price) / originalPrice * 100).toInt()
-                        if (discount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                color = Color(0xFFE8F5E9),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = "$discount% OFF",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    color = Color(0xFF2E7D32),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+
+                if (mrpPrice != null && mrpPrice > sellingPrice) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "₹${String.format("%,.0f", mrpPrice)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.Gray,
+                        textDecoration = TextDecoration.LineThrough
+                    )
+
+                    if (discountPct > 0) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = BazaarDealGreen,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "$discountPct% सूट",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 12-Minute Hingoli Delivery Highlight Badge
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = BazaarOrangeSoft,
+                border = BorderStroke(1.dp, BazaarOrange.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = BazaarOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "१२ मिनिटांत मोफत डिलिव्हरी • हिंगोली शहर • Cash on Delivery",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BazaarOrangeDark
+                    )
                 }
             }
             
@@ -711,7 +792,10 @@ private fun NotForSaleBar() {
 @Composable
 private fun BuyNowBottomBar(
     totalPrice: Double,
+    cartQuantity: Int = 0,
     isPlacingOrder: Boolean = false,
+    onAddToCartClick: () -> Unit,
+    onOpenCartClick: () -> Unit,
     onBuyNowClick: () -> Unit
 ) {
     Surface(
@@ -723,32 +807,46 @@ private fun BuyNowBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.weight(0.65f)) {
-                Text(
-                    text = "₹${String.format("%,.0f", totalPrice)}",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.sp,
-                    color = Primary
+            OutlinedButton(
+                onClick = if (cartQuantity > 0) onOpenCartClick else onAddToCartClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.5.dp, BazaarOrange),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (cartQuantity > 0) BazaarOrangeSoft else Color.White,
+                    contentColor = BazaarOrangeDark
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ShoppingCart,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
                 )
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "Cash on Delivery Available",
-                    fontSize = 11.sp,
-                    color = Color.Gray
+                    text = if (cartQuantity > 0) "कार्ट ($cartQuantity)" else "+ कार्टमध्ये टाका",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    maxLines = 1
                 )
             }
 
             Button(
                 onClick = onBuyNowClick,
                 modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp),
+                    .weight(1.15f)
+                    .height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA580C)),
-                enabled = !isPlacingOrder
+                colors = ButtonDefaults.buttonColors(containerColor = BazaarOrange),
+                enabled = !isPlacingOrder,
+                contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
                 if (isPlacingOrder) {
                     CircularProgressIndicator(
@@ -758,10 +856,11 @@ private fun BuyNowBottomBar(
                     )
                 } else {
                     Text(
-                        text = "Buy Now",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color.White
+                        text = "खरेदी करा • ₹${String.format("%,.0f", totalPrice)}",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp,
+                        color = Color.White,
+                        maxLines = 1
                     )
                 }
             }
