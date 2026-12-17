@@ -3,7 +3,9 @@ package com.hingoli.hub.ui.superapp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
+import com.hingoli.hub.data.api.TokenManager
 import com.hingoli.hub.data.model.*
+import com.hingoli.hub.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,39 @@ data class SuperAppUiState(
 
 @HiltViewModel
 class SuperAppViewModel @Inject constructor(
-    private val apiService: ApiService
+    private val apiService: ApiService,
+    private val chatRepository: ChatRepository,
+    private val tokenManager: TokenManager
 ) : ViewModel() {
+
+    fun startAgencyOwnerChat(
+        ownerUserId: Long,
+        listingId: Long,
+        agencyName: String,
+        onReady: (conversationId: String, title: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSubmitting = true)
+            try {
+                val myId = tokenManager.getOrCreateEffectiveUserId()
+                val convId = chatRepository.getOrCreateConversation(
+                    currentUserId = myId,
+                    otherUserId = ownerUserId,
+                    listingId = listingId,
+                    listingTitle = agencyName,
+                    listingImage = null,
+                    otherUserName = agencyName
+                )
+                _uiState.value = _uiState.value.copy(isSubmitting = false)
+                onReady(convId, agencyName)
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    statusMessage = e.message ?: "चॅट सुरू होऊ शकली नाही"
+                )
+            }
+        }
+    }
 
     private val _uiState = MutableStateFlow(SuperAppUiState())
     val uiState: StateFlow<SuperAppUiState> = _uiState.asStateFlow()

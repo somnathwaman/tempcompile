@@ -103,6 +103,7 @@ sealed class Screen(val route: String) {
     object PartnerDashboard : Screen("partner_dashboard")
     object MyBookings : Screen("my_bookings")
     object SavedFavorites : Screen("saved_favorites")
+    object Cart : Screen("bazaar_cart")
 }
 
 data class BottomNavItem(

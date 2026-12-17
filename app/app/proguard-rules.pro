@@ -119,6 +119,16 @@
     public static final android.os.Parcelable$Creator CREATOR;
 }
 
+# ==================== RAZORPAY ====================
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes *Annotation*
+-dontwarn com.razorpay.**
+-keep class com.razorpay.** { *; }
+-keepclasseswithmembers class * implements com.razorpay.PaymentResultWithDataListener { *; }
+-keepclasseswithmembers class * implements com.razorpay.PaymentResultListener { *; }
+
 # ==================== SERIALIZABLE ====================
 -keepclassmembers class * implements java.io.Serializable {
     static final long serialVersionUID;

@@ -454,25 +454,45 @@ fun rememberHingoliLocationTracker(
         }
         val client = LocationServices.getFusedLocationProviderClient(context)
         isTracking = true
+        var bestAccuracy = Float.MAX_VALUE
+        var lastSnappedLat = 0.0
+        var lastSnappedLng = 0.0
 
-        client.lastLocation.addOnSuccessListener { loc ->
-            if (loc != null) {
+        fun acceptIfPrecise(loc: android.location.Location): Boolean {
+            val acc = if (loc.hasAccuracy()) loc.accuracy else 100f
+            // Wait in background until GPS precision is <= 35m before marking pickup pin
+            if (acc > 35f) return false
+            val movedEnough = kotlin.math.abs(loc.latitude - lastSnappedLat) > 0.00012 ||
+                kotlin.math.abs(loc.longitude - lastSnappedLng) > 0.00012
+            if (acc < bestAccuracy - 4f || movedEnough || currentLocation == null) {
+                bestAccuracy = minOf(bestAccuracy, acc)
+                lastSnappedLat = loc.latitude
+                lastSnappedLng = loc.longitude
                 val pt = resolveNearestLandmark(loc.latitude, loc.longitude)
                 currentLocation = pt
                 latestCallback(pt)
+                return true
+            }
+            return false
+        }
+
+        // Only snap cached location immediately if it is recent (< 45s) and precise (<= 35m)
+        client.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null && (System.currentTimeMillis() - loc.time) < 45_000L) {
+                acceptIfPrecise(loc)
             }
         }
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3500L)
-            .setMinUpdateDistanceMeters(5f)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
+            .setMinUpdateIntervalMillis(800L)
+            .setMinUpdateDistanceMeters(3f)
+            .setWaitForAccurateLocation(true)
             .build()
 
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                val pt = resolveNearestLandmark(loc.latitude, loc.longitude)
-                currentLocation = pt
-                latestCallback(pt)
+                acceptIfPrecise(loc)
             }
         }
 
@@ -507,31 +527,24 @@ fun rememberHingoliLocationTracker(
                 onResult(null)
             } else {
                 val client = LocationServices.getFusedLocationProviderClient(context)
-                client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-                    .addOnSuccessListener { freshLoc ->
-                        if (freshLoc != null) {
-                            val pt = resolveNearestLandmark(freshLoc.latitude, freshLoc.longitude)
-                            currentLocation = pt
-                            onResult(pt)
-                        } else {
-                            client.lastLocation
-                                .addOnSuccessListener { last ->
-                                    val pt = last?.let { resolveNearestLandmark(it.latitude, it.longitude) }
-                                    if (pt != null) currentLocation = pt
-                                    onResult(pt ?: currentLocation)
-                                }
-                                .addOnFailureListener { onResult(currentLocation) }
-                        }
+                val cts = com.google.android.gms.tasks.CancellationTokenSource()
+                client.getCurrentLocation(
+                    com.google.android.gms.location.CurrentLocationRequest.Builder()
+                        .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                        .setMaxUpdateAgeMillis(5000L)
+                        .build(),
+                    cts.token
+                ).addOnSuccessListener { freshLoc ->
+                    if (freshLoc != null && (!freshLoc.hasAccuracy() || freshLoc.accuracy <= 40f)) {
+                        val pt = resolveNearestLandmark(freshLoc.latitude, freshLoc.longitude)
+                        currentLocation = pt
+                        onResult(pt)
+                    } else {
+                        onResult(currentLocation)
                     }
-                    .addOnFailureListener {
-                        client.lastLocation
-                            .addOnSuccessListener { last ->
-                                val pt = last?.let { resolveNearestLandmark(it.latitude, it.longitude) }
-                                if (pt != null) currentLocation = pt
-                                onResult(pt ?: currentLocation)
-                            }
-                            .addOnFailureListener { onResult(currentLocation) }
-                    }
+                }.addOnFailureListener {
+                    onResult(currentLocation)
+                }
             }
         }
     )

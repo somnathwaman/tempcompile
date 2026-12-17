@@ -260,16 +260,17 @@ fun CategoryListingsScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        Surface(
-                            onClick = onPostClick,
-                            modifier = Modifier.size(36.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isServices) SevaEmerald else AccentOrange
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Listing", tint = Color.White, modifier = Modifier.size(20.dp))
+                        if (uiState.isAdminMode) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                onClick = onPostClick,
+                                modifier = Modifier.size(36.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isServices) SevaEmerald else AccentOrange
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add Listing", tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
                             }
                         }
                     }
@@ -344,72 +345,60 @@ fun CategoryListingsScreen(
                 .padding(paddingValues)
         ) {
             if (isServices) {
-                // Single Horizontal Row: Square Grid-Dots button (opens all categories) + Main Categories ONLY
+                // Single Horizontal Row: Square Grid-Dots button + Punchy Bazaar-style Service Category Cards
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
                     item {
                         val isAll = uiState.activeServiceRouteId == 0 || (uiState.activeServiceRouteId == null && uiState.selectedSubcategory == null)
-                        Surface(
+                        Column(
                             modifier = Modifier
-                                .size(38.dp)
+                                .width(66.dp)
                                 .clickable { showAllServicesSheet = true },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isAll) SevaEmeraldSoft else Color.White,
-                            border = BorderStroke(
-                                width = if (isAll) 1.5.dp else 1.2.dp,
-                                color = if (isAll) SevaEmerald else Color(0xFFCBD5E1)
-                            ),
-                            shadowElevation = 1.dp
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Apps,
-                                    contentDescription = if (uiState.isMarathi) "सर्व श्रेण्या" else "All Categories",
-                                    tint = SevaEmeraldDark,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(68.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isAll) SevaEmeraldSoft else Color.White,
+                                border = BorderStroke(
+                                    width = if (isAll) 2.dp else 1.2.dp,
+                                    color = if (isAll) SevaEmerald else Color(0xFFCBD5E1)
+                                ),
+                                shadowElevation = 1.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Apps,
+                                        contentDescription = if (uiState.isMarathi) "सर्व श्रेण्या" else "All Categories",
+                                        tint = SevaEmeraldDark,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
                             }
+                            Spacer(modifier = Modifier.height(5.dp))
+                            Text(
+                                text = if (uiState.isMarathi) "सर्व" else "All",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SevaEmeraldDark,
+                                maxLines = 1
+                            )
                         }
                     }
                     items(SERVICE_POPULAR_TILES, key = { it.routeId }) { tile ->
                         val selected = uiState.activeServiceRouteId == tile.routeId
-                        Surface(
-                            modifier = Modifier.clickable { viewModel.selectServiceFilter(tile.routeId) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) SevaEmeraldSoft else Color.White,
-                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) SevaEmerald else tile.borderColor)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(tile.iconTintBg)
-                                        .padding(2.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = tile.iconRes),
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (uiState.isMarathi) tile.titleMr else tile.titleEn,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (selected) SevaEmeraldDark else TextPrimary
-                                )
-                            }
-                        }
+                        PopularServiceIconCard(
+                            tile = tile,
+                            isMarathi = uiState.isMarathi,
+                            isSelected = selected,
+                            onClick = { viewModel.selectServiceFilter(tile.routeId) },
+                            modifier = Modifier.width(74.dp)
+                        )
                     }
                 }
             } else {
@@ -547,37 +536,6 @@ fun CategoryListingsScreen(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (listingType == "business" || isServices) {
-                                item(key = "ranking_banner") {
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isServices) SevaEmeraldSoft else Color(0xFFF0F9FF),
-                                        border = BorderStroke(1.dp, if (isServices) SevaEmerald.copy(alpha = 0.25f) else Color(0xFFBAE6FD))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = if (uiState.isMarathi) "टॉप बिड सेवा नेहमी वर • सत्यापित कारागीर" else "Top Bid services stay on top • Verified Pros",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isServices) SevaEmeraldDark else Color(0xFF0369A1)
-                                                )
-                                                Text(
-                                                    text = if (uiState.isMarathi) "व्यवसाय प्लॅन ₹199/महिना • रँक बिड ₹99/स्थान" else "Plan ₹199/mo • Rank Bid ₹99 per position",
-                                                    fontSize = 10.5.sp,
-                                                    color = TextSecondary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
                             if (uiState.topBanners.isNotEmpty()) {
                                 item {
                                     BannerCarousel(
@@ -594,42 +552,26 @@ fun CategoryListingsScreen(
                                 val listing = filteredListings[index]
                                 if (isServices) {
                                     val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
-                                    Column {
-                                        ServiceTopBidCard(
-                                            listing = listing,
-                                            rankIndex = index + 1,
-                                            isMarathi = uiState.isMarathi,
-                                            onCardClick = { onListingClick(listing.listingId) },
-                                            onCallClick = {
-                                                if (!dialPhone.isNullOrBlank()) {
-                                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
-                                                } else {
-                                                    onListingClick(listing.listingId)
-                                                }
-                                            },
-                                            onBookClick = { bookingTargetListing = listing }
-                                        )
-                                        TextButton(
-                                            onClick = { viewModel.openBoostSheet(listing.listingId) },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                            modifier = Modifier.align(Alignment.End)
-                                        ) {
-                                            Icon(Icons.Default.TrendingUp, contentDescription = null, tint = SevaTopBidGold, modifier = Modifier.size(14.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = if (uiState.isMarathi) "रँक बूस्ट करा (₹99)" else "Boost Rank (₹99)",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFB45309)
-                                            )
-                                        }
-                                    }
+                                    ServiceTopBidCard(
+                                        listing = listing,
+                                        rankIndex = index + 1,
+                                        isMarathi = uiState.isMarathi,
+                                        onCardClick = { onListingClick(listing.listingId) },
+                                        onCallClick = {
+                                            if (!dialPhone.isNullOrBlank()) {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
+                                            } else {
+                                                onListingClick(listing.listingId)
+                                            }
+                                        },
+                                        onBookClick = { bookingTargetListing = listing }
+                                    )
                                 } else {
                                     ListingCard(
                                         listing = listing,
                                         rankNumber = listing.rankPosition ?: (index + 1),
                                         onClick = { onListingClick(listing.listingId) },
-                                        onBoostClick = { viewModel.openBoostSheet(listing.listingId) }
+                                        onBoostClick = null
                                     )
                                 }
                             }

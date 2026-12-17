@@ -83,6 +83,7 @@ import com.hingoli.hub.data.model.AppStats
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.ShopProduct
+import com.hingoli.hub.data.settings.AdminProviderRole
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
@@ -124,8 +125,12 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val cityUiState by cityViewModel.uiState.collectAsState()
     var showCityPicker by remember { mutableStateOf(false) }
-    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) 
+    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
+        ?: remember { mutableStateOf(false) }
+    val adminRole by settingsManager?.adminRoleFlow?.collectAsState(initial = AdminProviderRole.BUSINESS)
+        ?: remember { mutableStateOf(AdminProviderRole.BUSINESS) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     
     // City selection bottom sheet
@@ -387,93 +392,83 @@ fun HomeScreen(
                 )
             }
 
-            // Blue Gradient Merchant Growth Banner ("हिंगोलीत व्यवसाय वाढवा • ₹199/महिना")
-            item(key = "partner_promo_strip") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(Color(0xFF0A4DA2), Color(0xFF1D74D8))
-                            )
-                        )
-                        .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) }
-                ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val w = size.width
-                        val h = size.height
-                        val path = Path().apply {
-                            moveTo(w * 0.56f, h * 0.85f)
-                            lineTo(w * 0.68f, h * 0.58f)
-                            lineTo(w * 0.74f, h * 0.68f)
-                            lineTo(w * 0.85f, h * 0.24f)
-                        }
-                        drawPath(
-                            path = path,
-                            color = Color.White.copy(alpha = 0.14f),
-                            style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.08f),
-                            radius = h * 0.6f,
-                            center = Offset(w * 0.92f, h * 0.5f)
-                        )
+            // Admin / Provider Role Workspace Banner (ONLY visible when Admin Mode ON in Settings)
+            if (isAdminMode) {
+                item(key = "admin_role_workspace") {
+                    val roleTitle = when (adminRole) {
+                        AdminProviderRole.BUSINESS -> if (isMarathi) "व्यवसाय / ट्रॅव्हल एजन्सी डॅशबोर्ड" else "Business & Agency Dashboard"
+                        AdminProviderRole.SERVICE -> if (isMarathi) "सेवा तज्ञ डॅशबोर्ड" else "Service Provider Dashboard"
+                        AdminProviderRole.SHOP -> if (isMarathi) "दुकान / विक्रेता डॅशबोर्ड" else "Shop Seller Dashboard"
+                        AdminProviderRole.AUTO -> if (isMarathi) "ऑटो चालक राईड पॅनेल" else "Auto Driver Panel"
+                        AdminProviderRole.CAR -> if (isMarathi) "कार चालक राईड पॅनेल" else "Car Driver Panel"
                     }
-                    Row(
+                    val roleSub = if (isMarathi) adminRole.subtitleMr else adminRole.subtitleEn
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(Color(0xFF0A4DA2), Color(0xFF1D74D8))
+                                )
+                            )
+                            .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) }
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Color.White.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.TrendingUp,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isMarathi) "हिंगोलीत व्यवसाय वाढवा • ₹199/महिना" else "Grow in Hingoli • ₹199/mo Partner Plan",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.5.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isMarathi) "₹99 रँक बिड स्लायडर • ₹199/महिना" else "₹99/step Top Rank Bid • Featured Listing",
-                                fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Open Partner Hub",
-                                tint = Color(0xFF0A4DA2),
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(Color.White.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TrendingUp,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = roleTitle,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = roleSub,
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Open Admin Dashboard",
+                                    tint = Color(0xFF0A4DA2),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -689,65 +684,6 @@ fun HomeScreen(
                             onClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
                             modifier = Modifier.weight(1f)
                         )
-                    }
-
-                    // Instant Hingoli Emergency Helpline Strip
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.LocalPolice, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isMarathi) "हिंगोली आपत्कालीन मदत (१-टॅप कॉल)" else "Hingoli Emergency Helpline",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = TextPrimary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    Triple(if (isMarathi) "पोलीस 100" else "Police 100", "100", Color(0xFFDC2626)),
-                                    Triple(if (isMarathi) "रुग्णवाहिका 108" else "Amb 108", "108", Color(0xFF16A34A)),
-                                    Triple(if (isMarathi) "महावितरण 1912" else "MSEB 1912", "1912", Color(0xFF0B63B8))
-                                ).forEach { (label, tel, tint) ->
-                                    Surface(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
-                                            },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = tint.copy(alpha = 0.08f),
-                                        border = BorderStroke(1.dp, tint.copy(alpha = 0.25f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(Icons.Default.Call, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = label,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = tint,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -2036,36 +1972,49 @@ private fun SuperAppTileItem(
     isMarathi: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    val label = if (isMarathi) tile.titleMr else tile.titleEn
+    Column(
         modifier = modifier.clickable(onClick = tile.onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        shadowElevation = 1.dp
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .height(60.dp),
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 1.5.dp
         ) {
-            ColorfulSvgBadge(
-                iconRes = tile.iconRes,
-                contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
-                bgColor = tile.bgTint,
-                containerSize = 42.dp,
-                iconSize = 26.dp
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (isMarathi) tile.titleMr else tile.titleEn,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                tile.bgTint,
+                                tile.bgTint.copy(alpha = 0.65f)
+                            )
+                        )
+                    )
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = tile.iconRes),
+                    contentDescription = label,
+                    modifier = Modifier.size(38.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

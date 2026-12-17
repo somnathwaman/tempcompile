@@ -59,13 +59,15 @@ import com.hingoli.hub.ui.navigation.AppNavigation
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.navigation.bottomNavItems
 import com.hingoli.hub.ui.theme.HingoliConnectTheme
+import com.razorpay.PaymentData
+import com.razorpay.PaymentResultWithDataListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     
     
     @Inject
@@ -82,6 +84,17 @@ class MainActivity : ComponentActivity() {
     
     @Inject
     lateinit var sharedDataRepository: com.hingoli.hub.data.repository.SharedDataRepository
+
+    @Inject
+    lateinit var razorpayCheckoutManager: com.hingoli.hub.ui.old.RazorpayCheckoutManager
+
+    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
+        razorpayCheckoutManager.dispatchSuccess(razorpayPaymentId, paymentData)
+    }
+
+    override fun onPaymentError(code: Int, response: String?, paymentData: PaymentData?) {
+        razorpayCheckoutManager.dispatchError(code, response)
+    }
     
     // Permission launcher for notifications (Android 13+)
     private val notificationPermissionLauncher = registerForActivityResult(

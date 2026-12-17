@@ -47,6 +47,7 @@ import java.util.*
 fun ProductDetailScreen(
     onBack: () -> Unit,
     onChatClick: ((conversationId: String, sellerName: String) -> Unit)? = null,
+    onOpenCart: () -> Unit = {},
     viewModel: ProductDetailViewModel = hiltViewModel(),
     cartViewModel: BazaarCartViewModel = hiltViewModel()
 ) {
@@ -55,8 +56,6 @@ fun ProductDetailScreen(
     val totalCartItems = cartItems.sumOf { it.quantity }
     val context = LocalContext.current
     var showAddReviewDialog by remember { mutableStateOf(false) }
-    var showBuyNowSheet by remember { mutableStateOf(false) }
-    var showCartSheet by remember { mutableStateOf(false) }
     
     // Show cart message toast
     LaunchedEffect(uiState.cartMessage) {
@@ -142,7 +141,7 @@ fun ProductDetailScreen(
                     }
                     BazaarCartBadgeButton(
                         itemCount = totalCartItems,
-                        onClick = { showCartSheet = true },
+                        onClick = onOpenCart,
                         modifier = Modifier.padding(end = 6.dp)
                     )
                 },
@@ -163,8 +162,13 @@ fun ProductDetailScreen(
                         cartViewModel.addProduct(product, uiState.quantity)
                         Toast.makeText(context, "कार्टमध्ये जोडले गेले!", Toast.LENGTH_SHORT).show()
                     },
-                    onOpenCartClick = { showCartSheet = true },
-                    onBuyNowClick = { showBuyNowSheet = true }
+                    onOpenCartClick = onOpenCart,
+                    onBuyNowClick = {
+                        if (itemQtyInCart == 0) {
+                            cartViewModel.addProduct(product, uiState.quantity)
+                        }
+                        onOpenCart()
+                    }
                 )
             }
         }
@@ -218,91 +222,6 @@ fun ProductDetailScreen(
                 )
             },
             isSubmitting = uiState.isSubmittingReview
-        )
-    }
-
-    if (showBuyNowSheet && uiState.product != null) {
-        val product = uiState.product!!
-        val unitPrice = product.bazaarPrices().first
-        var buyerName by remember { mutableStateOf(uiState.currentUserName.takeIf { it.isNotBlank() && it != "User" } ?: "") }
-        var buyerPhone by remember { mutableStateOf(uiState.currentUserPhone) }
-        var buyerAddress by remember { mutableStateOf("Gandhi Chowk, ${product.city ?: "Hingoli"}") }
-        ModalBottomSheet(onDismissRequest = { showBuyNowSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "आता खरेदी करा • ${product.productName}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Color(0xFF0F172A)
-                )
-                Text(
-                    text = "Qty: ${uiState.quantity} × ₹${String.format("%,.0f", unitPrice)} = ₹${String.format("%,.0f", unitPrice * uiState.quantity)}",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = BazaarOrangeDark
-                )
-                OutlinedTextField(
-                    value = buyerName,
-                    onValueChange = { buyerName = it },
-                    label = { Text("तुमचे नाव / Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = buyerPhone,
-                    onValueChange = { buyerPhone = it },
-                    label = { Text("मोबाईल नंबर / Mobile") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = buyerAddress,
-                    onValueChange = { buyerAddress = it },
-                    label = { Text("हिंगोलीतील पत्ता / Address") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = {
-                        viewModel.placeBuyNowOrder(
-                            buyerName = buyerName.ifBlank { "Hingoli Customer" },
-                            buyerPhone = buyerPhone.ifBlank { "N/A" },
-                            deliveryAddress = buyerAddress.ifBlank { "Hingoli" }
-                        ) {
-                            showBuyNowSheet = false
-                        }
-                    },
-                    enabled = !uiState.isPlacingOrder,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BazaarOrange)
-                ) {
-                    Text(
-                        text = "ऑर्डर कन्फर्म करा (COD) • ₹${String.format("%,.0f", unitPrice * uiState.quantity)}",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-
-    if (showCartSheet) {
-        BazaarCartBottomSheet(
-            onDismiss = { showCartSheet = false },
-            isMarathi = true,
-            viewModel = cartViewModel,
-            onOrderPlaced = { msg ->
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            }
         )
     }
 }
@@ -455,7 +374,7 @@ private fun ProductContent(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "१२ मिनिटांत मोफत डिलिव्हरी • हिंगोली शहर • Cash on Delivery",
+                        text = "१२ मिनिटांत मोफत डिलिव्हरी • ऑनलाइन पेमेंट (Razorpay)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = BazaarOrangeDark
@@ -526,184 +445,199 @@ private fun ProductContent(
                 )
             }
             
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Quantity Selector - only for new products
-            if (!isOldProduct) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Quantity:",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                    
-                    Spacer(modifier = Modifier.width(16.dp))
-                    
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color.LightGray)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = onDecrement,
-                                enabled = quantity > 1
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Decrease")
-                            }
-                            
-                            Text(
-                                text = quantity.toString(),
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            
-                            IconButton(
-                                onClick = onIncrement,
-                                enabled = quantity < 10
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Increase")
-                            }
-                        }
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider()
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Description
-            Text(
-                text = "Description",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Text(
-                text = product.description ?: "No description available.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.DarkGray,
-                lineHeight = 22.sp
-            )
-            
-            // Category
-            product.categoryName?.let { category ->
-                Spacer(modifier = Modifier.height(12.dp))
-                Row {
-                    Text(
-                        text = "Category: ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = category,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Primary
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Seller/Business Info
-            Text(
-                text = "Seller",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFF5F5F5),
-                modifier = Modifier.fillMaxWidth()
+            Spacer(modifier = Modifier.height(14.dp))
+
+            var selectedProductTab by remember { mutableIntStateOf(0) }
+            TabRow(
+                selectedTabIndex = selectedProductTab,
+                containerColor = Color.White,
+                contentColor = BazaarOrangeDark
             ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Seller Avatar
-                    val sellerName = product.businessName ?: "Shop"
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Primary.copy(alpha = 0.1f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = sellerName.firstOrNull()?.uppercase() ?: "S",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.width(12.dp))
-                    
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                listOf("माहिती", "फोटो", "रिव्ह्यूज ($reviewCount)").forEachIndexed { idx, label ->
+                    Tab(
+                        selected = selectedProductTab == idx,
+                        onClick = { selectedProductTab = idx },
+                        text = {
                             Text(
-                                text = sellerName,
+                                text = label,
+                                fontWeight = if (selectedProductTab == idx) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = if (selectedProductTab == idx) BazaarOrangeDark else Color(0xFF64748B)
+                            )
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            when (selectedProductTab) {
+                0 -> {
+                    // Tab 0: माहिती (Info, Quantity, Description & Seller)
+                    if (!isOldProduct) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "नग संख्या:",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = Icons.Default.Verified,
-                                contentDescription = "Verified",
-                                tint = Primary,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color.LightGray)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = onDecrement, enabled = quantity > 1) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Decrease")
+                                    }
+                                    Text(
+                                        text = quantity.toString(),
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    IconButton(onClick = onIncrement, enabled = quantity < 10) {
+                                        Icon(Icons.Default.Add, contentDescription = "Increase")
+                                    }
+                                }
+                            }
                         }
-                        product.city?.let { city ->
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider()
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+
+                    Text(
+                        text = "उत्पादनाची माहिती",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = product.description ?: "उत्तम दर्जाचे नवीन उत्पादन हिंगोली बाजार मधून त्वरित डिलिव्हरीसह.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.DarkGray,
+                        lineHeight = 22.sp
+                    )
+
+                    product.categoryName?.let { category ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row {
                             Text(
-                                text = "📍 $city",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.Gray
+                                text = "श्रेणी: ",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = category,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BazaarOrangeDark,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = "विक्रेता (Seller)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF5F5F5),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val sellerName = product.businessName ?: "Hingoli Bazaar Mart"
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(BazaarOrange.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = sellerName.firstOrNull()?.uppercase() ?: "S",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = BazaarOrangeDark,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = sellerName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Verified,
+                                        contentDescription = "Verified",
+                                        tint = BazaarDealGreen,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                product.city?.let { city ->
+                                    Text(
+                                        text = "📍 $city",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.Gray
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                1 -> {
+                    // Tab 1: फोटो (Photos)
+                    Text(
+                        text = "${product.productName} • फोटो गॅलरी",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                    ) {
+                        AsyncImage(
+                            model = product.imageUrl,
+                            contentDescription = product.productName,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(12.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+                else -> {
+                    // Tab 2: रिव्ह्यूज (Reviews)
+                    ReviewsTab(
+                        reviews = reviews,
+                        isLoading = isLoadingReviews,
+                        canWriteReview = canWriteReview,
+                        onWriteReviewClick = onWriteReviewClick
+                    )
                 }
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Reviews Section
-            Text(
-                text = "Customer Reviews",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            ReviewsTab(
-                reviews = reviews,
-                isLoading = isLoadingReviews,
-                canWriteReview = canWriteReview,
-                onWriteReviewClick = onWriteReviewClick
-            )
-            
+
             // Bottom padding for action bar
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(84.dp))
         }
     }
 }
@@ -856,7 +790,7 @@ private fun BuyNowBottomBar(
                     )
                 } else {
                     Text(
-                        text = "खरेदी करा • ₹${String.format("%,.0f", totalPrice)}",
+                        text = "ऑनलाइन खरेदी करा • ₹${String.format("%,.0f", totalPrice)}",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 13.5.sp,
                         color = Color.White,

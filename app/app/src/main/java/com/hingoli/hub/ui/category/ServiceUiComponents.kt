@@ -296,48 +296,53 @@ fun PopularServiceIconCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    val label = if (isMarathi) tile.titleMr else tile.titleEn
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) SevaEmeraldSoft else Color.White,
-        border = BorderStroke(
-            width = if (isSelected) 1.8.dp else 1.2.dp,
-            color = if (isSelected) SevaEmerald else tile.borderColor
-        ),
-        shadowElevation = if (isSelected) 2.dp else 0.5.dp
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = if (isSelected) BorderStroke(2.dp, SevaEmeraldDark) else null,
+            shadowElevation = if (isSelected) 3.dp else 1.dp
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(tile.iconTintBg)
-                    .padding(5.dp),
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                tile.iconTintBg,
+                                tile.borderColor.copy(alpha = 0.78f)
+                            )
+                        )
+                    )
+                    .padding(10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(id = tile.iconRes),
-                    contentDescription = if (isMarathi) tile.titleMr else tile.titleEn,
-                    modifier = Modifier.fillMaxSize(),
+                    contentDescription = label,
+                    modifier = Modifier.size(44.dp),
                     contentScale = ContentScale.Fit
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (isMarathi) tile.titleMr else tile.titleEn,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) SevaEmeraldDark else TextPrimary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isSelected) SevaEmeraldDark else TextPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -406,7 +411,7 @@ fun ServiceTopBidCard(
                         targetHeightPx = 280
                     )
 
-                    if (isTopBid) {
+                    if (listing.isFeatured || effectiveRank == 1) {
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -415,7 +420,7 @@ fun ServiceTopBidCard(
                             color = Color(0xFFEAB308)
                         ) {
                             Text(
-                                text = "#$effectiveRank TOP BID",
+                                text = "FEATURED",
                                 color = Color(0xFF422006),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -486,7 +491,7 @@ fun ServiceTopBidCard(
                             fontWeight = FontWeight.Medium
                         )
 
-                        if (isPro) {
+                        if (listing.isFeatured) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = Color(0xFF1E293B)

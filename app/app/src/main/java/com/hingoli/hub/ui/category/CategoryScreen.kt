@@ -111,6 +111,8 @@ fun CategoryScreen(
 
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
+        ?: remember { mutableStateOf(false) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
 
     val voiceSearchLauncher = rememberLauncherForActivityResult(
@@ -800,7 +802,7 @@ fun CategoryScreen(
                                         text = if (sevaQuery.isNotBlank()) {
                                             if (isMarathi) "शोध परिणाम (${filteredExperts.size})" else "Results (${filteredExperts.size})"
                                         } else {
-                                            if (isMarathi) "हिंगोलीतील टॉप बिड सेवा" else "Top Bid Services in Hingoli"
+                                            if (isMarathi) "हिंगोलीतील सेवा तज्ञ" else "Verified Services in Hingoli"
                                         },
                                         fontSize = 15.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -906,34 +908,36 @@ fun CategoryScreen(
                                 }
                             }
 
-                            // Provider Onboarding Strip
-                            item(key = "seva_provider_onboarding") {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                        .clickable { onPostClick() },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.4f))
-                                ) {
-                                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        IllustratedIconBadge(Icons.Default.Handyman, SevaEmerald, containerSize = 40.dp, iconSize = 20.dp)
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (isMarathi) "हिंगोलीत सेवा पुरवता? • आजच नोंदणी करा (₹199/महिना)" else "Provide Services in Hingoli? Register (₹199/mo)",
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.5.sp,
-                                                color = SevaEmeraldDark
-                                            )
-                                            Text(
-                                                text = if (isMarathi) "थेट कॉल व बुकिंग मिळवा" else "Get direct customer calls & slot bookings",
-                                                fontSize = 11.sp,
-                                                color = TextSecondary
-                                            )
+                            // Provider Onboarding Strip - ONLY shown in Admin Mode
+                            if (isAdminMode) {
+                                item(key = "seva_provider_onboarding") {
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp)
+                                            .clickable { onPostClick() },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.4f))
+                                    ) {
+                                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            IllustratedIconBadge(Icons.Default.Handyman, SevaEmerald, containerSize = 40.dp, iconSize = 20.dp)
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (isMarathi) "नवीन सेवा जोडा (Admin)" else "Add New Service (Admin)",
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.5.sp,
+                                                    color = SevaEmeraldDark
+                                                )
+                                                Text(
+                                                    text = if (isMarathi) "थेट कॉल व बुकिंग मिळवा" else "Manage customer calls & slot bookings",
+                                                    fontSize = 11.sp,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = SevaEmerald)
                                         }
-                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = SevaEmerald)
                                     }
                                 }
                             }

@@ -67,6 +67,7 @@ fun OldCategoryScreen(
     onBannerClick: (Banner) -> Unit = {},
     preselectedFilter: String? = null,
     onConsumePreselectedFilter: () -> Unit = {},
+    onOpenCart: () -> Unit = { onSuperAppNavigate(com.hingoli.hub.ui.navigation.Screen.Cart.route) },
     viewModel: OldCategoryViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
@@ -78,13 +79,14 @@ fun OldCategoryScreen(
     val cartItems by cartViewModel.items.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
+        ?: remember { mutableStateOf(false) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
     var showCitySelector by remember { mutableStateOf(false) }
     var showPartnerStrip by remember { mutableStateOf(true) }
-    var showCartSheet by remember { mutableStateOf(false) }
     var selectedQuickCategory by remember { mutableStateOf<BazaarShoppingCategory?>(null) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
@@ -156,7 +158,7 @@ fun OldCategoryScreen(
     }
 
     val categoryColumns = remember { BAZAAR_SHOPPING_CATEGORIES.chunked(2) }
-    val productRows = remember(filteredProducts) { filteredProducts.chunked(2) }
+    val productRows = remember(filteredProducts) { filteredProducts.chunked(3) }
 
     Box(
         modifier = Modifier
@@ -225,7 +227,7 @@ fun OldCategoryScreen(
 
                         BazaarCartBadgeButton(
                             itemCount = totalCartItems,
-                            onClick = { showCartSheet = true }
+                            onClick = onOpenCart
                         )
                     }
 
@@ -517,8 +519,8 @@ fun OldCategoryScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             row.forEach { product ->
                                 val qty = cartQtyMap[product.productId] ?: 0
@@ -526,6 +528,7 @@ fun OldCategoryScreen(
                                     product = product,
                                     quantityInCart = qty,
                                     isMarathi = isMarathi,
+                                    compactThreeGrid = true,
                                     modifier = Modifier.weight(1f),
                                     onCardClick = { onProductClick(product.productId, "new") },
                                     onAddClick = { cartViewModel.addProduct(product) },
@@ -533,15 +536,15 @@ fun OldCategoryScreen(
                                     onDecrementClick = { cartViewModel.decrement(product.productId) }
                                 )
                             }
-                            if (row.size == 1) {
+                            repeat(3 - row.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
 
-                // Compact Merchant Onboarding Strip
-                if (showPartnerStrip && searchQuery.isBlank()) {
+                // Merchant Onboarding Strip - ONLY shown in Admin mode
+                if (isAdminMode && showPartnerStrip && searchQuery.isBlank()) {
                     item {
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
@@ -565,7 +568,7 @@ fun OldCategoryScreen(
                                     Icon(Icons.Default.Storefront, contentDescription = null, tint = BazaarOrange, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (isMarathi) "तुमची उत्पादने बाजारात विका • ₹199/महिना →" else "Sell your products in Bazaar • ₹199/mo →",
+                                        text = if (isMarathi) "तुमची नवीन उत्पादने जोडा (Admin) →" else "Add New Shop Products (Admin) →",
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = BazaarOrangeDark
@@ -584,12 +587,12 @@ fun OldCategoryScreen(
             }
         }
 
-        // Sticky Floating Cart Bar
+        // Sticky Floating Cart Bar -> opens dedicated Cart Screen
         BazaarFloatingCartBar(
             itemCount = totalCartItems,
             totalAmount = totalCartAmount,
             isMarathi = isMarathi,
-            onViewCartClick = { showCartSheet = true },
+            onViewCartClick = onOpenCart,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -603,17 +606,6 @@ fun OldCategoryScreen(
             },
             isMarathi = isMarathi,
             viewModel = cityViewModel
-        )
-    }
-
-    if (showCartSheet) {
-        BazaarCartBottomSheet(
-            onDismiss = { showCartSheet = false },
-            isMarathi = isMarathi,
-            viewModel = cartViewModel,
-            onOrderPlaced = { msg ->
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            }
         )
     }
 }

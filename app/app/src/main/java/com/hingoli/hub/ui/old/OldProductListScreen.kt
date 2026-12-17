@@ -57,6 +57,7 @@ fun OldProductListScreen(
     categoryName: String,
     onBackClick: () -> Unit,
     onProductClick: (Long) -> Unit,
+    onOpenCart: () -> Unit = {},
     viewModel: OldProductListViewModel = hiltViewModel(),
     cartViewModel: BazaarCartViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -67,8 +68,6 @@ fun OldProductListScreen(
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     val context = LocalContext.current
-
-    var showCartSheet by remember { mutableStateOf(false) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -154,7 +153,7 @@ fun OldProductListScreen(
                         }
                         BazaarCartBadgeButton(
                             itemCount = totalCartItems,
-                            onClick = { showCartSheet = true }
+                            onClick = onOpenCart
                         )
                     }
 
@@ -340,28 +339,6 @@ fun OldProductListScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (uiState.isShowingFallbackCatalog) {
-                            item(span = { GridItemSpan(3) }) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = BazaarOrangeSoft,
-                                    border = BorderStroke(1.dp, BazaarOrange.copy(alpha = 0.25f))
-                                ) {
-                                    Text(
-                                        text = if (isMarathi) {
-                                            "या श्रेणीतील इतर लोकप्रिय हिंगोली उत्पादने खाली दाखवली आहेत"
-                                        } else {
-                                            "Showing popular Hingoli Bazaar products across categories"
-                                        },
-                                        fontSize = 11.5.sp,
-                                        color = BazaarOrangeDark,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-
                         items(uiState.filteredProducts, key = { it.productId }) { product ->
                             val qty = cartQtyMap[product.productId] ?: 0
                             BazaarProductQuickCard(
@@ -385,21 +362,10 @@ fun OldProductListScreen(
             itemCount = totalCartItems,
             totalAmount = totalCartAmount,
             isMarathi = isMarathi,
-            onViewCartClick = { showCartSheet = true },
+            onViewCartClick = onOpenCart,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-        )
-    }
-
-    if (showCartSheet) {
-        BazaarCartBottomSheet(
-            onDismiss = { showCartSheet = false },
-            isMarathi = isMarathi,
-            viewModel = cartViewModel,
-            onOrderPlaced = { msg ->
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-            }
         )
     }
 }

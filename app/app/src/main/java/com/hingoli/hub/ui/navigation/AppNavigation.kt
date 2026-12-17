@@ -204,6 +204,9 @@ fun AppNavigation(
                 onProductClick = { productId ->
                     navController.navigate(Screen.OldProductDetail.createRoute(productId, "new"))
                 },
+                onOpenCart = {
+                    navController.navigate(Screen.Cart.route)
+                },
                 settingsManager = settingsManager
             )
         }
@@ -223,7 +226,18 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
                 onChatClick = { conversationId, sellerName ->
                     navController.navigate(Screen.Conversation.createRoute(conversationId, sellerName))
+                },
+                onOpenCart = {
+                    navController.navigate(Screen.Cart.route)
                 }
+            )
+        }
+
+        composable(Screen.Cart.route) {
+            com.hingoli.hub.ui.old.BazaarCartScreen(
+                onBackClick = { navController.popBackStack() },
+                onViewOrdersClick = { navController.navigate(Screen.MyBookings.route) },
+                settingsManager = settingsManager
             )
         }
 
@@ -641,6 +655,9 @@ fun AppNavigation(
         composable(Screen.Transport.route) {
             CityTransportScreen(
                 onMenuClick = onMenuClick,
+                onOpenChat = { conversationId, title ->
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, title))
+                },
                 settingsManager = settingsManager
             )
         }

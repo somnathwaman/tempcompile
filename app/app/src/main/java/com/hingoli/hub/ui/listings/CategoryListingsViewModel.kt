@@ -43,7 +43,8 @@ data class CategoryListingsUiState(
     val isLoadingCompetitors: Boolean = false,
     val isSubmittingBoost: Boolean = false,
     val boostMessage: String? = null,
-    val activeServiceRouteId: Int? = null
+    val activeServiceRouteId: Int? = null,
+    val isAdminMode: Boolean = false
 )
 
 /**
@@ -67,10 +68,15 @@ class CategoryListingsViewModel @Inject constructor(
     private var currentCity: String? = null
     
     init {
-        // Sync language from BaseViewModel
+        // Sync language & admin mode from SettingsManager
         viewModelScope.launch {
             isMarathi.collect { value ->
                 _uiState.value = _uiState.value.copy(isMarathi = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsManager.isAdminModeFlow.collect { admin ->
+                _uiState.value = _uiState.value.copy(isAdminMode = admin)
             }
         }
     }

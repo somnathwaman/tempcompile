@@ -2,6 +2,9 @@ package com.hingoli.hub.ui.superapp
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -590,6 +594,7 @@ private fun EmergencyQuickTile(
 fun CityTransportScreen(
     onBackClick: (() -> Unit)? = null,
     onMenuClick: (() -> Unit)? = null,
+    onOpenChat: (conversationId: String, title: String) -> Unit = { _, _ -> },
     viewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
@@ -658,12 +663,14 @@ fun CityTransportScreen(
     }
 
     LaunchedEffect(Unit) {
+        if (pickupText.isEmpty() && !isPickupClearedByUser) {
+            pickupText = if (isMarathi) pickupPoint.labelMr else pickupPoint.label
+        }
+        // Defer background API load slightly so map & UI render instantaneously on frame 1
+        delay(250)
         viewModel.loadBookings("transport")
         if (!locationTracker.hasPermission) {
             locationTracker.requestLocationPermission()
-        }
-        if (pickupText.isEmpty() && !isPickupClearedByUser) {
-            pickupText = if (isMarathi) pickupPoint.labelMr else pickupPoint.label
         }
     }
 
@@ -723,19 +730,30 @@ fun CityTransportScreen(
             pickupHint = pickupText.ifBlank { pickupPoint.label },
             dropHint = dropText,
             onDismiss = { activeTravelAgencyDetail = null },
-            onBookConfirm = { title, selectedItems, pickupAddr, dropAddr, estAmount ->
+            onBookRedirectChat = { targetAgency, vehicle, isAc ->
+                val agencyTitle = if (isMarathi) targetAgency.nameMr else targetAgency.nameEn
+                val modeStr = if (isAc || vehicle.nonAcRatePerKm == null) "AC" else "Non-AC"
+                val fareSummary = vehicle.flatPriceLabel ?: "₹${if (isAc || vehicle.nonAcRatePerKm == null) vehicle.acRatePerKm else vehicle.nonAcRatePerKm}/km"
                 viewModel.createBooking(
-                    listingTitle = title,
-                    bookingType = "car_rental",
-                    selectedItems = selectedItems,
+                    listingId = targetAgency.listingId,
+                    listingTitle = "$agencyTitle • ${vehicle.name}",
+                    bookingType = if (targetAgency.isTempoAgency) "tempo_rental" else "car_rental",
+                    selectedItems = "${vehicle.name} ($modeStr, $fareSummary)",
                     scheduledDate = "Now",
                     timeSlot = "On-demand",
-                    pickupLocation = pickupAddr,
-                    dropLocation = dropAddr,
-                    vehicleType = title,
-                    estimatedAmount = estAmount
+                    pickupLocation = pickupText.ifBlank { pickupPoint.label },
+                    dropLocation = dropText.ifBlank { "Outstation / Hingoli" },
+                    vehicleType = vehicle.name,
+                    estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
                 )
-                activeTravelAgencyDetail = null
+                viewModel.startAgencyOwnerChat(
+                    ownerUserId = targetAgency.ownerUserId,
+                    listingId = targetAgency.listingId,
+                    agencyName = agencyTitle
+                ) { convId, chatTitle ->
+                    activeTravelAgencyDetail = null
+                    onOpenChat(convId, chatTitle)
+                }
             }
         )
     }
@@ -833,12 +851,192 @@ fun CityTransportScreen(
         }
     }
 
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val showStickyLocationHeader by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex != 0) {
+                false
+            } else {
+                val offsetDp = with(density) { listState.firstVisibleItemScrollOffset.toDp() }
+                offsetDp >= 105.dp && offsetDp <= 595.dp
+            }
+        }
+    }
+
+    val pickupDropTimelineCard: @Composable () -> Unit = {
+        var cardWidthPx by remember { mutableIntStateOf(0) }
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            shadowElevation = 8.dp,
+            border = BorderStroke(0.5.dp, Color(0xFFE5E7EB)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coords -> cardWidthPx = coords.size.width }
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Canvas(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 20.dp)
+                        .width(2.dp)
+                        .height(34.dp)
+                ) {
+                    drawLine(
+                        color = Color(0xFFCBD5E1),
+                        start = Offset(size.width / 2f, 0f),
+                        end = Offset(size.width / 2f, size.height),
+                        strokeWidth = 3f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+                    )
+                }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    FloatingTimelineInputRow(
+                        value = pickupText,
+                        onValueChange = {
+                            hasAutoSnappedGps = true
+                            isPickupClearedByUser = it.isEmpty()
+                            activeField = "pickup"
+                            isEditingSearch = true
+                            pickupText = it
+                        },
+                        placeholder = if (isMarathi) "पिकअप ठिकाण..." else "Pickup location",
+                        leadingContent = {
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(SuccessGreen.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(SuccessGreen)
+                                )
+                            }
+                        },
+                        trailingIcon = if (pickupText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
+                        onTrailingClick = if (pickupText.isNotEmpty()) {
+                            {
+                                hasAutoSnappedGps = true
+                                isPickupClearedByUser = true
+                                pickupText = ""
+                                activeField = "pickup"
+                                isEditingSearch = true
+                                pickupFocusRequester.requestFocus()
+                            }
+                        } else {
+                            {
+                                activeField = "pickup"
+                                isEditingSearch = true
+                                pickupFocusRequester.requestFocus()
+                            }
+                        },
+                        focusRequester = pickupFocusRequester,
+                        onFocused = { activeField = "pickup" },
+                        suggestions = searchSuggestions,
+                        isExpanded = isEditingSearch && activeField == "pickup",
+                        popupWidthPx = cardWidthPx,
+                        density = density,
+                        onDismiss = { isEditingSearch = false },
+                        onSelectSuggestion = { spot ->
+                            val title = if (isMarathi) spot.labelMr else spot.label
+                            hasAutoSnappedGps = true
+                            isPickupClearedByUser = false
+                            pickupPoint = spot
+                            pickupText = title
+                            validationTip = null
+                            isEditingSearch = false
+                            searchSuggestions = emptyList()
+                            focusManager.clearFocus()
+                        },
+                        isMarathi = isMarathi
+                    )
+
+                    HorizontalDivider(
+                        color = Color(0xFFE5E7EB),
+                        thickness = 0.8.dp,
+                        modifier = Modifier.padding(start = 42.dp, end = 12.dp)
+                    )
+
+                    FloatingTimelineInputRow(
+                        value = dropText,
+                        onValueChange = {
+                            activeField = "drop"
+                            temporaryFocusPickup = false
+                            isEditingSearch = true
+                            dropText = it
+                        },
+                        placeholder = if (isMarathi) "कोठे जायचे आहे?" else "Where to?",
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = ErrorRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = if (dropText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
+                        onTrailingClick = if (dropText.isNotEmpty()) {
+                            {
+                                dropText = ""
+                                dropPoint = null
+                                routePoints = emptyList()
+                                routeDistanceKm = null
+                                routeDurationMins = null
+                                temporaryFocusPickup = false
+                                activeField = "drop"
+                                isEditingSearch = true
+                                dropFocusRequester.requestFocus()
+                            }
+                        } else {
+                            {
+                                activeField = "drop"
+                                temporaryFocusPickup = false
+                                isEditingSearch = true
+                                dropFocusRequester.requestFocus()
+                            }
+                        },
+                        focusRequester = dropFocusRequester,
+                        onFocused = {
+                            activeField = "drop"
+                            temporaryFocusPickup = false
+                            isEditingSearch = true
+                        },
+                        suggestions = searchSuggestions,
+                        isExpanded = isEditingSearch && activeField == "drop",
+                        popupWidthPx = cardWidthPx,
+                        density = density,
+                        onDismiss = { isEditingSearch = false },
+                        onSelectSuggestion = { spot ->
+                            val title = if (isMarathi) spot.labelMr else spot.label
+                            dropPoint = spot
+                            dropText = title
+                            temporaryFocusPickup = false
+                            validationTip = null
+                            isEditingSearch = false
+                            searchSuggestions = emptyList()
+                            focusManager.clearFocus()
+                        },
+                        isMarathi = isMarathi
+                    )
+                }
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
             .background(Color(0xFFF8FAFC)),
-        contentPadding = PaddingValues(bottom = 118.dp)
+        contentPadding = PaddingValues(bottom = 128.dp)
     ) {
         // TOP MOCKUP HERO: Full-bleed Map + Floating Pill + Floating Timeline Card + Overlapping White Sheet
         item(key = "hero_map_and_ride_sheet") {
@@ -952,170 +1150,7 @@ fun CityTransportScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        var cardWidthPx by remember { mutableIntStateOf(0) }
-                        val density = LocalDensity.current
-
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White,
-                            shadowElevation = 8.dp,
-                            border = BorderStroke(0.5.dp, Color(0xFFE5E7EB)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { coords -> cardWidthPx = coords.size.width }
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Canvas(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(start = 20.dp)
-                                        .width(2.dp)
-                                        .height(34.dp)
-                                ) {
-                                    drawLine(
-                                        color = Color(0xFFCBD5E1),
-                                        start = Offset(size.width / 2f, 0f),
-                                        end = Offset(size.width / 2f, size.height),
-                                        strokeWidth = 3f,
-                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
-                                    )
-                                }
-
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    FloatingTimelineInputRow(
-                                        value = pickupText,
-                                        onValueChange = {
-                                            hasAutoSnappedGps = true
-                                            isPickupClearedByUser = it.isEmpty()
-                                            activeField = "pickup"
-                                            isEditingSearch = true
-                                            pickupText = it
-                                        },
-                                        placeholder = if (isMarathi) "पिकअप ठिकाण..." else "Pickup location",
-                                        leadingContent = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(18.dp)
-                                                    .clip(CircleShape)
-                                                    .background(SuccessGreen.copy(alpha = 0.18f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(9.dp)
-                                                        .clip(CircleShape)
-                                                        .background(SuccessGreen)
-                                                )
-                                            }
-                                        },
-                                        trailingIcon = if (pickupText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
-                                        onTrailingClick = if (pickupText.isNotEmpty()) {
-                                            {
-                                                hasAutoSnappedGps = true
-                                                isPickupClearedByUser = true
-                                                pickupText = ""
-                                                activeField = "pickup"
-                                                isEditingSearch = true
-                                                pickupFocusRequester.requestFocus()
-                                            }
-                                        } else {
-                                            {
-                                                activeField = "pickup"
-                                                isEditingSearch = true
-                                                pickupFocusRequester.requestFocus()
-                                            }
-                                        },
-                                        focusRequester = pickupFocusRequester,
-                                        onFocused = { activeField = "pickup" },
-                                        suggestions = searchSuggestions,
-                                        isExpanded = isEditingSearch && activeField == "pickup",
-                                        popupWidthPx = cardWidthPx,
-                                        density = density,
-                                        onDismiss = { isEditingSearch = false },
-                                        onSelectSuggestion = { spot ->
-                                            val title = if (isMarathi) spot.labelMr else spot.label
-                                            hasAutoSnappedGps = true
-                                            isPickupClearedByUser = false
-                                            pickupPoint = spot
-                                            pickupText = title
-                                            validationTip = null
-                                            isEditingSearch = false
-                                            searchSuggestions = emptyList()
-                                            focusManager.clearFocus()
-                                        },
-                                        isMarathi = isMarathi
-                                    )
-
-                                    HorizontalDivider(
-                                        color = Color(0xFFE5E7EB),
-                                        thickness = 0.8.dp,
-                                        modifier = Modifier.padding(start = 42.dp, end = 12.dp)
-                                    )
-
-                                    FloatingTimelineInputRow(
-                                        value = dropText,
-                                        onValueChange = {
-                                            activeField = "drop"
-                                            temporaryFocusPickup = false
-                                            isEditingSearch = true
-                                            dropText = it
-                                        },
-                                        placeholder = if (isMarathi) "कोठे जायचे आहे?" else "Where to?",
-                                        leadingContent = {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = ErrorRed,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        trailingIcon = if (dropText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
-                                        onTrailingClick = if (dropText.isNotEmpty()) {
-                                            {
-                                                dropText = ""
-                                                dropPoint = null
-                                                routePoints = emptyList()
-                                                routeDistanceKm = null
-                                                routeDurationMins = null
-                                                temporaryFocusPickup = false
-                                                activeField = "drop"
-                                                isEditingSearch = true
-                                                dropFocusRequester.requestFocus()
-                                            }
-                                        } else {
-                                            {
-                                                activeField = "drop"
-                                                temporaryFocusPickup = false
-                                                isEditingSearch = true
-                                                dropFocusRequester.requestFocus()
-                                            }
-                                        },
-                                        focusRequester = dropFocusRequester,
-                                        onFocused = {
-                                            activeField = "drop"
-                                            temporaryFocusPickup = false
-                                            isEditingSearch = true
-                                        },
-                                        suggestions = searchSuggestions,
-                                        isExpanded = isEditingSearch && activeField == "drop",
-                                        popupWidthPx = cardWidthPx,
-                                        density = density,
-                                        onDismiss = { isEditingSearch = false },
-                                        onSelectSuggestion = { spot ->
-                                            val title = if (isMarathi) spot.labelMr else spot.label
-                                            dropPoint = spot
-                                            dropText = title
-                                            temporaryFocusPickup = false
-                                            validationTip = null
-                                            isEditingSearch = false
-                                            searchSuggestions = emptyList()
-                                            focusManager.clearFocus()
-                                        },
-                                        isMarathi = isMarathi
-                                    )
-                                }
-                            }
-                        }
+                        pickupDropTimelineCard()
 
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1319,19 +1354,32 @@ fun CityTransportScreen(
             )
         }
 
-        // SECTION 2: टेम्पो बुक करा (Tata Ace, Bolero Pickup, Eicher, Cargo Auto)
+        // SECTION 2: टेम्पो बुक करा (Agency + Available Tempos with images)
         item(key = "tempo_booking_section") {
-            TransportServiceCarousel(
-                headline = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
-                options = tempoOptions,
+            TempoBookingCatalogSection(
                 isMarathi = isMarathi,
-                accentColor = SevaThemeColor,
-                onOptionClick = { selectedCatalogBooking = it }
+                onOpenAgency = { agency, tempo ->
+                    activeTravelAgencyDetail = agency to tempo
+                }
             )
         }
 
         item(key = "tempo_bottom_clear") {
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(48.dp))
+        }
+    }
+
+        // Sticky Floating Pickup & Drop Bar while scrolling down until past Book Kara button
+        AnimatedVisibility(
+            visible = showStickyLocationHeader,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            pickupDropTimelineCard()
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.hingoli.hub.ui.old
 
+import android.app.Activity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,10 +33,16 @@ import coil.compose.AsyncImage
 import com.hingoli.hub.R
 import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.api.TokenManager
-import com.hingoli.hub.data.model.CreateBookingRequest
+import com.hingoli.hub.data.model.AddAddressRequest
+import com.hingoli.hub.data.model.AddToCartRequest
+import com.hingoli.hub.data.model.CreateOrderRequest
 import com.hingoli.hub.data.model.ShopProduct
+import com.hingoli.hub.data.model.VerifyPaymentRequest
 import com.hingoli.hub.ui.theme.*
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -197,10 +204,12 @@ data class BazaarCartItem(
 @Singleton
 class BazaarCartManager @Inject constructor(
     private val apiService: ApiService,
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val razorpayCheckoutManager: RazorpayCheckoutManager
 ) {
     private val _items = MutableStateFlow<List<BazaarCartItem>>(emptyList())
     val items: StateFlow<List<BazaarCartItem>> = _items.asStateFlow()
+    private val verifyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun addProduct(product: ShopProduct, qty: Int = 1) {
         val current = _items.value.toMutableList()
@@ -245,53 +254,133 @@ class BazaarCartManager @Inject constructor(
         return name to phone
     }
 
-    suspend fun submitCartOrder(
+    suspend fun startRazorpayOnlineOrder(
+        activity: Activity,
         buyerName: String,
         buyerPhone: String,
-        deliveryAddress: String
-    ): Result<String> {
+        addressLine: String,
+        pincode: String,
+        onStatusUpdate: (String) -> Unit,
+        onComplete: (Result<String>) -> Unit
+    ) {
         val snapshot = _items.value
-        if (snapshot.isEmpty()) return Result.failure(IllegalStateException("Cart is empty"))
-
-        val totalAmount = snapshot.sumOf { (item, qty) -> item.bazaarPrices().first * qty }
-        val totalQty = snapshot.sumOf { it.quantity }
-        val firstListingId = snapshot.firstOrNull()?.product?.listingId?.takeIf { it > 0L }
-        val title = if (snapshot.size == 1) {
-            snapshot.first().product.productName
-        } else {
-            "${snapshot.first().product.productName} + ${snapshot.size - 1} more"
-        }
-        val selectedSummary = snapshot.joinToString(", ") {
-            "${it.product.productName} × ${it.quantity} (₹${String.format("%,.0f", it.product.bazaarPrices().first)})"
+        if (snapshot.isEmpty()) {
+            onComplete(Result.failure(IllegalStateException("Cart is empty")))
+            return
         }
 
-        return try {
-            val response = apiService.createBooking(
-                CreateBookingRequest(
-                    listingId = firstListingId,
-                    listingTitle = title,
-                    bookingType = "bazaar_order",
-                    selectedItems = selectedSummary,
-                    scheduledDate = "Express 12 Mins",
-                    timeSlot = "Instant Delivery",
-                    pickupLocation = "Hingoli Connect Mart",
-                    dropLocation = deliveryAddress,
-                    vehicleType = "Delivery Partner",
-                    estimatedAmount = totalAmount,
-                    notes = "Buyer: $buyerName ($buyerPhone) | Items: $totalQty | Address: $deliveryAddress"
+        try {
+            onStatusUpdate("डिलिव्हरी पत्ता जतन करत आहे...")
+            var addressId = runCatching {
+                apiService.getAddresses().body()?.data?.firstOrNull()?.addressId
+            }.getOrNull()
+
+            val addRes = runCatching {
+                apiService.addAddress(
+                    AddAddressRequest(
+                        name = buyerName.ifBlank { "Hingoli Customer" },
+                        phone = buyerPhone.filter { it.isDigit() }.takeLast(10).ifBlank { "9999999999" },
+                        addressLine1 = addressLine.ifBlank { "Gandhi Chowk, Hingoli" },
+                        city = "Hingoli",
+                        state = "Maharashtra",
+                        pincode = pincode.filter { it.isDigit() }.take(6).ifBlank { "431513" },
+                        isDefault = true
+                    )
+                )
+            }.getOrNull()
+
+            if (addRes?.isSuccessful == true || addressId == null) {
+                addressId = runCatching {
+                    apiService.getAddresses().body()?.data?.lastOrNull()?.addressId
+                }.getOrNull() ?: addressId
+            }
+
+            if (addressId == null) {
+                onComplete(Result.failure(IllegalStateException("डिलिव्हरी पत्ता तयार होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.")))
+                return
+            }
+
+            onStatusUpdate("कार्ट सर्व्हरशी सिंक होत आहे...")
+            runCatching { apiService.clearCart() }
+            var addedCount = 0
+            for (item in snapshot) {
+                val res = runCatching {
+                    apiService.addToCart(
+                        AddToCartRequest(
+                            listingId = item.product.listingId.takeIf { it > 0L },
+                            productId = item.product.productId,
+                            quantity = item.quantity
+                        )
+                    )
+                }.getOrNull()
+                if (res?.isSuccessful == true && res.body()?.success == true) {
+                    addedCount++
+                }
+            }
+            if (addedCount == 0) {
+                onComplete(Result.failure(IllegalStateException("कार्ट मधील वस्तू ऑनलाइन ऑर्डरसाठी तयार नाहीत. कृपया लॉगिन तपासा.")))
+                return
+            }
+
+            onStatusUpdate("Razorpay ऑर्डर तयार होत आहे...")
+            val orderRes = apiService.createOrder(
+                CreateOrderRequest(
+                    addressId = addressId,
+                    paymentMethod = "razorpay"
                 )
             )
-            if (response.isSuccessful && response.body()?.success == true) {
-                clearCart()
-                Result.success(
-                    response.body()?.message
-                        ?: "ऑर्डर यशस्वीरित्या नोंदवली गेली! ₹${String.format("%,.0f", totalAmount)} (COD)"
-                )
-            } else {
-                Result.failure(IllegalStateException(response.body()?.message ?: "ऑर्डर पूर्ण होऊ शकली नाही"))
+            val orderData = orderRes.body()?.data
+            if (!orderRes.isSuccessful || orderRes.body()?.success != true || orderData == null) {
+                onComplete(Result.failure(IllegalStateException(orderRes.body()?.message ?: "ऑर्डर तयार होऊ शकली नाही")))
+                return
             }
+
+            val rzpOrderId = orderData.razorpayOrderId
+            if (rzpOrderId.isNullOrBlank()) {
+                onComplete(Result.failure(IllegalStateException(orderData.razorpayError ?: "Razorpay Order ID उपलब्ध नाही")))
+                return
+            }
+
+            onStatusUpdate("Razorpay पेमेंट विंडो उघडत आहे...")
+            razorpayCheckoutManager.startCheckout(
+                activity = activity,
+                razorpayOrderId = rzpOrderId,
+                amountRupees = orderData.totalAmount,
+                orderNumber = orderData.orderNumber,
+                customerName = buyerName,
+                customerPhone = buyerPhone,
+                onSuccess = { paymentId, signature ->
+                    verifyScope.launch {
+                        val verifyRes = runCatching {
+                            apiService.verifyPayment(
+                                orderId = orderData.orderId,
+                                request = VerifyPaymentRequest(
+                                    razorpayPaymentId = paymentId,
+                                    razorpaySignature = signature
+                                )
+                            )
+                        }.getOrNull()
+                        if (verifyRes?.isSuccessful == true && verifyRes.body()?.success == true) {
+                            clearCart()
+                            runCatching { apiService.clearCart() }
+                            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                                onComplete(
+                                    Result.success("ऑनलाइन पेमेंट यशस्वी! ऑर्डर #${orderData.orderNumber} (₹${String.format("%,.0f", orderData.totalAmount)}) कन्फर्म झाली.")
+                                )
+                            }
+                        } else {
+                            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                                onComplete(Result.failure(IllegalStateException(verifyRes?.body()?.message ?: "पेमेंट पडताळणी प्रलंबित ($paymentId)")))
+                            }
+                        }
+                    }
+                },
+                onError = { msg ->
+                    onComplete(Result.failure(IllegalStateException(msg)))
+                }
+            )
         } catch (e: Exception) {
-            Result.failure(e)
+            onComplete(Result.failure(e))
         }
     }
 }
@@ -305,6 +394,9 @@ class BazaarCartViewModel @Inject constructor(
 
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting.asStateFlow()
+
+    private val _paymentStatusText = MutableStateFlow<String?>(null)
+    val paymentStatusText: StateFlow<String?> = _paymentStatusText.asStateFlow()
 
     private val _customerDefaults = MutableStateFlow("" to "")
     val customerDefaults: StateFlow<Pair<String, String>> = _customerDefaults.asStateFlow()
@@ -321,21 +413,30 @@ class BazaarCartViewModel @Inject constructor(
     fun remove(productId: Long) = cartManager.remove(productId)
     fun clearCart() = cartManager.clearCart()
 
-    fun placeOrder(
+    fun placeOnlineOrderWithRazorpay(
+        activity: Activity,
         buyerName: String,
         buyerPhone: String,
-        deliveryAddress: String,
+        addressLine: String,
+        pincode: String,
         onResult: (Result<String>) -> Unit
     ) {
         viewModelScope.launch {
             _isSubmitting.value = true
-            val res = cartManager.submitCartOrder(
-                buyerName = buyerName.ifBlank { "Hingoli Customer" },
-                buyerPhone = buyerPhone.ifBlank { "N/A" },
-                deliveryAddress = deliveryAddress.ifBlank { "Hingoli" }
+            _paymentStatusText.value = null
+            cartManager.startRazorpayOnlineOrder(
+                activity = activity,
+                buyerName = buyerName,
+                buyerPhone = buyerPhone,
+                addressLine = addressLine,
+                pincode = pincode,
+                onStatusUpdate = { status -> _paymentStatusText.value = status },
+                onComplete = { result ->
+                    _isSubmitting.value = false
+                    _paymentStatusText.value = null
+                    onResult(result)
+                }
             )
-            _isSubmitting.value = false
-            onResult(res)
         }
     }
 }
@@ -468,292 +569,12 @@ fun BazaarCartBottomSheet(
     onDismiss: () -> Unit,
     isMarathi: Boolean = true,
     viewModel: BazaarCartViewModel = hiltViewModel(),
-    onOrderPlaced: (String) -> Unit = {}
+    onOpenCartScreen: () -> Unit = {}
 ) {
-    val cartItems by viewModel.items.collectAsState()
-    val isSubmitting by viewModel.isSubmitting.collectAsState()
-    val defaults by viewModel.customerDefaults.collectAsState()
-
-    var buyerName by remember(defaults.first) { mutableStateOf(defaults.first) }
-    var buyerPhone by remember(defaults.second) { mutableStateOf(defaults.second) }
-    var deliveryAddress by remember { mutableStateOf("Gandhi Chowk, Hingoli") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    val totalItems = cartItems.sumOf { it.quantity }
-    val totalSelling = cartItems.sumOf { (p, qty) -> p.bazaarPrices().first * qty }
-    val totalSavings = cartItems.sumOf { (p, qty) ->
-        val (selling, mrp) = p.bazaarPrices()
-        if (mrp != null && mrp > selling) (mrp - selling) * qty else 0.0
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Color.White
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = if (isMarathi) "हिंगोली बाजार कार्ट ($totalItems)" else "Bazaar Cart ($totalItems)",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Bolt,
-                            contentDescription = null,
-                            tint = BazaarOrange,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = if (isMarathi) "१२ मिनिटांत घरपोच डिलिव्हरी" else "12 Mins Express Delivery",
-                            fontSize = 12.sp,
-                            color = BazaarDealGreen,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                if (cartItems.isNotEmpty()) {
-                    TextButton(onClick = viewModel::clearCart) {
-                        Text(
-                            text = if (isMarathi) "रिकामी करा" else "Clear",
-                            color = ErrorRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (cartItems.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ShoppingCartCheckout,
-                        contentDescription = null,
-                        tint = BazaarOrange.copy(alpha = 0.45f),
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (isMarathi) "तुमची कार्ट रिकामी आहे" else "Your cart is empty",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = if (isMarathi) "बाजारातून आवडत्या वस्तू '+ जोडा' वर क्लिक करून निवडा" else "Tap + Add on products to start shopping",
-                        fontSize = 12.sp,
-                        color = TextSecondary
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(cartItems, key = { it.product.productId }) { item ->
-                        val (selling, mrp) = item.product.bazaarPrices()
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AsyncImage(
-                                    model = item.product.imageUrl,
-                                    contentDescription = item.product.productName,
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color.White),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.product.productName,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = "₹${String.format("%,.0f", selling * item.quantity)}",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = BazaarOrangeDark
-                                        )
-                                        if (mrp != null && mrp > selling) {
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "₹${String.format("%,.0f", mrp * item.quantity)}",
-                                                fontSize = 11.sp,
-                                                color = TextSecondary,
-                                                textDecoration = TextDecoration.LineThrough
-                                            )
-                                        }
-                                    }
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = BazaarOrange,
-                                    modifier = Modifier.height(34.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 4.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = { viewModel.decrement(item.product.productId) },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.Remove, contentDescription = "Less", tint = Color.White, modifier = Modifier.size(16.dp))
-                                        }
-                                        Text(
-                                            text = "${item.quantity}",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(horizontal = 4.dp)
-                                        )
-                                        IconButton(
-                                            onClick = { viewModel.increment(item.product.productId) },
-                                            modifier = Modifier.size(28.dp)
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = "More", tint = Color.White, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = BazaarOrangeSoft,
-                    border = BorderStroke(1.dp, BazaarOrange.copy(alpha = 0.25f))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isMarathi) "वस्तूंची किंमत" else "Item Total", fontSize = 12.sp, color = TextSecondary)
-                            Text("₹${String.format("%,.0f", totalSelling)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                        }
-                        if (totalSavings > 0) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (isMarathi) "तुमची बचत" else "Total Savings", fontSize = 12.sp, color = BazaarDealGreen)
-                                Text("- ₹${String.format("%,.0f", totalSavings)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isMarathi) "डिलिव्हरी शुल्क" else "Delivery Fee", fontSize = 12.sp, color = TextSecondary)
-                            Text(if (isMarathi) "मोफत (FREE)" else "FREE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
-                        }
-                        HorizontalDivider(color = BazaarOrange.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 3.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (isMarathi) "एकूण देय रक्कम (COD)" else "Grand Total (COD)", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
-                            Text("₹${String.format("%,.0f", totalSelling)}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = BazaarOrangeDark)
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = buyerName,
-                        onValueChange = { buyerName = it },
-                        label = { Text(if (isMarathi) "तुमचे नाव" else "Your Name", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = buyerPhone,
-                        onValueChange = { buyerPhone = it },
-                        label = { Text(if (isMarathi) "मोबाईल" else "Mobile", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = deliveryAddress,
-                    onValueChange = { deliveryAddress = it },
-                    label = { Text(if (isMarathi) "हिंगोलीतील पत्ता" else "Delivery Address in Hingoli", fontSize = 12.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                errorMessage?.let { err ->
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(err, color = ErrorRed, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = {
-                        errorMessage = null
-                        viewModel.placeOrder(buyerName, buyerPhone, deliveryAddress) { result ->
-                            result.onSuccess { msg ->
-                                onOrderPlaced(msg)
-                                onDismiss()
-                            }.onFailure { e ->
-                                errorMessage = e.message ?: "ऑर्डर पूर्ण होऊ शकली नाही"
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BazaarOrange)
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    } else {
-                        Text(
-                            text = if (isMarathi) "ऑर्डर कन्फर्म करा • ₹${String.format("%,.0f", totalSelling)}" else "Confirm Order • ₹${String.format("%,.0f", totalSelling)}",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
+    // Redirect cleanly to the dedicated BazaarCartScreen for online Razorpay checkout
+    LaunchedEffect(Unit) {
+        onDismiss()
+        onOpenCartScreen()
     }
 }
 
