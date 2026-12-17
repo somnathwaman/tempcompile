@@ -88,7 +88,19 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
 import com.hingoli.hub.ui.components.*
+import com.hingoli.hub.ui.old.BazaarDealGreen
+import com.hingoli.hub.ui.old.BazaarOrange
+import com.hingoli.hub.ui.old.BazaarOrangeDark
+import com.hingoli.hub.ui.old.bazaarDiscountPercent
+import com.hingoli.hub.ui.old.bazaarPrices
 import com.hingoli.hub.ui.theme.*
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.LocalPolice
+import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 
@@ -467,136 +479,282 @@ fun HomeScreen(
                 }
             }
             
-            // Loading state - show shimmer skeleton (while loading OR before data is ready)
-            if (uiState.isLoading || !uiState.isDataReady) {
-                item(key = "loading_shimmer") {
-                    ShimmerHomeScreen()
-                }
-            } else {
-                // 1. Services Section
-                if (uiState.servicesListings.isNotEmpty()) {
-                    item(key = "services_header") {
-                        CategorySectionHeader(
-                            title = if (isMarathi) "हिंगोली सेवा" else "Services in Hingoli",
-                            onViewAllClick = { onViewAllClick("services") },
-                            accentColor = ColorServices,
-                            isMarathi = isMarathi
+            // Sleek Super-App Highlights Layout below "हिंगोलीत व्यवसाय वाढवा"
+            item(key = "home_flash_utilities") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = if (isMarathi) "शहर झटपट सेवा" else "Quick City Access",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        HomeFlashMiniCard(
+                            emoji = "⚡",
+                            title = if (isMarathi) "१२ मि. बाजार" else "12 Min Mart",
+                            subtitle = if (isMarathi) "५०% पर्यंत सूट" else "Up to 50% OFF",
+                            bgColor = Color(0xFFFFF7ED),
+                            borderColor = Color(0xFFFED7AA),
+                            titleColor = Color(0xFFC2410C),
+                            onClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                    item(key = "services_listings") {
-                        GridListingSection(
-                            listings = uiState.servicesListings.take(6),
-                            onListingClick = onListingClick,
-                            accentColor = ColorServices
+                        HomeFlashMiniCard(
+                            emoji = "🛠️",
+                            title = if (isMarathi) "तज्ञ कारागीर" else "Expert Pros",
+                            subtitle = if (isMarathi) "घरी येऊन सेवा" else "Verified Visit",
+                            bgColor = Color(0xFFF0FDFA),
+                            borderColor = Color(0xFF99F6E4),
+                            titleColor = Color(0xFF0F766E),
+                            onClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-                }
-                
-                // 2. Bazaar New Products Section
-                if (uiState.shopProducts.isNotEmpty()) {
-                    item(key = "shop_header") {
-                        CategorySectionHeader(
-                            title = if (isMarathi) "हिंगोली बाजार • नवीन उत्पादने" else "Hingoli Bazaar • New Products",
-                            onViewAllClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
-                            accentColor = BazaarThemeColor,
-                            isMarathi = isMarathi
-                        )
-                    }
-                    item(key = "shop_products") {
-                        GridShopProductSection(
-                            products = uiState.shopProducts.take(6),
-                            onProductClick = onOldProductClick,
-                            accentColor = BazaarThemeColor
-                        )
-                    }
-                }
-                
-                // 4. Jobs Section
-                if (uiState.jobsListings.isNotEmpty()) {
-                    item(key = "jobs_header") {
-                        CategorySectionHeader(
-                            title = if (isMarathi) "नोकरी शोधा" else "Find Jobs",
-                            onViewAllClick = { onViewAllClick("jobs") },
-                            accentColor = ColorJobs,
-                            isMarathi = isMarathi
-                        )
-                    }
-                    item(key = "jobs_listings") {
-                        GridListingSection(
-                            listings = uiState.jobsListings.take(6),
-                            onListingClick = onListingClick,
-                            accentColor = ColorJobs
+                        HomeFlashMiniCard(
+                            emoji = "🚕",
+                            title = if (isMarathi) "कार व ट्रॅव्हल" else "Car & Auto",
+                            subtitle = if (isMarathi) "₹११/किमी पासून" else "From ₹11/km",
+                            bgColor = Color(0xFFEEF2FF),
+                            borderColor = Color(0xFFC7D2FE),
+                            titleColor = Color(0xFF3730A3),
+                            onClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                
-                // 5. Business Section - upgraded horizontal showcase cards
-                if (uiState.businessListings.isNotEmpty()) {
-                    item(key = "business_header") {
-                        CategorySectionHeader(
-                            title = if (isMarathi) "स्थानिक व्यवसाय" else "Local Businesses",
-                            onViewAllClick = { onViewAllClick("business") },
-                            accentColor = ColorBusiness,
-                            isMarathi = isMarathi
-                        )
-                    }
-                    item(key = "business_listings") {
-                        BusinessShowcaseSection(
-                            listings = uiState.businessListings.take(10),
-                            onListingClick = onListingClick
-                        )
-                    }
-                }
-                
-                // Bottom Banners (home_bottom placement)
-                if (uiState.bottomBanners.isNotEmpty()) {
-                    item(key = "bottom_banner") {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        BannerCarousel(
-                            banners = uiState.bottomBanners,
-                            onBannerClick = { banner ->
-                                if (banner.linkType != null || !banner.linkUrl.isNullOrBlank()) {
-                                    onBannerClick(banner)
-                                } else {
-                                    banner.linkId?.let { onListingClick(it) }
+            }
+
+            // Compact Bazaar Hot Deals Strip
+            if (uiState.shopProducts.isNotEmpty()) {
+                item(key = "home_bazaar_deals_strip") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isMarathi) "आजच्या हॉट डील्स • बाजार" else "Today's Hot Deals • Bazaar",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onSwitchMiniAppTab(Screen.Old.route, null) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "सर्व पहा" else "See all",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BazaarOrange
+                                )
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BazaarOrange, modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(uiState.shopProducts.take(8), key = { "home_deal_${it.productId}" }) { product ->
+                                val (sellPrice, _) = product.bazaarPrices()
+                                val pct = product.bazaarDiscountPercent()
+                                Surface(
+                                    modifier = Modifier
+                                        .width(120.dp)
+                                        .clickable { onOldProductClick(product.productId) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    shadowElevation = 1.dp
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(82.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFF8FAFC))
+                                        ) {
+                                            AsyncImage(
+                                                model = product.imageUrl,
+                                                contentDescription = product.productName,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                            if (pct > 0) {
+                                                Surface(
+                                                    modifier = Modifier.align(Alignment.TopStart),
+                                                    shape = RoundedCornerShape(topStart = 10.dp, bottomEnd = 8.dp),
+                                                    color = BazaarDealGreen
+                                                ) {
+                                                    Text(
+                                                        text = "$pct% सूट",
+                                                        color = Color.White,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = product.productName,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "₹${String.format("%,.0f", sellPrice)}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = BazaarOrangeDark
+                                        )
+                                    }
                                 }
                             }
-                        )
+                        }
                     }
                 }
-                
-                // Social Media Footer
-                item(key = "social_media_footer") {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    SocialMediaFooter(
-                        isMarathi = isMarathi
+            }
+
+            // City Pulse 2x2 Utility Grid & Hingoli Emergency Helplines
+            item(key = "home_city_pulse_hub") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        text = if (isMarathi) "माझा हिंगोली हब" else "My Hingoli Hub",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary
                     )
-                }
-                
-                // App Stats Section with animated counters
-                uiState.stats?.let { stats ->
-                    item(key = "app_stats") {
-                        AppStatsSection(
-                            stats = stats,
-                            isMarathi = isMarathi
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        HomeHubUtilityTile(
+                            icon = Icons.Default.ConfirmationNumber,
+                            title = if (isMarathi) "माझे बुकिंग्स" else "My Bookings",
+                            subtitle = if (isMarathi) "ऑर्डर, ऑटो व सेवा" else "Orders, Rides & Pro",
+                            tint = Color(0xFF0B63B8),
+                            onClick = { onSuperAppNavigate(Screen.MyBookings.route) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeHubUtilityTile(
+                            icon = Icons.Default.NearMe,
+                            title = if (isMarathi) "जवळपास शोधा" else "Near Me",
+                            subtitle = if (isMarathi) "नकाशावर दुकाने" else "Nearby Shops",
+                            tint = Color(0xFF0D9488),
+                            onClick = { onSuperAppNavigate(Screen.NearMe.route) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                }
-                
-                // Empty state
-                val hasListings = uiState.servicesListings.isNotEmpty() || 
-                                 uiState.oldProducts.isNotEmpty() ||
-                                 uiState.businessListings.isNotEmpty() ||
-                                 uiState.jobsListings.isNotEmpty() ||
-                                 uiState.shopProducts.isNotEmpty()
-                
-                if (!hasListings) {
-                    item(key = "empty") {
-                        EmptyView(
-                            message = if (isMarathi) "सध्या कोणतीही जाहिरात नाही" else "No listings found"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        HomeHubUtilityTile(
+                            icon = Icons.Default.Newspaper,
+                            title = if (isMarathi) "हिंगोली बुलेटिन" else "City Bulletin",
+                            subtitle = if (isMarathi) "बाजारभाव व सूचना" else "Mandi & Updates",
+                            tint = Color(0xFF7C3AED),
+                            onClick = { onSuperAppNavigate(Screen.CityHub.route) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        HomeHubUtilityTile(
+                            icon = Icons.Default.Restaurant,
+                            title = if (isMarathi) "खाद्य व पार्सल" else "Food Delivery",
+                            subtitle = if (isMarathi) "स्थानिक हॉटेल्स" else "Hingoli Kitchens",
+                            tint = Color(0xFFEA580C),
+                            onClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
+
+                    // Instant Hingoli Emergency Helpline Strip
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.LocalPolice, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isMarathi) "हिंगोली आपत्कालीन मदत (१-टॅप कॉल)" else "Hingoli Emergency Helpline",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    Triple(if (isMarathi) "पोलीस 100" else "Police 100", "100", Color(0xFFDC2626)),
+                                    Triple(if (isMarathi) "रुग्णवाहिका 108" else "Amb 108", "108", Color(0xFF16A34A)),
+                                    Triple(if (isMarathi) "महावितरण 1912" else "MSEB 1912", "1912", Color(0xFF0B63B8))
+                                ).forEach { (label, tel, tint) ->
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                            },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = tint.copy(alpha = 0.08f),
+                                        border = BorderStroke(1.dp, tint.copy(alpha = 0.25f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(Icons.Default.Call, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = label,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = tint,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+
+            item(key = "home_social_footer_compact") {
+                Spacer(modifier = Modifier.height(4.dp))
+                SocialMediaFooter(isMarathi = isMarathi)
             }
         }
     }
@@ -1771,6 +1929,99 @@ private fun HomeHeroSplitCard(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = pillTextColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeFlashMiniCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    bgColor: Color,
+    borderColor: Color,
+    titleColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(emoji, fontSize = 20.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                fontSize = 9.5.sp,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeHubUtilityTile(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(tint.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 10.sp,
+                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

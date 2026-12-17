@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="140dp"
+    android:height="88dp"
+    android:viewportWidth="140"
+    android:viewportHeight="88">
+    <path android:fillColor="#E2E8F0" android:pathData="M12,75 A58,6 0 1,0 128,75 A58,6 0 1,0 12,75 Z" />
+    <!-- Force Urbania Luxury 17-Seater Van -->
+    <path android:fillColor="#F8FAFC" android:pathData="M12,46 L26,18 C29,14 34,13 40,13 L122,13 C126,13 128,17 128,22 L128,64 L12,64 Z" />
+    <path android:strokeColor="#0F294D" android:strokeWidth="1.6" android:pathData="M12,46 L26,18 C29,14 34,13 40,13 L122,13 C126,13 128,17 128,22 L128,64 L12,64 Z" />
+    <!-- Continuous Flush Black Panoramic Glass -->
+    <path android:fillColor="#0F172A" android:pathData="M24,19 L123,19 L123,38 L18,38 Z" />
+    <path android:fillColor="#38BDF8" android:pathData="M14,48 L26,48 L24,52 L14,52 Z" />
+    <!-- Wheels -->
+    <path android:fillColor="#0F172A" android:pathData="M35,64 m-10.5,0 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0" />
+    <path android:fillColor="#E2E8F0" android:pathData="M35,64 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+    <path android:fillColor="#0F172A" android:pathData="M105,64 m-10.5,0 a10.5,10.5 0 1,0 21,0 a10.5,10.5 0 1,0 -21,0" />
+    <path android:fillColor="#E2E8F0" android:pathData="M105,64 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+</vector>

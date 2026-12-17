@@ -306,50 +306,7 @@ fun OldProductListScreen(
                 }
             }
 
-            // Sort & Deals Filter Bar
-            LazyRow(
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = uiState.hotDealsOnly,
-                        onClick = viewModel::toggleHotDealsOnly,
-                        label = {
-                            Text(
-                                text = if (isMarathi) "फक्त सूट / डील्स" else "Hot Deals Only",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFFDCFCE7),
-                            selectedLabelColor = Color(0xFF15803D)
-                        )
-                    )
-                }
-
-                items(BazaarSortOption.entries) { option ->
-                    val selected = uiState.sortOption == option
-                    FilterChip(
-                        selected = selected,
-                        onClick = { viewModel.updateSortOption(option) },
-                        label = {
-                            Text(
-                                text = if (isMarathi) option.labelMr else option.labelEn,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BazaarOrangeSoft,
-                            selectedLabelColor = BazaarOrangeDark
-                        )
-                    )
-                }
-            }
-
-            // Products Content
+            // Products Content (Clean 3-Column Grid without sort/deal sub-menu)
             when {
                 uiState.isLoading -> {
                     Box(
@@ -372,19 +329,19 @@ fun OldProductListScreen(
                 }
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 12.dp,
-                            end = 12.dp,
+                            start = 10.dp,
+                            end = 10.dp,
                             top = 4.dp,
-                            bottom = if (totalCartItems > 0) 94.dp else 24.dp
+                            bottom = if (totalCartItems > 0) 96.dp else 28.dp
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (uiState.isShowingFallbackCatalog) {
-                            item(span = { GridItemSpan(2) }) {
+                            item(span = { GridItemSpan(3) }) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = BazaarOrangeSoft,
@@ -411,6 +368,7 @@ fun OldProductListScreen(
                                 product = product,
                                 quantityInCart = qty,
                                 isMarathi = isMarathi,
+                                compactThreeGrid = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 onCardClick = { onProductClick(product.productId) },
                                 onAddClick = { cartViewModel.addProduct(product) },

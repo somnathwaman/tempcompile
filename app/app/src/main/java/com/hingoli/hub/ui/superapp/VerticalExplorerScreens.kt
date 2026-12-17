@@ -688,7 +688,6 @@ fun CityTransportScreen(
     }
     val autoFare = remember(distanceKm) { if (distanceKm <= 0.0) 30.0 else calculateAutoFare(distanceKm) }
     val cabFare = remember(distanceKm) { if (distanceKm <= 0.0) 99.0 else calculateCabFare(distanceKm) }
-    val parcelFare = remember(distanceKm) { if (distanceKm <= 0.0) 45.0 else calculateParcelFare(distanceKm) }
 
     val showRates = pickupText.isNotBlank() && dropPoint != null
 
@@ -704,23 +703,6 @@ fun CityTransportScreen(
         Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_rapido_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
     )
 
-    val parcelServices = remember {
-        listOf(
-            TransportCatalogOption("Ekart", "एकार्ट (Ekart)", "Ekart Logistics", "ई-कॉमर्स व कुरिअर पार्सल", "E-commerce & Courier", "₹60+", "parcel", R.drawable.img_parcel_ekart),
-            TransportCatalogOption("IndiaPost", "इंडिया पोस्ट", "India Post", "स्पीड पोस्ट व रजिस्टर्ड", "Speed Post & Parcel", "₹45+", "parcel", R.drawable.img_parcel_indiapost),
-            TransportCatalogOption("Delhivery", "डिलिव्हरी", "Delhivery", "जलद शहर व देशभरात", "Express Courier", "₹70+", "parcel", R.drawable.img_parcel_delhivery)
-        )
-    }
-
-    val carOptions = remember {
-        listOf(
-            TransportCatalogOption("Ertiga", "अर्टिगा", "Maruti Ertiga", "7 सीटर • AC", "7 Seater • AC", "₹14/km", "car", R.drawable.img_car_ertiga),
-            TransportCatalogOption("Bolero", "बोलेरो", "Mahindra Bolero", "7 सीटर • मजबूत", "7 Seater • SUV", "₹13/km", "car", R.drawable.img_car_bolero),
-            TransportCatalogOption("Nexon", "टाटा नेक्सॉन", "Tata Nexon", "5 सीटर • कम्फर्ट", "5 Seater • SUV", "₹12/km", "car", R.drawable.img_car_nexon),
-            TransportCatalogOption("Creta", "ह्युंदाई क्रेटा", "Hyundai Creta", "5 सीटर • प्रीमियम", "5 Seater • SUV", "₹15/km", "car", R.drawable.img_car_creta)
-        )
-    }
-
     val tempoOptions = remember {
         listOf(
             TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", R.drawable.img_tempo_ace),
@@ -731,6 +713,32 @@ fun CityTransportScreen(
     }
 
     var selectedCatalogBooking by remember { mutableStateOf<TransportCatalogOption?>(null) }
+    var activeTravelAgencyDetail by remember { mutableStateOf<Pair<TravelAgencyCatalog, TravelVehicleRate?>?>(null) }
+
+    activeTravelAgencyDetail?.let { (agency, initialVehicle) ->
+        TravelAgencyDetailSubScreen(
+            agency = agency,
+            initialVehicle = initialVehicle,
+            isMarathi = isMarathi,
+            pickupHint = pickupText.ifBlank { pickupPoint.label },
+            dropHint = dropText,
+            onDismiss = { activeTravelAgencyDetail = null },
+            onBookConfirm = { title, selectedItems, pickupAddr, dropAddr, estAmount ->
+                viewModel.createBooking(
+                    listingTitle = title,
+                    bookingType = "car_rental",
+                    selectedItems = selectedItems,
+                    scheduledDate = "Now",
+                    timeSlot = "On-demand",
+                    pickupLocation = pickupAddr,
+                    dropLocation = dropAddr,
+                    vehicleType = title,
+                    estimatedAmount = estAmount
+                )
+                activeTravelAgencyDetail = null
+            }
+        )
+    }
 
     selectedCatalogBooking?.let { itemOpt ->
         var dropNote by remember { mutableStateOf(dropText) }
@@ -828,8 +836,9 @@ fun CityTransportScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .background(Color(0xFFF8FAFC)),
-        contentPadding = PaddingValues(bottom = 94.dp)
+        contentPadding = PaddingValues(bottom = 118.dp)
     ) {
         // TOP MOCKUP HERO: Full-bleed Map + Floating Pill + Floating Timeline Card + Overlapping White Sheet
         item(key = "hero_map_and_ride_sheet") {
@@ -1300,29 +1309,17 @@ fun CityTransportScreen(
             }
         }
 
-        // SECTION 1 BELOW AUTO BOOK KARA: पार्सल पाठवा (Ekart, India Post, Delhivery)
-        item(key = "parcel_services_section") {
-            TransportServiceCarousel(
-                headline = if (isMarathi) "पार्सल पाठवा" else "Send Parcel",
-                options = parcelServices,
-                isMarathi = isMarathi,
-                accentColor = BazaarThemeColor,
-                onOptionClick = { selectedCatalogBooking = it }
-            )
-        }
-
-        // SECTION 2: कार बुक करा (Ertiga, Bolero, Nexon, Creta)
+        // SECTION 1 BELOW AUTO BOOK KARA: कार बुक करा (Tours & Travels Catalog per Tuljai poster)
         item(key = "car_booking_section") {
-            TransportServiceCarousel(
-                headline = if (isMarathi) "कार बुक करा" else "Book a Car",
-                options = carOptions,
+            CarBookingCatalogSection(
                 isMarathi = isMarathi,
-                accentColor = PravasThemeColor,
-                onOptionClick = { selectedCatalogBooking = it }
+                onOpenAgency = { agency, vehicle ->
+                    activeTravelAgencyDetail = agency to vehicle
+                }
             )
         }
 
-        // SECTION 3: टेम्पो बुक करा (Tata Ace, Bolero Pickup, Eicher, Cargo Auto)
+        // SECTION 2: टेम्पो बुक करा (Tata Ace, Bolero Pickup, Eicher, Cargo Auto)
         item(key = "tempo_booking_section") {
             TransportServiceCarousel(
                 headline = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
@@ -1331,6 +1328,10 @@ fun CityTransportScreen(
                 accentColor = SevaThemeColor,
                 onOptionClick = { selectedCatalogBooking = it }
             )
+        }
+
+        item(key = "tempo_bottom_clear") {
+            Spacer(modifier = Modifier.height(36.dp))
         }
     }
 }

@@ -57,9 +57,11 @@ fun CategoryListingsScreen(
     onPostClick: () -> Unit,
     viewModel: CategoryListingsViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
-    superAppViewModel: SuperAppViewModel = hiltViewModel()
+    superAppViewModel: SuperAppViewModel = hiltViewModel(),
+    categoryViewModel: CategoryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val categoryUiState by categoryViewModel.uiState.collectAsState()
     val cityUiState by cityViewModel.uiState.collectAsState()
     val superState by superAppViewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
@@ -68,7 +70,7 @@ fun CategoryListingsScreen(
     var searchQuery by remember { mutableStateOf("") }
     var dropdownExpanded by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
-    var selectedFilterTag by remember { mutableStateOf("All") }
+    var showAllServicesSheet by remember { mutableStateOf(false) }
     var bookingTargetListing by remember { mutableStateOf<Listing?>(null) }
 
     val voiceSearchLauncher = rememberLauncherForActivityResult(
@@ -85,23 +87,17 @@ fun CategoryListingsScreen(
         }
     }
 
-    val filteredListings by remember(uiState.listings, searchQuery, selectedFilterTag) {
+    val filteredListings by remember(uiState.listings, searchQuery) {
         derivedStateOf {
-            uiState.listings.filter { listing ->
-                val filterOk = when (selectedFilterTag) {
-                    "Verified" -> listing.isVerified
-                    "Top Rated" -> listing.avgRating >= 4.0
-                    else -> true
-                }
-                val qOk = if (searchQuery.isBlank()) {
-                    true
-                } else {
-                    val q = searchQuery.lowercase()
+            if (searchQuery.isBlank()) {
+                uiState.listings
+            } else {
+                val q = searchQuery.lowercase()
+                uiState.listings.filter { listing ->
                     listing.title.lowercase().contains(q) ||
                         (listing.description?.lowercase()?.contains(q) == true) ||
                         (listing.location?.lowercase()?.contains(q) == true)
                 }
-                filterOk && qOk
             }
         }
     }
@@ -156,8 +152,27 @@ fun CategoryListingsScreen(
         )
     }
 
+    if (showAllServicesSheet) {
+        AllServicesCatalogSheet(
+            sections = categoryUiState.categorySections,
+            isMarathi = uiState.isMarathi,
+            onDismiss = { showAllServicesSheet = false },
+            onSelectPopularTile = { tile ->
+                showAllServicesSheet = false
+                viewModel.selectServiceFilter(tile.routeId)
+            },
+            onSelectDbCategory = { cat ->
+                showAllServicesSheet = false
+                viewModel.onSubcategorySelected(cat)
+            }
+        )
+    }
+
     LaunchedEffect(listingType, categoryId, cityUiState.selectedCity?.cityId) {
         viewModel.loadListings(listingType, categoryId, cityUiState.selectedCity?.name)
+        if (listingType == "services") {
+            categoryViewModel.loadCategories("services")
+        }
     }
 
     LaunchedEffect(listState) {
@@ -329,26 +344,34 @@ fun CategoryListingsScreen(
                 .padding(paddingValues)
         ) {
             if (isServices) {
-                // Quick Service Category Pills (switches categories instantaneously)
+                // Single Horizontal Row: Square Grid-Dots button (opens all categories) + Main Categories ONLY
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     item {
                         val isAll = uiState.activeServiceRouteId == 0 || (uiState.activeServiceRouteId == null && uiState.selectedSubcategory == null)
                         Surface(
-                            modifier = Modifier.clickable { viewModel.selectServiceFilter(0) },
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable { showAllServicesSheet = true },
+                            shape = RoundedCornerShape(10.dp),
                             color = if (isAll) SevaEmeraldSoft else Color.White,
-                            border = BorderStroke(if (isAll) 1.5.dp else 1.dp, if (isAll) SevaEmerald else Color(0xFFE2E8F0))
+                            border = BorderStroke(
+                                width = if (isAll) 1.5.dp else 1.2.dp,
+                                color = if (isAll) SevaEmerald else Color(0xFFCBD5E1)
+                            ),
+                            shadowElevation = 1.dp
                         ) {
-                            Text(
-                                text = if (uiState.isMarathi) "सर्व सेवा" else "All Services",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isAll) SevaEmeraldDark else TextPrimary,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Apps,
+                                    contentDescription = if (uiState.isMarathi) "सर्व श्रेण्या" else "All Categories",
+                                    tint = SevaEmeraldDark,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                     items(SERVICE_POPULAR_TILES, key = { it.routeId }) { tile ->
@@ -360,7 +383,7 @@ fun CategoryListingsScreen(
                             border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) SevaEmerald else tile.borderColor)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -385,79 +408,6 @@ fun CategoryListingsScreen(
                                     fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     color = if (selected) SevaEmeraldDark else TextPrimary
                                 )
-                            }
-                        }
-                    }
-                }
-
-                // Filter Chips (Verified / Top Rated / Sibling DB Subcategory dropdown)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf(
-                        "All" to (if (uiState.isMarathi) "सर्व" else "All"),
-                        "Verified" to (if (uiState.isMarathi) "सत्यापित" else "Verified"),
-                        "Top Rated" to (if (uiState.isMarathi) "टॉप रेटेड" else "Top Rated")
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = selectedFilterTag == key,
-                            onClick = { selectedFilterTag = key },
-                            label = { Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = SevaEmeraldSoft,
-                                selectedLabelColor = SevaEmeraldDark
-                            )
-                        )
-                    }
-
-                    if (uiState.subcategories.isNotEmpty()) {
-                        Spacer(modifier = Modifier.weight(1f))
-                        Box {
-                            Surface(
-                                modifier = Modifier.clickable { dropdownExpanded = true },
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = uiState.selectedSubcategory?.getLocalizedName(uiState.isMarathi)
-                                            ?: if (uiState.isMarathi) "उप-श्रेणी" else "More",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = TextPrimary,
-                                        maxLines = 1
-                                    )
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                            DropdownMenu(
-                                expanded = dropdownExpanded,
-                                onDismissRequest = { dropdownExpanded = false },
-                                modifier = Modifier.background(Color.White)
-                            ) {
-                                uiState.subcategories.forEach { subcategory ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = subcategory.getLocalizedName(uiState.isMarathi),
-                                                fontWeight = if (subcategory.categoryId == uiState.selectedSubcategory?.categoryId) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (subcategory.categoryId == uiState.selectedSubcategory?.categoryId) SevaEmeraldDark else OnSurface
-                                            )
-                                        },
-                                        onClick = {
-                                            viewModel.onSubcategorySelected(subcategory)
-                                            dropdownExpanded = false
-                                        }
-                                    )
-                                }
                             }
                         }
                     }

@@ -766,7 +766,8 @@ fun BazaarProductQuickCard(
     onAddClick: () -> Unit,
     onIncrementClick: () -> Unit,
     onDecrementClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactThreeGrid: Boolean = false
 ) {
     val (sellingPrice, mrp) = product.bazaarPrices()
     val discountPercent = product.bazaarDiscountPercent()
@@ -779,16 +780,16 @@ fun BazaarProductQuickCard(
 
     Surface(
         modifier = modifier.clickable(onClick = onCardClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(if (compactThreeGrid) 11.dp else 14.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
-        shadowElevation = 1.5.dp
+        shadowElevation = 1.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(106.dp)
+                    .height(if (compactThreeGrid) 82.dp else 106.dp)
                     .background(Color(0xFFF8FAFC))
             ) {
                 AsyncImage(
@@ -796,24 +797,27 @@ fun BazaarProductQuickCard(
                     contentDescription = product.productName,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(10.dp)),
+                        .padding(if (compactThreeGrid) 4.dp else 6.dp)
+                        .clip(RoundedCornerShape(if (compactThreeGrid) 8.dp else 10.dp)),
                     contentScale = ContentScale.Crop
                 )
 
                 if (discountPercent > 0) {
                     Surface(
                         modifier = Modifier.align(Alignment.TopStart),
-                        shape = RoundedCornerShape(topStart = 12.dp, bottomEnd = 10.dp),
+                        shape = RoundedCornerShape(topStart = if (compactThreeGrid) 10.dp else 12.dp, bottomEnd = 8.dp),
                         color = badgeColor
                     ) {
                         Text(
-                            text = if (isMarathi) "$discountPercent%\nसूट" else "$discountPercent%\nOFF",
+                            text = if (compactThreeGrid) "$discountPercent%" else if (isMarathi) "$discountPercent%\nसूट" else "$discountPercent%\nOFF",
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = if (compactThreeGrid) 8.5.sp else 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 11.sp,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            lineHeight = 10.sp,
+                            modifier = Modifier.padding(
+                                horizontal = if (compactThreeGrid) 5.dp else 7.dp,
+                                vertical = if (compactThreeGrid) 2.5.dp else 4.dp
+                            )
                         )
                     }
                 }
@@ -822,46 +826,47 @@ fun BazaarProductQuickCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 9.dp, vertical = 8.dp)
+                    .padding(horizontal = if (compactThreeGrid) 6.dp else 9.dp, vertical = if (compactThreeGrid) 6.dp else 8.dp)
             ) {
                 Text(
                     text = product.productName,
-                    fontSize = 12.sp,
+                    fontSize = if (compactThreeGrid) 10.5.sp else 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     maxLines = 2,
                     minLines = 2,
-                    lineHeight = 15.sp,
+                    lineHeight = if (compactThreeGrid) 13.sp else 15.sp,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(5.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFFDCFCE7)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (!compactThreeGrid) {
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xFFDCFCE7)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = Color(0xFF15803D),
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = etaLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF15803D)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = Color(0xFF15803D),
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = etaLabel,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF15803D)
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(7.dp))
+                Spacer(modifier = Modifier.height(if (compactThreeGrid) 5.dp else 7.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -871,7 +876,7 @@ fun BazaarProductQuickCard(
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
                             text = "₹${String.format("%,.0f", sellingPrice)}",
-                            fontSize = 14.sp,
+                            fontSize = if (compactThreeGrid) 11.5.sp else 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
                             maxLines = 1
@@ -879,7 +884,7 @@ fun BazaarProductQuickCard(
                         if (mrp != null && mrp > sellingPrice) {
                             Text(
                                 text = "₹${String.format("%,.0f", mrp)}",
-                                fontSize = 10.sp,
+                                fontSize = if (compactThreeGrid) 8.5.sp else 10.sp,
                                 color = TextSecondary,
                                 textDecoration = TextDecoration.LineThrough,
                                 maxLines = 1
@@ -887,53 +892,56 @@ fun BazaarProductQuickCard(
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
 
                     if (quantityInCart <= 0) {
                         Surface(
                             modifier = Modifier.clickable(onClick = onAddClick),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(if (compactThreeGrid) 6.dp else 8.dp),
                             color = Color.White,
                             border = BorderStroke(1.2.dp, BazaarOrange)
                         ) {
                             Text(
-                                text = if (isMarathi) "+ जोडा" else "+ Add",
+                                text = if (compactThreeGrid) "+" else if (isMarathi) "+ जोडा" else "+ Add",
                                 color = BazaarOrange,
-                                fontSize = 11.sp,
+                                fontSize = if (compactThreeGrid) 12.sp else 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(
+                                    horizontal = if (compactThreeGrid) 7.dp else 9.dp,
+                                    vertical = if (compactThreeGrid) 2.dp else 5.dp
+                                )
                             )
                         }
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(if (compactThreeGrid) 6.dp else 8.dp),
                             color = BazaarOrange
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = if (compactThreeGrid) 2.dp else 3.dp, vertical = 2.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Remove,
                                     contentDescription = "Decrease",
                                     tint = Color.White,
                                     modifier = Modifier
-                                        .size(16.dp)
+                                        .size(if (compactThreeGrid) 13.dp else 16.dp)
                                         .clickable(onClick = onDecrementClick)
                                 )
                                 Text(
                                     text = "$quantityInCart",
                                     color = Color.White,
-                                    fontSize = 11.sp,
+                                    fontSize = if (compactThreeGrid) 10.sp else 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 5.dp)
+                                    modifier = Modifier.padding(horizontal = if (compactThreeGrid) 3.dp else 5.dp)
                                 )
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = "Increase",
                                     tint = Color.White,
                                     modifier = Modifier
-                                        .size(16.dp)
+                                        .size(if (compactThreeGrid) 13.dp else 16.dp)
                                         .clickable(onClick = onIncrementClick)
                                 )
                             }
