@@ -283,8 +283,7 @@ class BazaarCartManager @Inject constructor(
                         addressLine1 = addressLine.ifBlank { "Gandhi Chowk, Hingoli" },
                         city = "Hingoli",
                         state = "Maharashtra",
-                        pincode = pincode.filter { it.isDigit() }.take(6).ifBlank { "431513" },
-                        isDefault = true
+                        pincode = pincode.filter { it.isDigit() }.take(6).ifBlank { "431513" }
                     )
                 )
             }.getOrNull()
