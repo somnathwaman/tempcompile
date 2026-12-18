@@ -54,8 +54,17 @@ class CategoryViewModel @Inject constructor(
         currentListingType = listingType
         
         viewModelScope.launch {
-            // Use cache - SharedDataRepository handles deduplication
-            val cachedCategories = sharedDataRepository.getCategories(listingType)
+            // Use cache - SharedDataRepository handles deduplication, fallback to live API if empty
+            var cachedCategories = sharedDataRepository.getCategories(listingType)
+            if (cachedCategories.isEmpty()) {
+                try {
+                    val res = apiService.getCategories(listingType)
+                    if (res.isSuccessful) {
+                        cachedCategories = res.body()?.data ?: emptyList()
+                    }
+                } catch (_: Exception) {
+                }
+            }
             
             if (cachedCategories.isNotEmpty()) {
                 val parentCategories = cachedCategories.filter { it.parentId == null }
@@ -71,17 +80,18 @@ class CategoryViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     listingType = listingType,
                     isLoading = false,
+                    error = null,
                     categories = parentCategories,
                     categorySections = sections.ifEmpty { parentCategories.map { CategorySection(it, emptyList()) } }
                 )
                 
                 loadBanners(listingType)
             } else {
-                // Cache is empty - show loading state
+                // Services screen uses local curated category cards directly
                 _uiState.value = _uiState.value.copy(
                     listingType = listingType,
                     isLoading = false,
-                    error = "No categories available"
+                    error = if (listingType == "services") null else "No categories available"
                 )
             }
         }

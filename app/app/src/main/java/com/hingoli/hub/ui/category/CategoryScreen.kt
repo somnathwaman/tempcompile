@@ -536,8 +536,8 @@ fun CategoryScreen(
                 .padding(paddingValues)
         ) {
             when {
-                uiState.isLoading && uiState.categorySections.isEmpty() -> ShimmerListScreen()
-                uiState.error != null && uiState.categorySections.isEmpty() -> ErrorView(
+                !isServices && uiState.isLoading && uiState.categorySections.isEmpty() -> ShimmerListScreen()
+                !isServices && uiState.error != null && uiState.categorySections.isEmpty() -> ErrorView(
                     message = uiState.error!!,
                     onRetry = { viewModel.loadCategories(listingType) }
                 )
