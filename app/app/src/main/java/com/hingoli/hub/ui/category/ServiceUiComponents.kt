@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Category
-import com.hingoli.hub.data.model.CategorySection
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
