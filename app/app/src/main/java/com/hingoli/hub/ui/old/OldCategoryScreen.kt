@@ -49,6 +49,7 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.EmptyView
 import com.hingoli.hub.ui.components.HingoliGeoPoint
 import com.hingoli.hub.ui.components.HingoliLiveLocationStore
+import com.hingoli.hub.ui.components.HingoliLocationPickerSheet
 import com.hingoli.hub.ui.components.rememberHingoliLocationTracker
 import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.superapp.SuperAppViewModel
@@ -91,6 +92,7 @@ fun OldCategoryScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showPartnerStrip by remember { mutableStateOf(true) }
     var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(sharedGpsLocation) }
+    var showLocationPicker by remember { mutableStateOf(false) }
     var selectedQuickCategory by remember { mutableStateOf<BazaarShoppingCategory?>(null) }
 
     LaunchedEffect(sharedGpsLocation) {
@@ -154,7 +156,11 @@ fun OldCategoryScreen(
         }
     }
 
-    val resolvedLocation = liveUserLocation ?: sharedGpsLocation ?: locationTracker.currentLocation
+    val resolvedLocation = if (HingoliLiveLocationStore.isManualOverride) {
+        locationTracker.currentLocation ?: liveUserLocation ?: sharedGpsLocation
+    } else {
+        liveUserLocation ?: locationTracker.currentLocation ?: sharedGpsLocation
+    }
     val exactBazaarLocationText = when {
         resolvedLocation != null -> if (isMarathi) resolvedLocation.labelMr else resolvedLocation.label
         locationTracker.hasPermission -> if (isMarathi) "हिंगोली • लोकेशन शोधत आहे..." else "Hingoli • Detecting location..."
@@ -192,6 +198,12 @@ fun OldCategoryScreen(
     }
 
     val categoryColumns = remember { BAZAAR_SHOPPING_CATEGORIES.chunked(2) }
+    val categorySections = remember(allProducts) {
+        BAZAAR_SHOPPING_CATEGORIES.mapNotNull { cat ->
+            val items = allProducts.filter { it.matchesBazaarCategory(cat) }.take(10)
+            if (items.isNotEmpty()) cat to items else null
+        }
+    }
     val productRows = remember(filteredProducts) { filteredProducts.chunked(3) }
 
     Box(
@@ -239,11 +251,7 @@ fun OldCategoryScreen(
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                locationTracker.detectNow { fresh ->
-                                                    if (fresh != null) liveUserLocation = fresh
-                                                }
-                                            }
+                                            .clickable { showLocationPicker = true }
                                             .padding(vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -260,7 +268,15 @@ fun OldCategoryScreen(
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Change Hingoli Location",
+                                            tint = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
@@ -490,6 +506,74 @@ fun OldCategoryScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                         }
                     }
+
+                    // Per-Category Horizontal Showcase Sections with "सर्व पहा" -> Sub-screen auto-filtered
+                    items(categorySections, key = { "bazaar_sec_${it.first.id}" }) { (cat, sectionProducts) ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (isMarathi) cat.titleMr else cat.titleEn,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextPrimary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            onCategoryClick(
+                                                cat.id,
+                                                if (isMarathi) cat.titleMr else cat.titleEn
+                                            )
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isMarathi) "सर्व पहा" else "See all",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BazaarOrange
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = BazaarOrange,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(sectionProducts, key = { "sec_${cat.id}_${it.productId}" }) { product ->
+                                    val qty = cartQtyMap[product.productId] ?: 0
+                                    BazaarProductQuickCard(
+                                        product = product,
+                                        quantityInCart = qty,
+                                        isMarathi = isMarathi,
+                                        compactThreeGrid = true,
+                                        modifier = Modifier.width(114.dp),
+                                        onCardClick = { onProductClick(product.productId, "new") },
+                                        onAddClick = { cartViewModel.addProduct(product) },
+                                        onIncrementClick = { cartViewModel.increment(product.productId) },
+                                        onDecrementClick = { cartViewModel.decrement(product.productId) }
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+                    }
                 }
 
                 // Active quick filter badge or section title for browseable grid
@@ -625,6 +709,17 @@ fun OldCategoryScreen(
             onViewCartClick = onOpenCart,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+
+        if (showLocationPicker) {
+            HingoliLocationPickerSheet(
+                isMarathi = isMarathi,
+                currentLocation = resolvedLocation,
+                accentColor = BazaarOrange,
+                locationTracker = locationTracker,
+                onSelectLocation = { pt -> liveUserLocation = pt },
+                onDismiss = { showLocationPicker = false }
+            )
+        }
     }
 }
 

@@ -63,12 +63,16 @@ class OldProductListViewModel @Inject constructor(
                     val p1 = apiService.getShopProducts(page = 1, perPage = 50)
                     val body1 = if (p1.isSuccessful && p1.body()?.success == true) p1.body()?.data else null
                     val combined = (body1?.products ?: emptyList()).toMutableList()
-                    val totalPages = body1?.pagination?.totalPages ?: 1
-                    if (totalPages > 1) {
-                        val p2 = apiService.getShopProducts(page = 2, perPage = 50)
-                        if (p2.isSuccessful && p2.body()?.success == true) {
-                            combined.addAll(p2.body()?.data?.products ?: emptyList())
+                    val totalPages = (body1?.pagination?.totalPages ?: 1).coerceAtMost(6)
+                    for (page in 2..totalPages) {
+                        val pNext = apiService.getShopProducts(page = page, perPage = 50)
+                        val batch = if (pNext.isSuccessful && pNext.body()?.success == true) {
+                            pNext.body()?.data?.products.orEmpty()
+                        } else {
+                            emptyList()
                         }
+                        if (batch.isEmpty()) break
+                        combined.addAll(batch)
                     }
                     combined
                 }.getOrDefault(emptyList())

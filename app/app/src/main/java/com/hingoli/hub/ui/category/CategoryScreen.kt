@@ -110,6 +110,7 @@ fun CategoryScreen(
     var directoryQuery by remember { mutableStateOf("") }
     var shodhSection by remember { mutableStateOf(MiniAppFilters.SHODH_DIRECTORY) }
     var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(sharedGpsLocation) }
+    var showLocationPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(sharedGpsLocation) {
         if (sharedGpsLocation != null) {
@@ -262,7 +263,11 @@ fun CategoryScreen(
         )
     }
 
-    val resolvedLocation = liveUserLocation ?: sharedGpsLocation ?: locationTracker.currentLocation
+    val resolvedLocation = if (HingoliLiveLocationStore.isManualOverride) {
+        locationTracker.currentLocation ?: liveUserLocation ?: sharedGpsLocation
+    } else {
+        liveUserLocation ?: locationTracker.currentLocation ?: sharedGpsLocation
+    }
     val exactLocationTitle = resolvedLocation?.let { pt ->
         if (isMarathi) pt.labelMr else pt.label
     } ?: if (isMarathi) "हिंगोली शहर" else "Hingoli City"
@@ -304,11 +309,9 @@ fun CategoryScreen(
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable {
-                                            locationTracker.detectNow { fresh ->
-                                                if (fresh != null) liveUserLocation = fresh
-                                            }
-                                        },
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { showLocationPicker = true }
+                                        .padding(vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (onBackClick != null) {
@@ -331,15 +334,25 @@ fun CategoryScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = exactLocationTitle,
-                                            color = Color.White,
-                                            fontSize = 15.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = exactLocationTitle,
+                                                color = Color.White,
+                                                fontSize = 15.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.KeyboardArrowDown,
+                                                contentDescription = "Change Hingoli Location",
+                                                tint = Color.White.copy(alpha = 0.92f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                         Text(
                                             text = exactLocationSubtitle,
                                             color = Color.White.copy(alpha = 0.88f),
@@ -1218,6 +1231,17 @@ fun CategoryScreen(
                     }
                 }
             }
+        }
+
+        if (showLocationPicker) {
+            HingoliLocationPickerSheet(
+                isMarathi = isMarathi,
+                currentLocation = resolvedLocation,
+                accentColor = themeAccent,
+                locationTracker = locationTracker,
+                onSelectLocation = { pt -> liveUserLocation = pt },
+                onDismiss = { showLocationPicker = false }
+            )
         }
     }
 }

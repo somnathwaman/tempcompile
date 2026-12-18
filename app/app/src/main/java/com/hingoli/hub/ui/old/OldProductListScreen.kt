@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -227,8 +228,18 @@ fun OldProductListScreen(
                 }
             }
 
-            // Horizontal Category Switcher Row
+            // Horizontal Category Switcher Row (auto-scrolls to selected category)
+            val chipsListState = rememberLazyListState()
+            LaunchedEffect(uiState.selectedCategoryId) {
+                val targetIndex = BAZAAR_SHOPPING_CATEGORIES.indexOfFirst { it.id == uiState.selectedCategoryId }
+                if (targetIndex >= 0) {
+                    chipsListState.animateScrollToItem(targetIndex + 1)
+                } else if (uiState.selectedCategoryId == -1) {
+                    chipsListState.animateScrollToItem(0)
+                }
+            }
             LazyRow(
+                state = chipsListState,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {

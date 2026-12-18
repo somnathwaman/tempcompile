@@ -447,10 +447,12 @@ class SuperAppViewModel @Inject constructor(
                 val p1 = apiService.getShopProducts(search = search, page = 1, perPage = 50)
                 val body1 = p1.body()?.data
                 val combined = (body1?.products ?: emptyList()).toMutableList()
-                val totalPages = body1?.pagination?.totalPages ?: 1
-                if (totalPages > 1) {
-                    val p2 = apiService.getShopProducts(search = search, page = 2, perPage = 50)
-                    combined.addAll(p2.body()?.data?.products ?: emptyList())
+                val totalPages = (body1?.pagination?.totalPages ?: 1).coerceAtMost(6)
+                for (page in 2..totalPages) {
+                    val pNext = apiService.getShopProducts(search = search, page = page, perPage = 50)
+                    val batch = pNext.body()?.data?.products.orEmpty()
+                    if (batch.isEmpty()) break
+                    combined.addAll(batch)
                 }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
