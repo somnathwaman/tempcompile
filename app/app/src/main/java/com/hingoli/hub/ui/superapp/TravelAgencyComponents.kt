@@ -1,6 +1,20 @@
 package com.hingoli.hub.ui.superapp
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,6 +23,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,9 +36,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hingoli.hub.R
 import com.hingoli.hub.ui.theme.*
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val TravelNavy = Color(0xFF0F294D)
@@ -281,13 +305,59 @@ private fun VehicleFirstCatalogSection(
     val uniqueVehicles = remember(agencies) {
         agencies.flatMap { it.vehicles }.distinctBy { it.name }
     }
+    val vehicleStats = remember(agencies) {
+        uniqueVehicles.associate { veh ->
+            val matching = agencies.mapNotNull { ag -> ag.vehicles.firstOrNull { it.name == veh.name } }
+            val minRate = matching.minOfOrNull { it.acRatePerKm } ?: veh.acRatePerKm
+            veh.name to (matching.size to minRate)
+        }
+    }
+
     var selectedVehicleName by remember(agencies) { mutableStateOf<String?>(null) }
+    var showAllAgencies by remember(agencies) { mutableStateOf(false) }
     var callTargetPair by remember { mutableStateOf<Pair<TravelAgencyCatalog, TravelVehicleRate>?>(null) }
 
-    val matchingProviders = remember(agencies, selectedVehicleName) {
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+
+    var trackRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var hasTabMeasurement by remember(agencies) { mutableStateOf(false) }
+    var lastTargetLeftPx by remember(agencies) { mutableFloatStateOf(-1f) }
+    var lastTargetWidthPx by remember(agencies) { mutableFloatStateOf(-1f) }
+    val animTabLeft = remember(agencies) { Animatable(0f) }
+    val animTabWidth = remember(agencies) { Animatable(0f) }
+
+    LaunchedEffect(selectedVehicleName) {
         if (selectedVehicleName == null) {
-            agencies.map { agency ->
-                agency to agency.vehicles.minByOrNull { it.acRatePerKm }
+            hasTabMeasurement = false
+            lastTargetLeftPx = -1f
+            lastTargetWidthPx = -1f
+        }
+    }
+
+    val isSelectedTabVisible by remember {
+        derivedStateOf {
+            val active = selectedVehicleName ?: return@derivedStateOf false
+            listState.layoutInfo.visibleItemsInfo.any { it.key == active }
+        }
+    }
+
+    val animTabLeftPx = animTabLeft.value
+    val animTabWidthPx = animTabWidth.value
+    val neckBlend by animateFloatAsState(
+        targetValue = if (selectedVehicleName != null && isSelectedTabVisible && hasTabMeasurement) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
+        label = "liquidNeckBlend"
+    )
+
+    val matchingProviders = remember(agencies, selectedVehicleName, showAllAgencies) {
+        if (selectedVehicleName == null) {
+            if (!showAllAgencies) {
+                emptyList()
+            } else {
+                agencies.map { agency ->
+                    agency to agency.vehicles.minByOrNull { it.acRatePerKm }
+                }
             }
         } else {
             agencies.mapNotNull { agency ->
@@ -297,6 +367,9 @@ private fun VehicleFirstCatalogSection(
         }
     }
 
+    val isExpanded = selectedVehicleName != null || showAllAgencies
+    val trackBgColor = if (accentColor == PravasThemeColor) Color(0xFFE7EEFA) else Color(0xFFE0F3EF)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,7 +378,7 @@ private fun VehicleFirstCatalogSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -315,128 +388,407 @@ private fun VehicleFirstCatalogSection(
                 fontSize = 16.5.sp,
                 color = DarkSlate
             )
-            if (selectedVehicleName != null) {
-                Surface(
-                    modifier = Modifier.clickable { selectedVehicleName = null },
-                    shape = RoundedCornerShape(999.dp),
-                    color = accentColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+            Surface(
+                modifier = Modifier.clickable {
+                    if (isExpanded) {
+                        selectedVehicleName = null
+                        showAllAgencies = false
+                    } else {
+                        selectedVehicleName = null
+                        showAllAgencies = true
+                    }
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = if (isExpanded) accentColor.copy(alpha = 0.14f) else trackBgColor,
+                border = BorderStroke(
+                    1.dp,
+                    if (isExpanded) accentColor.copy(alpha = 0.35f) else accentColor.copy(alpha = 0.18f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isMarathi) "सर्व वाहने ×" else "All Vehicles ×",
+                        text = when {
+                            isExpanded && isMarathi -> "बंद करा ×"
+                            isExpanded -> "Close ×"
+                            isMarathi -> "सर्व एजन्सी (${agencies.size}) ▾"
+                            else -> "All (${agencies.size}) ▾"
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        color = accentColor
                     )
                 }
             }
         }
 
-        // Row 1: Unique 3D Vehicles shown directly under heading (no duplicate business repetition)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(uniqueVehicles, key = { it.name }) { vehicle ->
-                val isSelected = selectedVehicleName == vehicle.name
-                Surface(
-                    modifier = Modifier
-                        .width(126.dp)
-                        .clickable {
-                            selectedVehicleName = if (isSelected) null else vehicle.name
-                        },
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) accentColor else Color(0xFFE2E8F0)
-                    ),
-                    shadowElevation = if (isSelected) 3.dp else 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(68.dp)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = vehicle.imageRes),
-                                contentDescription = vehicle.name,
-                                modifier = Modifier.fillMaxSize().padding(3.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            if (isSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Text(
-                            text = vehicle.name,
-                            color = if (isSelected) accentColor else DarkSlate,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = vehicle.seatsLabel,
-                            color = TextSecondary,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-
-        // Row 2: Agencies / Providers below filtered by the selected 3D vehicle (with fare & details)
-        Text(
-            text = if (selectedVehicleName != null) {
-                "$selectedVehicleName • $providersHeaderPrefix (${matchingProviders.size})"
-            } else {
-                "$providersHeaderPrefix (${matchingProviders.size})"
-            },
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            color = DarkSlate,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-
+        // Groovy Liquid Track + Tab Strip + Connected Expanded Listings Container
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(trackBgColor)
+                .onGloballyPositioned { trackRootCoords = it }
         ) {
-            matchingProviders.forEach { (agency, matchedVehicle) ->
-                val targetVehicle = matchedVehicle ?: agency.vehicles.first()
-                AgencyProviderOfferCard(
-                    agency = agency,
-                    vehicle = matchedVehicle,
-                    showSpecificVehicle = selectedVehicleName != null,
-                    accentColor = accentColor,
-                    isMarathi = isMarathi,
-                    onClick = { onOpenAgency(agency, matchedVehicle) },
-                    onCallClick = { callTargetPair = agency to targetVehicle },
-                    onBookClick = { onBookRedirectChat(agency, targetVehicle, true) }
-                )
+            LazyRow(
+                state = listState,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(uniqueVehicles, key = { _, veh -> veh.name }) { index, vehicle ->
+                    val isSelected = selectedVehicleName == vehicle.name
+                    val (providerCount, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
+
+                    val slotBottomPad by animateDpAsState(
+                        targetValue = if (isSelected) 0.dp else 10.dp,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+                        label = "tabBottomPad"
+                    )
+                    val imgScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.07f else 0.96f,
+                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+                        label = "tabImgScale"
+                    )
+                    val tabShape = if (isSelected) {
+                        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                    } else {
+                        RoundedCornerShape(16.dp)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .padding(bottom = slotBottomPad)
+                            .then(
+                                if (isSelected) {
+                                    Modifier.onGloballyPositioned { coords ->
+                                        val root = trackRootCoords
+                                        if (root != null && root.isAttached && coords.isAttached) {
+                                            val localX = root.localPositionOf(coords, Offset.Zero).x
+                                            val localW = coords.size.width.toFloat()
+                                            val posChanged = kotlin.math.abs(localX - lastTargetLeftPx) > 0.5f ||
+                                                kotlin.math.abs(localW - lastTargetWidthPx) > 0.5f
+                                            if (posChanged || !hasTabMeasurement) {
+                                                val shouldSnap = !hasTabMeasurement || listState.isScrollInProgress
+                                                hasTabMeasurement = true
+                                                lastTargetLeftPx = localX
+                                                lastTargetWidthPx = localW
+                                                coroutineScope.launch {
+                                                    if (shouldSnap) {
+                                                        animTabLeft.snapTo(localX)
+                                                        animTabWidth.snapTo(localW)
+                                                    } else {
+                                                        launch {
+                                                            animTabLeft.animateTo(
+                                                                localX,
+                                                                spring(dampingRatio = 0.68f, stiffness = 340f)
+                                                            )
+                                                        }
+                                                        launch {
+                                                            animTabWidth.animateTo(
+                                                                localW,
+                                                                spring(dampingRatio = 0.68f, stiffness = 340f)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else Modifier
+                            )
+                            .clip(tabShape)
+                            .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.9f))
+                            .clickable {
+                                if (isSelected) {
+                                    selectedVehicleName = null
+                                    showAllAgencies = false
+                                } else {
+                                    showAllAgencies = false
+                                    selectedVehicleName = vehicle.name
+                                    val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                                    val needsScroll = info == null ||
+                                        info.offset < 12 ||
+                                        (info.offset + info.size) > (listState.layoutInfo.viewportEndOffset - 16)
+                                    if (needsScroll) {
+                                        coroutineScope.launch {
+                                            listState.animateScrollToItem(maxOf(0, index - 1))
+                                        }
+                                    }
+                                }
+                            }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                                .padding(
+                                    top = 8.dp,
+                                    bottom = if (isSelected) 10.dp else 8.dp
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(if (isSelected) 34.dp else 0.dp)
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) accentColor else Color.Transparent)
+                            )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(62.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = vehicle.imageRes),
+                                    contentDescription = vehicle.name,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(2.dp)
+                                        .graphicsLayer(
+                                            scaleX = imgScale,
+                                            scaleY = imgScale
+                                        ),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = vehicle.name,
+                                color = if (isSelected) accentColor else DarkSlate,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSelected) accentColor.copy(alpha = 0.12f) else Color(0xFFF1F5F9)
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "₹$minAcRate/km • $providerCount एजन्सी" else "₹$minAcRate/km • $providerCount",
+                                    color = if (isSelected) accentColor else TextSecondary,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Liquid Groovy Concave Bridge + Expanded Listings Drawer
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(tween(200)),
+                exit = shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
+                ) + fadeOut(tween(150))
+            ) {
+                val selectedVehObj = remember(uniqueVehicles, selectedVehicleName) {
+                    uniqueVehicles.firstOrNull { it.name == selectedVehicleName }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            val w = size.width
+                            val h = size.height
+                            val inset = 5.dp.toPx()
+                            val sL = inset
+                            val sR = (w - inset).coerceAtLeast(sL + 40f)
+                            val maxBridgeH = 14.dp.toPx()
+                            val bridgeH = maxBridgeH * neckBlend
+                            val topY = if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()
+                            val cR = 16.dp.toPx().coerceAtMost((sR - sL) / 4f)
+                            val bR = 18.dp.toPx().coerceAtMost((sR - sL) / 4f)
+
+                            val path = Path().apply {
+                                moveTo(sL + bR, h - inset)
+                                cubicTo(
+                                    sL + bR * 0.45f, h - inset,
+                                    sL, h - inset - bR * 0.45f,
+                                    sL, h - inset - bR
+                                )
+                                val shoulderY = topY
+                                lineTo(sL, shoulderY + cR)
+
+                                val tabL = animTabLeftPx.coerceIn(sL, sR - 12f)
+                                val tabR = (animTabLeftPx + animTabWidthPx).coerceIn(tabL + 12f, sR)
+                                val flareL = (18.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                                val flareR = (18.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+
+                                if (neckBlend > 0.05f && tabR - tabL > 20f) {
+                                    val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
+                                    if (shoulderLeftEnd > sL + cR + 2f) {
+                                        cubicTo(
+                                            sL, shoulderY + cR * 0.45f,
+                                            sL + cR * 0.45f, shoulderY,
+                                            sL + cR, shoulderY
+                                        )
+                                        lineTo(shoulderLeftEnd, shoulderY)
+                                        cubicTo(
+                                            shoulderLeftEnd + flareL * 0.55f, shoulderY,
+                                            tabL, shoulderY * 0.55f,
+                                            tabL, 0f
+                                        )
+                                    } else {
+                                        cubicTo(sL, shoulderY * 0.45f, tabL, shoulderY * 0.35f, tabL, 0f)
+                                    }
+
+                                    lineTo(tabR, 0f)
+
+                                    val shoulderRightStart = (tabR + flareR).coerceAtMost(sR)
+                                    if (sR - shoulderRightStart > cR + 2f) {
+                                        cubicTo(
+                                            tabR, shoulderY * 0.55f,
+                                            shoulderRightStart - flareR * 0.55f, shoulderY,
+                                            shoulderRightStart, shoulderY
+                                        )
+                                        lineTo(sR - cR, shoulderY)
+                                        cubicTo(
+                                            sR - cR * 0.45f, shoulderY,
+                                            sR, shoulderY + cR * 0.45f,
+                                            sR, shoulderY + cR
+                                        )
+                                    } else {
+                                        cubicTo(tabR, shoulderY * 0.35f, sR, shoulderY * 0.45f, sR, shoulderY + cR)
+                                    }
+                                } else {
+                                    cubicTo(
+                                        sL, shoulderY + cR * 0.45f,
+                                        sL + cR * 0.45f, shoulderY,
+                                        sL + cR, shoulderY
+                                    )
+                                    lineTo(sR - cR, shoulderY)
+                                    cubicTo(
+                                        sR - cR * 0.45f, shoulderY,
+                                        sR, shoulderY + cR * 0.45f,
+                                        sR, shoulderY + cR
+                                    )
+                                }
+
+                                lineTo(sR, h - inset - bR)
+                                cubicTo(
+                                    sR, h - inset - bR * 0.45f,
+                                    sR - bR * 0.45f, h - inset,
+                                    sR - bR, h - inset
+                                )
+                                close()
+                            }
+
+                            drawPath(path = path, color = Color.White)
+                            drawPath(
+                                path = path,
+                                color = accentColor.copy(alpha = 0.16f),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = if (neckBlend > 0.05f) 22.dp else 14.dp,
+                                bottom = 14.dp
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (selectedVehObj != null) {
+                                        "${selectedVehObj.name} (${selectedVehObj.seatsLabel})"
+                                    } else {
+                                        providersHeaderPrefix
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = DarkSlate
+                                )
+                                Text(
+                                    text = if (isMarathi) {
+                                        "${matchingProviders.size} उपलब्ध ट्रॅव्हल पार्टनर्स • सर्वोत्तम दर"
+                                    } else {
+                                        "${matchingProviders.size} available partners • Best rates"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = accentColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clickable {
+                                        selectedVehicleName = null
+                                        showAllAgencies = false
+                                    },
+                                shape = CircleShape,
+                                color = accentColor.copy(alpha = 0.10f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = null,
+                                        tint = accentColor,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        AnimatedContent(
+                            targetState = selectedVehicleName ?: "__ALL__",
+                            transitionSpec = {
+                                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 16 }) togetherWith
+                                    fadeOut(tween(140))
+                            },
+                            label = "liquidExpandedProviders"
+                        ) { _ ->
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                matchingProviders.forEach { (agency, matchedVehicle) ->
+                                    val targetVehicle = matchedVehicle ?: agency.vehicles.first()
+                                    AgencyProviderOfferCard(
+                                        agency = agency,
+                                        vehicle = matchedVehicle,
+                                        showSpecificVehicle = selectedVehicleName != null,
+                                        accentColor = accentColor,
+                                        isMarathi = isMarathi,
+                                        onClick = { onOpenAgency(agency, matchedVehicle) },
+                                        onCallClick = { callTargetPair = agency to targetVehicle },
+                                        onBookClick = { onBookRedirectChat(agency, targetVehicle, true) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
