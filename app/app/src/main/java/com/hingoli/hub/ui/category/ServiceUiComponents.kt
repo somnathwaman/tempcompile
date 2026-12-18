@@ -6,6 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -563,28 +564,18 @@ fun ServiceLiquidCategorySection(
                     .takeIf { it >= 0 }
                 val hasActiveInRow = activeColIndex != null
 
-                var hasColMeasurement by remember(group.key, rowIndex) { mutableStateOf(false) }
-                val animColIndex = remember(group.key, rowIndex) { Animatable(0f) }
+                val animCol = remember(group.key, rowIndex, hasActiveInRow) {
+                    Animatable((activeColIndex ?: 0).toFloat())
+                }
 
-                LaunchedEffect(activeColIndex) {
-                    if (activeColIndex == null) {
-                        hasColMeasurement = false
-                    } else if (!hasColMeasurement) {
-                        hasColMeasurement = true
-                        animColIndex.snapTo(activeColIndex.toFloat())
-                    } else {
-                        animColIndex.animateTo(
+                LaunchedEffect(hasActiveInRow, activeColIndex) {
+                    if (hasActiveInRow && activeColIndex != null) {
+                        animCol.animateTo(
                             targetValue = activeColIndex.toFloat(),
-                            animationSpec = spring(dampingRatio = 0.70f, stiffness = 340f)
+                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 360f)
                         )
                     }
                 }
-
-                val neckBlend by animateFloatAsState(
-                    targetValue = if (hasActiveInRow) 1f else 0f,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "svcNeckBlend_${group.key}_$rowIndex"
-                )
 
                 var showSortMenu by remember { mutableStateOf(false) }
 
@@ -598,11 +589,7 @@ fun ServiceLiquidCategorySection(
                         rowTiles.forEach { tile ->
                             val label = if (isMarathi) tile.titleMr else tile.titleEn
                             val isSelected = selectedFilterKey == tile.filterKey
-                            val cardHeight by animateDpAsState(
-                                targetValue = if (isSelected) 110.dp else 100.dp,
-                                animationSpec = tween(durationMillis = 180),
-                                label = "svcCardH_${tile.filterKey}"
-                            )
+                            val cardHeight = if (isSelected) 110.dp else 100.dp
                             val imgScale by animateFloatAsState(
                                 targetValue = if (isSelected) 1.07f else 0.98f,
                                 animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
@@ -623,7 +610,7 @@ fun ServiceLiquidCategorySection(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(cardHeight.coerceAtLeast(94.dp))
+                                        .height(cardHeight)
                                         .clip(cardShape)
                                         .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.94f))
                                         .clickable {
@@ -711,11 +698,11 @@ fun ServiceLiquidCategorySection(
                     AnimatedVisibility(
                         visible = hasActiveInRow,
                         enter = expandVertically(
-                            animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-                        ) + fadeIn(tween(200)),
+                            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
+                        ) + fadeIn(tween(180)),
                         exit = shrinkVertically(
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
-                        ) + fadeOut(tween(150))
+                            animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
+                        ) + fadeOut(tween(140))
                     ) {
                         Box(
                             modifier = Modifier
@@ -728,9 +715,11 @@ fun ServiceLiquidCategorySection(
                                     val inset = 4.dp.toPx().coerceAtMost(h / 4f)
                                     val sL = inset
                                     val sR = (w - inset).coerceAtLeast(sL + 60f)
+                                    val hasNeck = activeColIndex != null
+                                    val neckBlendVal = if (hasNeck) 1f else 0f
                                     val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
-                                    val bridgeH = maxBridgeH * neckBlend
-                                    val shoulderY = (if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
+                                    val bridgeH = maxBridgeH * neckBlendVal
+                                    val shoulderY = (if (hasNeck) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
                                     val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
                                     val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
                                     val cR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
@@ -739,13 +728,14 @@ fun ServiceLiquidCategorySection(
                                     val padPx = 12.dp.toPx()
                                     val gapPx = 8.dp.toPx()
                                     val cardW = ((w - padPx * 2f - gapPx * 3f) / 4f).coerceAtLeast(24f)
-                                    val rawTabL = padPx + animColIndex.value * (cardW + gapPx)
+                                    val colF = animCol.value
+                                    val rawTabL = padPx + colF * (cardW + gapPx)
                                     val maxTabL = (sR - 24f).coerceAtLeast(sL)
                                     val tabL = rawTabL.coerceIn(sL, maxTabL)
                                     val minTabR = (tabL + 16f).coerceAtMost(sR)
                                     val tabR = (rawTabL + cardW).coerceIn(minTabR, sR)
-                                    val flareL = (16.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                                    val flareR = (16.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+                                    val flareL = (16.dp.toPx() * neckBlendVal).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                                    val flareR = (16.dp.toPx() * neckBlendVal).coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                                     val fillPath = Path().apply {
                                         moveTo(sL + bR, h - inset)
@@ -756,7 +746,7 @@ fun ServiceLiquidCategorySection(
                                         )
                                         lineTo(sL, shoulderY + cR)
 
-                                        if (neckBlend > 0.05f && (tabR - tabL) > 16f) {
+                                        if (hasNeck && (tabR - tabL) > 16f) {
                                             val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
                                             if (shoulderLeftEnd > sL + cR + 2f) {
                                                 cubicTo(
@@ -818,7 +808,7 @@ fun ServiceLiquidCategorySection(
                                     drawPath(path = fillPath, color = Color.White)
 
                                     val outlinePath = Path().apply {
-                                        if (neckBlend > 0.05f && (tabR - tabL) > 16f) {
+                                        if (hasNeck && (tabR - tabL) > 16f) {
                                             moveTo(tabL, 0f)
                                             val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
                                             if (shoulderLeftEnd > sL + cR + 2f) {
@@ -929,7 +919,7 @@ fun ServiceLiquidCategorySection(
                                         .padding(
                                             start = 14.dp,
                                             end = 14.dp,
-                                            top = if (neckBlend > 0.05f) 20.dp else 12.dp,
+                                            top = if (activeColIndex != null) 20.dp else 12.dp,
                                             bottom = 14.dp
                                         ),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)

@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -317,10 +318,6 @@ private fun VehicleFirstCatalogSection(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    var hasTabMeasurement by remember(agencies) { mutableStateOf(false) }
-    val animTabLeft = remember(agencies) { Animatable(0f) }
-    val animTabWidth = remember(agencies) { Animatable(0f) }
-
     val activeTabLayoutBounds by remember {
         derivedStateOf {
             val active = selectedVehicleName ?: return@derivedStateOf null
@@ -333,45 +330,35 @@ private fun VehicleFirstCatalogSection(
         }
     }
 
-    LaunchedEffect(selectedVehicleName) {
-        if (selectedVehicleName == null) {
-            hasTabMeasurement = false
-        }
+    val isNeckSessionOpen = selectedVehicleName != null && activeTabLayoutBounds != null
+    val animTabLeft = remember(agencies, isNeckSessionOpen) {
+        Animatable(activeTabLayoutBounds?.first ?: 0f)
+    }
+    val animTabWidth = remember(agencies, isNeckSessionOpen) {
+        Animatable(activeTabLayoutBounds?.second ?: 0f)
     }
 
-    LaunchedEffect(selectedVehicleName, activeTabLayoutBounds, listState.isScrollInProgress) {
+    LaunchedEffect(isNeckSessionOpen, activeTabLayoutBounds, listState.isScrollInProgress) {
+        if (!isNeckSessionOpen) return@LaunchedEffect
         val bounds = activeTabLayoutBounds ?: return@LaunchedEffect
-        val (targetL, targetW) = bounds
-        val shouldSnap = !hasTabMeasurement || listState.isScrollInProgress
-        hasTabMeasurement = true
-        if (shouldSnap) {
-            animTabLeft.snapTo(targetL)
-            animTabWidth.snapTo(targetW)
+        if (listState.isScrollInProgress) {
+            animTabLeft.snapTo(bounds.first)
+            animTabWidth.snapTo(bounds.second)
         } else {
             launch {
                 animTabLeft.animateTo(
-                    targetL,
-                    spring(dampingRatio = 0.72f, stiffness = 360f)
+                    bounds.first,
+                    spring(dampingRatio = 0.74f, stiffness = 360f)
                 )
             }
             launch {
                 animTabWidth.animateTo(
-                    targetW,
-                    spring(dampingRatio = 0.72f, stiffness = 360f)
+                    bounds.second,
+                    spring(dampingRatio = 0.74f, stiffness = 360f)
                 )
             }
         }
     }
-
-    val isSelectedTabVisible = activeTabLayoutBounds != null
-
-    val animTabLeftPx = animTabLeft.value
-    val animTabWidthPx = animTabWidth.value
-    val neckBlend by animateFloatAsState(
-        targetValue = if (selectedVehicleName != null && isSelectedTabVisible && hasTabMeasurement) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "liquidNeckBlend"
-    )
 
     val isExpanded = selectedVehicleName != null || showAllAgencies
     val trackBgColor = if (accentColor == PravasThemeColor) Color(0xFFE7EEFA) else Color(0xFFE0F3EF)
@@ -447,13 +434,9 @@ private fun VehicleFirstCatalogSection(
                     val isSelected = selectedVehicleName == vehicle.name
                     val (providerCount, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
 
-                    val cardHeight by animateDpAsState(
-                        targetValue = if (isSelected) 128.dp else 118.dp,
-                        animationSpec = tween(durationMillis = 180),
-                        label = "tabCardHeight"
-                    )
+                    val cardHeight = if (isSelected) 132.dp else 122.dp
                     val imgScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.07f else 0.96f,
+                        targetValue = if (isSelected) 1.07f else 0.98f,
                         animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
                         label = "tabImgScale"
                     )
@@ -465,8 +448,8 @@ private fun VehicleFirstCatalogSection(
 
                     Box(
                         modifier = Modifier
-                            .width(120.dp)
-                            .height(128.dp),
+                            .width(122.dp)
+                            .height(132.dp),
                         contentAlignment = Alignment.TopCenter
                     ) {
                         Box(
@@ -474,7 +457,7 @@ private fun VehicleFirstCatalogSection(
                                 .fillMaxWidth()
                                 .height(cardHeight)
                                 .clip(tabShape)
-                                .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.92f))
+                                .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.94f))
                                 .clickable {
                                     if (isSelected) {
                                         selectedVehicleName = null
@@ -497,7 +480,7 @@ private fun VehicleFirstCatalogSection(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    .padding(horizontal = 7.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
@@ -511,7 +494,7 @@ private fun VehicleFirstCatalogSection(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(58.dp),
+                                        .height(54.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
@@ -527,7 +510,7 @@ private fun VehicleFirstCatalogSection(
                                         contentScale = ContentScale.Fit
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = vehicle.name,
                                     color = if (isSelected) accentColor else DarkSlate,
@@ -537,18 +520,18 @@ private fun VehicleFirstCatalogSection(
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (isSelected) accentColor.copy(alpha = 0.12f) else Color(0xFFF1F5F9)
+                                    color = if (isSelected) accentColor.copy(alpha = 0.14f) else Color(0xFFEEF2FF)
                                 ) {
                                     Text(
                                         text = if (isMarathi) "₹$minAcRate/km • $providerCount एजन्सी" else "₹$minAcRate/km • $providerCount",
-                                        color = if (isSelected) accentColor else TextSecondary,
-                                        fontSize = 9.sp,
+                                        color = if (isSelected) accentColor else DarkSlate,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -561,11 +544,11 @@ private fun VehicleFirstCatalogSection(
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = expandVertically(
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-                ) + fadeIn(tween(200)),
+                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
+                ) + fadeIn(tween(180)),
                 exit = shrinkVertically(
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
-                ) + fadeOut(tween(150))
+                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
+                ) + fadeOut(tween(140))
             ) {
                 val selectedVehObj = remember(uniqueVehicles, selectedVehicleName) {
                     uniqueVehicles.firstOrNull { it.name == selectedVehicleName }
@@ -578,6 +561,8 @@ private fun VehicleFirstCatalogSection(
                         agencies.count { ag -> ag.vehicles.any { it.name == selectedVehicleName } }
                     }
                 }
+                val liveTabBounds = activeTabLayoutBounds
+                val hasActiveNeck = selectedVehicleName != null && liveTabBounds != null
 
                 Box(
                     modifier = Modifier
@@ -590,20 +575,31 @@ private fun VehicleFirstCatalogSection(
                             val inset = 5.dp.toPx().coerceAtMost(h / 4f)
                             val sL = inset
                             val sR = (w - inset).coerceAtLeast(sL + 48f)
+                            val neckBlendVal = if (hasActiveNeck) 1f else 0f
                             val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
-                            val bridgeH = maxBridgeH * neckBlend
-                            val shoulderY = (if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
+                            val bridgeH = maxBridgeH * neckBlendVal
+                            val shoulderY = (if (hasActiveNeck) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
                             val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
                             val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
                             val cR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
                             val bR = 18.dp.toPx().coerceAtMost(minOf(availH, availV))
 
+                            val rawLeft = if (listState.isScrollInProgress && liveTabBounds != null) {
+                                liveTabBounds.first
+                            } else {
+                                animTabLeft.value
+                            }
+                            val rawWidth = if (listState.isScrollInProgress && liveTabBounds != null) {
+                                liveTabBounds.second
+                            } else {
+                                animTabWidth.value.takeIf { it > 1f } ?: (liveTabBounds?.second ?: 122.dp.toPx())
+                            }
                             val maxTabL = (sR - 36f).coerceAtLeast(sL)
-                            val tabL = animTabLeftPx.coerceIn(sL, maxTabL)
+                            val tabL = rawLeft.coerceIn(sL, maxTabL)
                             val minTabR = (tabL + 16f).coerceAtMost(sR)
-                            val tabR = (animTabLeftPx + animTabWidthPx).coerceIn(minTabR, sR)
-                            val flareL = (18.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                            val flareR = (18.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+                            val tabR = (rawLeft + rawWidth).coerceIn(minTabR, sR)
+                            val flareL = (18.dp.toPx() * neckBlendVal).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                            val flareR = (18.dp.toPx() * neckBlendVal).coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                             val path = Path().apply {
                                 moveTo(sL + bR, h - inset)
@@ -614,7 +610,7 @@ private fun VehicleFirstCatalogSection(
                                 )
                                 lineTo(sL, shoulderY + cR)
 
-                                if (neckBlend > 0.05f && (tabR - tabL) > 20f) {
+                                if (hasActiveNeck && (tabR - tabL) > 20f) {
                                     val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
                                     if (shoulderLeftEnd > sL + cR + 2f) {
                                         cubicTo(
@@ -675,7 +671,7 @@ private fun VehicleFirstCatalogSection(
 
                             drawPath(path = path, color = Color.White)
                             val outlinePath = Path().apply {
-                                val hasNeck = neckBlend > 0.05f && (tabR - tabL) > 20f
+                                val hasNeck = hasActiveNeck && (tabR - tabL) > 20f
                                 if (hasNeck) {
                                     moveTo(tabL, 0f)
                                     val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
@@ -740,7 +736,7 @@ private fun VehicleFirstCatalogSection(
                             .padding(
                                 start = 14.dp,
                                 end = 14.dp,
-                                top = if (neckBlend > 0.05f) 22.dp else 14.dp,
+                                top = if (hasActiveNeck) 22.dp else 14.dp,
                                 bottom = 14.dp
                             )
                     ) {
