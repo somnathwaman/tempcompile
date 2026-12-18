@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.hingoli.hub.R
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.EmptyView
@@ -243,16 +244,29 @@ fun OldProductListScreen(
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.LocalOffer,
-                                contentDescription = null,
-                                tint = if (isAllSelected) BazaarOrange else TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFFFFF3E0), Color(0xFFFFE0B2))
+                                        )
+                                    )
+                                    .padding(2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_home_quick_bazaar),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isMarathi) "सर्व वस्तू" else "All Items",
                                 fontSize = 12.sp,
@@ -280,20 +294,20 @@ fun OldProductListScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(RoundedCornerShape(5.dp))
+                                    .size(24.dp)
+                                    .clip(RoundedCornerShape(7.dp))
                                     .background(Brush.verticalGradient(listOf(cat.gradientTop, cat.gradientBottom)))
                                     .padding(2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painter = painterResource(id = cat.iconRes),
-                                    contentDescription = null,
+                                    contentDescription = if (isMarathi) cat.titleMr else cat.titleEn,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit
                                 )
                             }
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isMarathi) cat.titleMr else cat.titleEn,
                                 fontSize = 11.5.sp,

@@ -93,14 +93,19 @@ import com.hingoli.hub.ui.old.BazaarOrange
 import com.hingoli.hub.ui.old.BazaarOrangeDark
 import com.hingoli.hub.ui.old.bazaarDiscountPercent
 import com.hingoli.hub.ui.old.bazaarPrices
+import com.hingoli.hub.ui.superapp.CarBookingCatalogSection
+import com.hingoli.hub.ui.superapp.SuperAppViewModel
+import com.hingoli.hub.ui.superapp.TempoBookingCatalogSection
+import com.hingoli.hub.ui.superapp.TravelAgencyCatalog
+import com.hingoli.hub.ui.superapp.TravelAgencyDetailSubScreen
+import com.hingoli.hub.ui.superapp.TravelVehicleRate
 import com.hingoli.hub.ui.theme.*
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.LocalPolice
-import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 
@@ -116,9 +121,11 @@ fun HomeScreen(
     onSearchClick: (query: String, filter: CategoryFilter) -> Unit = { _, _ -> },
     onSwitchMiniAppTab: (route: String, filter: String?) -> Unit = { _, _ -> },
     onSuperAppNavigate: (route: String) -> Unit = {},
+    onOpenChat: (conversationId: String, title: String) -> Unit = { _, _ -> },
     onBannerClick: (Banner) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
+    superAppViewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -133,7 +140,53 @@ fun HomeScreen(
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
 
     // Pre-fetch user's exact Hingoli city GPS location silently in background while on Home
-    rememberHingoliLocationTracker(autoStartIfGranted = true, isMarathi = isMarathi)
+    val homeLocationTracker = rememberHingoliLocationTracker(autoStartIfGranted = true, isMarathi = isMarathi)
+    val homePickupHint = (HingoliLiveLocationStore.currentLocation.collectAsState().value
+        ?: homeLocationTracker.currentLocation)?.let {
+        if (isMarathi) it.labelMr else it.label
+    } ?: if (isMarathi) "हिंगोली" else "Hingoli"
+
+    var activeTravelAgencyDetail by remember { mutableStateOf<Pair<TravelAgencyCatalog, TravelVehicleRate?>?>(null) }
+
+    val bookAgencyFromHomeAndOpenChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit =
+        { targetAgency, vehicle, isAc ->
+            val agencyTitle = if (isMarathi) targetAgency.nameMr else targetAgency.nameEn
+            val modeStr = if (isAc || vehicle.nonAcRatePerKm == null) "AC" else "Non-AC"
+            val fareSummary = vehicle.flatPriceLabel
+                ?: "₹${if (isAc || vehicle.nonAcRatePerKm == null) vehicle.acRatePerKm else vehicle.nonAcRatePerKm}/km"
+            superAppViewModel.createBooking(
+                listingId = targetAgency.listingId,
+                listingTitle = "$agencyTitle • ${vehicle.name}",
+                bookingType = if (targetAgency.isTempoAgency) "tempo_rental" else "car_rental",
+                selectedItems = "${vehicle.name} ($modeStr, $fareSummary)",
+                scheduledDate = "Now",
+                timeSlot = "On-demand",
+                pickupLocation = homePickupHint,
+                dropLocation = "Outstation / Hingoli",
+                vehicleType = vehicle.name,
+                estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
+            )
+            superAppViewModel.startAgencyOwnerChat(
+                ownerUserId = targetAgency.ownerUserId,
+                listingId = targetAgency.listingId,
+                agencyName = agencyTitle
+            ) { convId, chatTitle ->
+                activeTravelAgencyDetail = null
+                onOpenChat(convId, chatTitle)
+            }
+        }
+
+    activeTravelAgencyDetail?.let { (agency, initialVehicle) ->
+        TravelAgencyDetailSubScreen(
+            agency = agency,
+            initialVehicle = initialVehicle,
+            isMarathi = isMarathi,
+            pickupHint = homePickupHint,
+            dropHint = "",
+            onDismiss = { activeTravelAgencyDetail = null },
+            onBookRedirectChat = bookAgencyFromHomeAndOpenChat
+        )
+    }
     
     // City selection bottom sheet
     if (showCityPicker) {
@@ -569,67 +622,29 @@ fun HomeScreen(
                 }
             }
 
-            // City Pulse 2x2 Utility Grid & Hingoli Emergency Helplines
-            item(key = "home_city_pulse_hub") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    Text(
-                        text = if (isMarathi) "माझा हिंगोली हब" else "My Hingoli Hub",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        HomeHubUtilityTile(
-                            icon = Icons.Default.ConfirmationNumber,
-                            title = if (isMarathi) "माझे बुकिंग्स" else "My Bookings",
-                            subtitle = if (isMarathi) "ऑर्डर, ऑटो व सेवा" else "Orders, Rides & Pro",
-                            tint = Color(0xFF0B63B8),
-                            onClick = { onSuperAppNavigate(Screen.MyBookings.route) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomeHubUtilityTile(
-                            icon = Icons.Default.NearMe,
-                            title = if (isMarathi) "जवळपास शोधा" else "Near Me",
-                            subtitle = if (isMarathi) "नकाशावर दुकाने" else "Nearby Shops",
-                            tint = Color(0xFF0D9488),
-                            onClick = { onSuperAppNavigate(Screen.NearMe.route) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        HomeHubUtilityTile(
-                            icon = Icons.Default.Newspaper,
-                            title = if (isMarathi) "हिंगोली बुलेटिन" else "City Bulletin",
-                            subtitle = if (isMarathi) "बाजारभाव व सूचना" else "Mandi & Updates",
-                            tint = Color(0xFF7C3AED),
-                            onClick = { onSuperAppNavigate(Screen.CityHub.route) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomeHubUtilityTile(
-                            icon = Icons.Default.Restaurant,
-                            title = if (isMarathi) "खाद्य व पार्सल" else "Food Delivery",
-                            subtitle = if (isMarathi) "स्थानिक हॉटेल्स" else "Hingoli Kitchens",
-                            tint = Color(0xFFEA580C),
-                            onClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+            // Tour Car Booking & Shifting Tempo Booking (replaced My Hingoli Hub 4-card grid)
+            item(key = "home_tour_car_booking") {
+                CarBookingCatalogSection(
+                    isMarathi = isMarathi,
+                    onOpenAgency = { agency, vehicle ->
+                        activeTravelAgencyDetail = agency to vehicle
+                    },
+                    onBookRedirectChat = bookAgencyFromHomeAndOpenChat
+                )
+            }
+
+            item(key = "home_shifting_tempo_booking") {
+                TempoBookingCatalogSection(
+                    isMarathi = isMarathi,
+                    onOpenAgency = { agency, tempo ->
+                        activeTravelAgencyDetail = agency to tempo
+                    },
+                    onBookRedirectChat = bookAgencyFromHomeAndOpenChat
+                )
             }
 
             item(key = "home_social_footer_compact") {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 SocialMediaFooter(isMarathi = isMarathi)
             }
         }
@@ -1289,142 +1304,232 @@ private fun GridShopProductCard(
 }
 
 /**
- * Social Media Footer with buttons for YouTube, Instagram, Facebook and Play Store
+ * Punchy Hero Social Media Cards for YouTube, Instagram, Facebook and Play Store
  */
 @Composable
 private fun SocialMediaFooter(
     isMarathi: Boolean = false
 ) {
     val context = LocalContext.current
-    
-    // URLs
+
     val youtubeUrl = "https://www.youtube.com/@hingolihub"
     val instagramUrl = "https://www.instagram.com/hingolihub"
     val facebookUrl = "https://www.facebook.com/hingolihub"
     val playStoreUrl = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
-    
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Title
-        Text(
-            text = if (isMarathi) "आम्हाला फॉलो करा" else "Follow Us",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = OnSurface,
-            modifier = Modifier.padding(bottom = 12.dp)
-        )
-        
-        // First Row - YouTube & Instagram
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            SocialMediaButton(
+            Text(
+                text = if (isMarathi) "हिंगोली कनेक्टशी जोडा" else "Connect With Hingoli",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary
+            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color(0xFFE0F2FE)
+            ) {
+                Text(
+                    text = if (isMarathi) "लाइव्ह समुदाय" else "Community",
+                    color = HomeThemeDark,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        // Row 1: YouTube & Instagram Hero Cards
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/1384/1384060.png",
-                label = "YouTube",
-                backgroundColor = Color(0xFFFF0000),
+                title = "YouTube",
+                subtitle = if (isMarathi) "शहर अपडेट्स व व्हिडिओ" else "Local Videos & News",
+                ctaText = if (isMarathi) "पहा" else "Watch",
+                gradientColors = listOf(Color(0xFF991B1B), Color(0xFFDC2626), Color(0xFFEF4444)),
+                ctaAccentColor = Color(0xFFB91C1C),
                 onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl))
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl))) }
                 }
             )
-            
-            SocialMediaButton(
+            SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/174/174855.png",
-                label = "Instagram",
-                backgroundColor = Color(0xFFE4405F),
+                title = "Instagram",
+                subtitle = if (isMarathi) "रील्स, ऑफर्स व स्टोरीज" else "Reels, Deals & Stories",
+                ctaText = if (isMarathi) "फॉलो करा" else "Follow",
+                gradientColors = listOf(Color(0xFF833AB4), Color(0xFFE1306C), Color(0xFFF77737)),
+                ctaAccentColor = Color(0xFFC13584),
                 onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))) }
                 }
             )
         }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        // Second Row - Facebook & Play Store
+
+        // Row 2: Facebook & Play Store Hero Cards
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SocialMediaButton(
+            SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/124/124010.png",
-                label = "Facebook",
-                backgroundColor = Color(0xFF1877F2),
+                title = "Facebook",
+                subtitle = if (isMarathi) "हिंगोली समुदाय पेज" else "Hingoli Community",
+                ctaText = if (isMarathi) "जोडा" else "Join",
+                gradientColors = listOf(Color(0xFF1E3A8A), Color(0xFF1877F2), Color(0xFF3B82F6)),
+                ctaAccentColor = Color(0xFF1D4ED8),
                 onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))) }
                 }
             )
-            
-            SocialMediaButton(
+            SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/300/300218.png",
-                label = "Play Store",
-                backgroundColor = Color(0xFF01875F),
+                title = "Play Store",
+                subtitle = if (isMarathi) "५★ रेटिंग व अभिप्राय द्या" else "Rate 5★ & Review",
+                ctaText = if (isMarathi) "रेट करा ★" else "Rate ★",
+                gradientColors = listOf(Color(0xFF064E3B), Color(0xFF059669), Color(0xFF10B981)),
+                ctaAccentColor = Color(0xFF047857),
                 onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(playStoreUrl))
-                    context.startActivity(intent)
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(playStoreUrl))) }
                 }
             )
         }
-        
-        // Bottom spacing for navigation bar
-        Spacer(modifier = Modifier.height(80.dp))
+
+        Spacer(modifier = Modifier.height(74.dp))
     }
 }
 
-/**
- * Social media button with icon from URL and name
- */
 @Composable
-private fun SocialMediaButton(
+private fun SocialHeroCard(
     modifier: Modifier = Modifier,
     iconUrl: String,
-    label: String,
-    backgroundColor: Color,
+    title: String,
+    subtitle: String,
+    ctaText: String,
+    gradientColors: List<Color>,
+    ctaAccentColor: Color,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = modifier
-            .height(48.dp)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(10.dp),
-        color = backgroundColor,
-        shadowElevation = 4.dp
+            .height(106.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 5.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+                .background(Brush.linearGradient(colors = gradientColors))
         ) {
-            // Icon from URL
-            AsyncImage(
-                model = iconUrl,
-                contentDescription = label,
-                modifier = Modifier.size(22.dp),
-                contentScale = ContentScale.Fit
+            // Decorative ambient glow orbs
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 18.dp, y = (-16).dp)
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
             )
-            
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            // Label
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-10).dp, y = 20.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
             )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = Color.White.copy(alpha = 0.94f),
+                        shadowElevation = 2.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .padding(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = iconUrl,
+                                contentDescription = title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.90f),
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = ctaText,
+                            color = ctaAccentColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = ctaAccentColor,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1919,57 +2024,6 @@ private fun HomeHeroSplitCard(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = pillTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeHubUtilityTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        shadowElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 10.sp,
-                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

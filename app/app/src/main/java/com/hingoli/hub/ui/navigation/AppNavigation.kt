@@ -108,6 +108,9 @@ fun AppNavigation(
                 onSuperAppNavigate = { route ->
                     navController.navigate(route)
                 },
+                onOpenChat = { conversationId, title ->
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, title, "I want your service"))
+                },
                 onBannerClick = { banner ->
                     handleBannerNavigation(banner, navController, context)
                 },
