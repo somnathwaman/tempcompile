@@ -54,8 +54,6 @@ import com.hingoli.hub.data.model.Category
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
-import com.hingoli.hub.ui.city.CitySelectionBottomSheet
-import com.hingoli.hub.ui.city.CitySelectionViewModel
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.navigation.Screen
@@ -84,16 +82,14 @@ fun CategoryScreen(
     preselectedFilter: String? = null,
     onConsumePreselectedFilter: () -> Unit = {},
     viewModel: CategoryViewModel = hiltViewModel(),
-    cityViewModel: CitySelectionViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val cityUiState by cityViewModel.uiState.collectAsState()
     val superState by superAppViewModel.uiState.collectAsState()
+    val sharedGpsLocation by HingoliLiveLocationStore.currentLocation.collectAsState()
     val context = LocalContext.current
 
-    var showCityPicker by remember { mutableStateOf(false) }
     var showBookingCheckout by remember { mutableStateOf(false) }
     var bookingTargetListing by remember { mutableStateOf<Listing?>(null) }
     var showAllServicesSheet by remember { mutableStateOf(false) }
@@ -113,7 +109,13 @@ fun CategoryScreen(
     var directoryTab by remember { mutableStateOf("All") }
     var directoryQuery by remember { mutableStateOf("") }
     var shodhSection by remember { mutableStateOf(MiniAppFilters.SHODH_DIRECTORY) }
-    var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(null) }
+    var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(sharedGpsLocation) }
+
+    LaunchedEffect(sharedGpsLocation) {
+        if (sharedGpsLocation != null) {
+            liveUserLocation = sharedGpsLocation
+        }
+    }
 
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
@@ -135,8 +137,21 @@ fun CategoryScreen(
         }
     }
 
-    val locationTracker = rememberHingoliLocationTracker(autoStartIfGranted = true) { pt ->
+    val locationTracker = rememberHingoliLocationTracker(
+        autoStartIfGranted = true,
+        isMarathi = isMarathi
+    ) { pt ->
         liveUserLocation = pt
+    }
+
+    LaunchedEffect(Unit) {
+        if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
+            locationTracker.requestLocationPermission()
+        } else if (locationTracker.hasPermission && liveUserLocation == null) {
+            locationTracker.detectNow { fresh ->
+                if (fresh != null) liveUserLocation = fresh
+            }
+        }
     }
 
     val isServices = listingType == "services"
@@ -174,18 +189,6 @@ fun CategoryScreen(
             superAppViewModel.loadFeaturedBusinesses()
             superAppViewModel.loadSuperAppHub()
         }
-    }
-
-    if (showCityPicker) {
-        CitySelectionBottomSheet(
-            onDismiss = { showCityPicker = false },
-            onCitySelected = { city ->
-                cityViewModel.selectCity(city)
-                showCityPicker = false
-            },
-            isMarathi = isMarathi,
-            viewModel = cityViewModel
-        )
     }
 
     if (showBookingCheckout || bookingTargetListing != null) {
@@ -259,8 +262,15 @@ fun CategoryScreen(
         )
     }
 
-    val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi)
-        ?: if (isMarathi) "हिंगोली" else "Hingoli"
+    val resolvedLocation = liveUserLocation ?: sharedGpsLocation ?: locationTracker.currentLocation
+    val exactLocationTitle = resolvedLocation?.let { pt ->
+        if (isMarathi) pt.labelMr else pt.label
+    } ?: if (isMarathi) "हिंगोली शहर" else "Hingoli City"
+    val exactLocationSubtitle = when {
+        resolvedLocation != null -> if (isMarathi) "तुमचे अचूक लोकेशन • जवळील सेवा" else "Your exact location • Nearby Services"
+        locationTracker.hasPermission -> if (isMarathi) "अचूक लोकेशन शोधत आहे..." else "Detecting exact location..."
+        else -> if (isMarathi) "अचूक लोकेशनसाठी टॅप करा" else "Tap to enable exact location"
+    }
 
     Scaffold(
         topBar = {
@@ -291,7 +301,11 @@ fun CategoryScreen(
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable { showCityPicker = true },
+                                        .clickable {
+                                            locationTracker.detectNow { fresh ->
+                                                if (fresh != null) liveUserLocation = fresh
+                                            }
+                                        },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (onBackClick != null) {
@@ -307,32 +321,26 @@ fun CategoryScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
+                                            imageVector = Icons.Default.MyLocation,
+                                            contentDescription = "Exact Location",
                                             tint = SevaEmerald,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = "$cityDisplayName, MH",
-                                                color = TextPrimary,
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Default.KeyboardArrowDown,
-                                                contentDescription = "Select City",
-                                                tint = TextPrimary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
                                         Text(
-                                            text = if (isMarathi) "गांधी चौक, $cityDisplayName • सेवा" else "Gandhi Chowk, $cityDisplayName • Services",
+                                            text = exactLocationTitle,
+                                            color = TextPrimary,
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = exactLocationSubtitle,
                                             color = TextSecondary,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -473,7 +481,13 @@ fun CategoryScreen(
                                 }
                             }
                             Surface(
-                                modifier = Modifier.clickable { showCityPicker = true },
+                                modifier = Modifier
+                                    .widthIn(max = 170.dp)
+                                    .clickable {
+                                        locationTracker.detectNow { fresh ->
+                                            if (fresh != null) liveUserLocation = fresh
+                                        }
+                                    },
                                 shape = RoundedCornerShape(16.dp),
                                 color = Color.White.copy(alpha = 0.16f)
                             ) {
@@ -481,9 +495,16 @@ fun CategoryScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Default.MyLocation, contentDescription = null, tint = WarningOrange, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("$cityDisplayName, MH", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = exactLocationTitle,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

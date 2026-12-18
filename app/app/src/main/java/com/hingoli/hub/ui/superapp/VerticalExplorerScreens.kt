@@ -80,6 +80,9 @@ fun NearMeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val sharedGps by HingoliLiveLocationStore.currentLocation.collectAsState()
+    val nearMeTracker = rememberHingoliLocationTracker(autoStartIfGranted = true)
+    val exactNearLabel = (sharedGps ?: nearMeTracker.currentLocation)?.label ?: "Hingoli City"
     var filter by remember { mutableStateOf("all") }
     var search by remember { mutableStateOf("") }
 
@@ -109,7 +112,7 @@ fun NearMeScreen(
                     }
                     Column {
                         Text("Hingoli Connect | Near Me", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Gandhi Chowk • Live Hyperlocal Radar", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                        Text("$exactNearLabel • Live Hyperlocal Radar", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -226,7 +229,7 @@ fun NearMeScreen(
                         ) {
                             Icon(Icons.Default.MyLocation, contentDescription = null, tint = Primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Your Location: Gandhi Chowk, Hingoli", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryDark)
+                            Text("Your Location: $exactNearLabel", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -603,23 +606,26 @@ fun CityTransportScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val uiState by viewModel.uiState.collectAsState()
+    val sharedGps by HingoliLiveLocationStore.currentLocation.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = com.hingoli.hub.data.settings.AppLanguage.MARATHI)
         ?: remember { mutableStateOf(com.hingoli.hub.data.settings.AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == com.hingoli.hub.data.settings.AppLanguage.MARATHI
 
-    var pickupPoint by remember { mutableStateOf(HINGOLI_LANDMARKS[0]) }
+    var pickupPoint by remember { mutableStateOf(sharedGps ?: HINGOLI_LANDMARKS[0]) }
     var dropPoint by remember { mutableStateOf<HingoliGeoPoint?>(null) }
     var routePoints by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var routeDistanceKm by remember { mutableStateOf<Double?>(null) }
     var routeDurationMins by remember { mutableStateOf<Int?>(null) }
-    var pickupText by remember { mutableStateOf("") }
+    var pickupText by remember {
+        mutableStateOf(sharedGps?.let { if (isMarathi) it.labelMr else it.label } ?: "")
+    }
     var dropText by remember { mutableStateOf("") }
     var activeField by remember { mutableStateOf("pickup") }
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
-    var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(null) }
-    var hasAutoSnappedGps by remember { mutableStateOf(false) }
+    var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
+    var hasAutoSnappedGps by remember { mutableStateOf(sharedGps != null) }
     var isPickupClearedByUser by remember { mutableStateOf(false) }
     var pendingGpsSnap by remember { mutableStateOf(false) }
     var temporaryFocusPickup by remember { mutableStateOf(false) }
@@ -630,7 +636,10 @@ fun CityTransportScreen(
     val pickupFocusRequester = remember { FocusRequester() }
     val dropFocusRequester = remember { FocusRequester() }
 
-    val locationTracker = rememberHingoliLocationTracker(autoStartIfGranted = true) { gpsPt ->
+    val locationTracker = rememberHingoliLocationTracker(
+        autoStartIfGranted = true,
+        isMarathi = isMarathi
+    ) { gpsPt ->
         liveGpsPoint = gpsPt
         // Strictly fill PICKUP only (never touch Drop), and skip if user cleared Pickup with X
         if ((!hasAutoSnappedGps && !isPickupClearedByUser) || pendingGpsSnap) {
@@ -638,15 +647,22 @@ fun CityTransportScreen(
             hasAutoSnappedGps = true
             isPickupClearedByUser = false
             pendingGpsSnap = false
-            coroutineScope.launch {
-                val resolved = resolvePlaceName(context, gpsPt.lat, gpsPt.lng, isMarathi)
-                pickupPoint = resolved
-                pickupText = if (isMarathi) resolved.labelMr else resolved.label
-                if (isManualSnap) {
-                    temporaryFocusPickup = true
-                    gpsFocusNonce++
-                }
+            pickupPoint = gpsPt
+            pickupText = if (isMarathi) gpsPt.labelMr else gpsPt.label
+            if (isManualSnap) {
+                temporaryFocusPickup = true
+                gpsFocusNonce++
             }
+        }
+    }
+
+    LaunchedEffect(sharedGps) {
+        val sg = sharedGps ?: return@LaunchedEffect
+        liveGpsPoint = sg
+        if (!hasAutoSnappedGps && !isPickupClearedByUser) {
+            hasAutoSnappedGps = true
+            pickupPoint = sg
+            pickupText = if (isMarathi) sg.labelMr else sg.label
         }
     }
 
@@ -665,14 +681,20 @@ fun CityTransportScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (pickupText.isEmpty() && !isPickupClearedByUser) {
-            pickupText = if (isMarathi) pickupPoint.labelMr else pickupPoint.label
-        }
         // Defer background API load slightly so map & UI render instantaneously on frame 1
         delay(250)
         viewModel.loadBookings("transport")
-        if (!locationTracker.hasPermission) {
+        if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
             locationTracker.requestLocationPermission()
+        } else if (locationTracker.hasPermission && !hasAutoSnappedGps && !isPickupClearedByUser) {
+            locationTracker.detectNow { fresh ->
+                if (fresh != null && !isPickupClearedByUser) {
+                    liveGpsPoint = fresh
+                    hasAutoSnappedGps = true
+                    pickupPoint = fresh
+                    pickupText = if (isMarathi) fresh.labelMr else fresh.label
+                }
+            }
         }
     }
 
@@ -896,7 +918,11 @@ fun CityTransportScreen(
                             isEditingSearch = true
                             pickupText = it
                         },
-                        placeholder = if (isMarathi) "पिकअप ठिकाण..." else "Pickup location",
+                        placeholder = if (pickupText.isEmpty() && !isPickupClearedByUser && locationTracker.hasPermission && !hasAutoSnappedGps) {
+                            if (isMarathi) "तुमचे अचूक लोकेशन शोधत आहे..." else "Detecting exact location..."
+                        } else {
+                            if (isMarathi) "पिकअप ठिकाण..." else "Pickup location"
+                        },
                         leadingContent = {
                             Box(
                                 modifier = Modifier
@@ -1139,12 +1165,29 @@ fun CityTransportScreen(
                                         contentScale = ContentScale.Fit
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (isMarathi) "हिंगोली ऑटो" else "Hingoli Auto",
-                                        color = DarkSlate,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.5.sp
-                                    )
+                                    val headerGpsLabel = (liveGpsPoint ?: sharedGps)?.let { pt ->
+                                        if (isMarathi) pt.labelMr else pt.label
+                                    }
+                                    Column(modifier = Modifier.widthIn(max = 210.dp)) {
+                                        Text(
+                                            text = if (isMarathi) "हिंगोली ऑटो" else "Hingoli Auto",
+                                            color = DarkSlate,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.sp,
+                                            lineHeight = 16.sp
+                                        )
+                                        if (!headerGpsLabel.isNullOrBlank()) {
+                                            Text(
+                                                text = headerGpsLabel,
+                                                color = PravasThemeColor,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
 

@@ -56,8 +56,14 @@ import com.google.android.gms.maps.model.RoundCap
 import com.google.maps.android.compose.*
 import com.hingoli.hub.BuildConfig
 import com.hingoli.hub.ui.theme.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -156,14 +162,25 @@ fun resolveNearestLandmark(lat: Double, lng: Double, isMarathi: Boolean = true):
 suspend fun resolvePlaceName(context: Context, lat: Double, lng: Double, isMarathi: Boolean): HingoliGeoPoint =
     withContext(Dispatchers.IO) {
         try {
-            val geocoder = Geocoder(context, Locale.getDefault())
+            val geocoder = Geocoder(context, if (isMarathi) Locale("mr", "IN") else Locale("en", "IN"))
             val results = geocoder.getFromLocation(lat, lng, 1)
             val addr = results?.firstOrNull()
-            val area = listOfNotNull(addr?.subLocality, addr?.thoroughfare, addr?.featureName, addr?.locality)
+            val rawParts = listOfNotNull(
+                addr?.subLocality,
+                addr?.thoroughfare,
+                addr?.featureName?.takeIf { feat ->
+                    !feat.contains("+") && feat.any { ch -> ch.isLetter() }
+                },
+                addr?.locality ?: addr?.subAdminArea
+            )
+                .map { it.trim() }
                 .filter { it.isNotBlank() && !it.equals("Unnamed Road", ignoreCase = true) }
                 .distinct()
-                .take(3)
-                .joinToString(", ")
+            val trimmed = rawParts.take(3).toMutableList()
+            if (isInsideHingoliCity(lat, lng) && trimmed.none { it.contains("Hingoli", true) || it.contains("हिंगोली") }) {
+                trimmed.add(if (isMarathi) "हिंगोली" else "Hingoli")
+            }
+            val area = trimmed.take(3).joinToString(", ")
             if (area.isNotBlank()) {
                 return@withContext HingoliGeoPoint(lat, lng, area, area)
             }
@@ -422,10 +439,62 @@ class HingoliLocationTrackerState(
     val detectNow: ((HingoliGeoPoint?) -> Unit) -> Unit = {}
 )
 
+/**
+ * Shared singleton holding the auto-fetched exact Hingoli city GPS location & resolved street/area name
+ * so Home can pre-fetch silently in the background and Services, Bazaar, and Auto show it instantaneously.
+ */
+object HingoliLiveLocationStore {
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _currentLocation = MutableStateFlow<HingoliGeoPoint?>(null)
+    val currentLocation: StateFlow<HingoliGeoPoint?> = _currentLocation.asStateFlow()
+
+    @Volatile
+    var hasRequestedPermissionThisSession: Boolean = false
+
+    @Volatile
+    private var lastLat: Double = Double.NaN
+
+    @Volatile
+    private var lastLng: Double = Double.NaN
+
+    @Volatile
+    private var lastMarathi: Boolean? = null
+
+    fun resolveInBackground(
+        context: Context,
+        lat: Double,
+        lng: Double,
+        isMarathi: Boolean = true,
+        force: Boolean = false,
+        onResolved: ((HingoliGeoPoint) -> Unit)? = null
+    ) {
+        val movedEnough = lastLat.isNaN() ||
+            abs(lat - lastLat) > 0.0002 ||
+            abs(lng - lastLng) > 0.0002
+        val cached = _currentLocation.value
+        if (!force && !movedEnough && cached != null && lastMarathi == isMarathi) {
+            onResolved?.invoke(cached)
+            return
+        }
+        lastLat = lat
+        lastLng = lng
+        lastMarathi = isMarathi
+        val appCtx = context.applicationContext
+        bgScope.launch {
+            val resolved = resolvePlaceName(appCtx, lat, lng, isMarathi)
+            _currentLocation.value = resolved
+            withContext(Dispatchers.Main) {
+                onResolved?.invoke(resolved)
+            }
+        }
+    }
+}
+
 @SuppressLint("MissingPermission")
 @Composable
 fun rememberHingoliLocationTracker(
     autoStartIfGranted: Boolean = true,
+    isMarathi: Boolean = true,
     onLocationUpdated: (HingoliGeoPoint) -> Unit = {}
 ): HingoliLocationTrackerState {
     val context = LocalContext.current
@@ -436,7 +505,14 @@ fun rememberHingoliLocationTracker(
         )
     }
     var isTracking by remember { mutableStateOf(false) }
-    var currentLocation by remember { mutableStateOf<HingoliGeoPoint?>(null) }
+    val sharedLocation by HingoliLiveLocationStore.currentLocation.collectAsState()
+    var currentLocation by remember { mutableStateOf(sharedLocation) }
+
+    LaunchedEffect(sharedLocation) {
+        if (sharedLocation != null) {
+            currentLocation = sharedLocation
+        }
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -447,7 +523,7 @@ fun rememberHingoliLocationTracker(
 
     val latestCallback by rememberUpdatedState(onLocationUpdated)
 
-    DisposableEffect(hasPermission, autoStartIfGranted) {
+    DisposableEffect(hasPermission, autoStartIfGranted, isMarathi) {
         if (!hasPermission || !autoStartIfGranted) {
             isTracking = false
             return@DisposableEffect onDispose { }
@@ -458,28 +534,35 @@ fun rememberHingoliLocationTracker(
         var lastSnappedLat = 0.0
         var lastSnappedLng = 0.0
 
-        fun acceptIfPrecise(loc: android.location.Location): Boolean {
+        fun acceptIfPrecise(loc: android.location.Location, maxAccuracyMeters: Float = 50f): Boolean {
             val acc = if (loc.hasAccuracy()) loc.accuracy else 100f
-            // Wait in background until GPS precision is <= 35m before marking pickup pin
-            if (acc > 35f) return false
+            // Wait until fused GPS precision is within threshold before snapping
+            if (acc > maxAccuracyMeters) return false
             val movedEnough = kotlin.math.abs(loc.latitude - lastSnappedLat) > 0.00012 ||
                 kotlin.math.abs(loc.longitude - lastSnappedLng) > 0.00012
             if (acc < bestAccuracy - 4f || movedEnough || currentLocation == null) {
                 bestAccuracy = minOf(bestAccuracy, acc)
                 lastSnappedLat = loc.latitude
                 lastSnappedLng = loc.longitude
-                val pt = resolveNearestLandmark(loc.latitude, loc.longitude)
-                currentLocation = pt
-                latestCallback(pt)
+                HingoliLiveLocationStore.resolveInBackground(
+                    context = context,
+                    lat = loc.latitude,
+                    lng = loc.longitude,
+                    isMarathi = isMarathi,
+                    force = movedEnough
+                ) { exactPt ->
+                    currentLocation = exactPt
+                    latestCallback(exactPt)
+                }
                 return true
             }
             return false
         }
 
-        // Only snap cached location immediately if it is recent (< 45s) and precise (<= 35m)
+        // Seed immediately from recent cached fix if available, then refine via live high-accuracy stream
         client.lastLocation.addOnSuccessListener { loc ->
-            if (loc != null && (System.currentTimeMillis() - loc.time) < 45_000L) {
-                acceptIfPrecise(loc)
+            if (loc != null && (System.currentTimeMillis() - loc.time) < 120_000L) {
+                acceptIfPrecise(loc, maxAccuracyMeters = 85f)
             }
         }
 
@@ -492,7 +575,7 @@ fun rememberHingoliLocationTracker(
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                acceptIfPrecise(loc)
+                acceptIfPrecise(loc, maxAccuracyMeters = 45f)
             }
         }
 
@@ -507,8 +590,9 @@ fun rememberHingoliLocationTracker(
     return HingoliLocationTrackerState(
         hasPermission = hasPermission,
         isTracking = isTracking,
-        currentLocation = currentLocation,
+        currentLocation = currentLocation ?: sharedLocation,
         requestLocationPermission = {
+            HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
             launcher.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -518,6 +602,7 @@ fun rememberHingoliLocationTracker(
         },
         detectNow = { onResult ->
             if (!hasPermission) {
+                HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
                 launcher.launch(
                     arrayOf(
                         Manifest.permission.ACCESS_FINE_LOCATION,
@@ -535,15 +620,22 @@ fun rememberHingoliLocationTracker(
                         .build(),
                     cts.token
                 ).addOnSuccessListener { freshLoc ->
-                    if (freshLoc != null && (!freshLoc.hasAccuracy() || freshLoc.accuracy <= 40f)) {
-                        val pt = resolveNearestLandmark(freshLoc.latitude, freshLoc.longitude)
-                        currentLocation = pt
-                        onResult(pt)
+                    if (freshLoc != null && (!freshLoc.hasAccuracy() || freshLoc.accuracy <= 65f)) {
+                        HingoliLiveLocationStore.resolveInBackground(
+                            context = context,
+                            lat = freshLoc.latitude,
+                            lng = freshLoc.longitude,
+                            isMarathi = isMarathi,
+                            force = true
+                        ) { exactPt ->
+                            currentLocation = exactPt
+                            onResult(exactPt)
+                        }
                     } else {
-                        onResult(currentLocation)
+                        onResult(currentLocation ?: sharedLocation)
                     }
                 }.addOnFailureListener {
-                    onResult(currentLocation)
+                    onResult(currentLocation ?: sharedLocation)
                 }
             }
         }

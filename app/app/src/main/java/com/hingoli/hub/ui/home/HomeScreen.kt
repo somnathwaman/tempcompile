@@ -132,6 +132,9 @@ fun HomeScreen(
     val adminRole by settingsManager?.adminRoleFlow?.collectAsState(initial = AdminProviderRole.BUSINESS)
         ?: remember { mutableStateOf(AdminProviderRole.BUSINESS) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
+
+    // Pre-fetch user's exact Hingoli city GPS location silently in background while on Home
+    rememberHingoliLocationTracker(autoStartIfGranted = true, isMarathi = isMarathi)
     
     // City selection bottom sheet
     if (showCityPicker) {

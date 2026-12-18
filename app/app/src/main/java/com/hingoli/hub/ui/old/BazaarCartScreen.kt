@@ -31,6 +31,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
+import com.hingoli.hub.ui.components.HingoliLiveLocationStore
+import com.hingoli.hub.ui.components.rememberHingoliLocationTracker
 import com.hingoli.hub.ui.theme.*
 
 /**
@@ -55,12 +57,33 @@ fun BazaarCartScreen(
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
 
+    val sharedGps by HingoliLiveLocationStore.currentLocation.collectAsState()
     var buyerName by remember(defaults.first) { mutableStateOf(defaults.first) }
     var buyerPhone by remember(defaults.second) { mutableStateOf(defaults.second) }
-    var addressLine by remember { mutableStateOf("Gandhi Chowk, Hingoli") }
+    var addressEditedManually by remember { mutableStateOf(false) }
+    var addressLine by remember {
+        mutableStateOf(
+            sharedGps?.let { if (isMarathi) it.labelMr else it.label } ?: ""
+        )
+    }
     var pincode by remember { mutableStateOf("431513") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var confirmedOrderReceipt by remember { mutableStateOf<String?>(null) }
+
+    val locationTracker = rememberHingoliLocationTracker(
+        autoStartIfGranted = true,
+        isMarathi = isMarathi
+    ) { fresh ->
+        if (!addressEditedManually) {
+            addressLine = if (isMarathi) fresh.labelMr else fresh.label
+        }
+    }
+
+    LaunchedEffect(sharedGps) {
+        if (!addressEditedManually && sharedGps != null && addressLine.isBlank()) {
+            addressLine = if (isMarathi) sharedGps!!.labelMr else sharedGps!!.label
+        }
+    }
 
     val totalItems = cartItems.sumOf { it.quantity }
     val totalSelling = cartItems.sumOf { (p, qty) -> p.bazaarPrices().first * qty }
@@ -322,12 +345,46 @@ fun BazaarCartScreen(
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (isMarathi) "डिलिव्हरी पत्ता" else "Delivery Details",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "डिलिव्हरी पत्ता" else "Delivery Details",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            addressEditedManually = false
+                                            locationTracker.detectNow { fresh ->
+                                                fresh?.let {
+                                                    addressLine = if (isMarathi) it.labelMr else it.label
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MyLocation,
+                                        contentDescription = "Use Exact GPS",
+                                        tint = BazaarOrange,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = if (isMarathi) "GPS पत्ता" else "Use GPS",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BazaarOrange
+                                    )
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
                                     value = buyerName,
@@ -347,7 +404,10 @@ fun BazaarCartScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
                                     value = addressLine,
-                                    onValueChange = { addressLine = it },
+                                    onValueChange = {
+                                        addressEditedManually = true
+                                        addressLine = it
+                                    },
                                     label = { Text(if (isMarathi) "हिंगोलीतील पत्ता" else "Street / Area", fontSize = 12.sp) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1.5f)

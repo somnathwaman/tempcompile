@@ -46,9 +46,10 @@ import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
-import com.hingoli.hub.ui.city.CitySelectionBottomSheet
-import com.hingoli.hub.ui.city.CitySelectionViewModel
 import com.hingoli.hub.ui.components.EmptyView
+import com.hingoli.hub.ui.components.HingoliGeoPoint
+import com.hingoli.hub.ui.components.HingoliLiveLocationStore
+import com.hingoli.hub.ui.components.rememberHingoliLocationTracker
 import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import com.hingoli.hub.ui.theme.*
@@ -73,13 +74,12 @@ fun OldCategoryScreen(
     onConsumePreselectedFilter: () -> Unit = {},
     onOpenCart: () -> Unit = { onSuperAppNavigate(com.hingoli.hub.ui.navigation.Screen.Cart.route) },
     viewModel: OldCategoryViewModel = hiltViewModel(),
-    cityViewModel: CitySelectionViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
     cartViewModel: BazaarCartViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val superState by superAppViewModel.uiState.collectAsState()
-    val cityUiState by cityViewModel.uiState.collectAsState()
+    val sharedGpsLocation by HingoliLiveLocationStore.currentLocation.collectAsState()
     val cartItems by cartViewModel.items.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
@@ -89,9 +89,22 @@ fun OldCategoryScreen(
     val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
-    var showCitySelector by remember { mutableStateOf(false) }
     var showPartnerStrip by remember { mutableStateOf(true) }
+    var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(sharedGpsLocation) }
     var selectedQuickCategory by remember { mutableStateOf<BazaarShoppingCategory?>(null) }
+
+    LaunchedEffect(sharedGpsLocation) {
+        if (sharedGpsLocation != null) {
+            liveUserLocation = sharedGpsLocation
+        }
+    }
+
+    val locationTracker = rememberHingoliLocationTracker(
+        autoStartIfGranted = true,
+        isMarathi = isMarathi
+    ) { pt ->
+        liveUserLocation = pt
+    }
     val listState = rememberLazyListState()
     val isScrolledDown by remember {
         derivedStateOf {
@@ -115,6 +128,13 @@ fun OldCategoryScreen(
 
     LaunchedEffect(Unit) {
         superAppViewModel.loadMarketNewProducts()
+        if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
+            locationTracker.requestLocationPermission()
+        } else if (locationTracker.hasPermission && liveUserLocation == null) {
+            locationTracker.detectNow { fresh ->
+                if (fresh != null) liveUserLocation = fresh
+            }
+        }
     }
 
     LaunchedEffect(preselectedFilter) {
@@ -134,8 +154,12 @@ fun OldCategoryScreen(
         }
     }
 
-    val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi)
-        ?: if (isMarathi) "हिंगोली" else "Hingoli"
+    val resolvedLocation = liveUserLocation ?: sharedGpsLocation ?: locationTracker.currentLocation
+    val exactBazaarLocationText = when {
+        resolvedLocation != null -> if (isMarathi) resolvedLocation.labelMr else resolvedLocation.label
+        locationTracker.hasPermission -> if (isMarathi) "हिंगोली • लोकेशन शोधत आहे..." else "Hingoli • Detecting location..."
+        else -> if (isMarathi) "हिंगोली • अचूक लोकेशनसाठी टॅप करा" else "Hingoli • Tap for exact location"
+    }
 
     val totalCartItems = cartItems.sumOf { it.quantity }
     val totalCartAmount = cartItems.sumOf { (p, q) -> p.bazaarPrices().first * q }
@@ -201,7 +225,7 @@ fun OldCategoryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("⚡", fontSize = 16.sp)
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -215,28 +239,28 @@ fun OldCategoryScreen(
                                     Row(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable { showCitySelector = true }
+                                            .clickable {
+                                                locationTracker.detectNow { fresh ->
+                                                    if (fresh != null) liveUserLocation = fresh
+                                                }
+                                            }
                                             .padding(vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.92f),
+                                            imageVector = Icons.Default.MyLocation,
+                                            contentDescription = "Exact Location",
+                                            tint = Color.White.copy(alpha = 0.94f),
                                             modifier = Modifier.size(13.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "$cityDisplayName, MH",
-                                            color = Color.White.copy(alpha = 0.95f),
+                                            text = exactBazaarLocationText,
+                                            color = Color.White.copy(alpha = 0.96f),
                                             fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Default.KeyboardArrowDown,
-                                            contentDescription = "Select city",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(16.dp)
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -614,18 +638,6 @@ fun OldCategoryScreen(
             isMarathi = isMarathi,
             onViewCartClick = onOpenCart,
             modifier = Modifier.align(Alignment.BottomCenter)
-        )
-    }
-
-    if (showCitySelector) {
-        CitySelectionBottomSheet(
-            onDismiss = { showCitySelector = false },
-            onCitySelected = { city ->
-                cityViewModel.selectCity(city)
-                showCitySelector = false
-            },
-            isMarathi = isMarathi,
-            viewModel = cityViewModel
         )
     }
 }
