@@ -334,7 +334,7 @@ fun PopularServicePhotoCard(
     val label = if (isMarathi) tile.titleMr else tile.titleEn
     Surface(
         modifier = modifier
-            .height(98.dp)
+            .aspectRatio(1f)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         border = if (isSelected) BorderStroke(2.5.dp, SevaEmerald) else BorderStroke(0.5.dp, Color(0xFFE2E8F0)),
