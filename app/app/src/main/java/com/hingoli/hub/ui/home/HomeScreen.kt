@@ -1659,7 +1659,9 @@ private fun SuperAppServiceGrid(
         // Row 1
         SuperAppTile("Service", "सेवा", R.drawable.ic_home_quick_seva, onServicesClick),
         SuperAppTile("Search", "शोध", R.drawable.ic_home_quick_shodh, onDirectoryClick),
-        SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_home_quick_doctor, onHealthClick),
+        SuperAppTile("Room Book", "रूम बुकिंग", R.drawable.ic_home_quick_room) {
+            onServiceCardClick(-216, if (isMarathi) "रूम बुकिंग" else "Room Booking")
+        },
         SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_home_quick_hotels, onFoodClick),
         // Row 2
         SuperAppTile("Jobs", "नोकरी", R.drawable.ic_home_quick_jobs, onJobsClick),
@@ -1680,7 +1682,9 @@ private fun SuperAppServiceGrid(
             onServiceCardClick(-210, if (isMarathi) "सलून व ब्युटी" else "Salon")
         },
         SuperAppTile("Wholesale", "B2B होलसेल", R.drawable.ic_home_quick_b2b) { onSuperAppNavigate(Screen.B2bWholesale.route) },
-        SuperAppTile("Bulletin", "शहर बुलेटिन", R.drawable.ic_home_quick_bulletin) { onSuperAppNavigate(Screen.CityHub.route) },
+        SuperAppTile("Hotel Book", "हॉटेल बुकिंग", R.drawable.ic_home_quick_hotel_stay) {
+            onServiceCardClick(-217, if (isMarathi) "हॉटेल बुकिंग" else "Hotel Booking")
+        },
         SuperAppTile("All Seva", "सर्व सेवा", R.drawable.ic_home_quick_all) { onSuperAppNavigate(Screen.AllServices.route) }
     )
 

@@ -531,6 +531,8 @@ fun inferServiceProfession(listing: Listing): String {
         120016 -> return "Painter"
         120017 -> return "AC Repair"
         120043 -> return "Doctor & Lab"
+        120101 -> return "Room Booking"
+        120102 -> return "Hotel & Lodge"
     }
     val text = "${listing.title} ${listing.description ?: ""} ${listing.categoryName ?: ""}".lowercase()
     return when {
@@ -543,6 +545,8 @@ fun inferServiceProfession(listing: Listing): String {
         text.contains("clean") || text.contains("swachh") || text.contains("safai") || text.contains("pest") -> "Cleaning"
         text.contains("doctor") || text.contains("clinic") || text.contains("lab") || text.contains("health") || text.contains("medical") || text.contains("diagnostic") -> "Doctor & Lab"
         text.contains("salon") || text.contains("bridal") || text.contains("beauty") || text.contains("parl") -> "Salon & Beauty"
+        text.contains("room booking") || text.contains("pg") || text.contains("hostel") || text.contains("1rk") || text.contains("1bhk") -> "Room Booking"
+        text.contains("hotel booking") || text.contains("lodge") || text.contains("lodging") || text.contains("resort") || text.contains("yatri") -> "Hotel & Lodge"
         text.contains("tuition") || text.contains("tutor") || text.contains("teacher") -> "Tutor"
         text.contains("photo") || text.contains("wedding") || text.contains("event") -> "Photography"
         text.contains("wholesale") || text.contains("agro") || text.contains("steel") || text.contains("grain") -> "Wholesale & Supply"

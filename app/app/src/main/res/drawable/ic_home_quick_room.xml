@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Punchy Cozy Room / Bed Booking Icon -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M7,20 L41,20 C42.7,20 44,21.3 44,23 L44,33 L4,33 L4,23 C4,21.3 5.3,20 7,20 Z"/>
+    <path
+        android:fillColor="#0EA5E9"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M9,10 L39,10 C40.7,10 42,11.3 42,13 L42,20 L6,20 L6,13 C6,11.3 7.3,10 9,10 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:pathData="M10,14 L22,14 C23.1,14 24,14.9 24,16 L24,20 L9,20 L9,16 C9,14.9 9.5,14 10,14 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.7"
+        android:strokeLineJoin="round"
+        android:pathData="M26,14 L38,14 C38.5,14 39,14.9 39,16 L39,20 L24,20 L24,16 C24,14.9 24.9,14 26,14 Z"/>
+    <path
+        android:fillColor="#38BDF8"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M4,27 L44,27 L44,34 L4,34 Z"/>
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M7,34 L11,34 L11,39 L7,39 Z"/>
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M37,34 L41,34 L41,39 L37,39 Z"/>
+</vector>

@@ -967,7 +967,7 @@ fun HingoliMapView(
                             drawCircle(accentColor, 6.5f, pOff)
                         }
 
-                        if (showNearbyVehicles && isMapLoaded) {
+                        if (showNearbyVehicles) {
                             val baseAnchor = pickupPoint ?: centerPoint
                             generateNearbyVehicles(baseAnchor).forEach { v ->
                                 val vOff = project(v.point, w, h)

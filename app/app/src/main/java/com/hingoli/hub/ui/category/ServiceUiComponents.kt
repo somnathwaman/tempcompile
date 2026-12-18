@@ -172,6 +172,28 @@ val SERVICE_POPULAR_TILES = listOf(
         keywords = listOf("mechan", "garage", "bike", "car ", "scooter", "puncture", "tractor")
     ),
     PopularServiceTileDef(
+        routeId = -216,
+        filterKey = "room",
+        titleMr = "रूम बुकिंग",
+        titleEn = "Room Book",
+        borderColor = Color(0xFFBAE6FD),
+        iconTintBg = Color(0xFFE0F2FE),
+        iconRes = R.drawable.ic_home_quick_room,
+        photoRes = R.drawable.img_svc_photo_room,
+        keywords = listOf("room booking", "room/pg", "pg ", " pg", "hostel", "rent room", "single room", "1rk", "1bhk", "रूम")
+    ),
+    PopularServiceTileDef(
+        routeId = -217,
+        filterKey = "hotel",
+        titleMr = "हॉटेल बुकिंग",
+        titleEn = "Hotel Book",
+        borderColor = Color(0xFFFDE68A),
+        iconTintBg = Color(0xFFFEF3C7),
+        iconRes = R.drawable.ic_home_quick_hotel_stay,
+        photoRes = R.drawable.img_svc_photo_hotel,
+        keywords = listOf("hotel booking", "lodge", "lodging", "resort", "yatri", "guest house", "palace", "residency", "लॉज")
+    ),
+    PopularServiceTileDef(
         routeId = -209,
         filterKey = "painter",
         titleMr = "पेंटर्स",
@@ -192,28 +214,6 @@ val SERVICE_POPULAR_TILES = listOf(
         iconRes = R.drawable.ic_svc_cleaning,
         photoRes = R.drawable.img_home_svc_pest,
         keywords = listOf("clean", "safai", "swachh", "pest", "tank")
-    ),
-    PopularServiceTileDef(
-        routeId = -205,
-        filterKey = "doctor",
-        titleMr = "डॉक्टर",
-        titleEn = "Doctors",
-        borderColor = Color(0xFFC7D2FE),
-        iconTintBg = Color(0xFFE0E7FF),
-        iconRes = R.drawable.ic_svc_stethoscope,
-        photoRes = R.drawable.img_svc_photo_doctor,
-        keywords = listOf("doctor", "clinic", "hospital", "dental", "health", "physio", "medical")
-    ),
-    PopularServiceTileDef(
-        routeId = -206,
-        filterKey = "lab",
-        titleMr = "लॅब टेस्ट",
-        titleEn = "Lab Test",
-        borderColor = Color(0xFFA5F3FC),
-        iconTintBg = Color(0xFFCFFAFE),
-        iconRes = R.drawable.ic_svc_lab,
-        photoRes = R.drawable.img_svc_photo_lab,
-        keywords = listOf("lab", "diagnostic", "blood", "path", "test", "scan", "x-ray")
     ),
     PopularServiceTileDef(
         routeId = -208,
