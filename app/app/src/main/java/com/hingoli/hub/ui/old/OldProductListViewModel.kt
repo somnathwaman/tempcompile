@@ -60,12 +60,17 @@ class OldProductListViewModel @Inject constructor(
                 // Start with cached products for immediate responsiveness, then refresh from API
                 val cached = runCatching { sharedDataRepository.getShopProducts() }.getOrDefault(emptyList())
                 val apiProducts = runCatching {
-                    val res = apiService.getShopProducts(perPage = 100)
-                    if (res.isSuccessful && res.body()?.success == true) {
-                        res.body()?.data?.products ?: emptyList()
-                    } else {
-                        emptyList()
+                    val p1 = apiService.getShopProducts(page = 1, perPage = 50)
+                    val body1 = if (p1.isSuccessful && p1.body()?.success == true) p1.body()?.data else null
+                    val combined = (body1?.products ?: emptyList()).toMutableList()
+                    val totalPages = body1?.pagination?.totalPages ?: 1
+                    if (totalPages > 1) {
+                        val p2 = apiService.getShopProducts(page = 2, perPage = 50)
+                        if (p2.isSuccessful && p2.body()?.success == true) {
+                            combined.addAll(p2.body()?.data?.products ?: emptyList())
+                        }
                     }
+                    combined
                 }.getOrDefault(emptyList())
 
                 var catalog = (apiProducts + cached).distinctBy { it.productId }

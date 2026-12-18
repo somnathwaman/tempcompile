@@ -116,7 +116,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_electronics,
         gradientTop = Color(0xFFEDE9FE),
         gradientBottom = Color(0xFFDDD6FE),
-        keywords = listOf("electronic", "headphone", "earbud", "tv", "laptop", "speaker", "watch", "fridge", "cooler", "fan", "appliance", "इलेक्ट्रॉनिक्स")
+        keywords = listOf("electronic", "headphone", "earbud", "tv", "laptop", "speaker", "watch", "fridge", "cooler", "fan", "appliance", "kettle", "iron", "steam", "immersion", "water heater", "purifier", "इलेक्ट्रॉनिक्स")
     ),
     BazaarShoppingCategory(
         id = -5,
@@ -152,7 +152,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_beauty,
         gradientTop = Color(0xFFFCE7F3),
         gradientBottom = Color(0xFFFBCFE8),
-        keywords = listOf("beauty", "cosmetic", "skin", "serum", "cream", "shampoo", "soap", "perfume", "grooming", "सौंदर्य")
+        keywords = listOf("beauty", "cosmetic", "skin", "serum", "cream", "shampoo", "soap", "perfume", "grooming", "personal care", "trimmer", "shaver", "hair dryer", "styler", "सौंदर्य")
     ),
     BazaarShoppingCategory(
         id = -9,
@@ -161,7 +161,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_kitchen,
         gradientTop = Color(0xFFFFEDD5),
         gradientBottom = Color(0xFFFED7AA),
-        keywords = listOf("kitchen", "home", "mixer", "cooker", "utensil", "pan", "bottle", "steel", "किचन", "घर")
+        keywords = listOf("kitchen", "home", "mixer", "grinder", "cooker", "utensil", "pan", "bottle", "steel", "induction", "sandwich", "fryer", "grill", "toast", "किचन", "घर")
     ),
     BazaarShoppingCategory(
         id = -10,
