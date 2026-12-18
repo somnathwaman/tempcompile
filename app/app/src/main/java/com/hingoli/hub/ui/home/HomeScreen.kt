@@ -55,7 +55,6 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.outlined.Notifications
 import com.hingoli.hub.R
 import com.hingoli.hub.ui.navigation.MiniAppFilters
 import com.hingoli.hub.ui.navigation.Screen
@@ -217,52 +216,38 @@ fun HomeScreen(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            modifier = Modifier
-                                .widthIn(max = 112.dp)
-                                .clickable { showCityPicker = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White.copy(alpha = 0.16f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = "City",
-                                    tint = WarningOrange,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "$cityDisplayName, MH",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Change city",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = onNotificationsClick,
-                            modifier = Modifier.size(34.dp)
+                    Surface(
+                        modifier = Modifier
+                            .widthIn(max = 156.dp)
+                            .clickable { showCityPicker = true },
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = "City Notices",
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = "City",
+                                tint = WarningOrange,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "$cityDisplayName, MH",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Change city",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }

@@ -334,22 +334,8 @@ fun OldCategoryScreen(
                                     },
                                     modifier = Modifier.size(30.dp)
                                 ) {
-                                    Icon(Icons.Default.Mic, contentDescription = "Voice Search", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Mic, contentDescription = "Voice Search", tint = BazaarOrange, modifier = Modifier.size(19.dp))
                                 }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(18.dp)
-                                    .background(Color(0xFFE5E7EB))
-                            )
-                            IconButton(
-                                onClick = {
-                                    onCategoryClick(-1, if (isMarathi) "सर्व डील्स" else "All Deals")
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(Icons.Default.Tune, contentDescription = "All Categories", tint = BazaarOrange, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
