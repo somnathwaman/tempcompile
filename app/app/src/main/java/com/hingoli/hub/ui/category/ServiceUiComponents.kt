@@ -513,51 +513,24 @@ fun ServiceLiquidCategorySection(
     val activeCardInGroup = remember(selectedFilterKey, group) {
         group.cards.firstOrNull { it.filterKey == selectedFilterKey }
     }
-    val trackBgColor = Color(0xFFE0F3EF)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
+            .padding(bottom = 8.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = groupTitle,
-                fontSize = 15.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary
-            )
-            if (activeCardInGroup != null) {
-                Surface(
-                    modifier = Modifier.clickable { onSelectFilterKey(null) },
-                    shape = RoundedCornerShape(999.dp),
-                    color = SevaEmerald.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.35f))
-                ) {
-                    Text(
-                        text = if (isMarathi) "बंद करा ×" else "Close ×",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SevaEmeraldDark,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = groupTitle,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = TextPrimary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(trackBgColor)
-                .padding(top = 10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             cardRows.forEachIndexed { rowIndex, rowTiles ->
                 val activeColIndex = rowTiles.indexOfFirst { it.filterKey == selectedFilterKey }
@@ -577,34 +550,33 @@ fun ServiceLiquidCategorySection(
                     }
                 }
 
-                var showSortMenu by remember { mutableStateOf(false) }
-
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         rowTiles.forEach { tile ->
                             val label = if (isMarathi) tile.titleMr else tile.titleEn
                             val isSelected = selectedFilterKey == tile.filterKey
-                            val cardHeight = if (isSelected) 110.dp else 100.dp
+                            val cardHeight = if (isSelected) 104.dp else 94.dp
                             val imgScale by animateFloatAsState(
-                                targetValue = if (isSelected) 1.07f else 0.98f,
+                                targetValue = if (isSelected) 1.07f else 1.0f,
                                 animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
                                 label = "svcImgS_${tile.filterKey}"
                             )
                             val cardShape = if (isSelected) {
-                                RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                                RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
                             } else {
-                                RoundedCornerShape(13.dp)
+                                RoundedCornerShape(12.dp)
                             }
+                            val tabStrokeColor = if (isSelected) SevaEmerald.copy(alpha = 0.55f) else Color(0xFFE2E8F0)
 
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(110.dp),
+                                    .height(if (hasActiveInRow) 104.dp else 94.dp),
                                 contentAlignment = Alignment.TopCenter
                             ) {
                                 Box(
@@ -612,7 +584,37 @@ fun ServiceLiquidCategorySection(
                                         .fillMaxWidth()
                                         .height(cardHeight)
                                         .clip(cardShape)
-                                        .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.94f))
+                                        .background(Color.White)
+                                        .drawBehind {
+                                            val bw = size.width
+                                            val bh = size.height
+                                            val strokeW = (if (isSelected) 1.5.dp else 1.dp).toPx()
+                                            val half = strokeW / 2f
+                                            val r = 12.dp.toPx().coerceAtMost(minOf(bw, bh) / 2f)
+                                            if (isSelected) {
+                                                // Continuous U-shaped outline (left edge -> rounded top -> right edge), open at bottom for liquid neck
+                                                val uPath = Path().apply {
+                                                    moveTo(half, bh)
+                                                    lineTo(half, r)
+                                                    cubicTo(half, r * 0.45f, r * 0.45f, half, r, half)
+                                                    lineTo(bw - r, half)
+                                                    cubicTo(bw - r * 0.45f, half, bw - half, r * 0.45f, bw - half, r)
+                                                    lineTo(bw - half, bh)
+                                                }
+                                                drawPath(uPath, tabStrokeColor, style = Stroke(width = strokeW))
+                                            } else {
+                                                drawRoundRect(
+                                                    color = tabStrokeColor,
+                                                    topLeft = Offset(half, half),
+                                                    size = androidx.compose.ui.geometry.Size(
+                                                        (bw - strokeW).coerceAtLeast(0f),
+                                                        (bh - strokeW).coerceAtLeast(0f)
+                                                    ),
+                                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                                                    style = Stroke(width = strokeW)
+                                                )
+                                            }
+                                        }
                                         .clickable {
                                             onSelectFilterKey(if (isSelected) null else tile.filterKey)
                                         }
@@ -625,22 +627,14 @@ fun ServiceLiquidCategorySection(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .width(if (isSelected) 28.dp else 0.dp)
-                                                .height(3.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isSelected) SevaEmerald else Color.Transparent)
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        Box(
-                                            modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 4.dp),
+                                                .padding(horizontal = 4.dp, vertical = 1.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(58.dp)
+                                                    .size(56.dp)
                                                     .clip(RoundedCornerShape(9.dp))
                                                     .background(Color(0xFFF1F5F9))
                                             ) {
@@ -672,7 +666,7 @@ fun ServiceLiquidCategorySection(
                                                 }
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Spacer(modifier = Modifier.height(3.dp))
                                         Text(
                                             text = label,
                                             color = if (isSelected) SevaEmeraldDark else Color(0xFF0F172A),
@@ -684,7 +678,9 @@ fun ServiceLiquidCategorySection(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        Spacer(modifier = Modifier.height(2.dp))
+                                        if (isSelected) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                        }
                                     }
                                 }
                             }
@@ -694,15 +690,15 @@ fun ServiceLiquidCategorySection(
                         }
                     }
 
-                    // Liquid Groovy Concave Bridge + Expanded White Listings Panel straight below this row
+                    // Liquid Concave Bridge + Expanded White Listings Panel straight below this row
                     AnimatedVisibility(
                         visible = hasActiveInRow,
                         enter = expandVertically(
-                            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing)
-                        ) + fadeIn(tween(180)),
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                        ) + fadeIn(tween(160)),
                         exit = shrinkVertically(
-                            animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
-                        ) + fadeOut(tween(140))
+                            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+                        ) + fadeOut(tween(130))
                     ) {
                         Box(
                             modifier = Modifier
@@ -710,39 +706,39 @@ fun ServiceLiquidCategorySection(
                                 .drawBehind {
                                     val w = size.width
                                     val h = size.height
-                                    if (w <= 60f || h <= 28f) return@drawBehind
+                                    if (w <= 80f || h <= 24f) return@drawBehind
 
-                                    val inset = 4.dp.toPx().coerceAtMost(h / 4f)
-                                    val sL = inset
-                                    val sR = (w - inset).coerceAtLeast(sL + 60f)
+                                    val strokeW = 1.5.dp.toPx()
+                                    val half = strokeW / 2f
+                                    val sidePad = 14.dp.toPx()
+                                    val bottomInset = 4.dp.toPx().coerceAtMost(h / 4f)
+                                    val sL = sidePad + half
+                                    val sR = (w - sidePad - half).coerceAtLeast(sL + 60f)
                                     val hasNeck = activeColIndex != null
-                                    val neckBlendVal = if (hasNeck) 1f else 0f
-                                    val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
-                                    val bridgeH = maxBridgeH * neckBlendVal
-                                    val shoulderY = (if (hasNeck) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
-                                    val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
+                                    val maxBridgeH = 8.dp.toPx().coerceAtMost((h - bottomInset) * 0.4f)
+                                    val shoulderY = if (hasNeck) maxBridgeH else 2.dp.toPx()
+                                    val availV = ((h - bottomInset - shoulderY) / 2f).coerceAtLeast(0f)
                                     val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
-                                    val cR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
-                                    val bR = 18.dp.toPx().coerceAtMost(minOf(availH, availV))
+                                    val cR = 14.dp.toPx().coerceAtMost(minOf(availH, availV))
+                                    val bR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
 
-                                    val padPx = 12.dp.toPx()
                                     val gapPx = 8.dp.toPx()
-                                    val cardW = ((w - padPx * 2f - gapPx * 3f) / 4f).coerceAtLeast(24f)
+                                    val cardW = ((w - sidePad * 2f - gapPx * 3f) / 4f).coerceAtLeast(24f)
                                     val colF = animCol.value
-                                    val rawTabL = padPx + colF * (cardW + gapPx)
+                                    val rawTabL = sidePad + colF * (cardW + gapPx) + half
                                     val maxTabL = (sR - 24f).coerceAtLeast(sL)
                                     val tabL = rawTabL.coerceIn(sL, maxTabL)
                                     val minTabR = (tabL + 16f).coerceAtMost(sR)
-                                    val tabR = (rawTabL + cardW).coerceIn(minTabR, sR)
-                                    val flareL = (16.dp.toPx() * neckBlendVal).coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                                    val flareR = (16.dp.toPx() * neckBlendVal).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+                                    val tabR = (sidePad + colF * (cardW + gapPx) + cardW - half).coerceIn(minTabR, sR)
+                                    val flareL = (11.dp.toPx()).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                                    val flareR = (11.dp.toPx()).coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                                     val fillPath = Path().apply {
-                                        moveTo(sL + bR, h - inset)
+                                        moveTo(sL + bR, h - bottomInset)
                                         cubicTo(
-                                            sL + bR * 0.45f, h - inset,
-                                            sL, h - inset - bR * 0.45f,
-                                            sL, h - inset - bR
+                                            sL + bR * 0.45f, h - bottomInset,
+                                            sL, h - bottomInset - bR * 0.45f,
+                                            sL, h - bottomInset - bR
                                         )
                                         lineTo(sL, shoulderY + cR)
 
@@ -760,6 +756,8 @@ fun ServiceLiquidCategorySection(
                                                     tabL, shoulderY * 0.55f,
                                                     tabL, 0f
                                                 )
+                                            } else if (tabL - sL <= 2f) {
+                                                lineTo(tabL, 0f)
                                             } else {
                                                 cubicTo(sL, shoulderY * 0.45f, tabL, shoulderY * 0.35f, tabL, 0f)
                                             }
@@ -779,6 +777,8 @@ fun ServiceLiquidCategorySection(
                                                     sR, shoulderY + cR * 0.45f,
                                                     sR, shoulderY + cR
                                                 )
+                                            } else if (sR - tabR <= 2f) {
+                                                lineTo(sR, shoulderY + cR)
                                             } else {
                                                 cubicTo(tabR, shoulderY * 0.35f, sR, shoulderY * 0.45f, sR, shoulderY + cR)
                                             }
@@ -796,11 +796,11 @@ fun ServiceLiquidCategorySection(
                                             )
                                         }
 
-                                        lineTo(sR, h - inset - bR)
+                                        lineTo(sR, h - bottomInset - bR)
                                         cubicTo(
-                                            sR, h - inset - bR * 0.45f,
-                                            sR - bR * 0.45f, h - inset,
-                                            sR - bR, h - inset
+                                            sR, h - bottomInset - bR * 0.45f,
+                                            sR - bR * 0.45f, h - bottomInset,
+                                            sR - bR, h - bottomInset
                                         )
                                         close()
                                     }
@@ -823,20 +823,22 @@ fun ServiceLiquidCategorySection(
                                                     sL, shoulderY + cR * 0.45f,
                                                     sL, shoulderY + cR
                                                 )
+                                            } else if (tabL - sL <= 2f) {
+                                                lineTo(sL, shoulderY + cR)
                                             } else {
                                                 cubicTo(tabL, shoulderY * 0.35f, sL, shoulderY * 0.45f, sL, shoulderY + cR)
                                             }
-                                            lineTo(sL, h - inset - bR)
+                                            lineTo(sL, h - bottomInset - bR)
                                             cubicTo(
-                                                sL, h - inset - bR * 0.45f,
-                                                sL + bR * 0.45f, h - inset,
-                                                sL + bR, h - inset
+                                                sL, h - bottomInset - bR * 0.45f,
+                                                sL + bR * 0.45f, h - bottomInset,
+                                                sL + bR, h - bottomInset
                                             )
-                                            lineTo(sR - bR, h - inset)
+                                            lineTo(sR - bR, h - bottomInset)
                                             cubicTo(
-                                                sR - bR * 0.45f, h - inset,
-                                                sR, h - inset - bR * 0.45f,
-                                                sR, h - inset - bR
+                                                sR - bR * 0.45f, h - bottomInset,
+                                                sR, h - bottomInset - bR * 0.45f,
+                                                sR, h - bottomInset - bR
                                             )
                                             lineTo(sR, shoulderY + cR)
                                             val shoulderRightStart = (tabR + flareR).coerceAtMost(sR)
@@ -852,6 +854,8 @@ fun ServiceLiquidCategorySection(
                                                     tabR, shoulderY * 0.55f,
                                                     tabR, 0f
                                                 )
+                                            } else if (sR - tabR <= 2f) {
+                                                lineTo(tabR, 0f)
                                             } else {
                                                 cubicTo(sR, shoulderY * 0.45f, tabR, shoulderY * 0.35f, tabR, 0f)
                                             }
@@ -862,39 +866,31 @@ fun ServiceLiquidCategorySection(
 
                                     drawPath(
                                         path = outlinePath,
-                                        color = SevaEmerald.copy(alpha = 0.20f),
-                                        style = Stroke(width = 1.dp.toPx())
+                                        color = SevaEmerald.copy(alpha = 0.55f),
+                                        style = Stroke(width = 1.5.dp.toPx())
                                     )
                                 }
                         ) {
                             AnimatedContent(
                                 targetState = activeCardInGroup?.filterKey ?: "__NONE__",
                                 transitionSpec = {
-                                    (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 16 }) togetherWith
-                                        fadeOut(tween(140))
+                                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 16 }) togetherWith
+                                        fadeOut(tween(130))
                                 },
                                 label = "svcLiquidContent_${group.key}_$rowIndex"
                             ) { targetKey ->
                                 val tileDef = remember(group, targetKey) {
                                     group.cards.firstOrNull { it.filterKey == targetKey }
                                 }
-                                val matchedExperts = remember(allExperts, tileDef, selectedExpertFilter, userLocation) {
+                                val matchedExperts = remember(allExperts, tileDef, userLocation) {
                                     val kws = tileDef?.keywords.orEmpty()
                                     if (tileDef == null || kws.isEmpty()) {
                                         emptyList()
                                     } else {
                                         val origin = userLocation ?: HINGOLI_FALLBACK_POINT
-                                        val filtered = allExperts.filter { item ->
-                                            val matchesCat = item.matchesServiceKeywords(kws)
-                                            val matchesSortFilter = when (selectedExpertFilter) {
-                                                "Verified" -> item.isVerified
-                                                "Top Rated" -> item.avgRating >= 4.0
-                                                else -> true
-                                            }
-                                            matchesCat && matchesSortFilter
-                                        }
-                                        when (selectedExpertFilter) {
-                                            "Nearby" -> filtered.sortedWith(
+                                        allExperts
+                                            .filter { it.matchesServiceKeywords(kws) }
+                                            .sortedWith(
                                                 compareByDescending<Listing> { it.bidAmount > 0 || it.isFeatured }
                                                     .thenBy {
                                                         val pt = if (it.latitude != null && it.longitude != null && it.latitude != 0.0) {
@@ -905,9 +901,6 @@ fun ServiceLiquidCategorySection(
                                                         calculateDistanceKm(origin, pt)
                                                     }
                                             )
-                                            "Top Rated" -> filtered.sortedByDescending { it.avgRating }
-                                            else -> filtered
-                                        }
                                     }
                                 }
 
@@ -917,9 +910,9 @@ fun ServiceLiquidCategorySection(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
-                                            start = 14.dp,
-                                            end = 14.dp,
-                                            top = if (activeColIndex != null) 20.dp else 12.dp,
+                                            start = 26.dp,
+                                            end = 26.dp,
+                                            top = if (activeColIndex != null) 16.dp else 10.dp,
                                             bottom = 14.dp
                                         ),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -929,96 +922,27 @@ fun ServiceLiquidCategorySection(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (isMarathi) "$cardLabel • उपलब्ध सेवा" else "$cardLabel • Available Pros",
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = SevaEmeraldDark
-                                            )
-                                            Text(
-                                                text = if (isMarathi) "${matchedExperts.size} सेवा पुरवठादार" else "${matchedExperts.size} providers",
-                                                fontSize = 11.sp,
-                                                color = TextSecondary,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        Text(
+                                            text = if (isMarathi) "$cardLabel • ${matchedExperts.size} उपलब्ध" else "$cardLabel • ${matchedExperts.size} available",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SevaEmeraldDark,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .size(26.dp)
+                                                .clickable { onSelectFilterKey(null) },
+                                            shape = CircleShape,
+                                            color = SevaEmerald.copy(alpha = 0.12f)
                                         ) {
-                                            Box {
-                                                Surface(
-                                                    modifier = Modifier.clickable { showSortMenu = true },
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = SevaEmeraldSoft,
-                                                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.25f))
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Text(
-                                                            text = when (selectedExpertFilter) {
-                                                                "Nearby" -> if (isMarathi) "नजीकचे" else "Nearby"
-                                                                "Verified" -> if (isMarathi) "सत्यापित" else "Verified"
-                                                                "Top Rated" -> if (isMarathi) "टॉप रेटेड" else "Top Rated"
-                                                                else -> if (isMarathi) "सर्व" else "All"
-                                                            },
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = SevaEmeraldDark
-                                                        )
-                                                        Icon(
-                                                            imageVector = Icons.Default.ArrowDropDown,
-                                                            contentDescription = "Sort",
-                                                            tint = SevaEmeraldDark,
-                                                            modifier = Modifier.size(15.dp)
-                                                        )
-                                                    }
-                                                }
-                                                DropdownMenu(
-                                                    expanded = showSortMenu,
-                                                    onDismissRequest = { showSortMenu = false },
-                                                    modifier = Modifier.background(Color.White)
-                                                ) {
-                                                    listOf(
-                                                        "Nearby" to (if (isMarathi) "नजीकचे" else "Nearby"),
-                                                        "All" to (if (isMarathi) "सर्व सेवा" else "All Services"),
-                                                        "Verified" to (if (isMarathi) "फक्त सत्यापित" else "Verified Only"),
-                                                        "Top Rated" to (if (isMarathi) "टॉप रेटेड" else "Top Rated")
-                                                    ).forEach { (key, label) ->
-                                                        DropdownMenuItem(
-                                                            text = {
-                                                                Text(
-                                                                    label,
-                                                                    fontWeight = if (selectedExpertFilter == key) FontWeight.Bold else FontWeight.Normal,
-                                                                    color = if (selectedExpertFilter == key) SevaEmeraldDark else TextPrimary
-                                                                )
-                                                            },
-                                                            onClick = {
-                                                                onSelectExpertFilter(key)
-                                                                showSortMenu = false
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            Surface(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clickable { onSelectFilterKey(null) },
-                                                shape = CircleShape,
-                                                color = SevaEmerald.copy(alpha = 0.10f)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = null,
-                                                        tint = SevaEmeraldDark,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                }
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Close",
+                                                    tint = SevaEmeraldDark,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
                                             }
                                         }
                                     }

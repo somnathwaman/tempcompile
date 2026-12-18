@@ -576,7 +576,7 @@ private fun VehicleFirstCatalogSection(
                             val sL = inset
                             val sR = (w - inset).coerceAtLeast(sL + 48f)
                             val neckBlendVal = if (hasActiveNeck) 1f else 0f
-                            val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
+                            val maxBridgeH = 10.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
                             val bridgeH = maxBridgeH * neckBlendVal
                             val shoulderY = (if (hasActiveNeck) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
                             val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
@@ -598,8 +598,8 @@ private fun VehicleFirstCatalogSection(
                             val tabL = rawLeft.coerceIn(sL, maxTabL)
                             val minTabR = (tabL + 16f).coerceAtMost(sR)
                             val tabR = (rawLeft + rawWidth).coerceIn(minTabR, sR)
-                            val flareL = (18.dp.toPx() * neckBlendVal).coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                            val flareR = (18.dp.toPx() * neckBlendVal).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+                            val flareL = (13.dp.toPx() * neckBlendVal).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                            val flareR = (13.dp.toPx() * neckBlendVal).coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                             val path = Path().apply {
                                 moveTo(sL + bR, h - inset)
@@ -736,7 +736,7 @@ private fun VehicleFirstCatalogSection(
                             .padding(
                                 start = 14.dp,
                                 end = 14.dp,
-                                top = if (hasActiveNeck) 22.dp else 14.dp,
+                                top = if (hasActiveNeck) 18.dp else 14.dp,
                                 bottom = 14.dp
                             )
                     ) {
