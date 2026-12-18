@@ -37,15 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -320,52 +317,61 @@ private fun VehicleFirstCatalogSection(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    var trackRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var hasTabMeasurement by remember(agencies) { mutableStateOf(false) }
-    var lastTargetLeftPx by remember(agencies) { mutableFloatStateOf(-1f) }
-    var lastTargetWidthPx by remember(agencies) { mutableFloatStateOf(-1f) }
     val animTabLeft = remember(agencies) { Animatable(0f) }
     val animTabWidth = remember(agencies) { Animatable(0f) }
+
+    val activeTabLayoutBounds by remember {
+        derivedStateOf {
+            val active = selectedVehicleName ?: return@derivedStateOf null
+            val layoutInfo = listState.layoutInfo
+            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == active }
+                ?: return@derivedStateOf null
+            val leftPx = (itemInfo.offset - layoutInfo.viewportStartOffset).toFloat()
+            val widthPx = itemInfo.size.toFloat()
+            leftPx to widthPx
+        }
+    }
 
     LaunchedEffect(selectedVehicleName) {
         if (selectedVehicleName == null) {
             hasTabMeasurement = false
-            lastTargetLeftPx = -1f
-            lastTargetWidthPx = -1f
         }
     }
 
-    val isSelectedTabVisible by remember {
-        derivedStateOf {
-            val active = selectedVehicleName ?: return@derivedStateOf false
-            listState.layoutInfo.visibleItemsInfo.any { it.key == active }
+    LaunchedEffect(selectedVehicleName, activeTabLayoutBounds, listState.isScrollInProgress) {
+        val bounds = activeTabLayoutBounds ?: return@LaunchedEffect
+        val (targetL, targetW) = bounds
+        val shouldSnap = !hasTabMeasurement || listState.isScrollInProgress
+        hasTabMeasurement = true
+        if (shouldSnap) {
+            animTabLeft.snapTo(targetL)
+            animTabWidth.snapTo(targetW)
+        } else {
+            launch {
+                animTabLeft.animateTo(
+                    targetL,
+                    spring(dampingRatio = 0.72f, stiffness = 360f)
+                )
+            }
+            launch {
+                animTabWidth.animateTo(
+                    targetW,
+                    spring(dampingRatio = 0.72f, stiffness = 360f)
+                )
+            }
         }
     }
+
+    val isSelectedTabVisible = activeTabLayoutBounds != null
 
     val animTabLeftPx = animTabLeft.value
     val animTabWidthPx = animTabWidth.value
     val neckBlend by animateFloatAsState(
         targetValue = if (selectedVehicleName != null && isSelectedTabVisible && hasTabMeasurement) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 400f),
+        animationSpec = tween(durationMillis = 180),
         label = "liquidNeckBlend"
     )
-
-    val matchingProviders = remember(agencies, selectedVehicleName, showAllAgencies) {
-        if (selectedVehicleName == null) {
-            if (!showAllAgencies) {
-                emptyList()
-            } else {
-                agencies.map { agency ->
-                    agency to agency.vehicles.minByOrNull { it.acRatePerKm }
-                }
-            }
-        } else {
-            agencies.mapNotNull { agency ->
-                val matched = agency.vehicles.firstOrNull { it.name == selectedVehicleName }
-                if (matched != null) agency to matched else null
-            }
-        }
-    }
 
     val isExpanded = selectedVehicleName != null || showAllAgencies
     val trackBgColor = if (accentColor == PravasThemeColor) Color(0xFFE7EEFA) else Color(0xFFE0F3EF)
@@ -431,7 +437,6 @@ private fun VehicleFirstCatalogSection(
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(trackBgColor)
-                .onGloballyPositioned { trackRootCoords = it }
         ) {
             LazyRow(
                 state = listState,
@@ -444,12 +449,12 @@ private fun VehicleFirstCatalogSection(
 
                     val slotBottomPad by animateDpAsState(
                         targetValue = if (isSelected) 0.dp else 10.dp,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+                        animationSpec = tween(durationMillis = 180),
                         label = "tabBottomPad"
                     )
                     val imgScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.07f else 0.96f,
-                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
                         label = "tabImgScale"
                     )
                     val tabShape = if (isSelected) {
@@ -461,45 +466,7 @@ private fun VehicleFirstCatalogSection(
                     Box(
                         modifier = Modifier
                             .width(120.dp)
-                            .padding(bottom = slotBottomPad)
-                            .then(
-                                if (isSelected) {
-                                    Modifier.onGloballyPositioned { coords ->
-                                        val root = trackRootCoords
-                                        if (root != null && root.isAttached && coords.isAttached) {
-                                            val localX = root.localPositionOf(coords, Offset.Zero).x
-                                            val localW = coords.size.width.toFloat()
-                                            val posChanged = kotlin.math.abs(localX - lastTargetLeftPx) > 0.5f ||
-                                                kotlin.math.abs(localW - lastTargetWidthPx) > 0.5f
-                                            if (posChanged || !hasTabMeasurement) {
-                                                val shouldSnap = !hasTabMeasurement || listState.isScrollInProgress
-                                                hasTabMeasurement = true
-                                                lastTargetLeftPx = localX
-                                                lastTargetWidthPx = localW
-                                                coroutineScope.launch {
-                                                    if (shouldSnap) {
-                                                        animTabLeft.snapTo(localX)
-                                                        animTabWidth.snapTo(localW)
-                                                    } else {
-                                                        launch {
-                                                            animTabLeft.animateTo(
-                                                                localX,
-                                                                spring(dampingRatio = 0.68f, stiffness = 340f)
-                                                            )
-                                                        }
-                                                        launch {
-                                                            animTabWidth.animateTo(
-                                                                localW,
-                                                                spring(dampingRatio = 0.68f, stiffness = 340f)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else Modifier
-                            )
+                            .padding(bottom = slotBottomPad.coerceAtLeast(0.dp))
                             .clip(tabShape)
                             .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.9f))
                             .clickable {
@@ -603,20 +570,39 @@ private fun VehicleFirstCatalogSection(
                     uniqueVehicles.firstOrNull { it.name == selectedVehicleName }
                 }
 
+                val activeProvidersCount = remember(agencies, selectedVehicleName, showAllAgencies) {
+                    if (selectedVehicleName == null) {
+                        if (showAllAgencies) agencies.size else 0
+                    } else {
+                        agencies.count { ag -> ag.vehicles.any { it.name == selectedVehicleName } }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .drawBehind {
                             val w = size.width
                             val h = size.height
-                            val inset = 5.dp.toPx()
+                            if (w <= 48f || h <= 28f) return@drawBehind
+
+                            val inset = 5.dp.toPx().coerceAtMost(h / 4f)
                             val sL = inset
-                            val sR = (w - inset).coerceAtLeast(sL + 40f)
-                            val maxBridgeH = 14.dp.toPx()
+                            val sR = (w - inset).coerceAtLeast(sL + 48f)
+                            val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
                             val bridgeH = maxBridgeH * neckBlend
-                            val topY = if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()
-                            val cR = 16.dp.toPx().coerceAtMost((sR - sL) / 4f)
-                            val bR = 18.dp.toPx().coerceAtMost((sR - sL) / 4f)
+                            val shoulderY = (if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
+                            val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
+                            val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
+                            val cR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
+                            val bR = 18.dp.toPx().coerceAtMost(minOf(availH, availV))
+
+                            val maxTabL = (sR - 36f).coerceAtLeast(sL)
+                            val tabL = animTabLeftPx.coerceIn(sL, maxTabL)
+                            val minTabR = (tabL + 16f).coerceAtMost(sR)
+                            val tabR = (animTabLeftPx + animTabWidthPx).coerceIn(minTabR, sR)
+                            val flareL = (18.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                            val flareR = (18.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                             val path = Path().apply {
                                 moveTo(sL + bR, h - inset)
@@ -625,15 +611,9 @@ private fun VehicleFirstCatalogSection(
                                     sL, h - inset - bR * 0.45f,
                                     sL, h - inset - bR
                                 )
-                                val shoulderY = topY
                                 lineTo(sL, shoulderY + cR)
 
-                                val tabL = animTabLeftPx.coerceIn(sL, sR - 12f)
-                                val tabR = (animTabLeftPx + animTabWidthPx).coerceIn(tabL + 12f, sR)
-                                val flareL = (18.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                                val flareR = (18.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
-
-                                if (neckBlend > 0.05f && tabR - tabL > 20f) {
+                                if (neckBlend > 0.05f && (tabR - tabL) > 20f) {
                                     val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
                                     if (shoulderLeftEnd > sL + cR + 2f) {
                                         cubicTo(
@@ -728,9 +708,9 @@ private fun VehicleFirstCatalogSection(
                                 )
                                 Text(
                                     text = if (isMarathi) {
-                                        "${matchingProviders.size} उपलब्ध ट्रॅव्हल पार्टनर्स • सर्वोत्तम दर"
+                                        "$activeProvidersCount उपलब्ध ट्रॅव्हल पार्टनर्स • सर्वोत्तम दर"
                                     } else {
-                                        "${matchingProviders.size} available partners • Best rates"
+                                        "$activeProvidersCount available partners • Best rates"
                                     },
                                     fontSize = 11.sp,
                                     color = accentColor,
@@ -767,17 +747,29 @@ private fun VehicleFirstCatalogSection(
                                     fadeOut(tween(140))
                             },
                             label = "liquidExpandedProviders"
-                        ) { _ ->
+                        ) { targetKey ->
+                            val providersForKey = remember(agencies, targetKey) {
+                                if (targetKey == "__ALL__") {
+                                    agencies.map { agency ->
+                                        agency to agency.vehicles.minByOrNull { it.acRatePerKm }
+                                    }
+                                } else {
+                                    agencies.mapNotNull { agency ->
+                                        val matched = agency.vehicles.firstOrNull { it.name == targetKey }
+                                        if (matched != null) agency to matched else null
+                                    }
+                                }
+                            }
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                matchingProviders.forEach { (agency, matchedVehicle) ->
+                                providersForKey.forEach { (agency, matchedVehicle) ->
                                     val targetVehicle = matchedVehicle ?: agency.vehicles.first()
                                     AgencyProviderOfferCard(
                                         agency = agency,
                                         vehicle = matchedVehicle,
-                                        showSpecificVehicle = selectedVehicleName != null,
+                                        showSpecificVehicle = targetKey != "__ALL__",
                                         accentColor = accentColor,
                                         isMarathi = isMarathi,
                                         onClick = { onOpenAgency(agency, matchedVehicle) },

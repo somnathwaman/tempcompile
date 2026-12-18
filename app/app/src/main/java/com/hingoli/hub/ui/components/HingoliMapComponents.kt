@@ -582,6 +582,7 @@ fun HingoliMapView(
 ) {
     val context = LocalContext.current
     val hasGoogleKey = remember { BuildConfig.MAPS_API_KEY.isNotBlank() }
+    var mountNativeMap by remember { mutableStateOf(false) }
 
     LaunchedEffect(hasGoogleKey) {
         if (hasGoogleKey) {
@@ -589,6 +590,8 @@ fun HingoliMapView(
                 MapsInitializer.initialize(context.applicationContext, MapsInitializer.Renderer.LATEST) { }
             } catch (_: Exception) {
             }
+            kotlinx.coroutines.delay(32)
+            mountNativeMap = true
         }
     }
 
@@ -598,9 +601,10 @@ fun HingoliMapView(
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight())
             .then(if (cornerRadius > 0.dp) Modifier.clip(boxShape).border(1.dp, accentColor.copy(alpha = 0.28f), boxShape) else Modifier)
+            .background(Color(0xFFE9EFF8))
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (hasGoogleKey) {
+            if (hasGoogleKey && mountNativeMap) {
                 val cameraState = rememberCameraPositionState {
                     position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 15.5f)
                 }
@@ -735,7 +739,7 @@ fun HingoliMapView(
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
                     }
-                    if (showNearbyVehicles) {
+                    if (showNearbyVehicles && isMapLoaded) {
                         val baseAnchor = pickupPoint ?: centerPoint
                         val nearbyFleet = remember(
                             (baseAnchor.lat * 500).roundToInt(),
@@ -806,7 +810,7 @@ fun HingoliMapView(
                         )
                     }
                 }
-            } else {
+            } else if (!hasGoogleKey) {
                 // Interactive Pan & Zoom Satellite-Style Hingoli Real-Coordinate Map Canvas
                 var viewCenterLat by remember { mutableDoubleStateOf(centerPoint.lat) }
                 var viewCenterLng by remember { mutableDoubleStateOf(centerPoint.lng) }
@@ -963,7 +967,7 @@ fun HingoliMapView(
                             drawCircle(accentColor, 6.5f, pOff)
                         }
 
-                        if (showNearbyVehicles) {
+                        if (showNearbyVehicles && isMapLoaded) {
                             val baseAnchor = pickupPoint ?: centerPoint
                             generateNearbyVehicles(baseAnchor).forEach { v ->
                                 val vOff = project(v.point, w, h)

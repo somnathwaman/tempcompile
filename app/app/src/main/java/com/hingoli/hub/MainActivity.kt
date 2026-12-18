@@ -140,6 +140,17 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         
         setContent {
             HingoliConnectTheme {
+                LaunchedEffect(Unit) {
+                    if (BuildConfig.MAPS_API_KEY.isNotBlank()) {
+                        kotlinx.coroutines.delay(900)
+                        runCatching {
+                            com.google.android.gms.maps.MapsInitializer.initialize(
+                                applicationContext,
+                                com.google.android.gms.maps.MapsInitializer.Renderer.LATEST
+                            ) {}
+                        }
+                    }
+                }
                 MainScreen(
                     startDestination = startDestination,
                     userName = userName,

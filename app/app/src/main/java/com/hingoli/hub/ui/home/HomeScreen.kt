@@ -1837,13 +1837,13 @@ private fun SuperAppServiceGrid(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 quickGridTiles.chunked(4).forEach { rowTiles ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         rowTiles.forEach { tile ->
@@ -1997,13 +1997,13 @@ private fun SuperAppTileItem(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = tile.onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
             painter = painterResource(id = tile.iconRes),
             contentDescription = label,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(54.dp),
             contentScale = ContentScale.Fit
         )
         Spacer(modifier = Modifier.height(6.dp))
@@ -2012,6 +2012,7 @@ private fun SuperAppTileItem(
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF111827),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
