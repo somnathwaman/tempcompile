@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -864,11 +865,11 @@ fun HingoliMapView(
                         ) {
                             generateNearbyVehicles(baseAnchor)
                         }
-                        val autoIcon = remember {
-                            runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap()) }.getOrNull()
+                        val autoIcon = remember(density.density) {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap(density.density)) }.getOrNull()
                         }
-                        val cabIcon = remember {
-                            runCatching { BitmapDescriptorFactory.fromBitmap(createCabMarkerBitmap()) }.getOrNull()
+                        val cabIcon = remember(density.density) {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createCabMarkerBitmap(density.density)) }.getOrNull()
                         }
                         nearbyFleet.forEach { v ->
                             Marker(
@@ -1007,6 +1008,9 @@ fun HingoliMapView(
                             }
                         }
                 ) {
+                    val fallbackDensity = LocalDensity.current.density
+                    val fallbackAutoBmp = remember(fallbackDensity) { createAutoMarkerBitmap(fallbackDensity) }
+                    val fallbackCabBmp = remember(fallbackDensity) { createCabMarkerBitmap(fallbackDensity) }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -1086,14 +1090,18 @@ fun HingoliMapView(
 
                         if (showNearbyVehicles) {
                             val baseAnchor = pickupPoint ?: centerPoint
-                            generateNearbyVehicles(baseAnchor).forEach { v ->
+                            val nearbyFleet = generateNearbyVehicles(baseAnchor)
+                            nearbyFleet.forEach { v ->
                                 val vOff = project(v.point, w, h)
-                                drawCircle(Color.White, 11f, vOff)
-                                drawCircle(
-                                    color = if (v.isAuto) Color(0xFFFACC15) else Color(0xFF38BDF8),
-                                    radius = 8f,
-                                    center = vOff
-                                )
+                                val bmp = if (v.isAuto) fallbackAutoBmp else fallbackCabBmp
+                                val nc = drawContext.canvas.nativeCanvas
+                                nc.save()
+                                nc.translate(vOff.x, vOff.y)
+                                nc.rotate(v.headingDeg)
+                                val halfW = bmp.width / 2f
+                                val halfH = bmp.height / 2f
+                                nc.drawBitmap(bmp, -halfW, -halfH, null)
+                                nc.restore()
                             }
                         }
                     }
@@ -1261,15 +1269,17 @@ private data class NearbyMapVehicle(
 
 private fun generateNearbyVehicles(anchor: HingoliGeoPoint): List<NearbyMapVehicle> {
     val offsets = listOf(
-        Triple(0.0022, 0.0019, 38f) to true,
-        Triple(-0.0018, 0.0026, 125f) to true,
-        Triple(0.0029, -0.0024, 215f) to true,
-        Triple(-0.0027, -0.0016, 305f) to true,
-        Triple(0.0009, 0.0034, 72f) to true,
-        Triple(-0.0032, 0.0012, 162f) to false,
-        Triple(0.0017, -0.0035, 250f) to false,
-        Triple(0.0038, 0.0011, 20f) to false,
-        Triple(-0.0014, -0.0031, 335f) to false
+        Triple(0.0018, 0.0015, 38f) to true,
+        Triple(-0.0015, 0.0022, 128f) to true,
+        Triple(0.0025, -0.0019, 215f) to true,
+        Triple(-0.0023, -0.0013, 305f) to true,
+        Triple(0.0008, 0.0029, 72f) to true,
+        Triple(-0.0009, -0.0025, 16f) to true,
+        Triple(-0.0028, 0.0011, 162f) to false,
+        Triple(0.0015, -0.0030, 250f) to false,
+        Triple(0.0033, 0.0010, 22f) to false,
+        Triple(-0.0013, -0.0027, 335f) to false,
+        Triple(0.0027, 0.0028, 198f) to false
     )
     return offsets.mapIndexed { idx, (triple, isAuto) ->
         val (dLat, dLng, heading) = triple
@@ -1284,54 +1294,300 @@ private fun generateNearbyVehicles(anchor: HingoliGeoPoint): List<NearbyMapVehic
     }
 }
 
-private fun createAutoMarkerBitmap(): android.graphics.Bitmap {
-    val w = 60
-    val h = 72
+private fun createAutoMarkerBitmap(density: Float = 3f): android.graphics.Bitmap {
+    val scale = (density / 3f).coerceIn(0.85f, 1.3f) * 0.84f
+    val w = (120f * scale).roundToInt().coerceAtLeast(72)
+    val h = (148f * scale).roundToInt().coerceAtLeast(88)
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
-    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(75, 0, 0, 0)
+    c.scale(w / 120f, h / 148f)
+
+    // Warm front headlight glow
+    val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.RadialGradient(
+            60f, 19f, 24f,
+            intArrayOf(android.graphics.Color.argb(120, 254, 240, 138), android.graphics.Color.TRANSPARENT),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
     }
-    c.drawRoundRect(android.graphics.RectF(10f, 8f, 52f, 66f), 16f, 16f, shadow)
-    val bodyGreen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(21, 128, 61)
+    c.drawCircle(60f, 19f, 24f, glowPaint)
+
+    // Ground shadow
+    val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(85, 15, 23, 42)
     }
-    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 64f), 15f, 15f, bodyGreen)
-    val roofYellow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(250, 204, 21)
+    val shadowPath = android.graphics.Path().apply {
+        moveTo(63f, 24f)
+        cubicTo(86f, 34f, 99f, 68f, 99f, 125f)
+        cubicTo(99f, 139f, 89f, 142f, 63f, 142f)
+        cubicTo(37f, 142f, 27f, 139f, 27f, 125f)
+        cubicTo(27f, 68f, 40f, 34f, 63f, 24f)
+        close()
     }
-    c.drawRoundRect(android.graphics.RectF(11f, 16f, 47f, 58f), 12f, 12f, roofYellow)
-    val glass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(30, 41, 59)
+    c.drawPath(shadowPath, shadowPaint)
+
+    // Front wheel + rear left/right wheels
+    val tirePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
     }
-    c.drawRoundRect(android.graphics.RectF(15f, 10f, 43f, 20f), 6f, 6f, glass)
+    c.drawRoundRect(android.graphics.RectF(53f, 11f, 67f, 33f), 6f, 6f, tirePaint)
+    c.drawRoundRect(android.graphics.RectF(21f, 98f, 31f, 125f), 4f, 4f, tirePaint)
+    c.drawRoundRect(android.graphics.RectF(89f, 98f, 99f, 125f), 4f, 4f, tirePaint)
+
+    // Emerald green auto body with tapered nose
+    val bodyPath = android.graphics.Path().apply {
+        moveTo(60f, 21f)
+        cubicTo(78f, 26f, 92f, 52f, 94f, 94f)
+        lineTo(94f, 124f)
+        cubicTo(94f, 134f, 85f, 137f, 60f, 137f)
+        cubicTo(35f, 137f, 26f, 134f, 26f, 124f)
+        lineTo(26f, 94f)
+        cubicTo(28f, 52f, 42f, 26f, 60f, 21f)
+        close()
+    }
+    val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(
+            26f, 21f, 94f, 137f,
+            intArrayOf(
+                android.graphics.Color.rgb(34, 197, 94),
+                android.graphics.Color.rgb(22, 163, 74),
+                android.graphics.Color.rgb(21, 128, 61)
+            ),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+    }
+    c.drawPath(bodyPath, bodyPaint)
+
+    val rimStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2.4f
+        color = android.graphics.Color.argb(230, 255, 255, 255)
+    }
+    c.drawPath(bodyPath, rimStroke)
+
+    // Front headlight dot on nose cowl
+    val headlightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(254, 249, 195)
+    }
+    c.drawCircle(60f, 27f, 4.4f, headlightPaint)
+
+    // Curved tinted windshield
+    val glassPath = android.graphics.Path().apply {
+        moveTo(39f, 45f)
+        quadTo(60f, 33f, 81f, 45f)
+        lineTo(84f, 53f)
+        quadTo(60f, 44f, 36f, 53f)
+        close()
+    }
+    val glassPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
+    }
+    c.drawPath(glassPath, glassPaint)
+
+    // Glint across windshield
+    val glintPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.8f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        color = android.graphics.Color.argb(120, 255, 255, 255)
+    }
+    c.drawLine(44f, 45f, 56f, 40f, glintPaint)
+
+    // Iconic yellow canopy top with stitched ribs
+    val canopyPath = android.graphics.Path().apply {
+        moveTo(35f, 53f)
+        quadTo(60f, 45f, 85f, 53f)
+        lineTo(90f, 118f)
+        cubicTo(90f, 127f, 80f, 130f, 60f, 130f)
+        cubicTo(40f, 130f, 30f, 127f, 30f, 118f)
+        close()
+    }
+    val canopyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(
+            30f, 48f, 90f, 130f,
+            intArrayOf(
+                android.graphics.Color.rgb(254, 240, 138),
+                android.graphics.Color.rgb(250, 204, 21),
+                android.graphics.Color.rgb(234, 179, 8)
+            ),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+    }
+    c.drawPath(canopyPath, canopyPaint)
+
+    val ribPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.6f
+        color = android.graphics.Color.argb(135, 161, 98, 7)
+    }
+    c.drawPath(canopyPath, ribPaint)
+    val rib1 = android.graphics.Path().apply {
+        moveTo(33f, 75f)
+        quadTo(60f, 70f, 87f, 75f)
+    }
+    val rib2 = android.graphics.Path().apply {
+        moveTo(31f, 98f)
+        quadTo(60f, 93f, 89f, 98f)
+    }
+    c.drawPath(rib1, ribPaint)
+    c.drawPath(rib2, ribPaint)
+
+    // Rear window slit & twin red taillights
+    c.drawRoundRect(android.graphics.RectF(44f, 117f, 76f, 124f), 3f, 3f, glassPaint)
+    val tailPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(239, 68, 68)
+    }
+    c.drawRoundRect(android.graphics.RectF(31f, 131f, 44f, 135f), 2f, 2f, tailPaint)
+    c.drawRoundRect(android.graphics.RectF(76f, 131f, 89f, 135f), 2f, 2f, tailPaint)
+
     return bmp
 }
 
-private fun createCabMarkerBitmap(): android.graphics.Bitmap {
-    val w = 60
-    val h = 78
+private fun createCabMarkerBitmap(density: Float = 3f): android.graphics.Bitmap {
+    val scale = (density / 3f).coerceIn(0.85f, 1.3f) * 0.84f
+    val w = (120f * scale).roundToInt().coerceAtLeast(72)
+    val h = (162f * scale).roundToInt().coerceAtLeast(96)
     val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
-    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(75, 0, 0, 0)
+    c.scale(w / 120f, h / 162f)
+
+    // Twin subtle front headlight beams
+    val beamPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    for (cx in floatArrayOf(39f, 81f)) {
+        beamPaint.shader = android.graphics.RadialGradient(
+            cx, 17f, 18f,
+            intArrayOf(android.graphics.Color.argb(115, 224, 242, 254), android.graphics.Color.TRANSPARENT),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, 17f, 18f, beamPaint)
     }
-    c.drawRoundRect(android.graphics.RectF(10f, 8f, 52f, 72f), 15f, 15f, shadow)
-    val bodyWhite = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
+
+    // Ground ambient shadow
+    val shadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(85, 15, 23, 42)
     }
-    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 70f), 14f, 14f, bodyWhite)
-    val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
-        strokeWidth = 3f
-        color = android.graphics.Color.rgb(79, 70, 229)
-    }
-    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 70f), 14f, 14f, borderPaint)
-    val glass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+    c.drawRoundRect(android.graphics.RectF(28f, 20f, 98f, 153f), 24f, 24f, shadowPaint)
+
+    // Dark recessed wheel peeks
+    val wheelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(15, 23, 42)
     }
-    c.drawRoundRect(android.graphics.RectF(13f, 19f, 45f, 34f), 6f, 6f, glass)
-    c.drawRoundRect(android.graphics.RectF(14f, 46f, 44f, 56f), 5f, 5f, glass)
+    c.drawRoundRect(android.graphics.RectF(22f, 34f, 31f, 54f), 4f, 4f, wheelPaint)
+    c.drawRoundRect(android.graphics.RectF(89f, 34f, 98f, 54f), 4f, 4f, wheelPaint)
+    c.drawRoundRect(android.graphics.RectF(22f, 108f, 31f, 128f), 4f, 4f, wheelPaint)
+    c.drawRoundRect(android.graphics.RectF(89f, 108f, 98f, 128f), 4f, 4f, wheelPaint)
+
+    // Side wing mirrors (left & right)
+    val mirrorFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    val mirrorBorder = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.8f
+        color = android.graphics.Color.rgb(51, 65, 85)
+    }
+    val leftMirror = android.graphics.RectF(15f, 51f, 28f, 59f)
+    val rightMirror = android.graphics.RectF(92f, 51f, 105f, 59f)
+    c.drawRoundRect(leftMirror, 4f, 4f, mirrorFill)
+    c.drawRoundRect(leftMirror, 4f, 4f, mirrorBorder)
+    c.drawRoundRect(rightMirror, 4f, 4f, mirrorFill)
+    c.drawRoundRect(rightMirror, 4f, 4f, mirrorBorder)
+
+    // Pearl white sleek sedan chassis
+    val bodyPath = android.graphics.Path().apply {
+        moveTo(60f, 16f)
+        cubicTo(82f, 16f, 93f, 24f, 94f, 44f)
+        lineTo(94f, 128f)
+        cubicTo(94f, 142f, 84f, 147f, 60f, 147f)
+        cubicTo(36f, 147f, 26f, 142f, 26f, 128f)
+        lineTo(26f, 44f)
+        cubicTo(27f, 24f, 38f, 16f, 60f, 16f)
+        close()
+    }
+    val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(
+            26f, 16f, 94f, 147f,
+            intArrayOf(
+                android.graphics.Color.WHITE,
+                android.graphics.Color.rgb(241, 245, 249),
+                android.graphics.Color.rgb(226, 232, 240)
+            ),
+            null,
+            android.graphics.Shader.TileMode.CLAMP
+        )
+    }
+    c.drawPath(bodyPath, bodyPaint)
+    val chassisStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2.4f
+        color = android.graphics.Color.rgb(30, 41, 59)
+    }
+    c.drawPath(bodyPath, chassisStroke)
+
+    // Subtle hood contour creases
+    val creasePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.5f
+        color = android.graphics.Color.rgb(203, 213, 225)
+    }
+    c.drawLine(43f, 24f, 39f, 48f, creasePaint)
+    c.drawLine(77f, 24f, 81f, 48f, creasePaint)
+
+    // Front LED headlights
+    val ledPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(56, 189, 248)
+    }
+    c.drawRoundRect(android.graphics.RectF(31f, 20f, 43f, 25f), 2.5f, 2.5f, ledPaint)
+    c.drawRoundRect(android.graphics.RectF(77f, 20f, 89f, 25f), 2.5f, 2.5f, ledPaint)
+
+    // Wraparound dark-tinted cabin glass + panoramic roof
+    val cabinGlass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
+    }
+    val glassOuter = android.graphics.Path().apply {
+        moveTo(33f, 52f)
+        quadTo(60f, 44f, 87f, 52f)
+        lineTo(86f, 122f)
+        quadTo(60f, 128f, 34f, 122f)
+        close()
+    }
+    c.drawPath(glassOuter, cabinGlass)
+
+    // Windshield reflection streak
+    val glint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        color = android.graphics.Color.argb(115, 255, 255, 255)
+    }
+    c.drawLine(40f, 55f, 56f, 50f, glint)
+
+    // Sleek roof panel over center of cabin glass (leaving front, rear & side windows visible)
+    val roofPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(248, 250, 252)
+    }
+    c.drawRoundRect(android.graphics.RectF(38f, 70f, 82f, 108f), 8f, 8f, roofPaint)
+    // Tinted sunroof + Indigo taxi/cab roof emblem accent
+    val sunroofPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(30, 41, 59)
+    }
+    c.drawRoundRect(android.graphics.RectF(43f, 74f, 77f, 92f), 5f, 5f, sunroofPaint)
+    val cabCrownPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(79, 70, 229)
+    }
+    c.drawRoundRect(android.graphics.RectF(50f, 97f, 70f, 102f), 2.5f, 2.5f, cabCrownPaint)
+
+    // Twin red taillights on rear bumper
+    val tailPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(239, 68, 68)
+    }
+    c.drawRoundRect(android.graphics.RectF(31f, 139f, 44f, 143f), 2f, 2f, tailPaint)
+    c.drawRoundRect(android.graphics.RectF(76f, 139f, 89f, 143f), 2f, 2f, tailPaint)
+
     return bmp
 }
 
