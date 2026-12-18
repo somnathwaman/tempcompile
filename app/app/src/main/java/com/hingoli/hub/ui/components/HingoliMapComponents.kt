@@ -1337,7 +1337,8 @@ private fun createCabMarkerBitmap(): android.graphics.Bitmap {
 
 /**
  * Shared Hingoli-only location picker modal sheet for Services & Bazaar headers:
- * lets users keep auto-detected GPS location or search/select any location strictly inside Hingoli city.
+ * includes an interactive Google Map pin selector, live GPS detect, and Hingoli search
+ * showing strictly top 3 suggestions per typed keyword.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1350,21 +1351,33 @@ fun HingoliLocationPickerSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var searchQuery by remember { mutableStateOf("") }
     var isDetectingGps by remember { mutableStateOf(false) }
-    var suggestions by remember { mutableStateOf(HINGOLI_LANDMARKS) }
+    var isResolvingPin by remember { mutableStateOf(false) }
+    var mapFocusTrigger by remember { mutableIntStateOf(0) }
+    var selectedPinPoint by remember {
+        mutableStateOf(
+            currentLocation?.takeIf { isInsideHingoliCity(it.lat, it.lng) } ?: HINGOLI_CENTER
+        )
+    }
+    var isPinOutsideHingoli by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf(HINGOLI_LANDMARKS.take(3)) }
 
     LaunchedEffect(searchQuery) {
         suggestions = if (searchQuery.isBlank()) {
-            HINGOLI_LANDMARKS
+            HINGOLI_LANDMARKS.take(3)
         } else {
             searchHingoliPlaces(context, searchQuery)
                 .filter { isInsideHingoliCity(it.lat, it.lng) }
+                .take(3)
         }
     }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     ) {
@@ -1372,105 +1385,80 @@ fun HingoliLocationPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 22.dp)
         ) {
-            Text(
-                text = if (isMarathi) "हिंगोली लोकेशन निवडा" else "Select Hingoli Location",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = if (isMarathi) {
-                    "केवळ हिंगोली शहरातील पिनकोड 431513 अंतर्गत भाग निवडा किंवा ऑटो GPS वापरा."
-                } else {
-                    "Use live GPS or pick a location within Hingoli city limits."
-                },
-                fontSize = 12.sp,
-                color = TextSecondary
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Auto GPS Detect button
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !isDetectingGps) {
-                        HingoliLiveLocationStore.clearManualOverride()
-                        if (!locationTracker.hasPermission) {
-                            locationTracker.requestLocationPermission()
-                        } else {
-                            isDetectingGps = true
-                            locationTracker.detectNow { detected ->
-                                isDetectingGps = false
-                                val point = detected ?: HINGOLI_CENTER
-                                onSelectLocation(point)
-                                onDismiss()
-                            }
-                        }
-                    },
-                shape = RoundedCornerShape(14.dp),
-                color = accentColor.copy(alpha = 0.08f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isMarathi) "हिंगोली लोकेशन निवडा" else "Select Hingoli Location",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (isMarathi) "सर्च करा किंवा नकाशावर अचूक पिन सेट करा" else "Search or pin exact spot on map",
+                        fontSize = 11.5.sp,
+                        color = TextSecondary
+                    )
+                }
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(enabled = !isDetectingGps) {
+                            HingoliLiveLocationStore.clearManualOverride()
+                            if (!locationTracker.hasPermission) {
+                                locationTracker.requestLocationPermission()
+                            } else {
+                                isDetectingGps = true
+                                locationTracker.detectNow { detected ->
+                                    isDetectingGps = false
+                                    val point = detected?.takeIf { isInsideHingoliCity(it.lat, it.lng) } ?: HINGOLI_CENTER
+                                    selectedPinPoint = point
+                                    isPinOutsideHingoli = false
+                                    mapFocusTrigger++
+                                    onSelectLocation(point)
+                                    onDismiss()
+                                }
+                            }
+                        },
+                    shape = RoundedCornerShape(50),
+                    color = accentColor.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isDetectingGps) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(13.dp),
                                 strokeWidth = 2.dp,
                                 color = accentColor
                             )
                         } else {
                             Icon(
                                 Icons.Default.GpsFixed,
-                                contentDescription = null,
+                                contentDescription = "GPS",
                                 tint = accentColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                         }
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isMarathi) "माझे सध्याचे GPS लोकेशन वापरा" else "Use Current GPS Location",
-                            fontSize = 13.5.sp,
+                            text = if (isMarathi) "GPS ऑटो" else "Auto GPS",
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor
-                        )
-                        val activeLabel = currentLocation?.let { if (isMarathi) it.labelMr else it.label }
-                            ?: if (isMarathi) "हिंगोली शहर • ऑटो डिटेक्ट" else "Hingoli City • Auto Detect"
-                        Text(
-                            text = activeLabel,
-                            fontSize = 11.5.sp,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (!HingoliLiveLocationStore.isManualOverride) {
-                        Icon(
-                            Icons.Default.Check,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = searchQuery,
@@ -1502,82 +1490,211 @@ fun HingoliLocationPickerSheet(
                 )
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            if (suggestions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 22.dp),
-                    contentAlignment = Alignment.Center
+            // Top 3 suggestions dropdown when searching (or top 3 quick suggestions when blank)
+            if (suggestions.isEmpty() && searchQuery.isNotBlank()) {
+                Text(
+                    text = if (isMarathi) "केवळ हिंगोली शहरातील लोकेशन उपलब्ध आहेत" else "Only Hingoli city locations are supported",
+                    fontSize = 12.sp,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                )
+            } else if (searchQuery.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (isMarathi) {
-                            "केवळ हिंगोली शहरातील परिसर स्वीकारले जातात"
-                        } else {
-                            "Only Hingoli city locations are supported"
-                        },
-                        fontSize = 12.5.sp,
-                        color = TextSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 260.dp)
-                ) {
-                    items(suggestions, key = { "${it.label}_${it.lat}_${it.lng}" }) { place ->
-                        val label = if (isMarathi) place.labelMr else place.label
-                        val isSelected = currentLocation != null &&
-                            abs(currentLocation.lat - place.lat) < 0.0004 &&
-                            abs(currentLocation.lng - place.lng) < 0.0004
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    HingoliLiveLocationStore.setManualLocation(place)
-                                    onSelectLocation(place)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 6.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = if (isSelected) accentColor else TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) accentColor else TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (isMarathi) "हिंगोली शहर • 431513" else "Hingoli City • 431513",
-                                    fontSize = 11.sp,
-                                    color = TextSecondary
-                                )
-                            }
-                            if (isSelected) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        suggestions.take(3).forEachIndexed { idx, place ->
+                            val label = if (isMarathi) place.labelMr else place.label
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selectedPinPoint = place
+                                        isPinOutsideHingoli = false
+                                        searchQuery = ""
+                                        mapFocusTrigger++
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(
-                                    Icons.Default.Check,
+                                    Icons.Default.LocationOn,
                                     contentDescription = null,
                                     tint = accentColor,
                                     modifier = Modifier.size(16.dp)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (idx < suggestions.take(3).lastIndex) {
+                                HorizontalDivider(color = Color(0xFFE2E8F0))
                             }
                         }
-                        HorizontalDivider(color = Color(0xFFF1F5F9))
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Interactive Google Map to pan or tap and mark exact Hingoli pin
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(225.dp)
+            ) {
+                HingoliMapView(
+                    centerPoint = selectedPinPoint,
+                    focusTrigger = mapFocusTrigger,
+                    liveUserLocation = currentLocation,
+                    hasLocationPermission = locationTracker.hasPermission,
+                    accentColor = accentColor,
+                    height = 225.dp,
+                    cornerRadius = 16.dp,
+                    mapTypeSatellite = true,
+                    enableCenterPinSelection = true,
+                    onCenterPinSettled = { geo ->
+                        val inside = isInsideHingoliCity(geo.lat, geo.lng)
+                        isPinOutsideHingoli = !inside
+                        if (inside) {
+                            selectedPinPoint = geo
+                            isResolvingPin = true
+                            scope.launch {
+                                val resolved = resolvePlaceName(context, geo.lat, geo.lng, isMarathi)
+                                selectedPinPoint = resolved
+                                isResolvingPin = false
+                            }
+                        }
+                    },
+                    onMapCoordinateTap = { geo ->
+                        val inside = isInsideHingoliCity(geo.lat, geo.lng)
+                        isPinOutsideHingoli = !inside
+                        if (inside) {
+                            selectedPinPoint = geo
+                            mapFocusTrigger++
+                            isResolvingPin = true
+                            scope.launch {
+                                val resolved = resolvePlaceName(context, geo.lat, geo.lng, isMarathi)
+                                selectedPinPoint = resolved
+                                isResolvingPin = false
+                            }
+                        }
+                    },
+                    onRequestGpsClick = {
+                        HingoliLiveLocationStore.clearManualOverride()
+                        if (!locationTracker.hasPermission) {
+                            locationTracker.requestLocationPermission()
+                        } else {
+                            isDetectingGps = true
+                            locationTracker.detectNow { detected ->
+                                isDetectingGps = false
+                                val point = detected?.takeIf { isInsideHingoliCity(it.lat, it.lng) } ?: HINGOLI_CENTER
+                                selectedPinPoint = point
+                                isPinOutsideHingoli = false
+                                mapFocusTrigger++
+                            }
+                        }
+                    }
+                )
+
+                // Center Map Pin Marker
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = "Selected Pin",
+                    tint = Color(0xFFEF4444),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = (-16).dp)
+                        .size(38.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Selected Pin Preview Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = if (isPinOutsideHingoli) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                border = BorderStroke(
+                    1.dp,
+                    if (isPinOutsideHingoli) Color(0xFFFCA5A5) else Color(0xFFE2E8F0)
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = if (isPinOutsideHingoli) Color(0xFFDC2626) else accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                isPinOutsideHingoli -> if (isMarathi) "हिंगोली शहराबाहेर पिन आहे" else "Pin outside Hingoli city"
+                                isResolvingPin -> if (isMarathi) "पत्ता शोधत आहे..." else "Fetching address..."
+                                else -> if (isMarathi) selectedPinPoint.labelMr else selectedPinPoint.label
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isPinOutsideHingoli) Color(0xFFB91C1C) else TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isPinOutsideHingoli) {
+                                if (isMarathi) "कृपया हिंगोली शहराच्या आत पिन सरकवा" else "Move pin inside Hingoli city (431513)"
+                            } else {
+                                if (isMarathi) "नकाशा सरकवून किंवा टॅप करून पिन सेट करा • हिंगोली" else "Pan or tap map to adjust pin • Hingoli 431513"
+                            },
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = {
+                    if (!isPinOutsideHingoli && isInsideHingoliCity(selectedPinPoint.lat, selectedPinPoint.lng)) {
+                        HingoliLiveLocationStore.setManualLocation(selectedPinPoint)
+                        onSelectLocation(selectedPinPoint)
+                        onDismiss()
+                    }
+                },
+                enabled = !isPinOutsideHingoli,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isMarathi) "हे लोकेशन निवडा" else "Confirm Location",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

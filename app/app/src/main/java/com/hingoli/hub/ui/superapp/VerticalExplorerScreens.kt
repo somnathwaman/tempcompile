@@ -705,10 +705,10 @@ fun CityTransportScreen(
         if (!isEditingSearch) {
             searchSuggestions = emptyList()
         } else if (activeSearchQuery.isBlank()) {
-            searchSuggestions = HINGOLI_LANDMARKS
+            searchSuggestions = HINGOLI_LANDMARKS.take(3)
         } else {
             delay(180)
-            searchSuggestions = searchHingoliPlaces(context, activeSearchQuery)
+            searchSuggestions = searchHingoliPlaces(context, activeSearchQuery).take(3)
         }
     }
 

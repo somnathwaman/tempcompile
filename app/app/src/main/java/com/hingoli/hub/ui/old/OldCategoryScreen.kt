@@ -205,6 +205,13 @@ fun OldCategoryScreen(
         }
     }
     val productRows = remember(filteredProducts) { filteredProducts.chunked(3) }
+    val displayProductRows = remember(productRows, searchQuery, selectedQuickCategory) {
+        if (searchQuery.isBlank() && selectedQuickCategory == null) {
+            productRows.take(3)
+        } else {
+            productRows
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -576,7 +583,7 @@ fun OldCategoryScreen(
                     }
                 }
 
-                // Active quick filter badge or section title for browseable grid
+                // Active quick filter badge or section title for browseable grid (3 rows on main Bazaar)
                 item {
                     Row(
                         modifier = Modifier
@@ -589,7 +596,7 @@ fun OldCategoryScreen(
                             text = when {
                                 searchQuery.isNotBlank() -> if (isMarathi) "शोध परिणाम (${filteredProducts.size})" else "Results (${filteredProducts.size})"
                                 selectedQuickCategory != null -> if (isMarathi) selectedQuickCategory!!.titleMr else selectedQuickCategory!!.titleEn
-                                else -> if (isMarathi) "हिंगोली बाजार • नवीन उत्पादने" else "Hingoli Bazaar • New Products"
+                                else -> "New on Hingoli Bazaar"
                             },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -602,6 +609,29 @@ fun OldCategoryScreen(
                                     color = BazaarOrange,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (searchQuery.isBlank()) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        onCategoryClick(-1, "New on Hingoli Bazaar")
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "सर्व पहा" else "See all",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BazaarOrange
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = BazaarOrange,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -629,7 +659,7 @@ fun OldCategoryScreen(
                         )
                     }
                 } else {
-                    items(productRows, key = { row -> row.joinToString("_") { it.productId.toString() } }) { row ->
+                    items(displayProductRows, key = { row -> row.joinToString("_") { it.productId.toString() } }) { row ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -6,6 +6,9 @@ import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +96,12 @@ fun OldProductListScreen(
     val totalCartItems = cartItems.sumOf { it.quantity }
     val totalCartAmount = cartItems.sumOf { (p, q) -> p.bazaarPrices().first * q }
     val cartQtyMap = remember(cartItems) { cartItems.associate { it.product.productId to it.quantity } }
+    val gridState = rememberLazyGridState()
+    val isScrolledDown by remember {
+        derivedStateOf {
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 36
+        }
+    }
 
     val activeCategoryTitle = remember(uiState.selectedCategoryId, categoryName, isMarathi) {
         val cat = findBazaarCategoryByIdOrName(uiState.selectedCategoryId, "")
@@ -108,7 +118,7 @@ fun OldProductListScreen(
             .background(BazaarCanvas)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Cohesive Orange Quick-Commerce Top Header
+            // Cohesive Orange Quick-Commerce Top Header (collapses title on scroll to shift search bar up)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -119,53 +129,65 @@ fun OldProductListScreen(
                         )
                     )
                     .statusBarsPadding()
-                    .padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)
+                    .padding(
+                        start = if (isScrolledDown) 10.dp else 8.dp,
+                        end = 14.dp,
+                        top = if (isScrolledDown) 4.dp else 6.dp,
+                        bottom = if (isScrolledDown) 10.dp else 12.dp
+                    )
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    AnimatedVisibility(
+                        visible = !isScrolledDown,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
                     ) {
-                        IconButton(onClick = onBackClick) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White
-                            )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(onClick = onBackClick) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = Color.White
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = activeCategoryTitle,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (isMarathi) {
+                                            "⚡ १२ मिनिटांत डिलिव्हरी • ${uiState.filteredProducts.size} वस्तू"
+                                        } else {
+                                            "⚡ 12 Mins Delivery • ${uiState.filteredProducts.size} items"
+                                        },
+                                        color = Color.White.copy(alpha = 0.92f),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                BazaarCartBadgeButton(
+                                    itemCount = totalCartItems,
+                                    onClick = onOpenCart
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activeCategoryTitle,
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = if (isMarathi) {
-                                    "⚡ १२ मिनिटांत डिलिव्हरी • ${uiState.filteredProducts.size} वस्तू"
-                                } else {
-                                    "⚡ 12 Mins Delivery • ${uiState.filteredProducts.size} items"
-                                },
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        BazaarCartBadgeButton(
-                            itemCount = totalCartItems,
-                            onClick = onOpenCart
-                        )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Inline Pill Search Bar
+                    // Inline Pill Search Bar (shifts to top while scrolling)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 6.dp)
+                            .padding(start = if (isScrolledDown) 0.dp else 6.dp)
                             .height(42.dp),
                         shape = RoundedCornerShape(12.dp),
                         color = Color.White
@@ -353,6 +375,7 @@ fun OldProductListScreen(
                 }
                 else -> {
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
