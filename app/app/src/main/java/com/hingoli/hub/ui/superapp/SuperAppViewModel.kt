@@ -482,7 +482,11 @@ class SuperAppViewModel @Inject constructor(
                     perPage = 20
                 )
                 val carListings = (carsRes.body()?.data ?: emptyList())
-                    .filter { it.subcategoryId == 150149 || it.listingId in 2150721L..2150723L }
+                    .filter {
+                        it.subcategoryId == 150149 ||
+                            it.listingId in 2150721L..2150723L ||
+                            it.listingId in 2150727L..2150730L
+                    }
                 val tempoListings = (temposRes.body()?.data ?: emptyList())
                     .filter { it.subcategoryId == 120062 || it.listingId in 2150724L..2150726L }
 
@@ -574,10 +578,13 @@ class SuperAppViewModel @Inject constructor(
                     popularRoutesEn = fallback?.popularRoutesEn ?: listOf(listing.description ?: "Hingoli Local & Outstation"),
                     vehicles = vehicles,
                     initialReviews = reviews,
-                    bannerUrl = listing.mainImageUrl ?: fallback?.bannerUrl
+                    bannerUrl = listing.mainImageUrl ?: fallback?.bannerUrl,
+                    galleryUrls = fallback?.galleryUrls ?: emptyList()
                 )
             }
-        }.awaitAll().filter { it.vehicles.isNotEmpty() }
+        }.awaitAll()
+            .filter { it.vehicles.isNotEmpty() }
+            .sortedBy { ag -> baseList.indexOfFirst { it.listingId == ag.listingId }.let { if (it >= 0) it else 999 } }
     }
 
     private fun inferVehicleDrawable(name: String, isTempo: Boolean): Int {

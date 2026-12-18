@@ -106,7 +106,8 @@ data class TravelAgencyCatalog(
     val popularRoutesEn: List<String>,
     val vehicles: List<TravelVehicleRate>,
     val initialReviews: List<TravelAgencyReview>,
-    val bannerUrl: String? = R2_TRAVEL_BANNER
+    val bannerUrl: String? = R2_TRAVEL_BANNER,
+    val galleryUrls: List<String> = emptyList()
 )
 
 val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
@@ -114,15 +115,22 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         id = "tuljai",
         ownerUserId = 1L,
         listingId = 2150721L,
-        nameEn = "TULJAI TOURS & TRAVELS",
+        nameEn = "Tuljai Tours & Travels",
         nameMr = "तुळजाई टूर्स अँड ट्रॅव्हल्स",
-        sinceLabel = "Since 2014 • Hingoli, Maharashtra",
-        addressMr = "श्री नगर, अकोला रोड, हिंगोली, महाराष्ट्र",
-        addressEn = "Shree Nagar, Akola Road, Hingoli, Maharashtra",
-        rating = 4.9,
-        reviewCount = 186,
-        popularRoutesMr = listOf("हिंगोली ↔ पुणे", "हिंगोली ↔ मुंबई", "हिंगोली ↔ छत्रपती संभाजीनगर", "शिर्डी / तुळजापूर यात्रा", "नांदेड विमानतळ ड्रॉप"),
-        popularRoutesEn = listOf("Hingoli ↔ Pune", "Hingoli ↔ Mumbai", "Hingoli ↔ Chh. Sambhajinagar", "Shirdi / Tuljapur Yatra", "Nanded Airport Drop"),
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "श्री नगर, हिंगोली, महाराष्ट्र 431513",
+        addressEn = "Shree Nagar, Hingoli, Maharashtra 431513",
+        rating = 5.0,
+        reviewCount = 44,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_0_e79b4ba7af.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_0_e79b4ba7af.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_1_cc5a1c0bc7.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_2_3a1181d821.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_3_e997935f5a.jpg"
+        ),
+        popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई", "औंढा नागनाथ व परळी वैजनाथ दर्शन", "नांदेड विमानतळ पिकअप व ड्रॉप"),
+        popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai", "Aundha Nagnath & Parli Vaijnath Darshan", "Nanded Airport Pickup & Drop"),
         vehicles = listOf(
             TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
             TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
@@ -133,24 +141,31 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
             TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
-            TravelAgencyReview("t1", "राजेश देशमुख", 5, "पुणे फॅमिली ट्रिपसाठी Kia Carens बुक केली होती. स्वच्छ गाडी आणि वेळेवर सेवा!", "2 दिवसांपूर्वी"),
-            TravelAgencyReview("t2", "अमोल पाटील", 5, "लग्न कार्यासाठी Force Cruiser व Tempo Traveller घेतला. उत्तम ड्रायव्हर आणि योग्य दर.", "1 आठवड्यापूर्वी"),
-            TravelAgencyReview("t3", "संदीप कुलकर्णी", 5, "नांदेड ते हिंगोली आणि शिर्डी ट्रिप अतिशय आरामदायी झाली.", "2 आठवड्यांपूर्वी")
+            TravelAgencyReview("t1", "Sarang Sethiya", 5, "Tuljai travels is highly recommended cab service for tours within Maharashtra. Clean car, polite & punctual service for Aundha Nagnath and Parli Vaijnath darshan.", "2 months ago"),
+            TravelAgencyReview("t2", "Pammu Kumar", 5, "Excellent service for our trip from Hingoli station to Parli Vaijnath via Aundha Nagnath. Pickup on time and polite driver.", "4 weeks ago"),
+            TravelAgencyReview("t3", "Ayush prajapati", 5, "Excellent service and helpful team throughout the journey. Comfortable and hassle-free travel.", "3 months ago")
         )
     ),
     TravelAgencyCatalog(
-        id = "mauli",
+        id = "akshad",
         ownerUserId = 2L,
         listingId = 2150722L,
-        nameEn = "MAULI TOURS & CABS",
-        nameMr = "माऊली टूर्स अँड कॅब्स",
-        sinceLabel = "Since 2018 • Hingoli, Maharashtra",
-        addressMr = "गांधी चौक, स्टेशन रोड, हिंगोली",
-        addressEn = "Gandhi Chowk, Station Road, Hingoli",
-        rating = 4.7,
-        reviewCount = 92,
-        popularRoutesMr = listOf("हिंगोली ↔ पुणे", "हिंगोली ↔ नागपूर", "नांदेड रेल्वे / एअरपोर्ट"),
-        popularRoutesEn = listOf("Hingoli ↔ Pune", "Hingoli ↔ Nagpur", "Nanded Station / Airport"),
+        nameEn = "Akshad Tours and Travells",
+        nameMr = "अक्षद टूर्स अँड ट्रॅव्हल्स",
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "तपडिया नगर, हिंगोली, महाराष्ट्र 431513",
+        addressEn = "Tapdiya Nagar, Hingoli, Maharashtra 431513",
+        rating = 5.0,
+        reviewCount = 2,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_0_d888df5126.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_0_d888df5126.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_1_459dc9a425.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_2_c0906f6f66.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_3_b9eb76199d.jpg"
+        ),
+        popularRoutesMr = listOf("हिंगोली ↔ पुणे / छत्रपती संभाजीनगर", "फॅमिली व बिझनेस कॅब बुकिंग"),
+        popularRoutesEn = listOf("Hingoli ↔ Pune / Chh. Sambhajinagar", "Family & Corporate Cab Rental"),
         vehicles = listOf(
             TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
             TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
@@ -158,30 +173,157 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
             TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
         ),
         initialReviews = listOf(
-            TravelAgencyReview("m1", "प्रशांत जाधव", 5, "अतिशय वेळेवर सेवा आणि स्वच्छ एर्टिगा गाडी मिळाली.", "4 दिवसांपूर्वी")
+            TravelAgencyReview("ak1", "gajanan jadhav", 5, "New car, clean interior, good services and experienced driver.", "Google Review")
         )
     ),
     TravelAgencyCatalog(
-        id = "siddheshwar",
+        id = "amol",
         ownerUserId = 3L,
         listingId = 2150723L,
-        nameEn = "SIDDHESHWAR TRAVELS",
-        nameMr = "सिद्धेश्वर ट्रॅव्हल्स हिंगोली",
-        sinceLabel = "Since 2016 • Hingoli, Maharashtra",
-        addressMr = "बस स्टँड रोड, हिंगोली",
-        addressEn = "Bus Stand Road, Hingoli",
-        rating = 4.8,
-        reviewCount = 118,
-        popularRoutesMr = listOf("हिंगोली ↔ मुंबई", "हिंगोली ↔ हैदराबाद", "ज्योतिर्लिंग दर्शन पॅकेज"),
-        popularRoutesEn = listOf("Hingoli ↔ Mumbai", "Hingoli ↔ Hyderabad", "Jyotirlinga Tour Package"),
+        nameEn = "Amol Tours And Travels",
+        nameMr = "अमोल टूर्स अँड ट्रॅव्हल्स",
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "मस्तानशाह नगर, बांगर नगर बस स्टॉपजवळ, हिंगोली 431513",
+        addressEn = "Near Bus Stop, Mastanshah Nagar, Bangar Nagar, Hingoli 431513",
+        rating = 5.0,
+        reviewCount = 103,
+        bannerUrl = R2_TRAVEL_BANNER,
+        galleryUrls = emptyList(),
+        popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई / नागपूर", "ग्रुप ट्रिप व लग्न कार्य ट्रॅव्हलर"),
+        popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai / Nagpur", "Group Tours & Wedding Traveller"),
         vehicles = listOf(
-            TravelVehicleRate(1, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(2, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(3, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("am1", "Sagar Wankhede", 5, "Had a great pleasure traveling with Amol Tours and Travels, highly recommended!", "Google Review"),
+            TravelAgencyReview("am2", "Rohidas Khandare", 5, "The traveller was comfortable and clean, and the driver is skillful and experienced.", "Google Review"),
+            TravelAgencyReview("am3", "Ganesh Ghuge", 5, "Best service in Hingoli.", "Google Review")
+        )
+    ),
+    TravelAgencyCatalog(
+        id = "nikesh",
+        ownerUserId = 1L,
+        listingId = 2150727L,
+        nameEn = "Nikesh tours and travels",
+        nameMr = "निकेश टूर्स अँड ट्रॅव्हल्स",
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "आनंद नगर, वाशिम-अकोला रोड, हिंगोली 431513",
+        addressEn = "Hingoli - Washim - Akola Rd, Anand Nagar, Hingoli 431513",
+        rating = 5.0,
+        reviewCount = 56,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_nikesh_0_cfe75c70b0.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_nikesh_0_cfe75c70b0.jpg"
+        ),
+        popularRoutesMr = listOf("हिंगोली ↔ अकोला / वाशिम / नागपूर", "सर्व प्रकारच्या गाड्या उपलब्ध"),
+        popularRoutesEn = listOf("Hingoli ↔ Akola / Washim / Nagpur", "All Types of Rental Cars"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("nk1", "Nitin Pawar", 5, "Very reliable person for travel bookings in Hingoli.", "2 months ago"),
+            TravelAgencyReview("nk2", "Pavan Gaikwad", 5, "All types of cars available for booking here.", "3 months ago")
+        )
+    ),
+    TravelAgencyCatalog(
+        id = "omsai",
+        ownerUserId = 2L,
+        listingId = 2150728L,
+        nameEn = "Om Sai Tour & Travel Hingoli",
+        nameMr = "ओम साई टूर अँड ट्रॅव्हल हिंगोली",
+        sinceLabel = "24 Hours Service • Hingoli",
+        addressMr = "खटकाळी बायपास, गणपती मंदिराजवळ, रघुनंदन कॉलनी, हिंगोली 431513",
+        addressEn = "Khatkali Bypass, near Ganpati Temple, Raghunandan Colony, Hingoli 431513",
+        rating = 4.9,
+        reviewCount = 24,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_0_af9844271d.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_0_af9844271d.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_1_9dd25b99d2.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_2_10551780d4.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_3_01414e64ff.jpg"
+        ),
+        popularRoutesMr = listOf("२४ तास आउटस्टेशन कॅब सेवा", "ज्योतिर्लिंग दर्शन व एअरपोर्ट ड्रॉप"),
+        popularRoutesEn = listOf("24 Hours Outstation Cab Service", "Jyotirlinga Tours & Airport Drop"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("os1", "ankush jadhav", 5, "Scorpio condition is very good and comfortable, driver is very knowledgeable and experienced.", "Google Review"),
+            TravelAgencyReview("os2", "Varsha Chakke", 5, "Very good car rental services for tours.", "Google Review")
+        )
+    ),
+    TravelAgencyCatalog(
+        id = "sstours",
+        ownerUserId = 3L,
+        listingId = 2150729L,
+        nameEn = "SS Tour's Hingoli",
+        nameMr = "एस.एस. टूर्स हिंगोली",
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "खटकाळी बायपास, नांदेड बायपास, एसआरपी कॅम्प, हिंगोली 431513",
+        addressEn = "Khatkali Bypass, Nanded Bypass, SRP Camp, Hingoli 431513",
+        rating = 4.8,
+        reviewCount = 13,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_0_3ceec78b6f.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_0_3ceec78b6f.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_1_02b3b9c260.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_2_6ee0627ca3.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_3_e6ab9eeeae.jpg"
+        ),
+        popularRoutesMr = listOf("हिंगोली ↔ नांदेड / हैदराबाद / मुंबई", "वेळेवर पिकअप व आरामदायी प्रवास"),
+        popularRoutesEn = listOf("Hingoli ↔ Nanded / Hyderabad / Mumbai", "Punctual Pickup & Safe Travel"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
             TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
-            TravelAgencyReview("s1", "निलेश चव्हाण", 5, "औंढा नागनाथ व परळी यात्रेसाठी 12 सीटर क्रुझर बुक केली, उत्कृष्ट अनुभव.", "5 दिवसांपूर्वी")
+            TravelAgencyReview("ss1", "Pitar Swami", 5, "Reliable travel agency in Hingoli city, qualified drivers and punctual schedule.", "Google Review"),
+            TravelAgencyReview("ss2", "Rasul Sayyed", 5, "Vehicles were clean and comfortable. Perfect experience, highly recommend.", "Google Review")
+        )
+    ),
+    TravelAgencyCatalog(
+        id = "vinod",
+        ownerUserId = 1L,
+        listingId = 2150730L,
+        nameEn = "Vinod tours and travels Hingoli",
+        nameMr = "विनोद टूर्स अँड ट्रॅव्हल्स हिंगोली",
+        sinceLabel = "Verified on Google • Hingoli",
+        addressMr = "नाईक नगर, शिवराज नगर, तपडिया नगर, हिंगोली 431513",
+        addressEn = "Naik Nagar, Shivraj Nagar, Tapdiya Nagar, Hingoli 431513",
+        rating = 5.0,
+        reviewCount = 11,
+        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_0_f422e25c99.jpg",
+        galleryUrls = listOf(
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_0_f422e25c99.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_1_3cc5238a34.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_2_00763262f1.jpg",
+            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_3_643dd77a46.jpg"
+        ),
+        popularRoutesMr = listOf("हिंगोली शहर व महाराष्ट्रात सर्वत्र प्रवास", "स्वच्छ गाड्या व अनुभवी ड्रायव्हर"),
+        popularRoutesEn = listOf("Hingoli City & All Maharashtra Tours", "Clean Vehicles & Experienced Drivers"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("vn1", "Vinod Bhagat", 5, "Nice ride and amazing journey!", "1 month ago"),
+            TravelAgencyReview("vn2", "Nagesh Sudke", 5, "Good service and clean cab.", "2 months ago")
         )
     )
 )
@@ -806,46 +948,65 @@ private fun AgencyProviderOfferCard(
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = if (isMarathi) agency.nameMr else agency.nameEn,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp,
-                        color = DarkSlate,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Surface(shape = RoundedCornerShape(6.dp), color = SuccessGreen) {
+                AsyncImage(
+                    model = agency.bannerUrl ?: agency.bannerRes,
+                    contentDescription = agency.nameEn,
+                    placeholder = painterResource(id = agency.bannerRes),
+                    error = painterResource(id = agency.bannerRes),
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFF1F5F9)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(String.format(Locale.US, "%.1f", agency.rating), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (isMarathi) agency.nameMr else agency.nameEn,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                color = DarkSlate,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(shape = RoundedCornerShape(6.dp), color = SuccessGreen) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(String.format(Locale.US, "%.1f", agency.rating), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "${if (isMarathi) agency.addressMr else agency.addressEn} • ${agency.reviewCount} ${if (isMarathi) "रिव्ह्यूज" else "reviews"} • ${agency.vehicles.size} ${if (agency.isTempoAgency) (if (isMarathi) "टेम्पो" else "Tempos") else (if (isMarathi) "गाड्या" else "Cars")}",
+                        fontSize = 11.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = "${if (isMarathi) agency.addressMr else agency.addressEn} • ${agency.reviewCount} ${if (isMarathi) "रिव्ह्यूज" else "reviews"} • ${agency.vehicles.size} ${if (agency.isTempoAgency) (if (isMarathi) "टेम्पो" else "Tempos") else (if (isMarathi) "गाड्या" else "Cars")}",
-                fontSize = 11.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
 
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
@@ -1375,6 +1536,49 @@ fun TravelAgencyDetailSubScreen(
                         contentPadding = PaddingValues(14.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        if (agency.galleryUrls.isNotEmpty()) {
+                            item(key = "gb_gallery") {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = if (isMarathi) "गूगल बिझनेस फोटो" else "Google Business Photos",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp,
+                                        color = TravelNavy
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        itemsIndexed(agency.galleryUrls) { idx, gUrl ->
+                                            Surface(
+                                                modifier = Modifier
+                                                    .width(176.dp)
+                                                    .height(124.dp)
+                                                    .clickable {
+                                                        previewPhoto = Triple(
+                                                            "${if (isMarathi) agency.nameMr else agency.nameEn} #${idx + 1}",
+                                                            gUrl,
+                                                            agency.bannerRes
+                                                        )
+                                                    },
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = Color.White,
+                                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                                shadowElevation = 1.dp
+                                            ) {
+                                                AsyncImage(
+                                                    model = gUrl,
+                                                    contentDescription = "Google Business Photo ${idx + 1}",
+                                                    placeholder = painterResource(id = agency.bannerRes),
+                                                    error = painterResource(id = agency.bannerRes),
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         items(agency.vehicles, key = { "photos_${it.number}" }) { v ->
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(
