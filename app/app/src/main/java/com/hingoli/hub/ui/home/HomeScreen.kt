@@ -1597,23 +1597,6 @@ private fun BusinessShowcaseSection(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        if (listing.bidAmount > 0 || listing.subscriptionStatus == "active") {
-                            Surface(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .align(Alignment.TopEnd),
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (listing.bidAmount > 0) Color(0xFFD97706) else Color(0xFF15803D)
-                            ) {
-                                Text(
-                                    text = if (listing.bidAmount > 0) "TOP BID" else "PRO",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

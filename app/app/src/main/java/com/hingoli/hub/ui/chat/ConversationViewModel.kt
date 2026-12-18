@@ -34,8 +34,11 @@ class ConversationViewModel @Inject constructor(
 ) : ViewModel() {
     
     private val conversationId: String = savedStateHandle["conversationId"] ?: ""
-    
-    private val _uiState = MutableStateFlow(ConversationUiState())
+    private val initialPrefill: String = savedStateHandle.get<String>("prefill")
+        ?.let { raw -> runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw) }
+        .orEmpty()
+
+    private val _uiState = MutableStateFlow(ConversationUiState(messageText = initialPrefill))
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
     
     init {

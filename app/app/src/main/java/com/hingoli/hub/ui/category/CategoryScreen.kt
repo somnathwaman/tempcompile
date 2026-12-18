@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -333,36 +334,20 @@ fun CategoryScreen(
                                     }
                                 }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(SevaEmeraldSoft)
+                                        .clickable { onSuperAppNavigate(Screen.ChatList.route) },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    IconButton(
-                                        onClick = { onSuperAppNavigate(Screen.Notifications.route) },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.NotificationsNone,
-                                            contentDescription = "Notifications",
-                                            tint = TextPrimary,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(SevaEmeraldSoft)
-                                            .clickable { onSuperAppNavigate(Screen.Account.route) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Person,
-                                            contentDescription = "Account",
-                                            tint = SevaEmeraldDark,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                        contentDescription = "Messages",
+                                        tint = SevaEmeraldDark,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -736,12 +721,12 @@ fun CategoryScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { showAllServicesSheet = true }
+                                                    .clickable { onSuperAppNavigate(Screen.AllServices.route) }
                                                     .padding(horizontal = 4.dp, vertical = 2.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = if (isMarathi) "सर्व १८+ सेवा" else "All 18+ Services",
+                                                    text = if (isMarathi) "सर्व सेवा" else "All Services",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = SevaEmerald
@@ -902,7 +887,22 @@ fun CategoryScreen(
                                                     onListingClick(listing.listingId)
                                                 }
                                             },
-                                            onBookClick = { bookingTargetListing = listing }
+                                            onBookClick = {
+                                                superAppViewModel.startProviderChat(
+                                                    ownerUserId = listing.user?.userId ?: 0L,
+                                                    listingId = listing.listingId,
+                                                    providerTitle = listing.title,
+                                                    listingImage = listing.mainImageUrl
+                                                ) { convId, chatTitle ->
+                                                    onSuperAppNavigate(
+                                                        Screen.Conversation.createRoute(
+                                                            conversationId = convId,
+                                                            listingTitle = chatTitle,
+                                                            prefillMessage = "I want your service"
+                                                        )
+                                                    )
+                                                }
+                                            }
                                         )
                                     }
                                 }

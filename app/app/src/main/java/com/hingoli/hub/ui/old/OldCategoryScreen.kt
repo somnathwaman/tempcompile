@@ -6,6 +6,9 @@ import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -88,6 +92,12 @@ fun OldCategoryScreen(
     var showCitySelector by remember { mutableStateOf(false) }
     var showPartnerStrip by remember { mutableStateOf(true) }
     var selectedQuickCategory by remember { mutableStateOf<BazaarShoppingCategory?>(null) }
+    val listState = rememberLazyListState()
+    val isScrolledDown by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
+        }
+    }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -180,60 +190,68 @@ fun OldCategoryScreen(
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    AnimatedVisibility(
+                        visible = !isScrolledDown,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
                     ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("⚡", fontSize = 16.sp)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (isMarathi) "१२ मिनिटांत डिलिव्हरी" else "12 Mins Delivery",
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showCitySelector = true }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = Color.White.copy(alpha = 0.92f),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = "$cityDisplayName, MH",
-                                    color = Color.White.copy(alpha = 0.95f),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Select city",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("⚡", fontSize = 16.sp)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isMarathi) "१२ मिनिटांत डिलिव्हरी" else "12 Mins Delivery",
+                                            color = Color.White,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { showCitySelector = true }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.92f),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "$cityDisplayName, MH",
+                                            color = Color.White.copy(alpha = 0.95f),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = "Select city",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+
+                                BazaarCartBadgeButton(
+                                    itemCount = totalCartItems,
+                                    onClick = onOpenCart
                                 )
                             }
-                        }
 
-                        BazaarCartBadgeButton(
-                            itemCount = totalCartItems,
-                            onClick = onOpenCart
-                        )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // White Pill Search Bar
+                    // White Pill Search Bar (sticks to top when scrolled down like Service screen)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -315,6 +333,7 @@ fun OldCategoryScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = if (totalCartItems > 0) 96.dp else 28.dp)
             ) {
@@ -449,7 +468,8 @@ fun OldCategoryScreen(
                                         product = product,
                                         quantityInCart = qty,
                                         isMarathi = isMarathi,
-                                        modifier = Modifier.width(146.dp),
+                                        compactThreeGrid = true,
+                                        modifier = Modifier.width(114.dp),
                                         onCardClick = { onProductClick(product.productId, "new") },
                                         onAddClick = { cartViewModel.addProduct(product) },
                                         onIncrementClick = { cartViewModel.increment(product.productId) },
@@ -710,13 +730,13 @@ private fun BazaarCategoryTile(
 ) {
     Column(
         modifier = Modifier
-            .width(82.dp)
+            .width(70.dp)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            modifier = Modifier.size(width = 80.dp, height = 74.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.size(width = 66.dp, height = 60.dp),
+            shape = RoundedCornerShape(14.dp),
             border = if (isSelected) BorderStroke(2.dp, BazaarOrangeDark) else null,
             shadowElevation = if (isSelected) 3.dp else 0.5.dp
         ) {
@@ -728,7 +748,7 @@ private fun BazaarCategoryTile(
                             colors = listOf(category.gradientTop, category.gradientBottom)
                         )
                     )
-                    .padding(8.dp),
+                    .padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -739,10 +759,10 @@ private fun BazaarCategoryTile(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (isMarathi) category.titleMr else category.titleEn,
-            fontSize = 11.5.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             color = if (isSelected) BazaarOrangeDark else TextPrimary,
             textAlign = TextAlign.Center,

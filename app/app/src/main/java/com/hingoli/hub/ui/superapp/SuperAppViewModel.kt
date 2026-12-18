@@ -49,20 +49,37 @@ class SuperAppViewModel @Inject constructor(
         agencyName: String,
         onReady: (conversationId: String, title: String) -> Unit
     ) {
+        startProviderChat(
+            ownerUserId = ownerUserId,
+            listingId = listingId,
+            providerTitle = agencyName,
+            listingImage = null,
+            onReady = onReady
+        )
+    }
+
+    fun startProviderChat(
+        ownerUserId: Long,
+        listingId: Long,
+        providerTitle: String,
+        listingImage: String? = null,
+        onReady: (conversationId: String, title: String) -> Unit
+    ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true)
             try {
                 val myId = tokenManager.getOrCreateEffectiveUserId()
+                val resolvedOwnerId = if (ownerUserId > 0L) ownerUserId else (90000L + listingId)
                 val convId = chatRepository.getOrCreateConversation(
                     currentUserId = myId,
-                    otherUserId = ownerUserId,
+                    otherUserId = resolvedOwnerId,
                     listingId = listingId,
-                    listingTitle = agencyName,
-                    listingImage = null,
-                    otherUserName = agencyName
+                    listingTitle = providerTitle,
+                    listingImage = listingImage,
+                    otherUserName = providerTitle
                 )
                 _uiState.value = _uiState.value.copy(isSubmitting = false)
-                onReady(convId, agencyName)
+                onReady(convId, providerTitle)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,

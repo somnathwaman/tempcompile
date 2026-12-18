@@ -573,6 +573,7 @@ fun HingoliMapView(
     pickModeHint: String? = null,
     mapTypeSatellite: Boolean = false,
     enableCenterPinSelection: Boolean = false,
+    showNearbyVehicles: Boolean = false,
     onCenterPinSettled: ((HingoliGeoPoint) -> Unit)? = null,
     onMapCoordinateTap: ((HingoliGeoPoint) -> Unit)? = null,
     onPinClick: ((HingoliMapPin) -> Unit)? = null,
@@ -733,6 +734,38 @@ fun HingoliMapView(
                             title = dropPoint.label,
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
+                    }
+                    if (showNearbyVehicles) {
+                        val baseAnchor = pickupPoint ?: centerPoint
+                        val nearbyFleet = remember(
+                            (baseAnchor.lat * 500).roundToInt(),
+                            (baseAnchor.lng * 500).roundToInt()
+                        ) {
+                            generateNearbyVehicles(baseAnchor)
+                        }
+                        val autoIcon = remember {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap()) }.getOrNull()
+                        }
+                        val cabIcon = remember {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createCabMarkerBitmap()) }.getOrNull()
+                        }
+                        nearbyFleet.forEach { v ->
+                            Marker(
+                                state = remember(v.id, v.point.lat, v.point.lng) {
+                                    MarkerState(position = LatLng(v.point.lat, v.point.lng))
+                                },
+                                title = v.label,
+                                snippet = v.etaLabel,
+                                rotation = v.headingDeg,
+                                flat = true,
+                                anchor = Offset(0.5f, 0.5f),
+                                icon = if (v.isAuto) {
+                                    autoIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
+                                } else {
+                                    cabIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                                }
+                            )
+                        }
                     }
                     if (pickupPoint != null && dropPoint != null) {
                         val polyLatLngs = remember(pickupPoint.lat, pickupPoint.lng, dropPoint.lat, dropPoint.lng, routePoints) {
@@ -929,6 +962,19 @@ fun HingoliMapView(
                             drawCircle(Color.White, 9f, pOff)
                             drawCircle(accentColor, 6.5f, pOff)
                         }
+
+                        if (showNearbyVehicles) {
+                            val baseAnchor = pickupPoint ?: centerPoint
+                            generateNearbyVehicles(baseAnchor).forEach { v ->
+                                val vOff = project(v.point, w, h)
+                                drawCircle(Color.White, 11f, vOff)
+                                drawCircle(
+                                    color = if (v.isAuto) Color(0xFFFACC15) else Color(0xFF38BDF8),
+                                    radius = 8f,
+                                    center = vOff
+                                )
+                            }
+                        }
                     }
 
                     // Dynamic Landmark Labels mapped to current pan/zoom viewport
@@ -1082,3 +1128,88 @@ fun HingoliMapView(
 }
 
 private fun GeoPointWithFallback(lat: Double, lng: Double): HingoliGeoPoint = resolveNearestLandmark(lat, lng)
+
+private data class NearbyMapVehicle(
+    val id: String,
+    val isAuto: Boolean,
+    val point: HingoliGeoPoint,
+    val headingDeg: Float,
+    val label: String,
+    val etaLabel: String
+)
+
+private fun generateNearbyVehicles(anchor: HingoliGeoPoint): List<NearbyMapVehicle> {
+    val offsets = listOf(
+        Triple(0.0022, 0.0019, 38f) to true,
+        Triple(-0.0018, 0.0026, 125f) to true,
+        Triple(0.0029, -0.0024, 215f) to true,
+        Triple(-0.0027, -0.0016, 305f) to true,
+        Triple(0.0009, 0.0034, 72f) to true,
+        Triple(-0.0032, 0.0012, 162f) to false,
+        Triple(0.0017, -0.0035, 250f) to false,
+        Triple(0.0038, 0.0011, 20f) to false,
+        Triple(-0.0014, -0.0031, 335f) to false
+    )
+    return offsets.mapIndexed { idx, (triple, isAuto) ->
+        val (dLat, dLng, heading) = triple
+        NearbyMapVehicle(
+            id = "nv_$idx",
+            isAuto = isAuto,
+            point = HingoliGeoPoint(anchor.lat + dLat, anchor.lng + dLng, ""),
+            headingDeg = heading,
+            label = if (isAuto) "Hingoli Auto #${idx + 1}" else "Hingoli Cab #${idx + 1}",
+            etaLabel = "${2 + (idx % 4)} min away"
+        )
+    }
+}
+
+private fun createAutoMarkerBitmap(): android.graphics.Bitmap {
+    val w = 60
+    val h = 72
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(75, 0, 0, 0)
+    }
+    c.drawRoundRect(android.graphics.RectF(10f, 8f, 52f, 66f), 16f, 16f, shadow)
+    val bodyGreen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(21, 128, 61)
+    }
+    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 64f), 15f, 15f, bodyGreen)
+    val roofYellow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(250, 204, 21)
+    }
+    c.drawRoundRect(android.graphics.RectF(11f, 16f, 47f, 58f), 12f, 12f, roofYellow)
+    val glass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(30, 41, 59)
+    }
+    c.drawRoundRect(android.graphics.RectF(15f, 10f, 43f, 20f), 6f, 6f, glass)
+    return bmp
+}
+
+private fun createCabMarkerBitmap(): android.graphics.Bitmap {
+    val w = 60
+    val h = 78
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(75, 0, 0, 0)
+    }
+    c.drawRoundRect(android.graphics.RectF(10f, 8f, 52f, 72f), 15f, 15f, shadow)
+    val bodyWhite = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 70f), 14f, 14f, bodyWhite)
+    val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 3f
+        color = android.graphics.Color.rgb(79, 70, 229)
+    }
+    c.drawRoundRect(android.graphics.RectF(8f, 6f, 50f, 70f), 14f, 14f, borderPaint)
+    val glass = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
+    }
+    c.drawRoundRect(android.graphics.RectF(13f, 19f, 45f, 34f), 6f, 6f, glass)
+    c.drawRoundRect(android.graphics.RectF(14f, 46f, 44f, 56f), 5f, 5f, glass)
+    return bmp
+}

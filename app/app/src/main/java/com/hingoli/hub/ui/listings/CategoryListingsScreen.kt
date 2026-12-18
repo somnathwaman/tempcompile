@@ -55,6 +55,8 @@ fun CategoryListingsScreen(
     onProductClick: (productId: Long) -> Unit = {},
     onBackClick: () -> Unit,
     onPostClick: () -> Unit,
+    onOpenAllServices: () -> Unit = {},
+    onOpenChat: (conversationId: String, title: String, prefill: String) -> Unit = { _, _, _ -> },
     viewModel: CategoryListingsViewModel = hiltViewModel(),
     cityViewModel: CitySelectionViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel(),
@@ -355,15 +357,15 @@ fun CategoryListingsScreen(
                         val isAll = uiState.activeServiceRouteId == 0 || (uiState.activeServiceRouteId == null && uiState.selectedSubcategory == null)
                         Column(
                             modifier = Modifier
-                                .width(66.dp)
-                                .clickable { showAllServicesSheet = true },
+                                .width(58.dp)
+                                .clickable { onOpenAllServices() },
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(68.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                    .height(56.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = if (isAll) SevaEmeraldSoft else Color.White,
                                 border = BorderStroke(
                                     width = if (isAll) 2.dp else 1.2.dp,
@@ -376,14 +378,14 @@ fun CategoryListingsScreen(
                                         imageVector = Icons.Default.Apps,
                                         contentDescription = if (uiState.isMarathi) "सर्व श्रेण्या" else "All Categories",
                                         tint = SevaEmeraldDark,
-                                        modifier = Modifier.size(30.dp)
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(5.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (uiState.isMarathi) "सर्व" else "All",
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SevaEmeraldDark,
                                 maxLines = 1
@@ -397,7 +399,7 @@ fun CategoryListingsScreen(
                             isMarathi = uiState.isMarathi,
                             isSelected = selected,
                             onClick = { viewModel.selectServiceFilter(tile.routeId) },
-                            modifier = Modifier.width(74.dp)
+                            modifier = Modifier.width(66.dp)
                         )
                     }
                 }
@@ -564,7 +566,16 @@ fun CategoryListingsScreen(
                                                 onListingClick(listing.listingId)
                                             }
                                         },
-                                        onBookClick = { bookingTargetListing = listing }
+                                        onBookClick = {
+                                            superAppViewModel.startProviderChat(
+                                                ownerUserId = listing.user?.userId ?: 0L,
+                                                listingId = listing.listingId,
+                                                providerTitle = listing.title,
+                                                listingImage = listing.mainImageUrl
+                                            ) { convId, chatTitle ->
+                                                onOpenChat(convId, chatTitle, "I want your service")
+                                            }
+                                        }
                                     )
                                 } else {
                                     ListingCard(

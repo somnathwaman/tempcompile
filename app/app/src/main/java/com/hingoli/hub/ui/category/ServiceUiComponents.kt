@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,9 +31,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Category
+import com.hingoli.hub.data.model.CategorySection
 import com.hingoli.hub.data.model.Listing
+import com.hingoli.hub.data.settings.AppLanguage
+import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.theme.*
 import java.util.Locale
@@ -227,7 +232,7 @@ fun ServiceDivisionCard(
 ) {
     Surface(
         modifier = modifier
-            .height(74.dp)
+            .height(66.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         border = if (isSelected) BorderStroke(2.dp, Color(0xFF0F172A)) else null,
@@ -252,14 +257,14 @@ fun ServiceDivisionCard(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isMarathi) division.titleMr else division.titleEn,
                         color = Color.White,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -268,8 +273,8 @@ fun ServiceDivisionCard(
                     Text(
                         text = if (isMarathi) division.subtitleMr else division.subtitleEn,
                         color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.5.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -280,7 +285,7 @@ fun ServiceDivisionCard(
                 Image(
                     painter = painterResource(id = division.iconRes),
                     contentDescription = if (isMarathi) division.titleMr else division.titleEn,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(34.dp),
                     contentScale = ContentScale.Fit
                 )
             }
@@ -306,8 +311,8 @@ fun PopularServiceIconCard(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp),
-            shape = RoundedCornerShape(16.dp),
+                .height(56.dp),
+            shape = RoundedCornerShape(14.dp),
             border = if (isSelected) BorderStroke(2.dp, SevaEmeraldDark) else null,
             shadowElevation = if (isSelected) 3.dp else 1.dp
         ) {
@@ -322,21 +327,21 @@ fun PopularServiceIconCard(
                             )
                         )
                     )
-                    .padding(10.dp),
+                    .padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(id = tile.iconRes),
                     contentDescription = label,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(34.dp),
                     contentScale = ContentScale.Fit
                 )
             }
         }
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             color = if (isSelected) SevaEmeraldDark else TextPrimary,
             textAlign = TextAlign.Center,
@@ -358,8 +363,6 @@ fun ServiceTopBidCard(
     modifier: Modifier = Modifier
 ) {
     val effectiveRank = listing.rankPosition ?: rankIndex
-    val isTopBid = listing.bidAmount > 0 || listing.isFeatured || effectiveRank <= 3
-    val isPro = listing.subscriptionStatus == "active" || listing.isFeatured || listing.bidAmount > 0
     val profession = remember(listing.listingId) { inferServiceProfession(listing) }
 
     val origin = userLocation ?: HINGOLI_FALLBACK_POINT
@@ -490,21 +493,6 @@ fun ServiceTopBidCard(
                             color = TextSecondary,
                             fontWeight = FontWeight.Medium
                         )
-
-                        if (listing.isFeatured) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = Color(0xFF1E293B)
-                            ) {
-                                Text(
-                                    text = "PRO",
-                                    color = Color.White,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
-                                )
-                            }
-                        }
                     }
 
                     Spacer(modifier = Modifier.height(5.dp))
@@ -596,6 +584,82 @@ fun ServiceTopBidCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun AllServicesCatalogScreen(
+    onBackClick: () -> Unit,
+    onSelectCategory: (categoryId: Int, categoryName: String) -> Unit,
+    viewModel: CategoryViewModel = hiltViewModel(),
+    settingsManager: SettingsManager? = null
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
+        ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isMarathi = selectedLanguage == AppLanguage.MARATHI
+
+    LaunchedEffect(Unit) {
+        if (uiState.categorySections.isEmpty()) {
+            viewModel.loadCategories("services")
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Surface(color = Color.White, shadowElevation = 2.dp) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isMarathi) "सर्व सेवा विभाग" else "All Service Categories",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (isMarathi) "आपली आवश्यक सेवा निवडा" else "Choose any category to view verified pros",
+                            fontSize = 11.5.sp,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+        },
+        containerColor = SevaCanvas
+    ) { paddingValues ->
+        if (uiState.isLoading && uiState.categorySections.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = SevaEmerald)
+            }
+        } else {
+            AllServicesCatalogList(
+                sections = uiState.categorySections,
+                isMarathi = isMarathi,
+                onSelectPopularTile = { tile ->
+                    onSelectCategory(tile.routeId, if (isMarathi) tile.titleMr else tile.titleEn)
+                },
+                onSelectDbCategory = { cat ->
+                    onSelectCategory(cat.categoryId, cat.getLocalizedName(isMarathi))
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 14.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun AllServicesCatalogSheet(
     sections: List<CategorySection>,
     isMarathi: Boolean,
@@ -638,13 +702,32 @@ fun AllServicesCatalogSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            LazyColumn(
+            AllServicesCatalogList(
+                sections = sections,
+                isMarathi = isMarathi,
+                onSelectPopularTile = onSelectPopularTile,
+                onSelectDbCategory = onSelectDbCategory,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 20.dp)
-            ) {
+                    .heightIn(max = 460.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AllServicesCatalogList(
+    sections: List<CategorySection>,
+    isMarathi: Boolean,
+    onSelectPopularTile: (PopularServiceTileDef) -> Unit,
+    onSelectDbCategory: (Category) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+    ) {
                 // Quick Popular Service Tiles (4-column grid)
                 item {
                     SERVICE_POPULAR_TILES.chunked(4).forEach { rowItems ->
@@ -670,7 +753,7 @@ fun AllServicesCatalogSheet(
                 items(sections, key = { it.category.categoryId }) { section ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFF8FAFC),
+                        color = Color.White,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -689,14 +772,14 @@ fun AllServicesCatalogSheet(
                                     iconRes = mainSvg,
                                     contentDescription = section.category.name,
                                     bgColor = mainBg,
-                                    containerSize = 32.dp,
-                                    iconSize = 20.dp,
+                                    containerSize = 30.dp,
+                                    iconSize = 18.dp,
                                     cornerRadius = 8.dp
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = section.category.getLocalizedName(isMarathi),
-                                    fontSize = 14.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     modifier = Modifier.weight(1f)
@@ -729,20 +812,20 @@ fun AllServicesCatalogSheet(
                                                     .weight(1f)
                                                     .clickable { onSelectDbCategory(sub) },
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = Color.White,
+                                                color = Color(0xFFF8FAFC),
                                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(8.dp),
+                                                    modifier = Modifier.padding(7.dp),
                                                     horizontalAlignment = Alignment.CenterHorizontally
                                                 ) {
                                                     ColorfulSvgBadge(
                                                         iconRes = subSvg,
                                                         contentDescription = sub.getLocalizedName(isMarathi),
                                                         bgColor = subBg,
-                                                        containerSize = 34.dp,
-                                                        iconSize = 22.dp,
-                                                        cornerRadius = 9.dp
+                                                        containerSize = 28.dp,
+                                                        iconSize = 18.dp,
+                                                        cornerRadius = 8.dp
                                                     )
                                                     Spacer(modifier = Modifier.height(4.dp))
                                                     Text(
@@ -765,8 +848,6 @@ fun AllServicesCatalogSheet(
                     }
                 }
             }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

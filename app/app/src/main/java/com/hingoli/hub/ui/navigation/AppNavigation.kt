@@ -354,7 +354,25 @@ fun AppNavigation(
                 },
                 onPostClick = {
                     navController.navigate(Screen.PostListing.createRoute(listingType))
+                },
+                onOpenAllServices = {
+                    navController.navigate(Screen.AllServices.route)
+                },
+                onOpenChat = { convId, title, prefill ->
+                    navController.navigate(Screen.Conversation.createRoute(convId, title, prefill))
                 }
+            )
+        }
+
+        // Dedicated All Services Screen (opened when user clicks "सर्व सेवा" or grid-dots button)
+        composable(Screen.AllServices.route) {
+            com.hingoli.hub.ui.category.AllServicesCatalogScreen(
+                onBackClick = { navController.popBackStack() },
+                onSelectCategory = { catId, catName ->
+                    navController.popBackStack()
+                    navController.navigate(Screen.Listings.createRoute("services", catId, catName))
+                },
+                settingsManager = settingsManager
             )
         }
         
@@ -374,6 +392,9 @@ fun AppNavigation(
                 },
                 onChatClick = { conversationId, listingTitle ->
                     navController.navigate(Screen.Conversation.createRoute(conversationId, listingTitle))
+                },
+                onBookChatClick = { conversationId, listingTitle, prefill ->
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, listingTitle, prefill))
                 },
                 onProfileIncomplete = { actionType ->
                     navController.navigate(Screen.EditProfileForAction.createRoute(actionType, listingId))
@@ -403,7 +424,12 @@ fun AppNavigation(
             route = Screen.Conversation.route,
             arguments = listOf(
                 navArgument("conversationId") { type = NavType.StringType },
-                navArgument("listingTitle") { type = NavType.StringType }
+                navArgument("listingTitle") { type = NavType.StringType },
+                navArgument("prefill") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
             )
         ) { backStackEntry ->
             val conversationId = backStackEntry.arguments?.getString("conversationId") ?: ""
@@ -655,8 +681,11 @@ fun AppNavigation(
         composable(Screen.Transport.route) {
             CityTransportScreen(
                 onMenuClick = onMenuClick,
+                onOpenMessages = {
+                    navController.navigate(Screen.ChatList.route)
+                },
                 onOpenChat = { conversationId, title ->
-                    navController.navigate(Screen.Conversation.createRoute(conversationId, title))
+                    navController.navigate(Screen.Conversation.createRoute(conversationId, title, "I want your service"))
                 },
                 settingsManager = settingsManager
             )

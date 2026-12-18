@@ -24,6 +24,7 @@ sealed class Screen(val route: String) {
     object Login : Screen("login")
     object Home : Screen("home")
     object Services : Screen("services")
+    object AllServices : Screen("all_services")
     object Old : Screen("old")             // Old items (condition=old)
     object OldProducts : Screen("old_products/{categoryId}/{categoryName}") {
         fun createRoute(categoryId: Int, categoryName: String): String {
@@ -52,9 +53,13 @@ sealed class Screen(val route: String) {
         }
     }
     object ChatList : Screen("chat_list")
-    object Conversation : Screen("conversation/{conversationId}/{listingTitle}") {
-        fun createRoute(conversationId: String, listingTitle: String): String {
-            return "conversation/$conversationId/${java.net.URLEncoder.encode(listingTitle, "UTF-8")}"
+    object Conversation : Screen("conversation/{conversationId}/{listingTitle}?prefill={prefill}") {
+        fun createRoute(conversationId: String, listingTitle: String, prefillMessage: String? = null): String {
+            val encTitle = java.net.URLEncoder.encode(listingTitle, "UTF-8")
+            val encPrefill = prefillMessage?.takeIf { it.isNotBlank() }?.let {
+                "?prefill=${java.net.URLEncoder.encode(it, "UTF-8")}"
+            } ?: ""
+            return "conversation/$conversationId/$encTitle$encPrefill"
         }
     }
     object PostListing : Screen("post_listing/{listingType}") {

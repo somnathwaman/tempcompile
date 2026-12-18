@@ -152,41 +152,25 @@ fun ListingCard(
                     listing.subcategoryName?.takeIf { it.isNotBlank() } ?: listing.categoryName
                 }
 
-                if (isSubscribed || !professionLabel.isNullOrBlank()) {
+                if (!professionLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        professionLabel?.takeIf { it.isNotBlank() }?.let { prof ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (listing.listingType == "services") SevaThemeColor.copy(alpha = 0.12f) else PrimaryBlue.copy(alpha = 0.08f)
-                            ) {
-                                Text(
-                                    text = prof,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (listing.listingType == "services") SevaThemeDark else PrimaryBlue,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (isSubscribed) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = AccentGreen.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = "PRO",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF15803D),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (listing.listingType == "services") SevaThemeColor.copy(alpha = 0.12f) else PrimaryBlue.copy(alpha = 0.08f)
+                        ) {
+                            Text(
+                                text = professionLabel,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (listing.listingType == "services") SevaThemeDark else PrimaryBlue,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

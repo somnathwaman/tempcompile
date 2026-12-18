@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -594,6 +595,7 @@ private fun EmergencyQuickTile(
 fun CityTransportScreen(
     onBackClick: (() -> Unit)? = null,
     onMenuClick: (() -> Unit)? = null,
+    onOpenMessages: () -> Unit = {},
     onOpenChat: (conversationId: String, title: String) -> Unit = { _, _ -> },
     viewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
@@ -853,16 +855,6 @@ fun CityTransportScreen(
 
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    val showStickyLocationHeader by remember {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex != 0) {
-                false
-            } else {
-                val offsetDp = with(density) { listState.firstVisibleItemScrollOffset.toDp() }
-                offsetDp >= 105.dp && offsetDp <= 595.dp
-            }
-        }
-    }
 
     val pickupDropTimelineCard: @Composable () -> Unit = {
         var cardWidthPx by remember { mutableIntStateOf(0) }
@@ -1064,6 +1056,7 @@ fun CityTransportScreen(
                         centerPinColor = if (activeField == "drop") ErrorRed else SuccessGreen,
                         mapTypeSatellite = true,
                         enableCenterPinSelection = (dropPoint == null && !isEditingSearch),
+                        showNearbyVehicles = true,
                         pickModeHint = null,
                         onCenterPinSettled = { centerGeo ->
                             if (!isEditingSearch) {
@@ -1112,39 +1105,63 @@ fun CityTransportScreen(
                             .statusBarsPadding()
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color.White,
-                            shadowElevation = 6.dp
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = Color.White,
+                                shadowElevation = 6.dp
                             ) {
-                                if (onBackClick != null) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = DarkSlate,
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clickable { onBackClick() }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (onBackClick != null) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                            contentDescription = "Back",
+                                            tint = DarkSlate,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clickable { onBackClick() }
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_rapido_auto),
+                                        contentDescription = "Auto",
+                                        modifier = Modifier.size(24.dp),
+                                        contentScale = ContentScale.Fit
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (isMarathi) "हिंगोली ऑटो" else "Hingoli Auto",
+                                        color = DarkSlate,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp
+                                    )
                                 }
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_rapido_auto),
-                                    contentDescription = "Auto",
-                                    modifier = Modifier.size(24.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isMarathi) "हिंगोली ऑटो" else "Hingoli Auto",
-                                    color = DarkSlate,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.5.sp
-                                )
+                            }
+
+                            Surface(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clickable { onOpenMessages() },
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 6.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                        contentDescription = "Messages",
+                                        tint = DarkSlate,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -1368,19 +1385,6 @@ fun CityTransportScreen(
             Spacer(modifier = Modifier.height(48.dp))
         }
     }
-
-        // Sticky Floating Pickup & Drop Bar while scrolling down until past Book Kara button
-        AnimatedVisibility(
-            visible = showStickyLocationHeader,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-        ) {
-            pickupDropTimelineCard()
-        }
     }
 }
 

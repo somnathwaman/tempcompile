@@ -205,43 +205,80 @@ fun CarBookingCatalogSection(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Minimalist Tours & Travels Agency Header (NO background box, NO phone, NO subscription badge)
-        Row(
+        // Featured Tours & Travels Agency Banner Header (Image as background for top part with text overlay)
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpenAgency(featuredAgency, featuredAgency.vehicles.firstOrNull()) }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clickable { onOpenAgency(featuredAgency, featuredAgency.vehicles.firstOrNull()) },
+            shape = RoundedCornerShape(14.dp),
+            shadowElevation = 2.dp
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = featuredAgency.bannerRes),
+                    contentDescription = featuredAgency.nameEn,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0x77091B34), Color(0xD9091B34))
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (isMarathi) featuredAgency.nameMr else featuredAgency.nameEn,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(15.dp))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMarathi) "सर्व गाड्या पहा →" else "View All →",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TravelGoldBright
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = if (isMarathi) featuredAgency.nameMr else featuredAgency.nameEn,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.5.sp,
-                        color = DarkSlate,
+                        text = "${featuredAgency.rating} ★ (${featuredAgency.reviewCount}) • ${if (isMarathi) featuredAgency.addressMr else featuredAgency.addressEn}",
+                        fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.9f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
                 }
-                Text(
-                    text = "${featuredAgency.rating} ★ (${featuredAgency.reviewCount}) • ${if (isMarathi) featuredAgency.addressMr else featuredAgency.addressEn}",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isMarathi) "सर्व गाड्या पहा →" else "View All →",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = PravasThemeColor
-            )
         }
 
         // Featured Agency's 7 Vehicles Horizontal Row
@@ -274,55 +311,78 @@ fun CarBookingCatalogSection(
             items(HINGOLI_TRAVEL_AGENCIES.drop(1), key = { it.id }) { agency ->
                 Surface(
                     modifier = Modifier
-                        .width(236.dp)
+                        .width(244.dp)
                         .clickable { onOpenAgency(agency, agency.vehicles.firstOrNull()) },
                     shape = RoundedCornerShape(14.dp),
                     color = Color.White,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                    shadowElevation = 1.dp
+                    shadowElevation = 1.5.dp
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(92.dp)
+                        ) {
                             Image(
-                                painter = painterResource(id = agency.vehicles.first().imageRes),
+                                painter = painterResource(id = agency.bannerRes),
                                 contentDescription = agency.nameEn,
-                                modifier = Modifier
-                                    .size(width = 56.dp, height = 38.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Fit
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color(0x66091B34), Color(0xD9091B34))
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
                                 Text(
                                     text = if (isMarathi) agency.nameMr else agency.nameEn,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = DarkSlate,
+                                    color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${agency.rating} ★ (${agency.reviewCount}) • ${agency.vehicles.size} ${if (isMarathi) "गाड्या" else "Cars"}",
                                     fontSize = 10.5.sp,
-                                    color = TextSecondary
+                                    color = TravelGoldSoft
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = if (isMarathi) agency.addressMr else agency.addressEn,
-                            fontSize = 10.5.sp,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = if (isMarathi) "सर्व गाड्या व माहिती पहा →" else "View Vehicles & Details →",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PravasThemeColor
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isMarathi) agency.addressMr else agency.addressEn,
+                                fontSize = 10.5.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isMarathi) "सर्व गाड्या →" else "View →",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PravasThemeColor
+                            )
+                        }
                     }
                 }
             }
@@ -350,43 +410,80 @@ fun TempoBookingCatalogSection(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
 
-        // Minimalist Tempo Agency Header
-        Row(
+        // Tempo Agency Top Banner Header (Image background at top with text overlaid)
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpenAgency(tempoAgency, tempoAgency.vehicles.firstOrNull()) }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .clickable { onOpenAgency(tempoAgency, tempoAgency.vehicles.firstOrNull()) },
+            shape = RoundedCornerShape(14.dp),
+            shadowElevation = 2.dp
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(88.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = tempoAgency.bannerRes),
+                    contentDescription = tempoAgency.nameEn,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0x77091B34), Color(0xD9091B34))
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (isMarathi) tempoAgency.nameMr else tempoAgency.nameEn,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(15.dp))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMarathi) "सर्व टेम्पो पहा →" else "View All →",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TravelGoldBright
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = if (isMarathi) tempoAgency.nameMr else tempoAgency.nameEn,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                        color = DarkSlate,
+                        text = "${tempoAgency.rating} ★ (${tempoAgency.reviewCount}) • ${if (isMarathi) tempoAgency.addressMr else tempoAgency.addressEn}",
+                        fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.9f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
                 }
-                Text(
-                    text = "${tempoAgency.rating} ★ (${tempoAgency.reviewCount}) • ${if (isMarathi) tempoAgency.addressMr else tempoAgency.addressEn}",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isMarathi) "सर्व टेम्पो पहा →" else "View All →",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = SevaThemeColor
-            )
         }
 
         LazyRow(
@@ -478,16 +575,16 @@ fun TravelVehicleCatalogCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(84.dp)
+                    .height(86.dp)
                     .background(Color(0xFFF8FAFC))
-                    .padding(4.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(id = vehicle.imageRes),
                     contentDescription = vehicle.name,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
                 if (vehicle.isPremiumChoice) {
                     Surface(
@@ -931,8 +1028,8 @@ fun TravelAgencyDetailSubScreen(
                                                         .fillMaxWidth()
                                                         .height(102.dp)
                                                         .background(Color(0xFFF8FAFC))
-                                                        .padding(6.dp),
-                                                    contentScale = if (photoIdx == 0) ContentScale.Crop else ContentScale.Fit
+                                                        .padding(10.dp),
+                                                    contentScale = ContentScale.Fit
                                                 )
                                                 Text(
                                                     text = caption,

@@ -58,6 +58,7 @@ fun ListingDetailScreen(
     listingId: Long,
     onBackClick: () -> Unit,
     onChatClick: (conversationId: String, listingTitle: String) -> Unit = { _, _ -> },
+    onBookChatClick: (conversationId: String, listingTitle: String, prefill: String) -> Unit = { id, t, _ -> onChatClick(id, t) },
     onProfileIncomplete: (actionType: String) -> Unit = {},
     onProductClick: (productId: Long) -> Unit = {},
     onBannerClick: (Banner) -> Unit = {},
@@ -72,6 +73,8 @@ fun ListingDetailScreen(
     val scrollState = rememberScrollState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI) 
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
+        ?: remember { mutableStateOf(false) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
     
     // Image picker for adding gallery photos
@@ -120,7 +123,16 @@ fun ListingDetailScreen(
                                 viewModel.logEnquiry("call")
                                 context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
                             },
-                            onBookClick = { showBookDialog = true }
+                            onBookClick = {
+                                superAppViewModel.startProviderChat(
+                                    ownerUserId = listing.user?.userId ?: 0L,
+                                    listingId = listing.listingId,
+                                    providerTitle = listing.title,
+                                    listingImage = listing.mainImageUrl
+                                ) { convId, chatTitle ->
+                                    onBookChatClick(convId, chatTitle, "I want your service")
+                                }
+                            }
                         )
                     } else if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
                         BottomActionBar(
@@ -236,7 +248,16 @@ fun ListingDetailScreen(
                                         icon = Icons.Default.EventAvailable,
                                         label = "Book",
                                         tint = PrimaryDark,
-                                        onClick = { showBookDialog = true }
+                                        onClick = {
+                                            superAppViewModel.startProviderChat(
+                                                ownerUserId = listing.user?.userId ?: 0L,
+                                                listingId = listing.listingId,
+                                                providerTitle = listing.title,
+                                                listingImage = listing.mainImageUrl
+                                            ) { convId, chatTitle ->
+                                                onBookChatClick(convId, chatTitle, "I want your service")
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -289,8 +310,8 @@ fun ListingDetailScreen(
                     // Experience Section (for services)
                     ExperienceSection(listing = listing)
 
-                    // Boost Position (₹99/step) & ₹199/mo Plan Banner for Business & Services
-                    if (listing.listingType == "business" || listing.listingType == "services") {
+                    // Boost Position (₹99/step) & ₹199/mo Plan Banner - ONLY in Admin Mode
+                    if (isAdminMode && (listing.listingType == "business" || listing.listingType == "services")) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             modifier = Modifier

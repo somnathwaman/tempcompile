@@ -275,13 +275,13 @@ fun OldProductListScreen(
                         )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .size(18.dp)
+                                    .clip(RoundedCornerShape(5.dp))
                                     .background(Brush.verticalGradient(listOf(cat.gradientTop, cat.gradientBottom)))
                                     .padding(2.dp),
                                 contentAlignment = Alignment.Center
@@ -293,10 +293,10 @@ fun OldProductListScreen(
                                     contentScale = ContentScale.Fit
                                 )
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = if (isMarathi) cat.titleMr else cat.titleEn,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 color = if (selected) BazaarOrangeDark else TextPrimary
                             )
