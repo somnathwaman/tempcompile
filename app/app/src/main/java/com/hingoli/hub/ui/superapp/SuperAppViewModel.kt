@@ -386,7 +386,7 @@ class SuperAppViewModel @Inject constructor(
         if (_uiState.value.featuredServiceExperts.isNotEmpty()) return
         viewModelScope.launch {
             try {
-                val res = apiService.getListings(listingType = "services", perPage = 60)
+                val res = apiService.getListings(listingType = "services", perPage = 100)
                 _uiState.value = _uiState.value.copy(
                     featuredServiceExperts = res.body()?.data ?: emptyList()
                 )
