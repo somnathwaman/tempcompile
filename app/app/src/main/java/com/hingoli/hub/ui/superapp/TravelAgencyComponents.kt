@@ -389,8 +389,8 @@ private fun VehicleFirstCatalogSection(
                     val isSelected = selectedVehicleName == vehicle.name
                     val (_, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
 
-                    val slotHeight = if (isNeckSessionOpen) 124.dp else 116.dp
-                    val cardHeight = if (isSelected) 124.dp else 116.dp
+                    val slotHeight = if (isNeckSessionOpen) 132.dp else 124.dp
+                    val cardHeight = if (isSelected) 132.dp else 124.dp
                     val imgScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.07f else 1.0f,
                         animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
@@ -466,13 +466,13 @@ private fun VehicleFirstCatalogSection(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(64.dp),
+                                        .height(60.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
@@ -493,6 +493,7 @@ private fun VehicleFirstCatalogSection(
                                     text = vehicle.name,
                                     color = if (isSelected) accentColor else DarkSlate,
                                     fontSize = 11.sp,
+                                    lineHeight = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -502,13 +503,14 @@ private fun VehicleFirstCatalogSection(
                                     text = "₹$minAcRate/km • ${vehicle.seatsLabel}",
                                     color = if (isSelected) accentColor else TextSecondary,
                                     fontSize = 9.5.sp,
+                                    lineHeight = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
                                 if (isSelected) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
                         }
