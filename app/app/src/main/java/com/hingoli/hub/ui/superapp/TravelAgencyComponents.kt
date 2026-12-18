@@ -447,10 +447,10 @@ private fun VehicleFirstCatalogSection(
                     val isSelected = selectedVehicleName == vehicle.name
                     val (providerCount, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
 
-                    val slotBottomPad by animateDpAsState(
-                        targetValue = if (isSelected) 0.dp else 10.dp,
+                    val cardHeight by animateDpAsState(
+                        targetValue = if (isSelected) 128.dp else 118.dp,
                         animationSpec = tween(durationMillis = 180),
-                        label = "tabBottomPad"
+                        label = "tabCardHeight"
                     )
                     val imgScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.07f else 0.96f,
@@ -466,90 +466,91 @@ private fun VehicleFirstCatalogSection(
                     Box(
                         modifier = Modifier
                             .width(120.dp)
-                            .padding(bottom = slotBottomPad.coerceAtLeast(0.dp))
-                            .clip(tabShape)
-                            .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.9f))
-                            .clickable {
-                                if (isSelected) {
-                                    selectedVehicleName = null
-                                    showAllAgencies = false
-                                } else {
-                                    showAllAgencies = false
-                                    selectedVehicleName = vehicle.name
-                                    val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                                    val needsScroll = info == null ||
-                                        info.offset < 12 ||
-                                        (info.offset + info.size) > (listState.layoutInfo.viewportEndOffset - 16)
-                                    if (needsScroll) {
-                                        coroutineScope.launch {
-                                            listState.animateScrollToItem(maxOf(0, index - 1))
+                            .height(128.dp),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(cardHeight)
+                                .clip(tabShape)
+                                .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.92f))
+                                .clickable {
+                                    if (isSelected) {
+                                        selectedVehicleName = null
+                                        showAllAgencies = false
+                                    } else {
+                                        showAllAgencies = false
+                                        selectedVehicleName = vehicle.name
+                                        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                                        val needsScroll = info == null ||
+                                            info.offset < 12 ||
+                                            (info.offset + info.size) > (listState.layoutInfo.viewportEndOffset - 16)
+                                        if (needsScroll) {
+                                            coroutineScope.launch {
+                                                listState.animateScrollToItem(maxOf(0, index - 1))
+                                            }
                                         }
                                     }
                                 }
-                            }
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
-                                .padding(
-                                    top = 8.dp,
-                                    bottom = if (isSelected) 10.dp else 8.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(
+                            Column(
                                 modifier = Modifier
-                                    .width(if (isSelected) 34.dp else 0.dp)
-                                    .height(3.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) accentColor else Color.Transparent)
-                            )
-                            if (isSelected) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(62.dp),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Image(
-                                    painter = painterResource(id = vehicle.imageRes),
-                                    contentDescription = vehicle.name,
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(2.dp)
-                                        .graphicsLayer(
-                                            scaleX = imgScale,
-                                            scaleY = imgScale
-                                        ),
-                                    contentScale = ContentScale.Fit
+                                        .width(if (isSelected) 34.dp else 0.dp)
+                                        .height(3.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) accentColor else Color.Transparent)
                                 )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = vehicle.name,
-                                color = if (isSelected) accentColor else DarkSlate,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (isSelected) accentColor.copy(alpha = 0.12f) else Color(0xFFF1F5F9)
-                            ) {
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(58.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = vehicle.imageRes),
+                                        contentDescription = vehicle.name,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(2.dp)
+                                            .graphicsLayer(
+                                                scaleX = imgScale,
+                                                scaleY = imgScale
+                                            ),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = if (isMarathi) "₹$minAcRate/km • $providerCount एजन्सी" else "₹$minAcRate/km • $providerCount",
-                                    color = if (isSelected) accentColor else TextSecondary,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    text = vehicle.name,
+                                    color = if (isSelected) accentColor else DarkSlate,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isSelected) accentColor.copy(alpha = 0.12f) else Color(0xFFF1F5F9)
+                                ) {
+                                    Text(
+                                        text = if (isMarathi) "₹$minAcRate/km • $providerCount एजन्सी" else "₹$minAcRate/km • $providerCount",
+                                        color = if (isSelected) accentColor else TextSecondary,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -673,8 +674,61 @@ private fun VehicleFirstCatalogSection(
                             }
 
                             drawPath(path = path, color = Color.White)
+                            val outlinePath = Path().apply {
+                                val hasNeck = neckBlend > 0.05f && (tabR - tabL) > 20f
+                                if (hasNeck) {
+                                    moveTo(tabL, 0f)
+                                    val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
+                                    if (shoulderLeftEnd > sL + cR + 2f) {
+                                        cubicTo(
+                                            tabL, shoulderY * 0.55f,
+                                            shoulderLeftEnd + flareL * 0.55f, shoulderY,
+                                            shoulderLeftEnd, shoulderY
+                                        )
+                                        lineTo(sL + cR, shoulderY)
+                                        cubicTo(
+                                            sL + cR * 0.45f, shoulderY,
+                                            sL, shoulderY + cR * 0.45f,
+                                            sL, shoulderY + cR
+                                        )
+                                    } else {
+                                        cubicTo(tabL, shoulderY * 0.35f, sL, shoulderY * 0.45f, sL, shoulderY + cR)
+                                    }
+                                    lineTo(sL, h - inset - bR)
+                                    cubicTo(
+                                        sL, h - inset - bR * 0.45f,
+                                        sL + bR * 0.45f, h - inset,
+                                        sL + bR, h - inset
+                                    )
+                                    lineTo(sR - bR, h - inset)
+                                    cubicTo(
+                                        sR - bR * 0.45f, h - inset,
+                                        sR, h - inset - bR * 0.45f,
+                                        sR, h - inset - bR
+                                    )
+                                    lineTo(sR, shoulderY + cR)
+                                    val shoulderRightStart = (tabR + flareR).coerceAtMost(sR)
+                                    if (sR - shoulderRightStart > cR + 2f) {
+                                        cubicTo(
+                                            sR, shoulderY + cR * 0.45f,
+                                            sR - cR * 0.45f, shoulderY,
+                                            sR - cR, shoulderY
+                                        )
+                                        lineTo(shoulderRightStart, shoulderY)
+                                        cubicTo(
+                                            shoulderRightStart - flareR * 0.55f, shoulderY,
+                                            tabR, shoulderY * 0.55f,
+                                            tabR, 0f
+                                        )
+                                    } else {
+                                        cubicTo(sR, shoulderY * 0.45f, tabR, shoulderY * 0.35f, tabR, 0f)
+                                    }
+                                } else {
+                                    addPath(path)
+                                }
+                            }
                             drawPath(
-                                path = path,
+                                path = outlinePath,
                                 color = accentColor.copy(alpha = 0.16f),
                                 style = Stroke(width = 1.dp.toPx())
                             )
