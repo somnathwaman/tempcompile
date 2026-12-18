@@ -275,17 +275,20 @@ fun CategoryScreen(
     Scaffold(
         topBar = {
             if (isServices) {
-                // Clean White + Emerald Teal Quick Header matching Service Mockup
-                Surface(
-                    color = Color.White,
-                    shadowElevation = if (isScrolledDown) 3.dp else 0.dp
+                // Emerald Teal Rounded-Bottom Header matching Bazaar Quick-Commerce Architecture
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(SevaEmeraldDark, SevaEmerald, Color(0xFF14B8A6))
+                            )
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         AnimatedVisibility(
                             visible = !isScrolledDown,
                             enter = expandVertically(),
@@ -310,20 +313,20 @@ fun CategoryScreen(
                                 ) {
                                     if (onBackClick != null) {
                                         IconButton(onClick = onBackClick, modifier = Modifier.size(32.dp)) {
-                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                                         }
                                     }
                                     Box(
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(CircleShape)
-                                            .background(SevaEmeraldSoft),
+                                            .background(Color.White.copy(alpha = 0.20f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.MyLocation,
                                             contentDescription = "Exact Location",
-                                            tint = SevaEmerald,
+                                            tint = Color.White,
                                             modifier = Modifier.size(19.dp)
                                         )
                                     }
@@ -331,7 +334,7 @@ fun CategoryScreen(
                                     Column {
                                         Text(
                                             text = exactLocationTitle,
-                                            color = TextPrimary,
+                                            color = Color.White,
                                             fontSize = 15.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
@@ -339,7 +342,7 @@ fun CategoryScreen(
                                         )
                                         Text(
                                             text = exactLocationSubtitle,
-                                            color = TextSecondary,
+                                            color = Color.White.copy(alpha = 0.88f),
                                             fontSize = 11.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -351,28 +354,28 @@ fun CategoryScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(SevaEmeraldSoft)
+                                        .background(Color.White.copy(alpha = 0.20f))
                                         .clickable { onSuperAppNavigate(Screen.ChatList.route) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.Chat,
                                         contentDescription = "Messages",
-                                        tint = SevaEmeraldDark,
+                                        tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
 
-                        // Emerald-Teal Bordered Pill Search Bar
+                        // Crisp White Search Bar inside the Emerald Header
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(46.dp),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = Color.White,
-                            border = BorderStroke(1.2.dp, SevaEmerald)
+                            shadowElevation = 2.dp
                         ) {
                             Row(
                                 modifier = Modifier
@@ -435,6 +438,7 @@ fun CategoryScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
                         .background(Brush.verticalGradient(listOf(themeDark, themeAccent)))
                         .statusBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 10.dp)
