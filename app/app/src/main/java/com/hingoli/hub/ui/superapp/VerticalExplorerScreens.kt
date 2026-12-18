@@ -724,6 +724,32 @@ fun CityTransportScreen(
     var selectedCatalogBooking by remember { mutableStateOf<TransportCatalogOption?>(null) }
     var activeTravelAgencyDetail by remember { mutableStateOf<Pair<TravelAgencyCatalog, TravelVehicleRate?>?>(null) }
 
+    val bookAgencyAndOpenChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit = { targetAgency, vehicle, isAc ->
+        val agencyTitle = if (isMarathi) targetAgency.nameMr else targetAgency.nameEn
+        val modeStr = if (isAc || vehicle.nonAcRatePerKm == null) "AC" else "Non-AC"
+        val fareSummary = vehicle.flatPriceLabel ?: "₹${if (isAc || vehicle.nonAcRatePerKm == null) vehicle.acRatePerKm else vehicle.nonAcRatePerKm}/km"
+        viewModel.createBooking(
+            listingId = targetAgency.listingId,
+            listingTitle = "$agencyTitle • ${vehicle.name}",
+            bookingType = if (targetAgency.isTempoAgency) "tempo_rental" else "car_rental",
+            selectedItems = "${vehicle.name} ($modeStr, $fareSummary)",
+            scheduledDate = "Now",
+            timeSlot = "On-demand",
+            pickupLocation = pickupText.ifBlank { pickupPoint.label },
+            dropLocation = dropText.ifBlank { "Outstation / Hingoli" },
+            vehicleType = vehicle.name,
+            estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
+        )
+        viewModel.startAgencyOwnerChat(
+            ownerUserId = targetAgency.ownerUserId,
+            listingId = targetAgency.listingId,
+            agencyName = agencyTitle
+        ) { convId, chatTitle ->
+            activeTravelAgencyDetail = null
+            onOpenChat(convId, chatTitle)
+        }
+    }
+
     activeTravelAgencyDetail?.let { (agency, initialVehicle) ->
         TravelAgencyDetailSubScreen(
             agency = agency,
@@ -732,31 +758,7 @@ fun CityTransportScreen(
             pickupHint = pickupText.ifBlank { pickupPoint.label },
             dropHint = dropText,
             onDismiss = { activeTravelAgencyDetail = null },
-            onBookRedirectChat = { targetAgency, vehicle, isAc ->
-                val agencyTitle = if (isMarathi) targetAgency.nameMr else targetAgency.nameEn
-                val modeStr = if (isAc || vehicle.nonAcRatePerKm == null) "AC" else "Non-AC"
-                val fareSummary = vehicle.flatPriceLabel ?: "₹${if (isAc || vehicle.nonAcRatePerKm == null) vehicle.acRatePerKm else vehicle.nonAcRatePerKm}/km"
-                viewModel.createBooking(
-                    listingId = targetAgency.listingId,
-                    listingTitle = "$agencyTitle • ${vehicle.name}",
-                    bookingType = if (targetAgency.isTempoAgency) "tempo_rental" else "car_rental",
-                    selectedItems = "${vehicle.name} ($modeStr, $fareSummary)",
-                    scheduledDate = "Now",
-                    timeSlot = "On-demand",
-                    pickupLocation = pickupText.ifBlank { pickupPoint.label },
-                    dropLocation = dropText.ifBlank { "Outstation / Hingoli" },
-                    vehicleType = vehicle.name,
-                    estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
-                )
-                viewModel.startAgencyOwnerChat(
-                    ownerUserId = targetAgency.ownerUserId,
-                    listingId = targetAgency.listingId,
-                    agencyName = agencyTitle
-                ) { convId, chatTitle ->
-                    activeTravelAgencyDetail = null
-                    onOpenChat(convId, chatTitle)
-                }
-            }
+            onBookRedirectChat = bookAgencyAndOpenChat
         )
     }
 
@@ -1361,23 +1363,25 @@ fun CityTransportScreen(
             }
         }
 
-        // SECTION 1 BELOW AUTO BOOK KARA: कार बुक करा (Tours & Travels Catalog per Tuljai poster)
+        // SECTION 1 BELOW AUTO BOOK KARA: कार बुक करा (3D Cars -> Filtered Travel Agencies with Call + Book Now)
         item(key = "car_booking_section") {
             CarBookingCatalogSection(
                 isMarathi = isMarathi,
                 onOpenAgency = { agency, vehicle ->
                     activeTravelAgencyDetail = agency to vehicle
-                }
+                },
+                onBookRedirectChat = bookAgencyAndOpenChat
             )
         }
 
-        // SECTION 2: टेम्पो बुक करा (Agency + Available Tempos with images)
+        // SECTION 2: टेम्पो बुक करा (3D Tempos -> Filtered Tempo Agencies with Call + Book Now)
         item(key = "tempo_booking_section") {
             TempoBookingCatalogSection(
                 isMarathi = isMarathi,
                 onOpenAgency = { agency, tempo ->
                     activeTravelAgencyDetail = agency to tempo
-                }
+                },
+                onBookRedirectChat = bookAgencyAndOpenChat
             )
         }
 

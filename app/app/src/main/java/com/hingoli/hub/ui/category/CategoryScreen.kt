@@ -671,10 +671,24 @@ fun CategoryScreen(
 
                         if (listingType == "services") {
                             if (sevaQuery.isBlank()) {
-                                // Section 1 (TOP): लोकप्रिय सेवा — Single Horizontal Row of Square Photo Cards starting with "सर्व सेवा"
+                                // Section 1 (TOP): लोकप्रिय सेवा — 2 Rows x 4 Column Grid of White Square Category Cards (Top Thumbnail + Centered Label Below)
                                 item(key = "seva_popular_grid") {
                                     val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
-                                    val cardSize = ((screenWidthDp - 28.dp - 24.dp) / 4f).coerceIn(78.dp, 92.dp)
+                                    val cardSize = ((screenWidthDp - 28.dp - 24.dp) / 4f).coerceIn(76.dp, 92.dp)
+                                    val allAndCategoryColumns = remember(isMarathi) {
+                                        val allItem = PopularServiceTileDef(
+                                            routeId = 0,
+                                            filterKey = "all",
+                                            titleMr = "सर्व सेवा",
+                                            titleEn = "All Seva",
+                                            borderColor = Color(0xFF99F6E4),
+                                            iconTintBg = SevaEmeraldSoft,
+                                            iconRes = R.drawable.ic_svc_pro,
+                                            photoRes = R.drawable.img_svc_photo_all,
+                                            keywords = emptyList()
+                                        )
+                                        (listOf(allItem) + SERVICE_POPULAR_TILES).chunked(2)
+                                    }
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             modifier = Modifier
@@ -697,7 +711,7 @@ fun CategoryScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = if (isMarathi) "सर्व सेवा" else "All Services",
+                                                    text = if (isMarathi) "सर्व पहा" else "View All",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = SevaEmerald
@@ -715,88 +729,34 @@ fun CategoryScreen(
                                             contentPadding = PaddingValues(horizontal = 14.dp),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            item(key = "seva_all_square") {
-                                                val isAllSelected = selectedServiceFilterKey == "all"
-                                                Surface(
-                                                    modifier = Modifier
-                                                        .size(cardSize)
-                                                        .clickable {
-                                                            selectedServiceFilterKey = "all"
-                                                            coroutineScope.launch {
-                                                                listState.animateScrollToItem(1)
-                                                            }
-                                                        },
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    border = if (isAllSelected) BorderStroke(2.5.dp, SevaEmerald) else BorderStroke(0.5.dp, Color(0xFFE2E8F0)),
-                                                    shadowElevation = if (isAllSelected) 4.dp else 1.dp
+                                            items(allAndCategoryColumns, key = { pair -> pair.first().routeId }) { columnTiles ->
+                                                Column(
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .background(
-                                                                Brush.verticalGradient(
-                                                                    colors = listOf(Color(0xFF0F766E), Color(0xFF0D9488), Color(0xFF134E4A))
-                                                                )
-                                                            )
-                                                    ) {
-                                                        if (isAllSelected) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .align(Alignment.TopEnd)
-                                                                    .padding(5.dp)
-                                                                    .size(18.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(SevaEmerald),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Default.Check,
-                                                                    contentDescription = "Selected",
-                                                                    tint = Color.White,
-                                                                    modifier = Modifier.size(12.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                        Icon(
-                                                            imageVector = Icons.Default.Apps,
-                                                            contentDescription = if (isMarathi) "सर्व सेवा" else "All Services",
-                                                            tint = Color.White,
-                                                            modifier = Modifier
-                                                                .align(Alignment.Center)
-                                                                .padding(bottom = 12.dp)
-                                                                .size(28.dp)
-                                                        )
-                                                        Text(
-                                                            text = if (isMarathi) "सर्व सेवा" else "All Seva",
-                                                            color = Color.White,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomStart)
-                                                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                                    columnTiles.forEach { tile ->
+                                                        val label = if (isMarathi) tile.titleMr else tile.titleEn
+                                                        PopularServicePhotoCard(
+                                                            title = label,
+                                                            photoRes = tile.photoRes,
+                                                            isSelected = selectedServiceFilterKey == tile.filterKey,
+                                                            onClick = {
+                                                                val isAllTile = tile.filterKey == "all"
+                                                                val isAlreadySelected = selectedServiceFilterKey == tile.filterKey
+                                                                selectedServiceFilterKey = when {
+                                                                    isAllTile -> "all"
+                                                                    isAlreadySelected -> "all"
+                                                                    else -> tile.filterKey
+                                                                }
+                                                                if (isAllTile || !isAlreadySelected) {
+                                                                    coroutineScope.launch {
+                                                                        listState.animateScrollToItem(1)
+                                                                    }
+                                                                }
+                                                            },
+                                                            modifier = Modifier.size(cardSize)
                                                         )
                                                     }
                                                 }
-                                            }
-
-                                            items(SERVICE_POPULAR_TILES, key = { it.routeId }) { tile ->
-                                                PopularServicePhotoCard(
-                                                    tile = tile,
-                                                    isMarathi = isMarathi,
-                                                    isSelected = selectedServiceFilterKey == tile.filterKey,
-                                                    onClick = {
-                                                        val isAlreadySelected = selectedServiceFilterKey == tile.filterKey
-                                                        selectedServiceFilterKey = if (isAlreadySelected) "all" else tile.filterKey
-                                                        if (!isAlreadySelected) {
-                                                            coroutineScope.launch {
-                                                                listState.animateScrollToItem(1)
-                                                            }
-                                                        }
-                                                    },
-                                                    modifier = Modifier.size(cardSize)
-                                                )
                                             }
                                         }
                                     }

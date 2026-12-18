@@ -325,70 +325,78 @@ fun ServiceDivisionCard(
 
 @Composable
 fun PopularServicePhotoCard(
-    tile: PopularServiceTileDef,
-    isMarathi: Boolean,
+    title: String,
+    @DrawableRes photoRes: Int,
     isSelected: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val label = if (isMarathi) tile.titleMr else tile.titleEn
     Surface(
         modifier = modifier
             .aspectRatio(1f)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        border = if (isSelected) BorderStroke(2.5.dp, SevaEmerald) else BorderStroke(0.5.dp, Color(0xFFE2E8F0)),
-        shadowElevation = if (isSelected) 4.dp else 1.dp
+        color = Color.White,
+        border = if (isSelected) BorderStroke(2.dp, SevaEmerald) else BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = if (isSelected) 3.dp else 1.dp
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = tile.photoRes),
-                contentDescription = label,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 5.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Transparent,
-                                if (isSelected) SevaEmeraldDark.copy(alpha = 0.88f) else Color(0xCC0F172A)
-                            )
-                        )
-                    )
-            )
-            if (isSelected) {
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(SevaEmerald),
-                    contentAlignment = Alignment.Center
+                        .fillMaxHeight()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(9.dp))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp)
+                    Image(
+                        painter = painterResource(id = photoRes),
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .size(15.dp)
+                                .clip(CircleShape)
+                                .background(SevaEmerald),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = Color.White,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
                 }
             }
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = label,
-                color = Color.White,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
+                text = title,
+                color = if (isSelected) SevaEmeraldDark else Color(0xFF0F172A),
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

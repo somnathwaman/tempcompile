@@ -1,0 +1,31 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Punchy 4-Color Grid Dots for All Services -->
+    <path
+        android:fillColor="#14B8A6"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M9,9 L21,9 L21,21 L9,21 Z"/>
+    <path
+        android:fillColor="#F97316"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M27,9 L39,9 L39,21 L27,21 Z"/>
+    <path
+        android:fillColor="#3B82F6"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M9,27 L21,27 L21,39 L9,39 Z"/>
+    <path
+        android:fillColor="#FACC15"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.9"
+        android:strokeLineJoin="round"
+        android:pathData="M27,27 L39,27 L39,39 L27,39 Z"/>
+</vector>

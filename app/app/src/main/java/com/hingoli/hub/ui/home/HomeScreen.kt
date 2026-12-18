@@ -391,7 +391,8 @@ fun HomeScreen(
                     onDirectoryClick = { onSuperAppNavigate(Screen.Businesses.route) },
                     onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
                     onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
-                    onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) }
+                    onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) },
+                    onSuperAppNavigate = onSuperAppNavigate
                 )
             }
 
@@ -1651,20 +1652,42 @@ private fun SuperAppServiceGrid(
     onDirectoryClick: () -> Unit,
     onHealthClick: () -> Unit,
     onFoodClick: () -> Unit,
-    onJobsClick: () -> Unit
+    onJobsClick: () -> Unit,
+    onSuperAppNavigate: (String) -> Unit
 ) {
-    val quickRowTiles = listOf(
+    val quickGridTiles = listOf(
+        // Row 1
         SuperAppTile("Service", "सेवा", R.drawable.ic_home_quick_seva, onServicesClick),
         SuperAppTile("Search", "शोध", R.drawable.ic_home_quick_shodh, onDirectoryClick),
         SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_home_quick_doctor, onHealthClick),
         SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_home_quick_hotels, onFoodClick),
-        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_home_quick_jobs, onJobsClick)
+        // Row 2
+        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_home_quick_jobs, onJobsClick),
+        SuperAppTile("Auto", "ऑटो राइड", R.drawable.ic_home_quick_auto, onTransportClick),
+        SuperAppTile("Bazaar", "बाजार", R.drawable.ic_home_quick_bazaar, onBazaarClick),
+        SuperAppTile("Cars", "कार बुकिंग", R.drawable.ic_home_quick_car, onTransportClick),
+        // Row 3
+        SuperAppTile("Near Me", "जवळपास", R.drawable.ic_home_quick_nearme) { onSuperAppNavigate(Screen.NearMe.route) },
+        SuperAppTile("Tempo", "टेम्पो व माल", R.drawable.ic_home_quick_tempo, onTransportClick),
+        SuperAppTile("Lab Test", "लॅब टेस्ट", R.drawable.ic_home_quick_lab) {
+            onServiceCardClick(-206, if (isMarathi) "लॅब टेस्ट" else "Lab Test")
+        },
+        SuperAppTile("Repair", "दुरुस्ती", R.drawable.ic_home_quick_repair) {
+            onServiceCardClick(-201, if (isMarathi) "इलेक्ट्रिशियन" else "Electrician")
+        },
+        // Row 4
+        SuperAppTile("Salon", "सलून व ब्युटी", R.drawable.ic_home_quick_salon) {
+            onServiceCardClick(-210, if (isMarathi) "सलून व ब्युटी" else "Salon")
+        },
+        SuperAppTile("Wholesale", "B2B होलसेल", R.drawable.ic_home_quick_b2b) { onSuperAppNavigate(Screen.B2bWholesale.route) },
+        SuperAppTile("Bulletin", "शहर बुलेटिन", R.drawable.ic_home_quick_bulletin) { onSuperAppNavigate(Screen.CityHub.route) },
+        SuperAppTile("All Seva", "सर्व सेवा", R.drawable.ic_home_quick_all) { onSuperAppNavigate(Screen.AllServices.route) }
     )
 
     val homeServiceCards = remember {
         listOf(
             HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", R.drawable.img_home_svc_ac),
-            HomeServicePhotoItem(-208, "पेंटर्स", "PAINTERS", R.drawable.img_home_svc_painter),
+            HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", R.drawable.img_home_svc_painter),
             HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", R.drawable.img_home_svc_pest),
             HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", R.drawable.img_home_svc_plumber)
         )
@@ -1804,26 +1827,33 @@ private fun SuperAppServiceGrid(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 5-Column Frameless Punchy Icon Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी — Reference Screenshot 2 style)
+        // 4-Row x 4-Column Frameless Punchy Icon Grid (Reference Screenshot 2 style covering all app features)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = Color.White,
             border = BorderStroke(1.dp, Color(0xFFF1F5F9))
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Top
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                quickRowTiles.forEach { tile ->
-                    SuperAppTileItem(
-                        tile = tile,
-                        isMarathi = isMarathi,
-                        modifier = Modifier.weight(1f)
-                    )
+                quickGridTiles.chunked(4).forEach { rowTiles ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        rowTiles.forEach { tile ->
+                            SuperAppTileItem(
+                                tile = tile,
+                                isMarathi = isMarathi,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }

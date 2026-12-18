@@ -237,7 +237,8 @@ val HINGOLI_TEMPO_AGENCY = HINGOLI_TEMPO_AGENCIES.first()
 @Composable
 fun CarBookingCatalogSection(
     isMarathi: Boolean,
-    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
+    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit,
+    onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
         sectionTitle = if (isMarathi) "कार बुक करा" else "Book a Car",
@@ -245,14 +246,16 @@ fun CarBookingCatalogSection(
         agencies = HINGOLI_TRAVEL_AGENCIES,
         accentColor = PravasThemeColor,
         isMarathi = isMarathi,
-        onOpenAgency = onOpenAgency
+        onOpenAgency = onOpenAgency,
+        onBookRedirectChat = onBookRedirectChat
     )
 }
 
 @Composable
 fun TempoBookingCatalogSection(
     isMarathi: Boolean,
-    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
+    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit,
+    onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
         sectionTitle = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
@@ -260,7 +263,8 @@ fun TempoBookingCatalogSection(
         agencies = HINGOLI_TEMPO_AGENCIES,
         accentColor = SevaThemeColor,
         isMarathi = isMarathi,
-        onOpenAgency = onOpenAgency
+        onOpenAgency = onOpenAgency,
+        onBookRedirectChat = onBookRedirectChat
     )
 }
 
@@ -271,12 +275,14 @@ private fun VehicleFirstCatalogSection(
     agencies: List<TravelAgencyCatalog>,
     accentColor: Color,
     isMarathi: Boolean,
-    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
+    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit,
+    onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     val uniqueVehicles = remember(agencies) {
         agencies.flatMap { it.vehicles }.distinctBy { it.name }
     }
     var selectedVehicleName by remember(agencies) { mutableStateOf<String?>(null) }
+    var callTargetPair by remember { mutableStateOf<Pair<TravelAgencyCatalog, TravelVehicleRate>?>(null) }
 
     val matchingProviders = remember(agencies, selectedVehicleName) {
         if (selectedVehicleName == null) {
@@ -420,15 +426,29 @@ private fun VehicleFirstCatalogSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             matchingProviders.forEach { (agency, matchedVehicle) ->
+                val targetVehicle = matchedVehicle ?: agency.vehicles.first()
                 AgencyProviderOfferCard(
                     agency = agency,
                     vehicle = matchedVehicle,
                     showSpecificVehicle = selectedVehicleName != null,
                     accentColor = accentColor,
                     isMarathi = isMarathi,
-                    onClick = { onOpenAgency(agency, matchedVehicle) }
+                    onClick = { onOpenAgency(agency, matchedVehicle) },
+                    onCallClick = { callTargetPair = agency to targetVehicle },
+                    onBookClick = { onBookRedirectChat(agency, targetVehicle, true) }
                 )
             }
+        }
+
+        callTargetPair?.let { (targetAgency, targetVeh) ->
+            WebRtcCallSoonDialog(
+                isMarathi = isMarathi,
+                onDismiss = { callTargetPair = null },
+                onChatAndBook = {
+                    callTargetPair = null
+                    onBookRedirectChat(targetAgency, targetVeh, true)
+                }
+            )
         }
     }
 }
@@ -440,7 +460,9 @@ private fun AgencyProviderOfferCard(
     showSpecificVehicle: Boolean,
     accentColor: Color,
     isMarathi: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onCallClick: () -> Unit,
+    onBookClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -539,11 +561,58 @@ private fun AgencyProviderOfferCard(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isMarathi) "पहा व बुक करा →" else "View & Book →",
-                    fontSize = 11.5.sp,
+                    text = if (isMarathi) "तपशील पहा →" else "Details →",
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = accentColor
                 )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onCallClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.2.dp, accentColor),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.Default.Call, contentDescription = null, tint = accentColor, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (isMarathi) "कॉल करा" else "Call Now",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                        maxLines = 1
+                    )
+                }
+
+                Button(
+                    onClick = onBookClick,
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .height(38.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (isMarathi) "बुक करा" else "Book Now",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1139,31 +1208,12 @@ fun TravelAgencyDetailSubScreen(
     }
 
     if (showWebRtcCallInfo) {
-        AlertDialog(
-            onDismissRequest = { showWebRtcCallInfo = false },
-            icon = { Icon(Icons.Default.Call, contentDescription = null, tint = TravelNavy) },
-            title = { Text(if (isMarathi) "इन-अ‍ॅप ऑडिओ कॉल (WebRTC)" else "In-App Voice Call (WebRTC)", fontWeight = FontWeight.Bold, color = TravelNavy) },
-            text = {
-                Text(
-                    text = if (isMarathi) {
-                        "गोपनीयतेसाठी नंबर न दाखवता अ‍ॅपमधून थेट कॉल सुविधा (WebRTC) लवकरच येत आहे. तोपर्यंत तुम्ही 'बुक करा' वर क्लिक करून मालकासोबत थेट चॅट करू शकता!"
-                    } else {
-                        "Private in-app WebRTC calling is coming soon! Tap 'Book Now' to message the owner directly via in-app chat."
-                    },
-                    fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showWebRtcCallInfo = false
-                        onBookRedirectChat(agency, selectedVehicle, useAc || selectedVehicle.nonAcRatePerKm == null)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = TravelGold)
-                ) { Text(if (isMarathi) "थेट चॅट / बुक करा" else "Chat & Book Now", color = Color.White, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showWebRtcCallInfo = false }) { Text(if (isMarathi) "ठीक आहे" else "OK") }
+        WebRtcCallSoonDialog(
+            isMarathi = isMarathi,
+            onDismiss = { showWebRtcCallInfo = false },
+            onChatAndBook = {
+                showWebRtcCallInfo = false
+                onBookRedirectChat(agency, selectedVehicle, useAc || selectedVehicle.nonAcRatePerKm == null)
             }
         )
     }
@@ -1185,4 +1235,36 @@ fun TravelAgencyDetailSubScreen(
             }
         )
     }
+}
+
+@Composable
+private fun WebRtcCallSoonDialog(
+    isMarathi: Boolean,
+    onDismiss: () -> Unit,
+    onChatAndBook: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.Call, contentDescription = null, tint = TravelNavy) },
+        title = { Text(if (isMarathi) "इन-अ‍ॅप ऑडिओ कॉल (WebRTC)" else "In-App Voice Call (WebRTC)", fontWeight = FontWeight.Bold, color = TravelNavy) },
+        text = {
+            Text(
+                text = if (isMarathi) {
+                    "गोपनीयतेसाठी नंबर न दाखवता अ‍ॅपमधून थेट कॉल सुविधा (WebRTC) लवकरच येत आहे. तोपर्यंत तुम्ही 'बुक करा' वर क्लिक करून मालकासोबत थेट चॅट करू शकता!"
+                } else {
+                    "Private in-app WebRTC calling is coming soon! Tap 'Book Now' to message the owner directly via in-app chat."
+                },
+                fontSize = 13.sp
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onChatAndBook,
+                colors = ButtonDefaults.buttonColors(containerColor = TravelGold)
+            ) { Text(if (isMarathi) "थेट चॅट / बुक करा" else "Chat & Book Now", color = Color.White, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(if (isMarathi) "ठीक आहे" else "OK") }
+        }
+    )
 }
