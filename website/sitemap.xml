@@ -91,8 +91,38 @@
     <!-- Policy Pages -->
     <url>
         <loc>https://hingoliconnect.in/shipping-policy.html</loc>
-        <lastmod>2024-12-26</lastmod>
+        <lastmod>2026-12-18</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.5</priority>
+    </url>
+    <url>
+        <loc>https://hingoliconnect.in/privacy-policy.html</loc>
+        <lastmod>2026-12-18</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
+        <loc>https://hingoliconnect.in/terms-of-service.html</loc>
+        <lastmod>2026-12-18</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
+        <loc>https://hingoliconnect.in/refund-policy.html</loc>
+        <lastmod>2026-12-18</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.5</priority>
+    </url>
+    <url>
+        <loc>https://hingoliconnect.in/about-app.html</loc>
+        <lastmod>2026-12-18</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
+        <loc>https://hingoliconnect.in/delete-account.html</loc>
+        <lastmod>2026-12-18</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.4</priority>
     </url>
 </urlset>

@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Browse Listings - Hingoli Connect™</title>
-    <meta name="description" content="Browse services, products, businesses, and jobs in Hingoli district.">
+    <title>Browse - Hingoli Connect - Super app</title>
+    <meta name="description" content="Browse local services, Hingoli Bazaar online shopping products, businesses, and jobs in Hingoli district.">
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
         rel="stylesheet">
 
     <!-- Styles -->
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/styles.css?v=20261218">
     <style>
         /* Listings Page Specific Styles - COMPACT */
         .page-header {
@@ -172,15 +172,15 @@
     <header class="header">
         <nav class="nav">
             <a href="index.html" class="logo">
-                <img src="images/logo.jpg" alt="Hingoli Connect"
-                    style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
-                <span class="logo-text">Hingoli Connect™</span>
+                <img src="images/logo.png" alt="Hingoli Connect - Super app"
+                    style="width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background: #fff; padding: 2px;">
+                <span class="logo-text">Hingoli Connect - Super app</span>
             </a>
 
             <ul class="nav-links">
                 <li><a href="index.html">Home</a></li>
                 <li><a href="listings.html?type=services">Services</a></li>
-                <li><a href="listings.html?type=selling">Buy & Sell</a></li>
+                <li><a href="listings.html?type=selling">Bazaar</a></li>
                 <li><a href="listings.html?type=business">Businesses</a></li>
                 <li><a href="listings.html?type=jobs">Jobs</a></li>
                 <li><a href="about.html">About</a></li>
@@ -199,13 +199,13 @@
     <div id="mobileMenu" class="mobile-menu">
         <div class="mobile-menu-content">
             <div class="mobile-menu-header">
-                <span style="font-weight: 700; font-size: 16px;">🏠 Hingoli Connect™</span>
+                <span style="font-weight: 700; font-size: 15px;">Hingoli Connect - Super app</span>
                 <button class="mobile-menu-close" onclick="toggleMobileMenu()">✕</button>
             </div>
             <div class="mobile-menu-links">
                 <a href="index.html">🏠 Home</a>
                 <a href="listings.html?type=services">🔧 Services</a>
-                <a href="listings.html?type=selling">🛒 Buy & Sell</a>
+                <a href="listings.html?type=selling">🛍️ Hingoli Bazaar</a>
                 <a href="listings.html?type=business">🏪 Businesses</a>
                 <a href="listings.html?type=jobs">💼 Jobs</a>
                 <a href="about.html">ℹ️ About Us</a>
@@ -257,7 +257,7 @@
                 <div class="type-tabs">
                     <button class="type-tab" onclick="app.filterByType('')">All</button>
                     <button class="type-tab" onclick="app.filterByType('services')">Services</button>
-                    <button class="type-tab" onclick="app.filterByType('selling')">Buy & Sell</button>
+                    <button class="type-tab" onclick="app.filterByType('selling')">Hingoli Bazaar</button>
                     <button class="type-tab" onclick="app.filterByType('business')">Business</button>
                     <button class="type-tab" onclick="app.filterByType('jobs')">Jobs</button>
                 </div>
@@ -299,7 +299,7 @@
         <!-- Listings Grid -->
         <main class="listings-main">
             <div class="listings-header">
-                <span class="listings-count" id="listingsCount">Loading listings...</span>
+                <span class="listings-count" id="listingsCount">Loading...</span>
                 <select class="sort-select" id="sortSelect">
                     <option value="recent">Most Recent</option>
                     <option value="popular">Most Popular</option>
@@ -307,8 +307,14 @@
                 </select>
             </div>
 
+            <div id="bazaarCategoryChips" style="display:none;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:12px;"></div>
+
             <div class="listings-grid" id="listingsGrid">
                 <!-- Listings loaded by JavaScript -->
+            </div>
+
+            <div id="loadMoreWrap" style="display:none;text-align:center;margin-top:20px;">
+                <button type="button" class="btn btn-primary" id="loadMoreBtn" onclick="loadNextBatch()">Load More 100 Products</button>
             </div>
         </main>
     </div>
@@ -317,15 +323,15 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-brand">
-                <h3>🏠 Hingoli Connect™</h3>
-                <p>Your trusted local marketplace connecting the Hingoli community.</p>
+                <h3>Hingoli Connect - Super app</h3>
+                <p>Your trusted hyperlocal super app connecting the Hingoli community.</p>
             </div>
 
             <div class="footer-links">
                 <h4>Browse</h4>
                 <ul>
                     <li><a href="listings.html?type=services">Services</a></li>
-                    <li><a href="listings.html?type=selling">Buy & Sell</a></li>
+                    <li><a href="listings.html?type=selling">Hingoli Bazaar</a></li>
                     <li><a href="listings.html?type=business">Businesses</a></li>
                     <li><a href="listings.html?type=jobs">Jobs</a></li>
                 </ul>
@@ -336,6 +342,7 @@
                 <ul>
                     <li><a href="/privacy-policy.html">Privacy Policy</a></li>
                     <li><a href="/terms-of-service.html">Terms of Service</a></li>
+                    <li><a href="/refund-policy.html">Refund Policy</a></li>
                     <li><a href="/delete-account.html">Account Deletion</a></li>
                 </ul>
             </div>
@@ -350,134 +357,173 @@
         </div>
 
         <div class="footer-bottom">
-            <p>© 2024 Hingoli Connect™. All rights reserved.</p>
+            <p>© 2026 Hingoli Connect - Super app. All rights reserved.</p>
             <p>Made with ❤️ in Hingoli</p>
         </div>
     </footer>
 
     <!-- Scripts -->
-    <script src="js/api.js"></script>
-    <script src="js/components.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/api.js?v=20261218"></script>
+    <script src="js/components.js?v=20261218"></script>
+    <script src="js/app.js?v=20261218"></script>
 
     <script>
-        // Get URL params
         const params = new URLSearchParams(window.location.search);
         const currentType = params.get('type') || '';
         const currentSearch = params.get('search') || '';
         const currentCategory = params.get('category') || '';
+        const currentShopCat = params.get('shop_category_id') || '';
 
-        // Initialize page
+        let productPage = 1;
+        let productTotalPages = 1;
+        let productItemsCache = [];
+
         document.addEventListener('DOMContentLoaded', () => {
-            // Set search input value
             const searchInput = document.getElementById('searchInput');
             if (searchInput && currentSearch) {
                 searchInput.value = currentSearch;
                 document.getElementById('searchQuery').textContent = `Showing results for "${currentSearch}"`;
             }
 
-            // Allow Enter key to search
-            searchInput.addEventListener('keypress', (e) => {
+            if (currentType) {
+                const titles = {
+                    'services': 'Home & Local Services',
+                    'selling': 'Hingoli Bazaar • Online Shopping',
+                    'business': 'Hingoli Business Directory',
+                    'jobs': 'Hingoli Jobs Portal'
+                };
+                const titleEl = document.getElementById('pageTitle');
+                if (titleEl && titles[currentType]) titleEl.textContent = titles[currentType];
+            }
+
+            searchInput?.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') performSearch();
             });
 
-            // Highlight active type tab
             document.querySelectorAll('.type-tab').forEach(tab => {
                 const tabType = tab.getAttribute('onclick').match(/'([^']*)'/)?.[1] || '';
-                if (tabType === currentType) {
-                    tab.classList.add('active');
-                }
+                if (tabType === currentType) tab.classList.add('active');
             });
 
-            // Load listings
-            loadListingsWithSearch();
+            loadSidebarCategories();
+            loadListingsWithSearch(false);
         });
 
-        // Perform search
-        function performSearch() {
-            const query = document.getElementById('searchInput').value.trim();
-            const params = new URLSearchParams(window.location.search);
-
-            if (query) {
-                params.set('search', query);
-            } else {
-                params.delete('search');
+        async function loadSidebarCategories() {
+            const box = document.getElementById('categoryFilters');
+            const chipsBox = document.getElementById('bazaarCategoryChips');
+            if (currentType === 'selling') {
+                try {
+                    const res = await api.getShopCategories();
+                    const cats = Array.isArray(res.data) ? res.data : [];
+                    if (box && cats.length) {
+                        box.innerHTML = `<label class="filter-option"><input type="radio" name="shop_cat" value="" ${!currentShopCat ? 'checked' : ''} onchange="filterByShopCat('')"><span>All Bazaar Items</span></label>` +
+                            cats.map(c => `<label class="filter-option"><input type="radio" name="shop_cat" value="${c.id}" ${String(c.id) === String(currentShopCat) ? 'checked' : ''} onchange="filterByShopCat('${c.id}')"><span>${components.esc(c.name_mr || c.name)}</span></label>`).join('');
+                    }
+                    if (chipsBox && cats.length) {
+                        chipsBox.style.display = 'flex';
+                        chipsBox.innerHTML = `<button type="button" class="type-tab ${!currentShopCat ? 'active' : ''}" onclick="filterByShopCat('')">All</button>` +
+                            cats.slice(0, 12).map(c => `<button type="button" class="type-tab ${String(c.id) === String(currentShopCat) ? 'active' : ''}" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;" onclick="filterByShopCat('${c.id}')"><img src="${components.esc(c.image_url)}" alt="" style="width:18px;height:18px;border-radius:4px;object-fit:contain;">${components.esc(c.name_mr || c.name)}</button>`).join('');
+                    }
+                } catch (_) {}
+                return;
             }
-
-            window.location.search = params.toString();
+            try {
+                const res = await api.getCategories(currentType ? { type: currentType } : {});
+                const cats = (Array.isArray(res.data) ? res.data : []).filter(c => !c.parent_id);
+                if (box) {
+                    box.innerHTML = cats.length ? cats.map(c => `
+                        <label class="filter-option">
+                            <input type="radio" name="category" value="${c.category_id}" ${String(c.category_id) === String(currentCategory) ? 'checked' : ''} onchange="app.filterByCategory(${c.category_id})">
+                            <span>${components.esc(c.name)}</span>
+                        </label>
+                    `).join('') : '<p class="text-sm" style="color:var(--gray-400);">All categories</p>';
+                }
+            } catch (_) {}
         }
 
-        // Load listings with search support
-        async function loadListingsWithSearch() {
+        function filterByShopCat(id) {
+            const p = new URLSearchParams(window.location.search);
+            p.set('type', 'selling');
+            if (id) p.set('shop_category_id', id);
+            else p.delete('shop_category_id');
+            window.location.search = p.toString();
+        }
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            const p = new URLSearchParams(window.location.search);
+            if (query) p.set('search', query);
+            else p.delete('search');
+            window.location.search = p.toString();
+        }
+
+        async function loadNextBatch() {
+            if (productPage < productTotalPages) {
+                productPage += 1;
+                await loadListingsWithSearch(true);
+            }
+        }
+
+        async function loadListingsWithSearch(append = false) {
             const container = document.getElementById('listingsGrid');
+            const loadMoreWrap = document.getElementById('loadMoreWrap');
+            const loadMoreBtn = document.getElementById('loadMoreBtn');
             if (!container) return;
 
-            // Show loading
-            container.innerHTML = Array(8).fill(components.listingCardSkeleton()).join('');
+            if (!append) {
+                container.innerHTML = Array(8).fill(components.listingCardSkeleton()).join('');
+            } else if (loadMoreBtn) {
+                loadMoreBtn.disabled = true;
+                loadMoreBtn.textContent = 'Loading...';
+            }
 
             try {
-                let listings = [];
-                let total = 0;
-
-                // For 'selling' type, use products API
                 if (currentType === 'selling') {
-                    const params = {
-                        per_page: 30
-                    };
-                    if (currentSearch) params.search = currentSearch;
-                    if (currentCategory) params.category_id = currentCategory;
+                    // Load up to 100 items per batch matching Android Bazaar 100-item pagination
+                    const p = { per_page: 100, page: productPage };
+                    if (currentSearch) p.search = currentSearch;
+                    if (currentShopCat) p.shop_category_id = currentShopCat;
 
-                    const response = await api.getProducts(params);
-                    const products = response.data?.products || response.data || [];
+                    const response = await api.getProducts(p);
+                    const batch = response.data?.products || [];
+                    const pag = response.data?.pagination || {};
+                    productTotalPages = Number(pag.total_pages || 1);
+                    const totalCount = Number(pag.total || batch.length);
 
-                    listings = products.map(p => ({
-                        listing_id: p.product_id,
-                        listing_type: 'selling',
-                        title: p.product_name,
-                        description: p.description,
-                        main_image_url: p.image_url,
-                        category_name: p.category_name,
-                        city: p.business_name || 'Hingoli',
-                        price: p.price,
-                        discounted_price: p.discounted_price,
-                        condition: p.condition,
-                        isProduct: true
-                    }));
-                    total = listings.length;
-                } else {
-                    // For other types, use listings API
-                    const params = {
-                        per_page: 30,
-                        status: 'active'
-                    };
-                    if (currentType) params.type = currentType;
-                    if (currentSearch) params.search = currentSearch;
-                    if (currentCategory) params.category_id = currentCategory;
+                    productItemsCache = append ? productItemsCache.concat(batch) : batch;
 
-                    const response = await api.getListings(params);
-                    listings = Array.isArray(response.data) ? response.data : response.data?.listings || [];
-                    total = response.pagination?.total || listings.length;
+                    if (productItemsCache.length > 0) {
+                        container.innerHTML = productItemsCache.map(prod => components.productCard(prod)).join('');
+                        document.getElementById('listingsCount').textContent = `Showing ${productItemsCache.length} of ${totalCount} Bazaar products`;
+                    } else {
+                        container.innerHTML = components.emptyState('No Bazaar products found');
+                        document.getElementById('listingsCount').textContent = '0 products found';
+                    }
+
+                    if (loadMoreWrap && loadMoreBtn) {
+                        if (productPage < productTotalPages) {
+                            loadMoreWrap.style.display = 'block';
+                            loadMoreBtn.disabled = false;
+                            loadMoreBtn.textContent = `Load More (${Math.min(100, totalCount - productItemsCache.length)} more available)`;
+                        } else {
+                            loadMoreWrap.style.display = 'none';
+                        }
+                    }
+                    return;
                 }
 
-                // Render results
-                if (listings.length > 0) {
-                    container.innerHTML = listings.map(listing => {
-                        if (listing.isProduct) {
-                            return components.productCard({
-                                product_id: listing.listing_id,
-                                product_name: listing.title,
-                                description: listing.description,
-                                image_url: listing.main_image_url,
-                                category_name: listing.category_name,
-                                business_name: listing.city,
-                                price: listing.price,
-                                discounted_price: listing.discounted_price,
-                                condition: listing.condition
-                            });
-                        }
-                        return components.listingCard(listing);
-                    }).join('');
+                const p = { per_page: 40, status: 'active' };
+                if (currentType) p.type = currentType;
+                if (currentSearch) p.search = currentSearch;
+                if (currentCategory) p.category_id = currentCategory;
 
+                const response = await api.getListings(p);
+                const listings = Array.isArray(response.data) ? response.data : response.data?.listings || [];
+                const total = response.pagination?.total || listings.length;
+
+                if (listings.length > 0) {
+                    container.innerHTML = listings.map(l => components.listingCard(l)).join('');
                     document.getElementById('listingsCount').textContent = `${total} listings found`;
                 } else {
                     container.innerHTML = `
@@ -491,22 +537,8 @@
                     document.getElementById('listingsCount').textContent = '0 listings found';
                 }
             } catch (error) {
-                console.error('Search error:', error);
-                container.innerHTML = `
-                    <div style="text-align: center; padding: 60px 20px; grid-column: 1/-1;">
-                        <div style="font-size: 4rem; margin-bottom: 16px;">❌</div>
-                        <h3>Error loading listings</h3>
-                        <p style="color: var(--gray-500);">${error.message}</p>
-                    </div>
-                `;
+                container.innerHTML = components.errorState(error.message || 'Error loading listings');
             }
-        }
-
-        // Clear search
-        function clearSearch() {
-            const params = new URLSearchParams(window.location.search);
-            params.delete('search');
-            window.location.search = params.toString();
         }
     </script>
 </body>

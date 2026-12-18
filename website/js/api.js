@@ -75,11 +75,15 @@ const api = {
     },
 
     // =====================================================
-    // Products (Buy & Sell / Old Products)
+    // Hingoli Bazaar Shop Categories & Products (shop_products)
     // =====================================================
+    async getShopCategories() {
+        return this.request('/shop-categories');
+    },
+
     async getProducts(params = {}) {
         const queryString = new URLSearchParams(params).toString();
-        return this.request(`/old-products${queryString ? `?${queryString}` : ''}`);
+        return this.request(`/products${queryString ? `?${queryString}` : ''}`);
     },
 
     async getOldProducts(params = {}) {
@@ -88,7 +92,7 @@ const api = {
     },
 
     async getProductById(id) {
-        return this.request(`/old-products/${id}`);
+        return this.request(`/products/${id}`);
     },
 
     async getSuperAppHub() {
@@ -180,13 +184,15 @@ const api = {
         });
     },
 
-    async verifyPayment(orderId, razorpayPaymentId, razorpaySignature) {
-        return this.request(`/orders/${orderId}/verify-payment`, {
+    async verifyPayment(orderId, razorpayPaymentId, razorpaySignature, razorpayOrderId = null) {
+        const payload = {
+            razorpay_payment_id: razorpayPaymentId,
+            razorpay_signature: razorpaySignature
+        };
+        if (razorpayOrderId) payload.razorpay_order_id = razorpayOrderId;
+        return this.request(`/orders/${orderId}/verify`, {
             method: 'POST',
-            body: JSON.stringify({
-                razorpay_payment_id: razorpayPaymentId,
-                razorpay_signature: razorpaySignature
-            })
+            body: JSON.stringify(payload)
         });
     },
 

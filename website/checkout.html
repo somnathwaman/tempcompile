@@ -427,16 +427,8 @@
                                 <input type="radio" name="payment" value="razorpay" checked>
                                 <span class="payment-icon">💳</span>
                                 <div class="payment-info">
-                                    <h4>Pay Online</h4>
-                                    <p>Credit/Debit Card, UPI, Net Banking</p>
-                                </div>
-                            </label>
-                            <label class="payment-option" onclick="selectPayment('cod')">
-                                <input type="radio" name="payment" value="cod">
-                                <span class="payment-icon">💵</span>
-                                <div class="payment-info">
-                                    <h4>Cash on Delivery</h4>
-                                    <p>Pay when you receive the order</p>
+                                    <h4>Pay Online via Razorpay</h4>
+                                    <p>UPI (GPay / PhonePe), Debit &amp; Credit Cards, NetBanking</p>
                                 </div>
                             </label>
                         </div>
@@ -683,14 +675,10 @@
                 if (response.success && response.data) {
                     const orderData = response.data;
 
-                    if (selectedPayment === 'razorpay' && orderData.razorpay_order_id) {
-                        // Open Razorpay checkout
+                    if (orderData.razorpay_order_id) {
                         openRazorpay(orderData);
-                    } else if (selectedPayment === 'cod') {
-                        // COD order placed successfully
-                        window.location.href = `order-success.html?order=${orderData.order_number}`;
                     } else {
-                        alert('Order created but payment could not be initiated');
+                        alert('Online payment could not be initialized. Please try again.');
                     }
                 } else {
                     alert(response.message || 'Failed to create order');
@@ -711,7 +699,7 @@
                 key: RAZORPAY_KEY,
                 amount: total,
                 currency: 'INR',
-                name: 'Hingoli Connect™',
+                name: 'Hingoli Connect - Super app',
                 description: `Order #${orderData.order_number}`,
                 order_id: orderData.razorpay_order_id,
                 prefill: {
@@ -719,15 +707,15 @@
                     contact: user?.phone || ''
                 },
                 theme: {
-                    color: '#6366f1'
+                    color: '#0B63B8'
                 },
                 handler: async function (response) {
-                    // Verify payment
                     try {
                         const verifyRes = await api.verifyPayment(
                             orderData.order_id,
                             response.razorpay_payment_id,
-                            response.razorpay_signature
+                            response.razorpay_signature,
+                            orderData.razorpay_order_id
                         );
 
                         if (verifyRes.success) {
