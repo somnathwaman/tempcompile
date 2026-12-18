@@ -262,7 +262,7 @@ fun CarBookingCatalogSection(
     onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
-        sectionTitle = if (isMarathi) "कार बुक करा" else "Book a Car",
+        sectionTitle = if (isMarathi) "टूर साठी कॅब बुक करा" else "Book a Cab for Tour",
         providersHeaderPrefix = if (isMarathi) "उपलब्ध ट्रॅव्हल एजन्सी" else "Available Travel Agencies",
         agencies = HINGOLI_TRAVEL_AGENCIES,
         accentColor = PravasThemeColor,
@@ -279,7 +279,7 @@ fun TempoBookingCatalogSection(
     onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
-        sectionTitle = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
+        sectionTitle = if (isMarathi) "शिफ्टिंग साठी टेम्पो बुक करा" else "Book a Tempo for Shifting",
         providersHeaderPrefix = if (isMarathi) "उपलब्ध टेम्पो सर्व्हिस" else "Available Tempo Services",
         agencies = HINGOLI_TEMPO_AGENCIES,
         accentColor = SevaThemeColor,
