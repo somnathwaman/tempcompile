@@ -368,43 +368,17 @@ private fun VehicleFirstCatalogSection(
             .fillMaxWidth()
             .padding(top = 14.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = sectionTitle,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.5.sp,
-                color = DarkSlate
-            )
-            if (!isExpanded) {
-                Surface(
-                    modifier = Modifier.clickable {
-                        selectedVehicleName = null
-                        showAllAgencies = true
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
-                ) {
-                    Text(
-                        text = if (isMarathi) "सर्व एजन्सी (${agencies.size}) ▾" else "All (${agencies.size}) ▾",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = sectionTitle,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 16.5.sp,
+            color = DarkSlate,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Clean Edge-to-Edge Vehicle Tab Strip + Seamless White Liquid Drawer
+        // Classic Edge-to-Edge Vehicle Tab Strip + Seamless White Liquid Drawer (matches Services style)
         Column(modifier = Modifier.fillMaxWidth()) {
             LazyRow(
                 state = listState,
@@ -413,25 +387,25 @@ private fun VehicleFirstCatalogSection(
             ) {
                 itemsIndexed(uniqueVehicles, key = { _, veh -> veh.name }) { index, vehicle ->
                     val isSelected = selectedVehicleName == vehicle.name
-                    val (providerCount, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
+                    val (_, minAcRate) = vehicleStats[vehicle.name] ?: (1 to vehicle.acRatePerKm)
 
-                    val slotHeight = if (isNeckSessionOpen) 130.dp else 122.dp
-                    val cardHeight = if (isSelected) 130.dp else 122.dp
+                    val slotHeight = if (isNeckSessionOpen) 124.dp else 116.dp
+                    val cardHeight = if (isSelected) 124.dp else 116.dp
                     val imgScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.07f else 1.0f,
                         animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
                         label = "tabImgScale"
                     )
                     val tabShape = if (isSelected) {
-                        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                        RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
                     } else {
-                        RoundedCornerShape(16.dp)
+                        RoundedCornerShape(14.dp)
                     }
                     val tabStrokeColor = if (isSelected) accentColor.copy(alpha = 0.55f) else Color(0xFFE2E8F0)
 
                     Box(
                         modifier = Modifier
-                            .width(122.dp)
+                            .width(126.dp)
                             .height(slotHeight),
                         contentAlignment = Alignment.TopCenter
                     ) {
@@ -446,7 +420,7 @@ private fun VehicleFirstCatalogSection(
                                     val bh = size.height
                                     val strokeW = (if (isSelected) 1.5.dp else 1.dp).toPx()
                                     val half = strokeW / 2f
-                                    val r = 16.dp.toPx().coerceAtMost(minOf(bw, bh) / 2f)
+                                    val r = 14.dp.toPx().coerceAtMost(minOf(bw, bh) / 2f)
                                     if (isSelected) {
                                         val uPath = Path().apply {
                                             moveTo(half, bh)
@@ -492,13 +466,13 @@ private fun VehicleFirstCatalogSection(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 7.dp, vertical = 6.dp),
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(54.dp),
+                                        .height(64.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Image(
@@ -506,7 +480,7 @@ private fun VehicleFirstCatalogSection(
                                         contentDescription = vehicle.name,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(2.dp)
+                                            .padding(3.dp)
                                             .graphicsLayer(
                                                 scaleX = imgScale,
                                                 scaleY = imgScale
@@ -514,7 +488,7 @@ private fun VehicleFirstCatalogSection(
                                         contentScale = ContentScale.Fit
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = vehicle.name,
                                     color = if (isSelected) accentColor else DarkSlate,
@@ -524,20 +498,15 @@ private fun VehicleFirstCatalogSection(
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (isSelected) accentColor.copy(alpha = 0.14f) else Color(0xFFEEF2FF)
-                                ) {
-                                    Text(
-                                        text = if (isMarathi) "₹$minAcRate/km • $providerCount एजन्सी" else "₹$minAcRate/km • $providerCount",
-                                        color = if (isSelected) accentColor else DarkSlate,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
+                                Text(
+                                    text = "₹$minAcRate/km • ${vehicle.seatsLabel}",
+                                    color = if (isSelected) accentColor else TextSecondary,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
                                 if (isSelected) {
                                     Spacer(modifier = Modifier.height(6.dp))
                                 }
@@ -585,7 +554,7 @@ private fun VehicleFirstCatalogSection(
                             val bottomInset = 4.dp.toPx().coerceAtMost(h / 4f)
                             val sL = sidePad + half
                             val sR = (w - sidePad - half).coerceAtLeast(sL + 60f)
-                            val maxBridgeH = 9.dp.toPx().coerceAtMost((h - bottomInset) * 0.4f)
+                            val maxBridgeH = 8.dp.toPx().coerceAtMost((h - bottomInset) * 0.4f)
                             val shoulderY = if (hasActiveNeck) maxBridgeH else 4.dp.toPx()
                             val availV = ((h - bottomInset - shoulderY) / 2f).coerceAtLeast(0f)
                             val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
@@ -600,14 +569,14 @@ private fun VehicleFirstCatalogSection(
                             val rawWidth = if (listState.isScrollInProgress && liveTabBounds != null) {
                                 liveTabBounds.second
                             } else {
-                                animTabWidth.value.takeIf { it > 1f } ?: (liveTabBounds?.second ?: 122.dp.toPx())
+                                animTabWidth.value.takeIf { it > 1f } ?: (liveTabBounds?.second ?: 126.dp.toPx())
                             }
                             val maxTabL = (sR - 36f).coerceAtLeast(sL)
                             val tabL = (rawLeft + half).coerceIn(sL, maxTabL)
                             val minTabR = (tabL + 16f).coerceAtMost(sR)
                             val tabR = (rawLeft + rawWidth - half).coerceIn(minTabR, sR)
-                            val flareL = 12.dp.toPx().coerceAtMost((tabL - sL).coerceAtLeast(0f))
-                            val flareR = 12.dp.toPx().coerceAtMost((sR - tabR).coerceAtLeast(0f))
+                            val flareL = 11.dp.toPx().coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                            val flareR = 11.dp.toPx().coerceAtMost((sR - tabR).coerceAtLeast(0f))
 
                             val path = Path().apply {
                                 moveTo(sL + bR, h - bottomInset)
@@ -750,9 +719,9 @@ private fun VehicleFirstCatalogSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = 28.dp,
-                                end = 28.dp,
-                                top = if (hasActiveNeck) 16.dp else 14.dp,
+                                start = 26.dp,
+                                end = 26.dp,
+                                top = if (hasActiveNeck) 14.dp else 12.dp,
                                 bottom = 14.dp
                             )
                     ) {
