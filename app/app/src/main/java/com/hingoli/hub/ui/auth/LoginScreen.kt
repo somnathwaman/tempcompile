@@ -81,11 +81,11 @@ fun LoginScreen(
                     
                     // Tagline with blue accent
                     Text(
-                        text = "Your Local Marketplace",
+                        text = "Hingoli Connect - Super app",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color(0xFF116DB6),
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 0.5.sp
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
                     )
                 }
             }

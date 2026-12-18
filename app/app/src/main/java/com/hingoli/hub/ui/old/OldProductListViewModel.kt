@@ -22,6 +22,8 @@ enum class BazaarSortOption(val labelMr: String, val labelEn: String) {
 
 data class OldProductListUiState(
     val isLoading: Boolean = true,
+    val isLoadingMore: Boolean = false,
+    val hasMore: Boolean = false,
     val error: String? = null,
     val allProducts: List<ShopProduct> = emptyList(),
     val filteredProducts: List<ShopProduct> = emptyList(),
@@ -42,14 +44,20 @@ class OldProductListViewModel @Inject constructor(
     val uiState: StateFlow<OldProductListUiState> = _uiState.asStateFlow()
 
     private var loadedForCategory: Int? = null
+    private var nextPageToLoad: Int = 1
+    private var totalPagesAvailable: Int = 1
 
     fun loadProducts(categoryId: Int, categoryName: String) {
         if (loadedForCategory == categoryId && _uiState.value.allProducts.isNotEmpty()) {
             return
         }
         loadedForCategory = categoryId
+        nextPageToLoad = 1
+        totalPagesAvailable = 1
         _uiState.value = _uiState.value.copy(
             isLoading = true,
+            isLoadingMore = false,
+            hasMore = false,
             error = null,
             selectedCategoryId = categoryId,
             hotDealsOnly = categoryId == -1 && categoryName.contains("डील्स", ignoreCase = true)
@@ -57,27 +65,33 @@ class OldProductListViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                // Start with cached products for immediate responsiveness, then refresh from API
+                // Load initial batch of 100 products (pages 1..2 of 50)
                 val cached = runCatching { sharedDataRepository.getShopProducts() }.getOrDefault(emptyList())
+                var pages = 1
                 val apiProducts = runCatching {
                     val p1 = apiService.getShopProducts(page = 1, perPage = 50)
                     val body1 = if (p1.isSuccessful && p1.body()?.success == true) p1.body()?.data else null
                     val combined = (body1?.products ?: emptyList()).toMutableList()
-                    val totalPages = (body1?.pagination?.totalPages ?: 1).coerceAtMost(6)
-                    for (page in 2..totalPages) {
-                        val pNext = apiService.getShopProducts(page = page, perPage = 50)
-                        val batch = if (pNext.isSuccessful && pNext.body()?.success == true) {
-                            pNext.body()?.data?.products.orEmpty()
+                    pages = body1?.pagination?.totalPages ?: 1
+                    if (pages >= 2) {
+                        val p2 = apiService.getShopProducts(page = 2, perPage = 50)
+                        val batch2 = if (p2.isSuccessful && p2.body()?.success == true) {
+                            p2.body()?.data?.products.orEmpty()
                         } else {
                             emptyList()
                         }
-                        if (batch.isEmpty()) break
-                        combined.addAll(batch)
+                        combined.addAll(batch2)
                     }
                     combined
                 }.getOrDefault(emptyList())
 
-                var catalog = (apiProducts + cached).distinctBy { it.productId }
+                totalPagesAvailable = pages
+                nextPageToLoad = 3
+                var catalog = if (apiProducts.isNotEmpty()) {
+                    apiProducts.distinctBy { it.productId }
+                } else {
+                    cached.take(100).distinctBy { it.productId }
+                }
 
                 // Legacy positive categoryId support if catalog is empty or categoryId > 0
                 if (categoryId > 0 && catalog.none { it.categoryId == categoryId || it.shopCategoryId == categoryId }) {
@@ -92,6 +106,7 @@ class OldProductListViewModel @Inject constructor(
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
+                    hasMore = nextPageToLoad <= totalPagesAvailable,
                     allProducts = catalog
                 )
                 applyFiltersAndSort()
@@ -100,6 +115,43 @@ class OldProductListViewModel @Inject constructor(
                     isLoading = false,
                     error = e.message ?: "Failed to load Bazaar products"
                 )
+            }
+        }
+    }
+
+    /**
+     * Loads the next batch of up to 100 products (2 pages x 50) when user reaches the end of the grid.
+     */
+    fun loadMoreProducts() {
+        val current = _uiState.value
+        if (current.isLoading || current.isLoadingMore || nextPageToLoad > totalPagesAvailable) return
+        _uiState.value = current.copy(isLoadingMore = true)
+
+        viewModelScope.launch {
+            try {
+                val startPage = nextPageToLoad
+                val endPage = minOf(startPage + 1, totalPagesAvailable)
+                val newItems = mutableListOf<ShopProduct>()
+                var fetchedPages = 0
+                for (page in startPage..endPage) {
+                    val res = apiService.getShopProducts(page = page, perPage = 50)
+                    val body = if (res.isSuccessful && res.body()?.success == true) res.body()?.data else null
+                    val batch = body?.products.orEmpty()
+                    body?.pagination?.totalPages?.let { tp -> totalPagesAvailable = tp }
+                    fetchedPages++
+                    if (batch.isEmpty()) break
+                    newItems.addAll(batch)
+                }
+                nextPageToLoad = startPage + fetchedPages
+                val merged = (_uiState.value.allProducts + newItems).distinctBy { it.productId }
+                _uiState.value = _uiState.value.copy(
+                    isLoadingMore = false,
+                    hasMore = nextPageToLoad <= totalPagesAvailable && newItems.isNotEmpty(),
+                    allProducts = merged
+                )
+                applyFiltersAndSort()
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(isLoadingMore = false)
             }
         }
     }

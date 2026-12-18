@@ -44,7 +44,7 @@ fun HingoliConnectTopAppBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     // Determine the title to display
-    val displayTitle = title ?: if (isMarathi) "हिंगोली कनेक्ट" else "HINGOLI CONNECT"
+    val displayTitle = title ?: "Hingoli Connect - Super app"
     // Determine city name to display
     val displayCityName = if (isMarathi && !cityNameMr.isNullOrBlank()) cityNameMr else cityName
     

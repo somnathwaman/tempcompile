@@ -275,16 +275,16 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
-                                        fontSize = 16.sp,
-                                        lineHeight = 18.sp,
+                                        text = "Hingoli Connect - Super app",
+                                        fontSize = 15.sp,
+                                        lineHeight = 17.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = if (isMarathi) "तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये" else "City Super App • Hingoli, MH",
+                                        text = if (isMarathi) "तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये" else "Your City • All Services in One App",
                                         fontSize = 10.5.sp,
                                         lineHeight = 12.sp,
                                         fontWeight = FontWeight.Medium,

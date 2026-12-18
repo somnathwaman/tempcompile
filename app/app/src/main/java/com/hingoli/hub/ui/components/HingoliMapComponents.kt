@@ -49,7 +49,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,12 +75,16 @@ import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -175,36 +182,38 @@ fun resolveNearestLandmark(lat: Double, lng: Double, isMarathi: Boolean = true):
 suspend fun resolvePlaceName(context: Context, lat: Double, lng: Double, isMarathi: Boolean): HingoliGeoPoint =
     withContext(Dispatchers.IO) {
         try {
-            val geocoder = Geocoder(context, if (isMarathi) Locale("mr", "IN") else Locale("en", "IN"))
-            val results = geocoder.getFromLocation(lat, lng, 1)
-            val addr = results?.firstOrNull()
-            val rawParts = listOfNotNull(
-                addr?.subLocality,
-                addr?.thoroughfare,
-                addr?.featureName?.takeIf { feat ->
-                    !feat.contains("+") && feat.any { ch -> ch.isLetter() }
-                },
-                addr?.locality ?: addr?.subAdminArea
-            )
-                .map { it.trim() }
-                .filter { it.isNotBlank() && !it.equals("Unnamed Road", ignoreCase = true) }
-                .distinct()
-            val trimmed = rawParts.take(3).toMutableList()
-            if (isInsideHingoliCity(lat, lng) && trimmed.none { it.contains("Hingoli", true) || it.contains("हिंगोली") }) {
-                trimmed.add(if (isMarathi) "हिंगोली" else "Hingoli")
-            }
-            val area = trimmed.take(3).joinToString(", ")
-            if (area.isNotBlank()) {
-                return@withContext HingoliGeoPoint(lat, lng, area, area)
+            val geoArea = withTimeoutOrNull(1800L) {
+                val geocoder = Geocoder(context, if (isMarathi) Locale("mr", "IN") else Locale("en", "IN"))
+                val results = geocoder.getFromLocation(lat, lng, 1)
+                val addr = results?.firstOrNull()
+                val rawParts = listOfNotNull(
+                    addr?.subLocality,
+                    addr?.thoroughfare,
+                    addr?.featureName?.takeIf { feat ->
+                        !feat.contains("+") && feat.any { ch -> ch.isLetter() }
+                    },
+                    addr?.locality ?: addr?.subAdminArea
+                )
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && !it.equals("Unnamed Road", ignoreCase = true) }
+                    .distinct()
+                val trimmed = rawParts.take(3).toMutableList()
+                if (isInsideHingoliCity(lat, lng) && trimmed.none { it.contains("Hingoli", true) || it.contains("हिंगोली") }) {
+                    trimmed.add(if (isMarathi) "हिंगोली" else "Hingoli")
+                }
+                trimmed.take(3).joinToString(", ")
+            }.orEmpty()
+            if (geoArea.isNotBlank()) {
+                return@withContext HingoliGeoPoint(lat, lng, geoArea, geoArea)
             }
         } catch (_: Exception) {
         }
-        // Fallback live reverse geocode via OpenStreetMap Nominatim
+        // Fast fallback live reverse geocode via OpenStreetMap Nominatim
         try {
             val url = URL("https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=17&addressdetails=1")
             val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 3500
-                readTimeout = 3500
+                connectTimeout = 2000
+                readTimeout = 2000
                 setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
             }
             if (conn.responseCode == 200) {
@@ -242,59 +251,69 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
             it.label.contains(q, ignoreCase = true) || it.labelMr.contains(q, ignoreCase = true)
         }
 
-        val geoMatches = try {
-            val geocoder = Geocoder(context, Locale.getDefault())
-            val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 6) ?: emptyList()
-            res.filter { isInsideHingoliCity(it.latitude, it.longitude) }.mapNotNull { addr ->
-                val title = listOfNotNull(addr.featureName, addr.subLocality, addr.locality)
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .joinToString(", ")
-                if (title.isBlank()) null else HingoliGeoPoint(addr.latitude, addr.longitude, title, title)
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-
-        val osmMatches = try {
-            val cityQuery = if (q.contains("hingoli", ignoreCase = true) || q.contains("हिंगोली")) q else "$q, Hingoli"
-            val encoded = URLEncoder.encode(cityQuery, "UTF-8")
-            val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=in&bounded=1&viewbox=77.08,19.77,77.22,19.66&limit=8")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-                setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
-            }
-            if (conn.responseCode == 200) {
-                val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-                val out = mutableListOf<HingoliGeoPoint>()
-                for (i in 0 until arr.length()) {
-                    val item = arr.optJSONObject(i) ?: continue
-                    val lat = item.optString("lat").toDoubleOrNull() ?: continue
-                    val lon = item.optString("lon").toDoubleOrNull() ?: continue
-                    if (!isInsideHingoliCity(lat, lon)) continue
-                    val display = item.optString("display_name")
-                        .split(",")
-                        .map { it.trim() }
-                        .filter { it.isNotBlank() }
-                        .take(3)
-                        .joinToString(", ")
-                    if (display.isNotBlank()) {
-                        out.add(HingoliGeoPoint(lat, lon, display, display))
+        val (geoMatches, osmMatches) = coroutineScope {
+            val geoJob = async {
+                withTimeoutOrNull(1800L) {
+                    try {
+                        val geocoder = Geocoder(context, Locale.getDefault())
+                        val res = geocoder.getFromLocationName("$q, Hingoli, Maharashtra, India", 5) ?: emptyList()
+                        res.filter { isInsideHingoliCity(it.latitude, it.longitude) }.mapNotNull { addr ->
+                            val title = listOfNotNull(addr.featureName, addr.subLocality, addr.locality)
+                                .filter { it.isNotBlank() }
+                                .distinct()
+                                .joinToString(", ")
+                            if (title.isBlank()) null else HingoliGeoPoint(addr.latitude, addr.longitude, title, title)
+                        }
+                    } catch (_: Exception) {
+                        emptyList()
                     }
-                }
-                out
-            } else {
-                emptyList()
+                }.orEmpty()
             }
-        } catch (_: Exception) {
-            emptyList()
+            val osmJob = async {
+                withTimeoutOrNull(2000L) {
+                    try {
+                        val cityQuery = if (q.contains("hingoli", ignoreCase = true) || q.contains("हिंगोली")) q else "$q, Hingoli"
+                        val encoded = URLEncoder.encode(cityQuery, "UTF-8")
+                        val url = URL("https://nominatim.openstreetmap.org/search?format=json&q=$encoded&countrycodes=in&bounded=1&viewbox=77.08,19.77,77.22,19.66&limit=5")
+                        val conn = (url.openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 1800
+                            readTimeout = 1800
+                            setRequestProperty("User-Agent", "HingoliConnectAndroid/1.0")
+                        }
+                        if (conn.responseCode == 200) {
+                            val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+                            val out = mutableListOf<HingoliGeoPoint>()
+                            for (i in 0 until arr.length()) {
+                                val item = arr.optJSONObject(i) ?: continue
+                                val lat = item.optString("lat").toDoubleOrNull() ?: continue
+                                val lon = item.optString("lon").toDoubleOrNull() ?: continue
+                                if (!isInsideHingoliCity(lat, lon)) continue
+                                val display = item.optString("display_name")
+                                    .split(",")
+                                    .map { it.trim() }
+                                    .filter { it.isNotBlank() }
+                                    .take(3)
+                                    .joinToString(", ")
+                                if (display.isNotBlank()) {
+                                    out.add(HingoliGeoPoint(lat, lon, display, display))
+                                }
+                            }
+                            out
+                        } else {
+                            emptyList()
+                        }
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }.orEmpty()
+            }
+            geoJob.await() to osmJob.await()
         }
 
         (localMatches + osmMatches + geoMatches)
             .filter { isInsideHingoliCity(it.lat, it.lng) }
             .distinctBy { "${(it.lat * 1000).roundToInt()}_${(it.lng * 1000).roundToInt()}" }
-            .take(8)
+            .take(5)
     }
 
 suspend fun fetchRoadRoute(
@@ -595,13 +614,15 @@ fun rememberHingoliLocationTracker(
         var lastSnappedLat = 0.0
         var lastSnappedLng = 0.0
 
-        fun acceptIfPrecise(loc: android.location.Location, maxAccuracyMeters: Float = 50f): Boolean {
-            val acc = if (loc.hasAccuracy()) loc.accuracy else 100f
-            // Wait until fused GPS precision is within threshold before snapping
-            if (acc > maxAccuracyMeters) return false
-            val movedEnough = kotlin.math.abs(loc.latitude - lastSnappedLat) > 0.00012 ||
+        fun acceptLocationFix(loc: android.location.Location, maxAccuracyMeters: Float = 1500f): Boolean {
+            if (HingoliLiveLocationStore.isManualOverride) return false
+            val acc = if (loc.hasAccuracy()) loc.accuracy else 250f
+            val needsInitialFix = (currentLocation == null && HingoliLiveLocationStore.currentLocation.value == null)
+            if (!needsInitialFix && acc > maxAccuracyMeters) return false
+            val movedEnough = lastSnappedLat == 0.0 ||
+                kotlin.math.abs(loc.latitude - lastSnappedLat) > 0.00012 ||
                 kotlin.math.abs(loc.longitude - lastSnappedLng) > 0.00012
-            if (acc < bestAccuracy - 4f || movedEnough || currentLocation == null) {
+            if (needsInitialFix || acc < bestAccuracy - 5f || movedEnough) {
                 bestAccuracy = minOf(bestAccuracy, acc)
                 lastSnappedLat = loc.latitude
                 lastSnappedLng = loc.longitude
@@ -610,7 +631,7 @@ fun rememberHingoliLocationTracker(
                     lat = loc.latitude,
                     lng = loc.longitude,
                     isMarathi = isMarathi,
-                    force = movedEnough
+                    force = movedEnough && !HingoliLiveLocationStore.isManualOverride
                 ) { exactPt ->
                     currentLocation = exactPt
                     latestCallback(exactPt)
@@ -620,23 +641,36 @@ fun rememberHingoliLocationTracker(
             return false
         }
 
-        // Seed immediately from recent cached fix if available, then refine via live high-accuracy stream
+        // Seed immediately from cached fused fix (never hang on "Detecting location...") then refine in background
         client.lastLocation.addOnSuccessListener { loc ->
-            if (loc != null && (System.currentTimeMillis() - loc.time) < 120_000L) {
-                acceptIfPrecise(loc, maxAccuracyMeters = 85f)
+            if (loc != null && (System.currentTimeMillis() - loc.time) < 3_600_000L) {
+                acceptLocationFix(loc, maxAccuracyMeters = 2500f)
+            } else if (currentLocation == null && sharedLocation == null && !HingoliLiveLocationStore.isManualOverride) {
+                val ctsQuick = com.google.android.gms.tasks.CancellationTokenSource()
+                client.getCurrentLocation(
+                    com.google.android.gms.location.CurrentLocationRequest.Builder()
+                        .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                        .setMaxUpdateAgeMillis(60_000L)
+                        .build(),
+                    ctsQuick.token
+                ).addOnSuccessListener { quickLoc ->
+                    if (quickLoc != null) {
+                        acceptLocationFix(quickLoc, maxAccuracyMeters = 2500f)
+                    }
+                }
             }
         }
 
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
             .setMinUpdateIntervalMillis(800L)
             .setMinUpdateDistanceMeters(3f)
-            .setWaitForAccurateLocation(true)
+            .setWaitForAccurateLocation(false)
             .build()
 
         val callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                acceptIfPrecise(loc, maxAccuracyMeters = 45f)
+                acceptLocationFix(loc, maxAccuracyMeters = if (currentLocation == null) 2500f else 85f)
             }
         }
 
@@ -676,12 +710,12 @@ fun rememberHingoliLocationTracker(
                 val cts = com.google.android.gms.tasks.CancellationTokenSource()
                 client.getCurrentLocation(
                     com.google.android.gms.location.CurrentLocationRequest.Builder()
-                        .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
-                        .setMaxUpdateAgeMillis(5000L)
+                        .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                        .setMaxUpdateAgeMillis(30_000L)
                         .build(),
                     cts.token
                 ).addOnSuccessListener { freshLoc ->
-                    if (freshLoc != null && (!freshLoc.hasAccuracy() || freshLoc.accuracy <= 65f)) {
+                    if (freshLoc != null && (!freshLoc.hasAccuracy() || freshLoc.accuracy <= 2500f)) {
                         HingoliLiveLocationStore.resolveInBackground(
                             context = context,
                             lat = freshLoc.latitude,
@@ -693,10 +727,27 @@ fun rememberHingoliLocationTracker(
                             onResult(exactPt)
                         }
                     } else {
-                        onResult(currentLocation ?: sharedLocation)
+                        client.lastLocation.addOnSuccessListener { cachedLoc ->
+                            if (cachedLoc != null) {
+                                HingoliLiveLocationStore.resolveInBackground(
+                                    context = context,
+                                    lat = cachedLoc.latitude,
+                                    lng = cachedLoc.longitude,
+                                    isMarathi = isMarathi,
+                                    force = true
+                                ) { exactPt ->
+                                    currentLocation = exactPt
+                                    onResult(exactPt)
+                                }
+                            } else {
+                                onResult(currentLocation ?: sharedLocation ?: HINGOLI_CENTER)
+                            }
+                        }.addOnFailureListener {
+                            onResult(currentLocation ?: sharedLocation ?: HINGOLI_CENTER)
+                        }
                     }
                 }.addOnFailureListener {
-                    onResult(currentLocation ?: sharedLocation)
+                    onResult(currentLocation ?: sharedLocation ?: HINGOLI_CENTER)
                 }
             }
         }
@@ -1552,12 +1603,32 @@ fun HingoliLocationPickerSheet(
     var suggestions by remember { mutableStateOf(HINGOLI_LANDMARKS.take(3)) }
 
     LaunchedEffect(searchQuery) {
-        suggestions = if (searchQuery.isBlank()) {
-            HINGOLI_LANDMARKS.take(3)
+        val q = searchQuery.trim()
+        if (q.isBlank()) {
+            suggestions = HINGOLI_LANDMARKS.take(3)
         } else {
-            searchHingoliPlaces(context, searchQuery)
+            val instantLocal = HINGOLI_LANDMARKS.filter {
+                it.label.contains(q, ignoreCase = true) || it.labelMr.contains(q, ignoreCase = true)
+            }
+            if (instantLocal.isNotEmpty()) {
+                suggestions = instantLocal.take(3)
+            }
+            delay(100)
+            suggestions = searchHingoliPlaces(context, q)
                 .filter { isInsideHingoliCity(it.lat, it.lng) }
                 .take(3)
+        }
+    }
+
+    val confirmAndClose: (HingoliGeoPoint) -> Unit = { chosen ->
+        if (isInsideHingoliCity(chosen.lat, chosen.lng)) {
+            selectedPinPoint = chosen
+            isPinOutsideHingoli = false
+            isSearchFocused = false
+            focusManager.clearFocus()
+            HingoliLiveLocationStore.setManualLocation(chosen)
+            onSelectLocation(chosen)
+            onDismiss()
         }
     }
 
@@ -1565,7 +1636,7 @@ fun HingoliLocationPickerSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = true
         )
     ) {
         Box(
@@ -1573,7 +1644,6 @@ fun HingoliLocationPickerSheet(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(onClick = onDismiss)
-                .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding(),
             contentAlignment = Alignment.BottomCenter
@@ -1581,6 +1651,7 @@ fun HingoliLocationPickerSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(bottom = 6.dp)
                     .clickable(enabled = false, onClick = {}),
                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                 color = Color.White,
@@ -1590,7 +1661,7 @@ fun HingoliLocationPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -1695,6 +1766,15 @@ fun HingoliLocationPickerSheet(
                                     .fillMaxWidth()
                                     .onFocusChanged { fs -> isSearchFocused = fs.isFocused },
                                 singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        val topMatch = suggestions.firstOrNull()
+                                        if (topMatch != null) {
+                                            confirmAndClose(topMatch)
+                                        }
+                                    }
+                                ),
                                 leadingIcon = {
                                     Icon(Icons.Default.Search, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
                                 },
@@ -1735,12 +1815,7 @@ fun HingoliLocationPickerSheet(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable {
-                                                    selectedPinPoint = place
-                                                    isPinOutsideHingoli = false
-                                                    searchQuery = ""
-                                                    isSearchFocused = false
-                                                    focusManager.clearFocus()
-                                                    mapFocusTrigger++
+                                                    confirmAndClose(place)
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 9.dp),
                                             verticalAlignment = Alignment.CenterVertically

@@ -102,6 +102,18 @@ fun OldProductListScreen(
             gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 36
         }
     }
+    val reachedEnd by remember {
+        derivedStateOf {
+            val layoutInfo = gridState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            layoutInfo.totalItemsCount > 0 && lastVisible >= layoutInfo.totalItemsCount - 6
+        }
+    }
+    LaunchedEffect(reachedEnd, uiState.hasMore, uiState.isLoadingMore) {
+        if (reachedEnd && uiState.hasMore && !uiState.isLoadingMore) {
+            viewModel.loadMoreProducts()
+        }
+    }
 
     val activeCategoryTitle = remember(uiState.selectedCategoryId, categoryName, isMarathi) {
         val cat = findBazaarCategoryByIdOrName(uiState.selectedCategoryId, "")
@@ -377,7 +389,9 @@ fun OldProductListScreen(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Fixed(3),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding(),
                         contentPadding = PaddingValues(
                             start = 10.dp,
                             end = 10.dp,
@@ -400,6 +414,23 @@ fun OldProductListScreen(
                                 onIncrementClick = { cartViewModel.increment(product.productId) },
                                 onDecrementClick = { cartViewModel.decrement(product.productId) }
                             )
+                        }
+
+                        if (uiState.isLoadingMore) {
+                            item(span = { GridItemSpan(3) }) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = BazaarOrange,
+                                        modifier = Modifier.size(26.dp),
+                                        strokeWidth = 2.5.dp
+                                    )
+                                }
+                            }
                         }
                     }
                 }

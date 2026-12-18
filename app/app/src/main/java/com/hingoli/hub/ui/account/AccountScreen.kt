@@ -377,9 +377,9 @@ fun AccountScreen(
                             title = if (isMarathi) "अ‍ॅप शेअर करा" else "Share App",
                             onClick = {
                                 val text = if (isMarathi) {
-                                    "हिंगोली कनेक्ट - तुमचे स्थानिक सुपर अ‍ॅप!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+                                    "Hingoli Connect - Super app!\nसेवा, बाजार, ऑटो व शहर माहिती एकाच ठिकाणी.\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
                                 } else {
-                                    "Check out Hingoli Connect!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+                                    "Check out Hingoli Connect - Super app!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
                                 }
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -477,7 +477,7 @@ fun AccountScreen(
                         .padding(top = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Hingoli Connect • Version $versionName", fontSize = 11.5.sp, color = TextSecondary)
+                    Text("Hingoli Connect - Super app • v$versionName", fontSize = 11.5.sp, color = TextSecondary)
                 }
             }
         }

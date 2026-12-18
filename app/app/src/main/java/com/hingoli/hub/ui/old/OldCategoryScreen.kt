@@ -367,8 +367,10 @@ fun OldCategoryScreen(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (totalCartItems > 0) 96.dp else 28.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(bottom = if (totalCartItems > 0) 156.dp else 96.dp)
             ) {
                 if (searchQuery.isBlank()) {
                     // Super Saver Festival Banner
@@ -731,13 +733,16 @@ fun OldCategoryScreen(
             }
         }
 
-        // Sticky Floating Cart Bar -> opens dedicated Cart Screen
+        // Sticky Floating Cart Bar -> cleared safely above the 68dp bottom navigation menu
         BazaarFloatingCartBar(
             itemCount = totalCartItems,
             totalAmount = totalCartAmount,
             isMarathi = isMarathi,
             onViewCartClick = onOpenCart,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 72.dp)
         )
 
         if (showLocationPicker) {
