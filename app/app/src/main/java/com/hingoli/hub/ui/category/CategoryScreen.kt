@@ -735,234 +735,37 @@ fun CategoryScreen(
                             } else {
                                 SERVICE_CATEGORY_GROUPS.forEach { group ->
                                     item(key = "seva_group_${group.key}") {
-                                        val activeCardInGroup = remember(selectedServiceFilterKey, group) {
-                                            group.cards.firstOrNull { it.filterKey == selectedServiceFilterKey }
-                                        }
-                                        val groupTitle = if (isMarathi) group.titleMr else group.titleEn
-                                        val cardRows = remember(group) { group.cards.chunked(4) }
-
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(bottom = 4.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = groupTitle,
-                                                    fontSize = 15.5.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = TextPrimary
-                                                )
-                                                if (activeCardInGroup != null) {
-                                                    Surface(
-                                                        modifier = Modifier.clickable { selectedServiceFilterKey = null },
-                                                        shape = RoundedCornerShape(999.dp),
-                                                        color = SevaEmerald.copy(alpha = 0.12f),
-                                                        border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.35f))
-                                                    ) {
-                                                        Text(
-                                                            text = if (isMarathi) "बंद करा ×" else "Hide ×",
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = SevaEmeraldDark,
-                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        ServiceLiquidCategorySection(
+                                            group = group,
+                                            selectedFilterKey = selectedServiceFilterKey,
+                                            allExperts = baseExperts,
+                                            selectedExpertFilter = selectedExpertFilter,
+                                            userLocation = liveUserLocation,
+                                            isMarathi = isMarathi,
+                                            onSelectFilterKey = { nextKey ->
+                                                selectedServiceFilterKey = nextKey
+                                            },
+                                            onSelectExpertFilter = { nextFilter ->
+                                                selectedExpertFilter = nextFilter
+                                            },
+                                            onListingClick = onListingClick,
+                                            onBookChatClick = { listing ->
+                                                superAppViewModel.startProviderChat(
+                                                    ownerUserId = listing.user?.userId ?: 0L,
+                                                    listingId = listing.listingId,
+                                                    providerTitle = listing.title,
+                                                    listingImage = listing.mainImageUrl
+                                                ) { convId, chatTitle ->
+                                                    onSuperAppNavigate(
+                                                        Screen.Conversation.createRoute(
+                                                            conversationId = convId,
+                                                            listingTitle = chatTitle,
+                                                            prefillMessage = "I want your service"
                                                         )
-                                                    }
+                                                    )
                                                 }
                                             }
-
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                cardRows.forEach { rowTiles ->
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        rowTiles.forEach { tile ->
-                                                            val label = if (isMarathi) tile.titleMr else tile.titleEn
-                                                            val selected = selectedServiceFilterKey == tile.filterKey
-                                                            PopularServicePhotoCard(
-                                                                title = label,
-                                                                photoRes = tile.photoRes,
-                                                                imageUrl = tile.imageUrl,
-                                                                fallbackIconRes = tile.iconRes,
-                                                                isSelected = selected,
-                                                                onClick = {
-                                                                    selectedServiceFilterKey = if (selected) null else tile.filterKey
-                                                                },
-                                                                modifier = Modifier.weight(1f)
-                                                            )
-                                                        }
-                                                        repeat(4 - rowTiles.size) {
-                                                            Spacer(modifier = Modifier.weight(1f))
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            // Inline downside expansion of available listings ONLY when a card in this group is tapped
-                                            AnimatedVisibility(
-                                                visible = activeCardInGroup != null,
-                                                enter = expandVertically() + fadeIn(),
-                                                exit = shrinkVertically() + fadeOut()
-                                            ) {
-                                                val cardLabel = activeCardInGroup?.let {
-                                                    if (isMarathi) it.titleMr else it.titleEn
-                                                }.orEmpty()
-                                                Surface(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    color = SevaEmeraldSoft,
-                                                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.28f))
-                                                ) {
-                                                    Column(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(12.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            Column(modifier = Modifier.weight(1f)) {
-                                                                Text(
-                                                                    text = if (isMarathi) "$cardLabel • उपलब्ध सेवा" else "$cardLabel • Available Pros",
-                                                                    fontSize = 13.5.sp,
-                                                                    fontWeight = FontWeight.ExtraBold,
-                                                                    color = SevaEmeraldDark
-                                                                )
-                                                                Text(
-                                                                    text = if (isMarathi) "${filteredExperts.size} सेवा पुरवठादार सापडले" else "${filteredExperts.size} providers found",
-                                                                    fontSize = 11.sp,
-                                                                    color = TextSecondary,
-                                                                    fontWeight = FontWeight.Medium
-                                                                )
-                                                            }
-                                                            Box {
-                                                                Surface(
-                                                                    modifier = Modifier.clickable { showTopBidSortMenu = true },
-                                                                    shape = RoundedCornerShape(8.dp),
-                                                                    color = Color.White,
-                                                                    border = BorderStroke(1.dp, Color(0xFFCBD5E1))
-                                                                ) {
-                                                                    Row(
-                                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                                        verticalAlignment = Alignment.CenterVertically
-                                                                    ) {
-                                                                        Text(
-                                                                            text = when (selectedExpertFilter) {
-                                                                                "Nearby" -> if (isMarathi) "नजीकचे" else "Nearby"
-                                                                                "Verified" -> if (isMarathi) "सत्यापित" else "Verified"
-                                                                                "Top Rated" -> if (isMarathi) "टॉप रेटेड" else "Top Rated"
-                                                                                else -> if (isMarathi) "सर्व" else "All"
-                                                                            },
-                                                                            fontSize = 11.sp,
-                                                                            fontWeight = FontWeight.SemiBold,
-                                                                            color = TextPrimary
-                                                                        )
-                                                                        Icon(
-                                                                            imageVector = Icons.Default.ArrowDropDown,
-                                                                            contentDescription = "Sort",
-                                                                            tint = TextPrimary,
-                                                                            modifier = Modifier.size(15.dp)
-                                                                        )
-                                                                    }
-                                                                }
-                                                                DropdownMenu(
-                                                                    expanded = showTopBidSortMenu,
-                                                                    onDismissRequest = { showTopBidSortMenu = false },
-                                                                    modifier = Modifier.background(Color.White)
-                                                                ) {
-                                                                    listOf(
-                                                                        "Nearby" to (if (isMarathi) "नजीकचे" else "Nearby"),
-                                                                        "All" to (if (isMarathi) "सर्व सेवा" else "All Services"),
-                                                                        "Verified" to (if (isMarathi) "फक्त सत्यापित" else "Verified Only"),
-                                                                        "Top Rated" to (if (isMarathi) "टॉप रेटेड" else "Top Rated")
-                                                                    ).forEach { (key, label) ->
-                                                                        DropdownMenuItem(
-                                                                            text = {
-                                                                                Text(
-                                                                                    label,
-                                                                                    fontWeight = if (selectedExpertFilter == key) FontWeight.Bold else FontWeight.Normal,
-                                                                                    color = if (selectedExpertFilter == key) SevaEmeraldDark else TextPrimary
-                                                                                )
-                                                                            },
-                                                                            onClick = {
-                                                                                selectedExpertFilter = key
-                                                                                showTopBidSortMenu = false
-                                                                            }
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-
-                                                        if (filteredExperts.isEmpty()) {
-                                                            Surface(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                shape = RoundedCornerShape(12.dp),
-                                                                color = Color.White
-                                                            ) {
-                                                                Text(
-                                                                    text = if (isMarathi) "या श्रेणीत सध्या कोणतेही लिस्टिंग उपलब्ध नाही. लवकरच जोडले जातील." else "No active listings in this category yet.",
-                                                                    fontSize = 12.sp,
-                                                                    color = TextSecondary,
-                                                                    modifier = Modifier.padding(14.dp)
-                                                                )
-                                                            }
-                                                        } else {
-                                                            filteredExperts.forEachIndexed { idx, listing ->
-                                                                val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
-                                                                ServiceTopBidCard(
-                                                                    listing = listing,
-                                                                    rankIndex = idx + 1,
-                                                                    isMarathi = isMarathi,
-                                                                    userLocation = liveUserLocation,
-                                                                    onCardClick = { onListingClick(listing.listingId) },
-                                                                    onCallClick = {
-                                                                        if (!dialPhone.isNullOrBlank()) {
-                                                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
-                                                                        } else {
-                                                                            onListingClick(listing.listingId)
-                                                                        }
-                                                                    },
-                                                                    onBookClick = {
-                                                                        superAppViewModel.startProviderChat(
-                                                                            ownerUserId = listing.user?.userId ?: 0L,
-                                                                            listingId = listing.listingId,
-                                                                            providerTitle = listing.title,
-                                                                            listingImage = listing.mainImageUrl
-                                                                        ) { convId, chatTitle ->
-                                                                            onSuperAppNavigate(
-                                                                                Screen.Conversation.createRoute(
-                                                                                    conversationId = convId,
-                                                                                    listingTitle = chatTitle,
-                                                                                    prefillMessage = "I want your service"
-                                                                                )
-                                                                            )
-                                                                        }
-                                                                    }
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        )
                                     }
                                 }
                             }

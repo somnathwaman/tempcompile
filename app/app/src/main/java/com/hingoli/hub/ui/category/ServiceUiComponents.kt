@@ -1,6 +1,22 @@
 package com.hingoli.hub.ui.category
 
+import android.content.Intent
+import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -21,10 +37,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -469,6 +490,590 @@ fun PopularServiceIconCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+fun ServiceLiquidCategorySection(
+    group: ServiceCategoryGroupDef,
+    selectedFilterKey: String?,
+    allExperts: List<Listing>,
+    selectedExpertFilter: String,
+    userLocation: HingoliGeoPoint?,
+    isMarathi: Boolean,
+    onSelectFilterKey: (String?) -> Unit,
+    onSelectExpertFilter: (String) -> Unit,
+    onListingClick: (Long) -> Unit,
+    onBookChatClick: (Listing) -> Unit
+) {
+    val context = LocalContext.current
+    val groupTitle = if (isMarathi) group.titleMr else group.titleEn
+    val cardRows = remember(group) { group.cards.chunked(4) }
+    val activeCardInGroup = remember(selectedFilterKey, group) {
+        group.cards.firstOrNull { it.filterKey == selectedFilterKey }
+    }
+    val trackBgColor = Color(0xFFE0F3EF)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = groupTitle,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary
+            )
+            if (activeCardInGroup != null) {
+                Surface(
+                    modifier = Modifier.clickable { onSelectFilterKey(null) },
+                    shape = RoundedCornerShape(999.dp),
+                    color = SevaEmerald.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = if (isMarathi) "बंद करा ×" else "Close ×",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SevaEmeraldDark,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(trackBgColor)
+                .padding(top = 10.dp)
+        ) {
+            cardRows.forEachIndexed { rowIndex, rowTiles ->
+                val activeColIndex = rowTiles.indexOfFirst { it.filterKey == selectedFilterKey }
+                    .takeIf { it >= 0 }
+                val hasActiveInRow = activeColIndex != null
+
+                var hasColMeasurement by remember(group.key, rowIndex) { mutableStateOf(false) }
+                val animColIndex = remember(group.key, rowIndex) { Animatable(0f) }
+
+                LaunchedEffect(activeColIndex) {
+                    if (activeColIndex == null) {
+                        hasColMeasurement = false
+                    } else if (!hasColMeasurement) {
+                        hasColMeasurement = true
+                        animColIndex.snapTo(activeColIndex.toFloat())
+                    } else {
+                        animColIndex.animateTo(
+                            targetValue = activeColIndex.toFloat(),
+                            animationSpec = spring(dampingRatio = 0.70f, stiffness = 340f)
+                        )
+                    }
+                }
+
+                val neckBlend by animateFloatAsState(
+                    targetValue = if (hasActiveInRow) 1f else 0f,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "svcNeckBlend_${group.key}_$rowIndex"
+                )
+
+                var showSortMenu by remember { mutableStateOf(false) }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowTiles.forEach { tile ->
+                            val label = if (isMarathi) tile.titleMr else tile.titleEn
+                            val isSelected = selectedFilterKey == tile.filterKey
+                            val cardHeight by animateDpAsState(
+                                targetValue = if (isSelected) 110.dp else 100.dp,
+                                animationSpec = tween(durationMillis = 180),
+                                label = "svcCardH_${tile.filterKey}"
+                            )
+                            val imgScale by animateFloatAsState(
+                                targetValue = if (isSelected) 1.07f else 0.98f,
+                                animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
+                                label = "svcImgS_${tile.filterKey}"
+                            )
+                            val cardShape = if (isSelected) {
+                                RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                            } else {
+                                RoundedCornerShape(13.dp)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(110.dp),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(cardHeight.coerceAtLeast(94.dp))
+                                        .clip(cardShape)
+                                        .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.94f))
+                                        .clickable {
+                                            onSelectFilterKey(if (isSelected) null else tile.filterKey)
+                                        }
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 5.dp, vertical = 5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(if (isSelected) 28.dp else 0.dp)
+                                                .height(3.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) SevaEmerald else Color.Transparent)
+                                        )
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(58.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(Color(0xFFF1F5F9))
+                                            ) {
+                                                if (tile.photoRes != null) {
+                                                    Image(
+                                                        painter = painterResource(id = tile.photoRes),
+                                                        contentDescription = label,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .graphicsLayer(scaleX = imgScale, scaleY = imgScale),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else if (!tile.imageUrl.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = tile.imageUrl,
+                                                        contentDescription = label,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .graphicsLayer(scaleX = imgScale, scaleY = imgScale),
+                                                        contentScale = ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Image(
+                                                        painter = painterResource(id = tile.iconRes),
+                                                        contentDescription = label,
+                                                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                                                        contentScale = ContentScale.Fit
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = label,
+                                            color = if (isSelected) SevaEmeraldDark else Color(0xFF0F172A),
+                                            fontSize = 9.5.sp,
+                                            lineHeight = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                    }
+                                }
+                            }
+                        }
+                        repeat(4 - rowTiles.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+
+                    // Liquid Groovy Concave Bridge + Expanded White Listings Panel straight below this row
+                    AnimatedVisibility(
+                        visible = hasActiveInRow,
+                        enter = expandVertically(
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                        ) + fadeIn(tween(200)),
+                        exit = shrinkVertically(
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
+                        ) + fadeOut(tween(150))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawBehind {
+                                    val w = size.width
+                                    val h = size.height
+                                    if (w <= 60f || h <= 28f) return@drawBehind
+
+                                    val inset = 4.dp.toPx().coerceAtMost(h / 4f)
+                                    val sL = inset
+                                    val sR = (w - inset).coerceAtLeast(sL + 60f)
+                                    val maxBridgeH = 14.dp.toPx().coerceAtMost((h - inset * 2f) * 0.45f)
+                                    val bridgeH = maxBridgeH * neckBlend
+                                    val shoulderY = (if (neckBlend > 0.05f) bridgeH else 4.dp.toPx()).coerceAtMost(h - inset * 2f)
+                                    val availV = ((h - inset - shoulderY) / 2f).coerceAtLeast(0f)
+                                    val availH = ((sR - sL) / 4f).coerceAtLeast(0f)
+                                    val cR = 16.dp.toPx().coerceAtMost(minOf(availH, availV))
+                                    val bR = 18.dp.toPx().coerceAtMost(minOf(availH, availV))
+
+                                    val padPx = 12.dp.toPx()
+                                    val gapPx = 8.dp.toPx()
+                                    val cardW = ((w - padPx * 2f - gapPx * 3f) / 4f).coerceAtLeast(24f)
+                                    val rawTabL = padPx + animColIndex.value * (cardW + gapPx)
+                                    val maxTabL = (sR - 24f).coerceAtLeast(sL)
+                                    val tabL = rawTabL.coerceIn(sL, maxTabL)
+                                    val minTabR = (tabL + 16f).coerceAtMost(sR)
+                                    val tabR = (rawTabL + cardW).coerceIn(minTabR, sR)
+                                    val flareL = (16.dp.toPx() * neckBlend).coerceAtMost((tabL - sL).coerceAtLeast(0f))
+                                    val flareR = (16.dp.toPx() * neckBlend).coerceAtMost((sR - tabR).coerceAtLeast(0f))
+
+                                    val fillPath = Path().apply {
+                                        moveTo(sL + bR, h - inset)
+                                        cubicTo(
+                                            sL + bR * 0.45f, h - inset,
+                                            sL, h - inset - bR * 0.45f,
+                                            sL, h - inset - bR
+                                        )
+                                        lineTo(sL, shoulderY + cR)
+
+                                        if (neckBlend > 0.05f && (tabR - tabL) > 16f) {
+                                            val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
+                                            if (shoulderLeftEnd > sL + cR + 2f) {
+                                                cubicTo(
+                                                    sL, shoulderY + cR * 0.45f,
+                                                    sL + cR * 0.45f, shoulderY,
+                                                    sL + cR, shoulderY
+                                                )
+                                                lineTo(shoulderLeftEnd, shoulderY)
+                                                cubicTo(
+                                                    shoulderLeftEnd + flareL * 0.55f, shoulderY,
+                                                    tabL, shoulderY * 0.55f,
+                                                    tabL, 0f
+                                                )
+                                            } else {
+                                                cubicTo(sL, shoulderY * 0.45f, tabL, shoulderY * 0.35f, tabL, 0f)
+                                            }
+
+                                            lineTo(tabR, 0f)
+
+                                            val shoulderRightStart = (tabR + flareR).coerceAtMost(sR)
+                                            if (sR - shoulderRightStart > cR + 2f) {
+                                                cubicTo(
+                                                    tabR, shoulderY * 0.55f,
+                                                    shoulderRightStart - flareR * 0.55f, shoulderY,
+                                                    shoulderRightStart, shoulderY
+                                                )
+                                                lineTo(sR - cR, shoulderY)
+                                                cubicTo(
+                                                    sR - cR * 0.45f, shoulderY,
+                                                    sR, shoulderY + cR * 0.45f,
+                                                    sR, shoulderY + cR
+                                                )
+                                            } else {
+                                                cubicTo(tabR, shoulderY * 0.35f, sR, shoulderY * 0.45f, sR, shoulderY + cR)
+                                            }
+                                        } else {
+                                            cubicTo(
+                                                sL, shoulderY + cR * 0.45f,
+                                                sL + cR * 0.45f, shoulderY,
+                                                sL + cR, shoulderY
+                                            )
+                                            lineTo(sR - cR, shoulderY)
+                                            cubicTo(
+                                                sR - cR * 0.45f, shoulderY,
+                                                sR, shoulderY + cR * 0.45f,
+                                                sR, shoulderY + cR
+                                            )
+                                        }
+
+                                        lineTo(sR, h - inset - bR)
+                                        cubicTo(
+                                            sR, h - inset - bR * 0.45f,
+                                            sR - bR * 0.45f, h - inset,
+                                            sR - bR, h - inset
+                                        )
+                                        close()
+                                    }
+
+                                    drawPath(path = fillPath, color = Color.White)
+
+                                    val outlinePath = Path().apply {
+                                        if (neckBlend > 0.05f && (tabR - tabL) > 16f) {
+                                            moveTo(tabL, 0f)
+                                            val shoulderLeftEnd = (tabL - flareL).coerceAtLeast(sL)
+                                            if (shoulderLeftEnd > sL + cR + 2f) {
+                                                cubicTo(
+                                                    tabL, shoulderY * 0.55f,
+                                                    shoulderLeftEnd + flareL * 0.55f, shoulderY,
+                                                    shoulderLeftEnd, shoulderY
+                                                )
+                                                lineTo(sL + cR, shoulderY)
+                                                cubicTo(
+                                                    sL + cR * 0.45f, shoulderY,
+                                                    sL, shoulderY + cR * 0.45f,
+                                                    sL, shoulderY + cR
+                                                )
+                                            } else {
+                                                cubicTo(tabL, shoulderY * 0.35f, sL, shoulderY * 0.45f, sL, shoulderY + cR)
+                                            }
+                                            lineTo(sL, h - inset - bR)
+                                            cubicTo(
+                                                sL, h - inset - bR * 0.45f,
+                                                sL + bR * 0.45f, h - inset,
+                                                sL + bR, h - inset
+                                            )
+                                            lineTo(sR - bR, h - inset)
+                                            cubicTo(
+                                                sR - bR * 0.45f, h - inset,
+                                                sR, h - inset - bR * 0.45f,
+                                                sR, h - inset - bR
+                                            )
+                                            lineTo(sR, shoulderY + cR)
+                                            val shoulderRightStart = (tabR + flareR).coerceAtMost(sR)
+                                            if (sR - shoulderRightStart > cR + 2f) {
+                                                cubicTo(
+                                                    sR, shoulderY + cR * 0.45f,
+                                                    sR - cR * 0.45f, shoulderY,
+                                                    sR - cR, shoulderY
+                                                )
+                                                lineTo(shoulderRightStart, shoulderY)
+                                                cubicTo(
+                                                    shoulderRightStart - flareR * 0.55f, shoulderY,
+                                                    tabR, shoulderY * 0.55f,
+                                                    tabR, 0f
+                                                )
+                                            } else {
+                                                cubicTo(sR, shoulderY * 0.45f, tabR, shoulderY * 0.35f, tabR, 0f)
+                                            }
+                                        } else {
+                                            addPath(fillPath)
+                                        }
+                                    }
+
+                                    drawPath(
+                                        path = outlinePath,
+                                        color = SevaEmerald.copy(alpha = 0.20f),
+                                        style = Stroke(width = 1.dp.toPx())
+                                    )
+                                }
+                        ) {
+                            AnimatedContent(
+                                targetState = activeCardInGroup?.filterKey ?: "__NONE__",
+                                transitionSpec = {
+                                    (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 16 }) togetherWith
+                                        fadeOut(tween(140))
+                                },
+                                label = "svcLiquidContent_${group.key}_$rowIndex"
+                            ) { targetKey ->
+                                val tileDef = remember(group, targetKey) {
+                                    group.cards.firstOrNull { it.filterKey == targetKey }
+                                }
+                                val matchedExperts = remember(allExperts, tileDef, selectedExpertFilter, userLocation) {
+                                    val kws = tileDef?.keywords.orEmpty()
+                                    if (tileDef == null || kws.isEmpty()) {
+                                        emptyList()
+                                    } else {
+                                        val origin = userLocation ?: HINGOLI_FALLBACK_POINT
+                                        val filtered = allExperts.filter { item ->
+                                            val matchesCat = item.matchesServiceKeywords(kws)
+                                            val matchesSortFilter = when (selectedExpertFilter) {
+                                                "Verified" -> item.isVerified
+                                                "Top Rated" -> item.avgRating >= 4.0
+                                                else -> true
+                                            }
+                                            matchesCat && matchesSortFilter
+                                        }
+                                        when (selectedExpertFilter) {
+                                            "Nearby" -> filtered.sortedWith(
+                                                compareByDescending<Listing> { it.bidAmount > 0 || it.isFeatured }
+                                                    .thenBy {
+                                                        val pt = if (it.latitude != null && it.longitude != null && it.latitude != 0.0) {
+                                                            HingoliGeoPoint(it.latitude, it.longitude, it.location ?: "Hingoli")
+                                                        } else {
+                                                            inferListingGeoPoint(it.title, it.location)
+                                                        }
+                                                        calculateDistanceKm(origin, pt)
+                                                    }
+                                            )
+                                            "Top Rated" -> filtered.sortedByDescending { it.avgRating }
+                                            else -> filtered
+                                        }
+                                    }
+                                }
+
+                                val cardLabel = tileDef?.let { if (isMarathi) it.titleMr else it.titleEn }.orEmpty()
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = 14.dp,
+                                            end = 14.dp,
+                                            top = if (neckBlend > 0.05f) 20.dp else 12.dp,
+                                            bottom = 14.dp
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (isMarathi) "$cardLabel • उपलब्ध सेवा" else "$cardLabel • Available Pros",
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = SevaEmeraldDark
+                                            )
+                                            Text(
+                                                text = if (isMarathi) "${matchedExperts.size} सेवा पुरवठादार" else "${matchedExperts.size} providers",
+                                                fontSize = 11.sp,
+                                                color = TextSecondary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box {
+                                                Surface(
+                                                    modifier = Modifier.clickable { showSortMenu = true },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = SevaEmeraldSoft,
+                                                    border = BorderStroke(1.dp, SevaEmerald.copy(alpha = 0.25f))
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = when (selectedExpertFilter) {
+                                                                "Nearby" -> if (isMarathi) "नजीकचे" else "Nearby"
+                                                                "Verified" -> if (isMarathi) "सत्यापित" else "Verified"
+                                                                "Top Rated" -> if (isMarathi) "टॉप रेटेड" else "Top Rated"
+                                                                else -> if (isMarathi) "सर्व" else "All"
+                                                            },
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = SevaEmeraldDark
+                                                        )
+                                                        Icon(
+                                                            imageVector = Icons.Default.ArrowDropDown,
+                                                            contentDescription = "Sort",
+                                                            tint = SevaEmeraldDark,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
+                                                }
+                                                DropdownMenu(
+                                                    expanded = showSortMenu,
+                                                    onDismissRequest = { showSortMenu = false },
+                                                    modifier = Modifier.background(Color.White)
+                                                ) {
+                                                    listOf(
+                                                        "Nearby" to (if (isMarathi) "नजीकचे" else "Nearby"),
+                                                        "All" to (if (isMarathi) "सर्व सेवा" else "All Services"),
+                                                        "Verified" to (if (isMarathi) "फक्त सत्यापित" else "Verified Only"),
+                                                        "Top Rated" to (if (isMarathi) "टॉप रेटेड" else "Top Rated")
+                                                    ).forEach { (key, label) ->
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    label,
+                                                                    fontWeight = if (selectedExpertFilter == key) FontWeight.Bold else FontWeight.Normal,
+                                                                    color = if (selectedExpertFilter == key) SevaEmeraldDark else TextPrimary
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                onSelectExpertFilter(key)
+                                                                showSortMenu = false
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Surface(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clickable { onSelectFilterKey(null) },
+                                                shape = CircleShape,
+                                                color = SevaEmerald.copy(alpha = 0.10f)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = null,
+                                                        tint = SevaEmeraldDark,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if (matchedExperts.isEmpty()) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = Color(0xFFF8FAFC),
+                                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                        ) {
+                                            Text(
+                                                text = if (isMarathi) "या श्रेणीत सध्या कोणतेही लिस्टिंग उपलब्ध नाही. लवकरच जोडले जातील." else "No active listings in this category yet.",
+                                                fontSize = 12.sp,
+                                                color = TextSecondary,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
+                                    } else {
+                                        matchedExperts.forEachIndexed { idx, listing ->
+                                            val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
+                                            ServiceTopBidCard(
+                                                listing = listing,
+                                                rankIndex = idx + 1,
+                                                isMarathi = isMarathi,
+                                                userLocation = userLocation,
+                                                onCardClick = { onListingClick(listing.listingId) },
+                                                onCallClick = {
+                                                    if (!dialPhone.isNullOrBlank()) {
+                                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
+                                                    } else {
+                                                        onListingClick(listing.listingId)
+                                                    }
+                                                },
+                                                onBookClick = { onBookChatClick(listing) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
