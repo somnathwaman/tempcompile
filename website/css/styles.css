@@ -2622,17 +2622,526 @@ body.superapp-body {
 .hc-modal-reviews { display: grid; gap: 8px; }
 .hc-modal-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 
+/* 5-Screen Isolation + App Components */
+.hc-screen.hidden { display: none !important; }
+.hidden { display: none !important; }
+
+.hc-compact-hero { padding: 12px 16px 20px !important; }
+.hc-compact-hero .hc-search-wrap { margin-top: 0; }
+
+.hc-loc-pill {
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    max-width: 170px;
+}
+.hc-loc-pill span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hc-link-btn {
+    border: none;
+    background: transparent;
+    font-size: 0.84rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.hc-sub-note { font-size: 0.76rem; color: #64748B; margin-top: 2px; }
+
+/* Hero Split Cards (Book + Bazaar) */
+.hc-split-hero-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.hc-split-card {
+    border-radius: 18px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hc-split-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.hc-split-auto {
+    background: linear-gradient(135deg, #F3FDF8 0%, #DFF7EC 100%);
+    border: 1.5px solid #C5EEDF;
+}
+
+.hc-split-bazaar {
+    background: linear-gradient(135deg, #FFFAF4 0%, #FEEAD6 100%);
+    border: 1.5px solid #FAD3B0;
+}
+
+.hc-split-pill {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 99px;
+    margin-bottom: 6px;
+}
+.hc-split-pill.green { background: #D1FAE5; color: #15803D; border: 1px solid #86EFAC; }
+.hc-split-pill.orange { background: #FFEDD5; color: #C2410C; border: 1px solid #FDBA74; }
+
+.hc-split-card h3 { font-size: 1.25rem; font-weight: 800; color: #0F172A; }
+.hc-split-card p { font-size: 0.78rem; color: #475569; margin-top: 2px; }
+.hc-split-card img { width: 78px; height: 78px; object-fit: contain; flex-shrink: 0; }
+
+/* Home Services 4-Photo Portrait Row */
+.hc-home-svc-photos {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.hc-svc-photo-card {
+    position: relative;
+    height: 140px;
+    border-radius: 14px;
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.hc-svc-photo-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.25s ease;
+}
+
+.hc-svc-photo-card:hover img { transform: scale(1.05); }
+
+.hc-svc-photo-card span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: 10px;
+    background: linear-gradient(transparent 35%, rgba(15, 23, 42, 0.85));
+    color: #fff;
+    font-size: 0.82rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+/* Horizontal Product Shelf & Quick Cart Cards */
+.hc-hscroll-row {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+}
+
+.hc-bz-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hc-bz-card.is-row {
+    flex: 0 0 170px;
+}
+
+.hc-bz-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+
+.hc-bz-thumb {
+    position: relative;
+    height: 128px;
+    background: #F8FAFC;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+}
+
+.hc-bz-thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.hc-bz-body {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 4px;
+}
+
+.hc-bz-cat { font-size: 0.68rem; color: #EA580C; font-weight: 700; }
+.hc-bz-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0F172A;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.2em;
+}
+
+.hc-bz-foot {
+    margin-top: auto;
+    padding-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.hc-bz-prices { display: flex; flex-direction: column; }
+.hc-bz-sell { font-size: 0.9rem; font-weight: 800; color: #0F172A; }
+.hc-bz-mrp { font-size: 0.7rem; color: #94A3B8; text-decoration: line-through; }
+
+.hc-add-btn {
+    border: 1.5px solid #EA580C;
+    background: #FFF7ED;
+    color: #C2410C;
+    font-size: 0.74rem;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.hc-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    background: #EA580C;
+    color: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.hc-qty-stepper button {
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-weight: 800;
+    width: 24px;
+    height: 26px;
+    cursor: pointer;
+}
+
+.hc-qty-stepper span {
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 0 4px;
+}
+
+/* Bazaar Super Saver Festival Banner */
+.hc-festival-banner {
+    background: linear-gradient(125deg, #C2410C 0%, #EA580C 55%, #F59E0B 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(234, 88, 12, 0.25);
+}
+
+.hc-festival-banner img { width: 110px; height: 110px; object-fit: contain; flex-shrink: 0; }
+.hc-festival-text h2 { font-size: 1.35rem; font-weight: 800; margin-bottom: 4px; }
+.hc-fest-sub { color: #FEF08A; font-weight: 800; font-size: 0.92rem; }
+.hc-fest-desc { font-size: 0.8rem; opacity: 0.92; margin: 4px 0 10px; }
+.hc-fest-btn {
+    display: inline-block;
+    background: #fff;
+    color: #C2410C;
+    padding: 6px 14px;
+    border-radius: 99px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.hc-inline-filter {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid #CBD5E1;
+    font-size: 0.82rem;
+    min-width: 190px;
+}
+
+.hc-fleet-card { cursor: pointer; transition: all 0.15s ease; }
+.hc-fleet-card.active { border: 2px solid #0F294D; background: #EFF6FF; }
+.hc-liquid-expand {
+    margin-top: 12px;
+    padding: 14px;
+    background: #F8FAFC;
+    border: 1.5px solid #0F294D;
+    border-radius: 14px;
+}
+
+/* Auto Screen: Map + Route Picker + Fare Cards */
+.hc-auto-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.hc-route-box {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.hc-route-field-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    padding: 6px 10px;
+}
+
+.hc-route-field-wrap input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 0.85rem;
+    outline: none;
+    min-width: 0;
+}
+
+.hc-dot-green { color: #16A34A; font-size: 0.75rem; }
+.hc-dot-red { color: #DC2626; font-size: 0.75rem; }
+
+.hc-gps-btn {
+    border: none;
+    background: #DCFCE7;
+    color: #166534;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.hc-clear-btn {
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-size: 0.85rem;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.hc-suggest-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.14);
+    z-index: 900;
+    overflow: hidden;
+}
+
+.hc-suggest-item {
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: none;
+    border-bottom: 1px solid #F1F5F9;
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.hc-suggest-item:hover { background: #F0FDF4; }
+
+.hc-leaflet-map {
+    width: 100%;
+    height: 300px;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    z-index: 1;
+}
+
+.hc-route-summary {
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #DCFCE7;
+    color: #166534;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.hc-ride-options { display: grid; gap: 10px; }
+.hc-ride-card {
+    border: 1.5px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    background: #fff;
+}
+.hc-ride-card.active {
+    border-color: #16A34A;
+    background: #F0FDF4;
+}
+.hc-ride-left { display: flex; align-items: center; gap: 10px; }
+.hc-ride-price { font-size: 1.15rem; font-weight: 800; color: #16A34A; }
+
+.hc-seat-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid #CBD5E1;
+    background: #fff;
+    font-weight: 800;
+    cursor: pointer;
+    margin: 0 3px;
+}
+
+.hc-map-mascot, .hc-pin {
+    font-size: 20px;
+    line-height: 1;
+    text-align: center;
+}
+
+.hc-modal-tabs {
+    display: flex;
+    border-bottom: 1px solid #E2E8F0;
+    background: #F8FAFC;
+}
+.hc-modal-tabs button {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    font-weight: 700;
+    font-size: 0.82rem;
+    color: #475569;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+}
+.hc-modal-tabs button.active {
+    color: #0B63B8;
+    border-bottom-color: #0B63B8;
+    background: #fff;
+}
+
+.hc-account-banner {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 14px;
+}
+
+.hc-floating-cart {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 18px;
+    width: min(460px, calc(100% - 24px));
+    background: linear-gradient(135deg, #C2410C 0%, #EA580C 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 12px 30px rgba(234, 88, 12, 0.35);
+    z-index: 1500;
+    cursor: pointer;
+}
+.hc-floating-cart-cta {
+    background: #fff;
+    color: #C2410C;
+    font-weight: 800;
+    font-size: 0.82rem;
+    padding: 6px 12px;
+    border-radius: 99px;
+}
+
+.hc-mobile-bottom-nav {
+    display: none;
+}
+
 @media (max-width: 768px) {
-    .hc-shop-cat-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .hc-shop-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hc-svc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hc-social-grid { grid-template-columns: 1fr; }
+    .hc-home-svc-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hc-auto-grid { grid-template-columns: 1fr; }
+    .hc-banner-slides { aspect-ratio: 16 / 7; }
+    .hc-festival-banner img { width: 82px; height: 82px; }
+    .hc-floating-cart { bottom: 72px; }
+
+    .hc-miniapp-strip { display: none; }
+    body.superapp-body { padding-bottom: 68px; }
+
+    .hc-mobile-bottom-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 62px;
+        background: #fff;
+        border-top: 1px solid #E2E8F0;
+        z-index: 1600;
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
     }
-    .hc-svc-tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .hc-mnav-btn {
+        flex: 1;
+        border: none;
+        background: transparent;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        color: #64748B;
+        font-size: 1.15rem;
+        cursor: pointer;
     }
-    .hc-social-grid {
-        grid-template-columns: 1fr;
-    }
-    .hc-banner-slides {
-        aspect-ratio: 16 / 7;
-    }
+    .hc-mnav-btn small { font-size: 0.68rem; font-weight: 700; }
+    .hc-mnav-btn.active { color: #0B63B8; background: #F0F7FC; }
 }

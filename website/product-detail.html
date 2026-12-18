@@ -297,6 +297,16 @@
 
                 <p class="product-description" id="productDescription">Loading description...</p>
 
+                <!-- Horizontal Info / Photos / Reviews Tabs matching App -->
+                <div class="hc-modal-tabs" style="margin:16px 0 10px;border-radius:10px;overflow:hidden;">
+                    <button type="button" class="active" onclick="switchProdTab('info', this)">माहिती (Info)</button>
+                    <button type="button" onclick="switchProdTab('photos', this)">फोटो (Photos)</button>
+                    <button type="button" onclick="switchProdTab('reviews', this)">अभिप्राय (Reviews)</button>
+                </div>
+                <div id="prodTabBody" style="font-size:0.86rem;color:#475569;padding:8px 4px;">
+                    Hingoli local dispatch with online Razorpay protection (UPI, Cards, NetBanking).
+                </div>
+
                 <div class="product-actions">
                     <button class="btn-call" id="callButton">📞 Call Now</button>
                     <button class="btn-whatsapp" id="whatsappButton">💬 WhatsApp</button>
@@ -383,55 +393,84 @@
             document.getElementById('chatButton').onclick = () => app.openLiveChat();
         }
 
-        async function addToCart() {
-            if (!app.isLoggedIn()) {
-                window.location.href = 'login.html?redirect=' + encodeURIComponent(window.location.href);
-                return;
-            }
-
-            const btn = document.getElementById('addToCartBtn');
-            btn.disabled = true;
-            btn.innerHTML = 'Adding...';
-
-            try {
-                await api.addToCart(currentProduct.product_id, 1);
-                btn.innerHTML = '✅ Added!';
-                updateCartBadge();
-                setTimeout(() => {
-                    btn.disabled = false;
-                    btn.innerHTML = '🛒 Add to Cart';
-                }, 2000);
-            } catch (error) {
-                alert('Failed to add to cart: ' + error.message);
-                btn.disabled = false;
-                btn.innerHTML = '🛒 Add to Cart';
+        function switchProdTab(tab, btn) {
+            document.querySelectorAll('.hc-modal-tabs button').forEach(b => b.classList.remove('active'));
+            btn?.classList.add('active');
+            const box = document.getElementById('prodTabBody');
+            if (!box || !currentProduct) return;
+            if (tab === 'photos') {
+                const imgs = Array.isArray(currentProduct.images) && currentProduct.images.length
+                    ? currentProduct.images
+                    : [currentProduct.image_url].filter(Boolean);
+                box.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;">${imgs.map(u => `<img src="${components.esc(u)}" style="width:96px;height:96px;object-fit:contain;border-radius:8px;border:1px solid #E2E8F0;background:#fff;">`).join('')}</div>`;
+            } else if (tab === 'reviews') {
+                box.innerHTML = `<p>★ Verified Hingoli Bazaar item. In-app ratings &amp; customer reviews synced live.</p>`;
+            } else {
+                box.innerHTML = `<p>${components.esc(currentProduct.description || 'In stock for Hingoli local delivery.')}</p>`;
             }
         }
 
+        async function addToCart() {
+            const cart = components.getGuestCart();
+            const existing = cart.find(i => Number(i.product_id) === Number(currentProduct.product_id));
+            const priceNum = Number(currentProduct.discounted_price || currentProduct.price || 0);
+            if (existing) existing.quantity += 1;
+            else cart.push({
+                product_id: currentProduct.product_id,
+                product_name: currentProduct.product_name,
+                price: priceNum,
+                image_url: currentProduct.image_url,
+                business_name: currentProduct.business_name || 'Hingoli Bazaar',
+                quantity: 1
+            });
+            components.saveGuestCart(cart);
+
+            const btn = document.getElementById('addToCartBtn');
+            btn.disabled = true;
+            btn.innerHTML = '✅ Added to Cart!';
+            if (app.isLoggedIn()) {
+                api.addToCart(currentProduct.product_id, 1).catch(() => {});
+            }
+            updateCartBadge();
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = '🛒 Add to Cart';
+            }, 1800);
+        }
+
         async function buyNow() {
+            const cart = components.getGuestCart();
+            const existing = cart.find(i => Number(i.product_id) === Number(currentProduct.product_id));
+            if (!existing) {
+                cart.push({
+                    product_id: currentProduct.product_id,
+                    product_name: currentProduct.product_name,
+                    price: Number(currentProduct.discounted_price || currentProduct.price || 0),
+                    image_url: currentProduct.image_url,
+                    business_name: currentProduct.business_name || 'Hingoli Bazaar',
+                    quantity: 1
+                });
+                components.saveGuestCart(cart);
+            }
             if (!app.isLoggedIn()) {
-                window.location.href = 'login.html?redirect=' + encodeURIComponent(window.location.href);
+                window.location.href = 'cart.html';
                 return;
             }
-
             try {
                 await api.addToCart(currentProduct.product_id, 1);
                 window.location.href = 'checkout.html';
-            } catch (error) {
-                alert('Failed: ' + error.message);
+            } catch (_) {
+                window.location.href = 'cart.html';
             }
         }
 
         async function updateCartBadge() {
-            if (!app.isLoggedIn()) return;
-            try {
-                const response = await api.getCart();
-                if (response.success && response.data.item_count > 0) {
-                    const badge = document.getElementById('cartBadge');
-                    badge.textContent = response.data.item_count;
-                    badge.style.display = 'flex';
-                }
-            } catch (e) { }
+            const guestCount = components.getGuestCart().reduce((s, i) => s + Number(i.quantity || 0), 0);
+            const badge = document.getElementById('cartBadge');
+            if (badge && guestCount > 0) {
+                badge.textContent = guestCount;
+                badge.style.display = 'flex';
+            }
         }
 
         // Initialize

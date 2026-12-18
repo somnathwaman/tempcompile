@@ -232,15 +232,15 @@
     <header class="header">
         <nav class="nav">
             <a href="index.html" class="logo">
-                <img src="images/logo.jpg" alt="Hingoli Connect"
-                    style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
-                <span class="logo-text">Hingoli Connect™</span>
+                <img src="images/logo.png" alt="Hingoli Connect - Super app"
+                    style="width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background:#fff; padding:2px;">
+                <span class="logo-text">Hingoli Connect - Super app</span>
             </a>
 
             <ul class="nav-links">
                 <li><a href="index.html">Home</a></li>
                 <li><a href="listings.html?type=services">Services</a></li>
-                <li><a href="listings.html?type=selling">Buy & Sell</a></li>
+                <li><a href="listings.html?type=selling">Hingoli Bazaar</a></li>
                 <li><a href="listings.html?type=business">Businesses</a></li>
                 <li><a href="listings.html?type=jobs">Jobs</a></li>
                 <li><a href="about.html">About</a></li>
@@ -287,24 +287,29 @@
                         </div>
                     </div>
 
-                    <div class="listing-description-section">
-                        <h2>Description</h2>
-                        <p class="listing-description" id="listingDescription">Loading description...</p>
+                    <!-- Horizontal Tabs: Info / Reviews -->
+                    <div class="hc-modal-tabs" style="margin:12px 0;border-radius:10px;overflow:hidden;">
+                        <button type="button" class="active" onclick="document.getElementById('infoSectionWrap').style.display='block';document.getElementById('reviewsSectionWrap').style.display='none';this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active');">माहिती व दर (Info)</button>
+                        <button type="button" onclick="document.getElementById('infoSectionWrap').style.display='none';document.getElementById('reviewsSectionWrap').style.display='block';this.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));this.classList.add('active');">अभिप्राय (Reviews)</button>
                     </div>
 
-                    <!-- Price List (for services) -->
-                    <div class="listing-description-section" id="priceListSection" style="display: none;">
-                        <h2>💰 Price List</h2>
-                        <div id="priceListContainer">
-                            <!-- Loaded by JavaScript -->
+                    <div id="infoSectionWrap">
+                        <div class="listing-description-section">
+                            <h2>Description</h2>
+                            <p class="listing-description" id="listingDescription">Loading description...</p>
+                        </div>
+
+                        <!-- Price List (for services) -->
+                        <div class="listing-description-section" id="priceListSection" style="display: none;">
+                            <h2>💰 Price List</h2>
+                            <div id="priceListContainer"></div>
                         </div>
                     </div>
 
                     <!-- Reviews Section -->
-                    <div class="reviews-section">
+                    <div class="reviews-section" id="reviewsSectionWrap" style="display:none;">
                         <h2>⭐ Reviews</h2>
                         <div id="reviewsContainer">
-                            <!-- Loaded by JavaScript -->
                             <p class="no-reviews">Loading reviews...</p>
                         </div>
                     </div>
@@ -346,15 +351,15 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-brand">
-                <h3>🏠 Hingoli Connect™</h3>
-                <p>Your trusted local marketplace connecting the Hingoli community.</p>
+                <h3>Hingoli Connect - Super app</h3>
+                <p>Your trusted hyperlocal super app connecting the Hingoli community.</p>
             </div>
 
             <div class="footer-links">
                 <h4>Browse</h4>
                 <ul>
                     <li><a href="listings.html?type=services">Services</a></li>
-                    <li><a href="listings.html?type=selling">Buy & Sell</a></li>
+                    <li><a href="listings.html?type=selling">Hingoli Bazaar</a></li>
                     <li><a href="listings.html?type=business">Businesses</a></li>
                     <li><a href="listings.html?type=jobs">Jobs</a></li>
                 </ul>
@@ -379,15 +384,15 @@
         </div>
 
         <div class="footer-bottom">
-            <p>© 2024 Hingoli Connect™. All rights reserved.</p>
+            <p>© 2026 Hingoli Connect - Super app. All rights reserved.</p>
             <p>Made with ❤️ in Hingoli</p>
         </div>
     </footer>
 
     <!-- Scripts -->
-    <script src="js/api.js"></script>
-    <script src="js/components.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/api.js?v=20261218b"></script>
+    <script src="js/components.js?v=20261218b"></script>
+    <script src="js/app.js?v=20261218b"></script>
 </body>
 
 </html>

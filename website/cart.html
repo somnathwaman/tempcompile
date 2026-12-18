@@ -260,15 +260,15 @@
     <header class="header">
         <nav class="nav">
             <a href="index.html" class="logo">
-                <img src="images/logo.jpg" alt="Hingoli Connect"
-                    style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
-                <span class="logo-text">Hingoli Connect™</span>
+                <img src="images/logo.png" alt="Hingoli Connect - Super app"
+                    style="width: 34px; height: 34px; border-radius: 10px; object-fit: cover; background:#fff; padding:2px;">
+                <span class="logo-text">Hingoli Connect - Super app</span>
             </a>
 
             <ul class="nav-links">
                 <li><a href="index.html">Home</a></li>
                 <li><a href="listings.html?type=services">Services</a></li>
-                <li><a href="listings.html?type=selling">Buy & Sell</a></li>
+                <li><a href="listings.html?type=selling">Hingoli Bazaar</a></li>
                 <li><a href="listings.html?type=business">Businesses</a></li>
                 <li><a href="listings.html?type=jobs">Jobs</a></li>
                 <li><a href="about.html">About</a></li>
@@ -299,36 +299,40 @@
         </div>
     </div>
 
-    <script src="js/api.js"></script>
-    <script src="js/components.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/api.js?v=20261218b"></script>
+    <script src="js/components.js?v=20261218b"></script>
+    <script src="js/app.js?v=20261218b"></script>
     <script>
         let cartData = null;
 
         async function loadCart() {
-            // Check if logged in
             if (!app.isLoggedIn()) {
-                document.getElementById('cartContent').innerHTML = `
-                    <div class="login-prompt">
-                        <div class="empty-cart-icon">🔐</div>
-                        <h2>Please Login</h2>
-                        <p>You need to login to view your cart</p>
-                        <a href="login.html" class="btn btn-outline">Login Now</a>
-                    </div>
-                `;
-                document.getElementById('cartCount').textContent = '';
+                const guestItems = components.getGuestCart();
+                const total = guestItems.reduce((s, i) => s + (Number(i.price || 0) * Number(i.quantity || 0)), 0);
+                cartData = {
+                    isGuest: true,
+                    total,
+                    items: guestItems.map(i => ({
+                        cart_item_id: i.product_id,
+                        product_id: i.product_id,
+                        title: i.product_name,
+                        seller_name: i.business_name || 'Hingoli Bazaar',
+                        main_image_url: i.image_url,
+                        price: i.price,
+                        quantity: i.quantity
+                    }))
+                };
+                renderCart(cartData);
                 return;
             }
 
             try {
                 const response = await api.getCart();
-
                 if (response.success) {
                     cartData = response.data;
                     renderCart(cartData);
                 }
             } catch (error) {
-                console.error('Error loading cart:', error);
                 document.getElementById('cartContent').innerHTML = `
                     <div class="empty-cart">
                         <div class="empty-cart-icon">❌</div>
@@ -349,21 +353,22 @@
                     <div class="empty-cart">
                         <div class="empty-cart-icon">🛒</div>
                         <h2>Your cart is empty</h2>
-                        <p>Browse products and add them to your cart</p>
-                        <a href="listings.html?type=selling" class="btn btn-outline">Browse Products</a>
+                        <p>Browse Hingoli Bazaar products and add them to your cart</p>
+                        <a href="listings.html?type=selling" class="btn btn-outline">Browse Hingoli Bazaar</a>
                     </div>
                 `;
                 return;
             }
 
+            const fallback = 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png';
             const itemsHtml = items.map(item => `
                 <div class="cart-item" data-id="${item.cart_item_id}">
-                    <img src="${item.main_image_url || 'https://via.placeholder.com/100'}" 
-                         alt="${item.title}" class="cart-item-image"
-                         onerror="this.src='https://via.placeholder.com/100?text=No+Image'">
+                    <img src="${components.esc(item.main_image_url || fallback)}" 
+                         alt="${components.esc(item.title)}" class="cart-item-image"
+                         onerror="this.src='${fallback}'">
                     <div class="cart-item-details">
-                        <h3 class="cart-item-title">${item.title}</h3>
-                        <p class="cart-item-seller">Sold by: ${item.seller_name}</p>
+                        <h3 class="cart-item-title">${components.esc(item.title)}</h3>
+                        <p class="cart-item-seller">Sold by: ${components.esc(item.seller_name || 'Hingoli Bazaar')}</p>
                         <p class="cart-item-price">₹${components.formatPrice(item.price)}</p>
                     </div>
                     <div class="cart-item-actions">
@@ -389,15 +394,15 @@
                             <span>₹${components.formatPrice(data.total)}</span>
                         </div>
                         <div class="summary-row">
-                            <span>Shipping</span>
-                            <span>Calculated at checkout</span>
+                            <span>Payment</span>
+                            <span>Razorpay Online (UPI / Cards)</span>
                         </div>
                         <div class="summary-row total">
                             <span>Total</span>
                             <span>₹${components.formatPrice(data.total)}</span>
                         </div>
                         <button class="checkout-btn" onclick="proceedToCheckout()">
-                            Proceed to Checkout →
+                            Proceed to Razorpay Checkout →
                         </button>
                     </div>
                 </div>
@@ -405,42 +410,46 @@
         }
 
         async function updateQuantity(cartItemId, newQuantity) {
-            if (newQuantity < 1) {
-                removeItem(cartItemId);
+            if (newQuantity < 1) return removeItem(cartItemId);
+            if (cartData?.isGuest) {
+                const guest = components.getGuestCart();
+                const item = guest.find(i => Number(i.product_id) === Number(cartItemId));
+                if (item) item.quantity = newQuantity;
+                components.saveGuestCart(guest);
+                loadCart();
                 return;
             }
-
             try {
                 await api.updateCartItem(cartItemId, newQuantity);
-                loadCart(); // Reload cart
-            } catch (error) {
-                alert('Failed to update quantity: ' + error.message);
-            }
+                loadCart();
+            } catch (error) { alert('Failed to update quantity: ' + error.message); }
         }
 
         async function removeItem(cartItemId) {
             if (!confirm('Remove this item from cart?')) return;
-
+            if (cartData?.isGuest) {
+                const guest = components.getGuestCart().filter(i => Number(i.product_id) !== Number(cartItemId));
+                components.saveGuestCart(guest);
+                loadCart();
+                return;
+            }
             try {
                 await api.removeCartItem(cartItemId);
-                loadCart(); // Reload cart
-            } catch (error) {
-                alert('Failed to remove item: ' + error.message);
-            }
+                loadCart();
+            } catch (error) { alert('Failed to remove item: ' + error.message); }
         }
 
-        function proceedToCheckout() {
-            if (!cartData || cartData.items.length === 0) {
-                alert('Your cart is empty');
+        async function proceedToCheckout() {
+            if (!cartData || cartData.items.length === 0) return alert('Your cart is empty');
+            if (!app.isLoggedIn()) {
+                window.location.href = 'login.html?redirect=' + encodeURIComponent('checkout.html');
                 return;
             }
             window.location.href = 'checkout.html';
         }
 
-        // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             app.initAuth();
-            app.initLiveChat();
             loadCart();
         });
     </script>

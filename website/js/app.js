@@ -1,5 +1,5 @@
 // =====================================================
-// Hingoli Connect - Super app - Website Application
+// Hingoli Connect - Super app - Full 5-Screen Web App
 // =====================================================
 
 const CONFIG = {
@@ -12,77 +12,42 @@ const R2_CAT_BASE = 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categor
 const R2_TRAVEL_BASE = 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/';
 const R2_TRAVEL_GALLERY = 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/';
 
+const HINGOLI_LANDMARKS = [
+    { lat: 19.7157, lng: 77.1494, en: 'Gandhi Chowk, Hingoli', mr: 'गांधी चौक, हिंगोली' },
+    { lat: 19.7192, lng: 77.1462, en: 'Hingoli Bus Stand', mr: 'हिंगोली बस स्टँड' },
+    { lat: 19.7082, lng: 77.1525, en: 'Hingoli Railway Station', mr: 'रेल्वे स्टेशन, हिंगोली' },
+    { lat: 19.7235, lng: 77.1430, en: 'APMC Market Yard', mr: 'मार्केट यार्ड, हिंगोली' },
+    { lat: 19.7115, lng: 77.1518, en: 'Civil Hospital Hingoli', mr: 'सिव्हिल हॉस्पिटल, हिंगोली' },
+    { lat: 19.7285, lng: 77.1420, en: 'Akola Road / Vasmat Phata', mr: 'अकोला रोड, हिंगोली' },
+    { lat: 19.7010, lng: 77.1498, en: 'Nanded Road / Paltan', mr: 'नांदेड रोड, हिंगोली' },
+    { lat: 19.7210, lng: 77.1355, en: 'Risod Road / Santosh Nagar', mr: 'रिसोड रोड, हिंगोली' },
+    { lat: 19.7128, lng: 77.1506, en: 'Station Road, Hingoli', mr: 'स्टेशन रोड, हिंगोली' },
+    { lat: 19.7165, lng: 77.1458, en: 'Jawahar Nagar, Hingoli', mr: 'जवाहर नगर, हिंगोली' },
+    { lat: 19.7140, lng: 77.1538, en: 'Shastri Nagar, Hingoli', mr: 'शास्त्री नगर, हिंगोली' },
+    { lat: 19.7185, lng: 77.1545, en: 'Adarsh Colony, Hingoli', mr: 'आदर्श कॉलनी, हिंगोली' },
+    { lat: 19.7136, lng: 77.1476, en: 'Azad Maidan, Hingoli', mr: 'आझाद मैदान, हिंगोली' },
+    { lat: 19.7204, lng: 77.1505, en: 'Collector Office, Hingoli', mr: 'जिल्हाधिकारी कार्यालय, हिंगोली' },
+    { lat: 19.7270, lng: 77.1585, en: 'MIDC Area, Hingoli', mr: 'एमआयडीसी, हिंगोली' }
+];
+
+const BAZAAR_SECTIONS = [
+    { id: 1, matchIds: [1, 2, 3, 4, 5, 6], mr: 'किराणा व भाजी', en: 'Grocery & Daily' },
+    { id: 7, matchIds: [7], mr: 'मोबाईल व अ‍ॅक्सेसरीज', en: 'Mobiles' },
+    { id: 8, matchIds: [8], mr: 'इलेक्ट्रॉनिक्स', en: 'Electronics' },
+    { id: 10, matchIds: [10], mr: 'फॅशन', en: 'Fashion' },
+    { id: 9, matchIds: [9], mr: 'घर, किचन व फर्निचर', en: 'Home, Kitchen & Furniture' },
+    { id: 12, matchIds: [12], mr: 'औषधे व केअर', en: 'Medicines & Health' },
+    { id: 11, matchIds: [11], mr: 'सौंदर्य व केअर', en: 'Beauty & Personal Care' },
+    { id: 13, matchIds: [13], mr: 'क्रीडा व खेळणी', en: 'Sports & Toys' },
+    { id: 16, matchIds: [16], mr: 'पुस्तके व स्टेशनरी', en: 'Books & Stationery' }
+];
+
 const MINI_APP_THEMES = {
-    home: {
-        grad: 'linear-gradient(135deg, #084B8C 0%, #0B63B8 100%)',
-        accent: '#0B63B8',
-        titleMr: 'Hingoli Connect - Super app',
-        titleEn: 'Hingoli Connect - Super app',
-        subMr: '📍 हिंगोली, महाराष्ट्र • सुपर अ‍ॅप',
-        subEn: '📍 Hingoli, MH • City Super App',
-        badgeMr: '📍 हिंगोली शहर व जिल्हा • Hingoli Connect v1.0.8',
-        badgeEn: '📍 Hingoli City & District • Hingoli Connect v1.0.8',
-        heroTitleMr: 'हिंगोलीचे ऑल-इन-वन सुपर अ‍ॅप',
-        heroTitleEn: "Hingoli's All-in-One City Super App",
-        heroDescMr: 'घरगुती व प्रोफेशनल सेवा, हिंगोली बाजार ऑनलाइन शॉपिंग, ऑटो-टूर कॅब व शिफ्टिंग टेम्पो, व्यवसाय डिरेक्टरी व नोकऱ्या एकाच ठिकाणी.',
-        heroDescEn: 'Home & professional services, Hingoli Bazaar online shopping, Auto, Tour Cab & Shifting Tempo, Directory & Jobs in Hingoli.'
-    },
-    seva: {
-        grad: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
-        accent: '#0D9488',
-        titleMr: 'हिंगोली सेवा • Services',
-        titleEn: 'Hingoli Services',
-        subMr: 'घरगुती सेवा, रूम व हॉटेल, डिजिटल व इव्हेंट्स',
-        subEn: 'Home Care, Rooms & Hotels, Digital & Events',
-        badgeMr: '🛠️ खात्रीशीर स्थानिक सेवा • Pay After Service',
-        badgeEn: '🛠️ Verified Local Pros • Pay After Service',
-        heroTitleMr: 'घरपोच दर्जेदार सेवा • थेट बुकिंग',
-        heroTitleEn: 'Trusted Home & Local Services in Hingoli',
-        heroDescMr: 'इलेक्ट्रिशियन, प्लंबर, AC रिपेअर, रूम व हॉटेल बुकिंग, सलून, इव्हेंट्स आणि ऑटोमोटिव्ह तज्ञ थेट शोधा.',
-        heroDescEn: 'Browse Electricians, Plumbers, AC Repair, Rooms & Hotels, Salon, Events, Tutoring and Automotive pros.'
-    },
-    bazaar: {
-        grad: 'linear-gradient(135deg, #C2410C 0%, #EA580C 100%)',
-        accent: '#EA580C',
-        titleMr: 'हिंगोली बाजार • Shopping',
-        titleEn: 'Hingoli Bazaar • Shopping',
-        subMr: 'किराणा, मोबाईल, इलेक्ट्रॉनिक्स, फॅशन व घरगुती वस्तू',
-        subEn: 'Grocery, Mobiles, Electronics, Fashion & Home',
-        badgeMr: '🛍️ New on Hingoli Bazaar • 160+ वस्तू स्टॉकमध्ये',
-        badgeEn: '🛍️ New on Hingoli Bazaar • 160+ In Stock',
-        heroTitleMr: 'हिंगोली बाजार — ऑनलाइन खरेदी',
-        heroTitleEn: 'Hingoli Bazaar — Online Local Shopping',
-        heroDescMr: 'किराणा, भाजीपाला, मोबाईल, इलेक्ट्रॉनिक्स, फॅशन, फर्निचर व पुस्तके — सुरक्षित Razorpay ऑनलाइन पेमेंटसह ऑर्डर करा.',
-        heroDescEn: 'Shop Grocery, Mobiles, Electronics, Fashion, Furniture, Medicine & Kitchen online with secure Razorpay checkout.'
-    },
-    auto: {
-        grad: 'linear-gradient(135deg, #166534 0%, #16A34A 100%)',
-        accent: '#16A34A',
-        titleMr: 'हिंगोली ऑटो व टूर कॅब',
-        titleEn: 'Hingoli Auto & Tour Cab',
-        subMr: 'ऑटो राइड, टूर साठी कॅब & शिफ्टिंग टेम्पो',
-        subEn: 'City Auto, Tour Cab & Shifting Tempo',
-        badgeMr: '🛺 हिंगोली ऑटो • टूर कॅब • शिफ्टिंग टेम्पो',
-        badgeEn: '🛺 City Auto • Tour Cab • Shifting Tempo',
-        heroTitleMr: 'झटपट ऑटो, टूर कॅब आणि शिफ्टिंग टेम्पो बुकिंग',
-        heroTitleEn: 'Auto Rides, Tour Cabs & Shifting Tempo in Hingoli',
-        heroDescMr: 'हिंगोली शहरातील अचूक पिन लोकेशन व 4-चाकी रूटनुसार अंतर, जवळपासचे ऑटो-कॅब आणि Google Verified ट्रॅव्हल एजन्सीज.',
-        heroDescEn: 'Live route fares in Hingoli plus verified Tours & Travels cab fleets and shifting tempo providers.'
-    },
-    account: {
-        grad: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
-        accent: '#1E293B',
-        titleMr: 'खाते व शहर माहिती',
-        titleEn: 'Account & City Hub',
-        subMr: 'व्यवसाय डिरेक्टरी, नोकऱ्या, मंडी भाव व कायदेशीर माहिती',
-        subEn: 'Directory, Jobs, Mandi Updates & Account',
-        badgeMr: '👤 तुमचे खाते, व्यवसाय डिरेक्टरी व नोकरी पोर्टल',
-        badgeEn: '👤 Your Account, City Directory & Jobs Portal',
-        heroTitleMr: 'खाते, हिंगोली डिरेक्टरी आणि नोकरी संधी',
-        heroTitleEn: 'Account, City Directory & Hingoli Jobs',
-        heroDescMr: 'तुमच्या ऑर्डर्स, पत्ते, शहर व्यवसाय डिरेक्टरी, स्थानिक नोकऱ्या आणि अ‍ॅप गोपनीयता/अटी एकाच ठिकाणी पहा.',
-        heroDescEn: 'Manage orders & addresses, explore Hingoli businesses and jobs, and review Play Store compliance docs.'
-    }
+    home: { grad: 'linear-gradient(135deg, #084B8C 0%, #0B63B8 100%)', accent: '#0B63B8', titleMr: 'Hingoli Connect - Super app', titleEn: 'Hingoli Connect - Super app', subMr: 'तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये', subEn: 'Your City • All Services in One App' },
+    seva: { grad: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)', accent: '#0D9488', titleMr: 'हिंगोली सेवा • Services', titleEn: 'Hingoli Services', subMr: 'घरगुती, रूम व हॉटेल, डिजिटल व इव्हेंट्स', subEn: 'Home Care, Rooms & Hotels, Digital & Events' },
+    bazaar: { grad: 'linear-gradient(135deg, #C2410C 0%, #EA580C 100%)', accent: '#EA580C', titleMr: 'हिंगोली बाजार • Shopping', titleEn: 'Hingoli Bazaar • Shopping', subMr: 'किराणा, मोबाईल, इलेक्ट्रॉनिक्स व घरगुती वस्तू', subEn: 'Grocery, Mobiles, Electronics & Fashion' },
+    auto: { grad: 'linear-gradient(135deg, #166534 0%, #16A34A 100%)', accent: '#16A34A', titleMr: 'हिंगोली ऑटो व टूर कॅब', titleEn: 'Hingoli Auto & Tour Cab', subMr: 'ऑटो राइड, टूर कॅब व शिफ्टिंग टेम्पो', subEn: 'Auto Rides, Tour Cabs & Shifting Tempo' },
+    account: { grad: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', accent: '#1E293B', titleMr: 'खाते व शहर माहिती', titleEn: 'Account & Hingoli Hub', subMr: 'ऑर्डर्स, व्यवसाय डिरेक्टरी, नोकऱ्या व मंडी भाव', subEn: 'Orders, Directory, Jobs & Mandi Updates' }
 };
 
 const SERVICE_GROUPS = [
@@ -179,27 +144,27 @@ const SERVICE_GROUPS = [
 ];
 
 const CAB_FLEET = [
-    { name: 'SWIFT DZIRE', seats: '5 Seater', rate: '₹11 - ₹12/km', img: `${R2_TRAVEL_BASE}car_dzire.png` },
-    { name: 'ERTIGA', seats: '7 Seater', rate: '₹13 - ₹14/km', img: `${R2_TRAVEL_BASE}car_ertiga.png` },
-    { name: 'KIA CARENS', seats: '7 Seater', rate: '₹15 - ₹16/km', img: `${R2_TRAVEL_BASE}car_carens.png` },
-    { name: 'SCORPIO', seats: '7 Seater', rate: '₹15 - ₹16/km', img: `${R2_TRAVEL_BASE}car_scorpio.png` },
-    { name: 'FORCE CRUISER', seats: '12 Seater', rate: '₹17 - ₹18/km', img: `${R2_TRAVEL_BASE}car_cruiser.png` },
-    { name: 'TEMPO TRAVELLER', seats: '20 Seater', rate: '₹25 - ₹27/km', img: `${R2_TRAVEL_BASE}car_traveller.png` },
-    { name: 'FORCE URBANIA', seats: '17 Seater', rate: '₹37/km AC', img: `${R2_TRAVEL_BASE}car_urbania.png` }
+    { key: 'SWIFT DZIRE', seats: '5 Seater', rate: '₹11-12/km', img: `${R2_TRAVEL_BASE}car_dzire.png` },
+    { key: 'ERTIGA', seats: '7 Seater', rate: '₹13-14/km', img: `${R2_TRAVEL_BASE}car_ertiga.png` },
+    { key: 'KIA CARENS', seats: '7 Seater', rate: '₹15-16/km', img: `${R2_TRAVEL_BASE}car_carens.png` },
+    { key: 'SCORPIO', seats: '7 Seater', rate: '₹15-16/km', img: `${R2_TRAVEL_BASE}car_scorpio.png` },
+    { key: 'CRETA', seats: '5 Seater', rate: '₹14-15/km', img: `${R2_TRAVEL_BASE}car_creta.png` },
+    { key: 'FORCE CRUISER', seats: '12 Seater', rate: '₹17-18/km', img: `${R2_TRAVEL_BASE}car_cruiser.png` },
+    { key: 'TEMPO TRAVELLER', seats: '20 Seater', rate: '₹25-27/km', img: `${R2_TRAVEL_BASE}car_traveller.png` },
+    { key: 'FORCE URBANIA', seats: '17 Seater', rate: '₹37/km AC', img: `${R2_TRAVEL_BASE}car_urbania.png` }
 ];
 
 const TEMPO_FLEET = [
-    { name: 'छोटा हत्ती (Tata Ace)', seats: '750 kg Mini', rate: '₹250+ / ₹18/km', img: `${R2_TRAVEL_BASE}tempo_ace.png` },
-    { name: 'बोलेरो पिकअप (Pik-Up)', seats: '1,500 kg', rate: '₹450+ / ₹22/km', img: `${R2_TRAVEL_BASE}tempo_pickup.png` },
-    { name: 'आयशर टेम्पो (Eicher)', seats: '3,000 kg', rate: '₹900+ / ₹32/km', img: `${R2_TRAVEL_BASE}tempo_eicher.png` },
-    { name: 'लोडिंग ऑटो (Cargo)', seats: '500 kg City', rate: '₹180+ / ₹14/km', img: `${R2_TRAVEL_BASE}tempo_cargo_auto.png` }
+    { key: 'Tata Ace', mr: 'छोटा हत्ती (Tata Ace)', seats: '750 kg Mini', rate: '₹250+ / ₹18/km', img: `${R2_TRAVEL_BASE}tempo_ace.png` },
+    { key: 'Bolero Pik-Up', mr: 'बोलेरो पिकअप', seats: '1,500 kg', rate: '₹450+ / ₹22/km', img: `${R2_TRAVEL_BASE}tempo_pickup.png` },
+    { key: 'Eicher Tempo', mr: 'आयशर टेम्पो', seats: '3,000 kg', rate: '₹900+ / ₹32/km', img: `${R2_TRAVEL_BASE}tempo_eicher.png` },
+    { key: 'Cargo Auto', mr: 'लोडिंग ऑटो', seats: '500 kg City', rate: '₹180+ / ₹14/km', img: `${R2_TRAVEL_BASE}tempo_cargo_auto.png` }
 ];
 
 const TRAVEL_AGENCIES = [
     {
         id: 'tuljai', type: 'cab', nameMr: 'तुळजाई टूर्स अँड ट्रॅव्हल्स', nameEn: 'Tuljai Tours & Travels',
-        addressMr: 'श्री नगर, हिंगोली 431513', addressEn: 'Shree Nagar, Hingoli 431513',
-        rating: '5.0', reviewsCount: 44,
+        addressMr: 'श्री नगर, हिंगोली 431513', addressEn: 'Shree Nagar, Hingoli 431513', rating: '5.0', reviewsCount: 44,
         banner: `${R2_TRAVEL_GALLERY}gb_tuljai_0_e79b4ba7af.jpg`,
         gallery: ['gb_tuljai_0_e79b4ba7af.jpg', 'gb_tuljai_1_cc5a1c0bc7.jpg', 'gb_tuljai_2_3a1181d821.jpg', 'gb_tuljai_3_e997935f5a.jpg'],
         routes: ['हिंगोली ↔ पुणे / मुंबई', 'औंढा नागनाथ व परळी वैजनाथ दर्शन', 'नांदेड विमानतळ पिकअप व ड्रॉप'],
@@ -208,8 +173,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'akshad', type: 'cab', nameMr: 'अक्षद टूर्स अँड ट्रॅव्हल्स', nameEn: 'Akshad Tours and Travells',
-        addressMr: 'तपडिया नगर, हिंगोली 431513', addressEn: 'Tapdiya Nagar, Hingoli 431513',
-        rating: '5.0', reviewsCount: 2,
+        addressMr: 'तपडिया नगर, हिंगोली 431513', addressEn: 'Tapdiya Nagar, Hingoli 431513', rating: '5.0', reviewsCount: 2,
         banner: `${R2_TRAVEL_GALLERY}gb_akshad_0_d888df5126.jpg`,
         gallery: ['gb_akshad_0_d888df5126.jpg', 'gb_akshad_1_459dc9a425.jpg', 'gb_akshad_2_c0906f6f66.jpg', 'gb_akshad_3_b9eb76199d.jpg'],
         routes: ['हिंगोली ↔ पुणे / छत्रपती संभाजीनगर', 'फॅमिली व बिझनेस कॅब बुकिंग'],
@@ -218,8 +182,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'amol', type: 'cab', nameMr: 'अमोल टूर्स अँड ट्रॅव्हल्स', nameEn: 'Amol Tours And Travels',
-        addressMr: 'बांगर नगर बस स्टॉपजवळ, हिंगोली', addressEn: 'Near Bus Stop, Bangar Nagar, Hingoli',
-        rating: '5.0', reviewsCount: 103,
+        addressMr: 'बांगर नगर बस स्टॉपजवळ, हिंगोली', addressEn: 'Near Bus Stop, Bangar Nagar, Hingoli', rating: '5.0', reviewsCount: 103,
         banner: `${R2_TRAVEL_BASE}travel_agency_banner.png`,
         gallery: [],
         routes: ['हिंगोली ↔ पुणे / मुंबई / नागपूर', 'ग्रुप ट्रिप व लग्न कार्य ट्रॅव्हलर'],
@@ -228,8 +191,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'nikesh', type: 'cab', nameMr: 'निकेश टूर्स अँड ट्रॅव्हल्स', nameEn: 'Nikesh tours and travels',
-        addressMr: 'आनंद नगर, वाशिम-अकोला रोड, हिंगोली', addressEn: 'Anand Nagar, Washim-Akola Rd, Hingoli',
-        rating: '5.0', reviewsCount: 56,
+        addressMr: 'आनंद नगर, वाशिम-अकोला रोड, हिंगोली', addressEn: 'Anand Nagar, Washim-Akola Rd, Hingoli', rating: '5.0', reviewsCount: 56,
         banner: `${R2_TRAVEL_GALLERY}gb_nikesh_0_cfe75c70b0.jpg`,
         gallery: ['gb_nikesh_0_cfe75c70b0.jpg'],
         routes: ['हिंगोली ↔ अकोला / वाशिम / नागपूर', 'सर्व प्रकारच्या गाड्या उपलब्ध'],
@@ -238,8 +200,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'omsai', type: 'cab', nameMr: 'ओम साई टूर अँड ट्रॅव्हल हिंगोली', nameEn: 'Om Sai Tour & Travel Hingoli',
-        addressMr: 'खटकाळी बायपास, रघुनंदन कॉलनी, हिंगोली', addressEn: 'Khatkali Bypass, Raghunandan Colony, Hingoli',
-        rating: '4.9', reviewsCount: 24,
+        addressMr: 'खटकाळी बायपास, रघुनंदन कॉलनी, हिंगोली', addressEn: 'Khatkali Bypass, Raghunandan Colony, Hingoli', rating: '4.9', reviewsCount: 24,
         banner: `${R2_TRAVEL_GALLERY}gb_omsai_0_af9844271d.jpg`,
         gallery: ['gb_omsai_0_af9844271d.jpg', 'gb_omsai_1_9dd25b99d2.jpg', 'gb_omsai_2_10551780d4.jpg', 'gb_omsai_3_01414e64ff.jpg'],
         routes: ['२४ तास आउटस्टेशन कॅब सेवा', 'ज्योतिर्लिंग दर्शन व एअरपोर्ट ड्रॉप'],
@@ -248,8 +209,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'sstours', type: 'cab', nameMr: 'एस.एस. टूर्स हिंगोली', nameEn: "SS Tour's Hingoli",
-        addressMr: 'खटकाळी बायपास, एसआरपी कॅम्प, हिंगोली', addressEn: 'Khatkali Bypass, SRP Camp, Hingoli',
-        rating: '4.8', reviewsCount: 13,
+        addressMr: 'खटकाळी बायपास, एसआरपी कॅम्प, हिंगोली', addressEn: 'Khatkali Bypass, SRP Camp, Hingoli', rating: '4.8', reviewsCount: 13,
         banner: `${R2_TRAVEL_GALLERY}gb_sstours_0_3ceec78b6f.jpg`,
         gallery: ['gb_sstours_0_3ceec78b6f.jpg', 'gb_sstours_1_02b3b9c260.jpg', 'gb_sstours_2_6ee0627ca3.jpg', 'gb_sstours_3_e6ab9eeeae.jpg'],
         routes: ['हिंगोली ↔ नांदेड / हैदराबाद / मुंबई', 'वेळेवर पिकअप व आरामदायी प्रवास'],
@@ -258,8 +218,7 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'vinod', type: 'cab', nameMr: 'विनोद टूर्स अँड ट्रॅव्हल्स हिंगोली', nameEn: 'Vinod tours and travels Hingoli',
-        addressMr: 'नाईक नगर, तपडिया नगर, हिंगोली', addressEn: 'Naik Nagar, Tapdiya Nagar, Hingoli',
-        rating: '5.0', reviewsCount: 11,
+        addressMr: 'नाईक नगर, तपडिया नगर, हिंगोली', addressEn: 'Naik Nagar, Tapdiya Nagar, Hingoli', rating: '5.0', reviewsCount: 11,
         banner: `${R2_TRAVEL_GALLERY}gb_vinod_0_f422e25c99.jpg`,
         gallery: ['gb_vinod_0_f422e25c99.jpg', 'gb_vinod_1_3cc5238a34.jpg', 'gb_vinod_2_00763262f1.jpg', 'gb_vinod_3_643dd77a46.jpg'],
         routes: ['हिंगोली शहर व महाराष्ट्रात सर्वत्र प्रवास', 'स्वच्छ गाड्या व अनुभवी ड्रायव्हर'],
@@ -268,49 +227,69 @@ const TRAVEL_AGENCIES = [
     },
     {
         id: 'balaji_tempo', type: 'tempo', nameMr: 'बालाजी ट्रान्सपोर्ट व टेम्पो सर्व्हिस', nameEn: 'Balaji Goods & Tempo Transport',
-        addressMr: 'मार्केट यार्ड रोड, हिंगोली', addressEn: 'Market Yard Road, Hingoli',
-        rating: '4.8', reviewsCount: 142,
+        addressMr: 'मार्केट यार्ड रोड, हिंगोली', addressEn: 'Market Yard Road, Hingoli', rating: '4.8', reviewsCount: 142,
         banner: `${R2_TRAVEL_BASE}tempo_pickup.png`,
         gallery: [],
         routes: ['शहर घर शिफ्टिंग व सामान वाहतूक', 'हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक'],
-        vehicles: ['छोटा हत्ती Tata Ace (₹250+ / ₹18/km)', 'बोलेरो पिकअप (₹450+ / ₹22/km)', 'आयशर टेम्पो (₹900+ / ₹32/km)', 'लोडिंग ऑटो Cargo (₹180+ / ₹14/km)'],
+        vehicles: ['Tata Ace (छोटा हत्ती) ₹250+', 'Bolero Pik-Up ₹450+', 'Eicher Tempo ₹900+', 'Cargo Auto ₹180+'],
         reviews: [{ author: 'गणेश शिंदे', text: 'घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.' }]
+    },
+    {
+        id: 'mahalaxmi_tempo', type: 'tempo', nameMr: 'महालक्ष्मी पॅकर्स व टेम्पो हिंगोली', nameEn: 'Mahalaxmi Packers & Tempo Hingoli',
+        addressMr: 'बस स्टँड रोड, हिंगोली', addressEn: 'Bus Stand Road, Hingoli', rating: '4.7', reviewsCount: 68,
+        banner: `${R2_TRAVEL_BASE}tempo_ace.png`,
+        gallery: [],
+        routes: ['ऑफिस व घर शिफ्टिंग सेवा', 'हिंगोली जिल्हा व सर्व तालुके'],
+        vehicles: ['Tata Ace (छोटा हत्ती) ₹250+', 'Bolero Pik-Up ₹450+', 'Cargo Auto ₹180+'],
+        reviews: [{ author: 'अमोल देशमुख', text: 'सामान सुरक्षित व वेळेवर पोहोचवले.' }]
     }
 ];
 
 const app = {
     lang: 'mr',
     activeTab: 'home',
-    allServicesCache: [],
+    allProductsCache: [],
+    shopCategoriesCache: [],
     selectedServiceKey: '',
+    selectedHomeCab: null,
+    selectedHomeTempo: null,
+    selectedAutoCab: null,
+    selectedAutoTempo: null,
     currentSlide: 0,
     bannerInterval: null,
 
+    // Hingoli Location & Auto Map State
+    currentLocation: HINGOLI_LANDMARKS[0],
+    pickupPoint: HINGOLI_LANDMARKS[0],
+    dropPoint: null,
+    selectedRideType: 'auto',
+    cabSeats: 1,
+    leafletMap: null,
+    pickupMarker: null,
+    dropMarker: null,
+    routeLayer: null,
+    mascotMarkers: [],
+
     async init() {
         this.initAuth();
-        this.updateTopCartBadge();
+        this.refreshCartBadges();
 
         const page = this.getCurrentPage();
-        switch (page) {
-            case 'index':
-            case '':
-                await this.loadHomePage();
-                break;
-            case 'listings':
-                await this.loadListingsPage();
-                break;
-            case 'listing-detail':
-                await this.loadListingDetail();
-                break;
+        if (page === 'index' || page === '') {
+            const tabParam = new URLSearchParams(window.location.search).get('tab');
+            await this.loadHomePage();
+            if (tabParam && ['home', 'seva', 'bazaar', 'auto', 'account'].includes(tabParam)) {
+                this.switchMiniApp(tabParam);
+            }
+        } else if (page === 'listing-detail') {
+            await this.loadListingDetail();
         }
 
         this.initSearch();
-        this.initLiveChat();
     },
 
     getCurrentPage() {
-        const path = window.location.pathname;
-        const page = path.split('/').pop().replace('.html', '');
+        const page = window.location.pathname.split('/').pop().replace('.html', '');
         return page || 'index';
     },
 
@@ -326,21 +305,11 @@ const app = {
         }
     },
 
-    initLiveChat() {
-        if (!CONFIG.LIVE_CHAT_ENABLED) return;
-    },
-
-    openLiveChat() {
-        this.openWhatsApp('General Support Inquiry');
-    },
-
-    callSupport() {
-        window.location.href = `tel:+91${CONFIG.SUPPORT_PHONE}`;
-    },
-
-    openWhatsApp(listingTitle = '') {
-        const message = CONFIG.WHATSAPP_MESSAGE(listingTitle || 'Hingoli Connect - Super app');
-        window.open(`https://wa.me/91${CONFIG.SUPPORT_PHONE}?text=${encodeURIComponent(message)}`, '_blank');
+    openLiveChat() { this.openWhatsApp('General Support Inquiry'); },
+    callSupport() { window.location.href = `tel:+91${CONFIG.SUPPORT_PHONE}`; },
+    openWhatsApp(title = '') {
+        const msg = CONFIG.WHATSAPP_MESSAGE(title || 'Hingoli Connect - Super app');
+        window.open(`https://wa.me/91${CONFIG.SUPPORT_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
     },
 
     performSearch(query, category = '') {
@@ -350,63 +319,107 @@ const app = {
         window.location.href = `listings.html?${params.toString()}`;
     },
 
-    goToListings(type = '') {
-        window.location.href = type ? `listings.html?type=${type}` : 'listings.html';
-    },
-
-    viewListing(id) {
-        window.location.href = `listing-detail.html?id=${id}`;
-    },
-
-    viewProduct(id) {
-        window.location.href = `product-detail.html?id=${id}`;
-    },
+    goToListings(type = '') { window.location.href = type ? `listings.html?type=${type}` : 'listings.html'; },
+    viewListing(id) { window.location.href = `listing-detail.html?id=${id}`; },
+    viewProduct(id) { window.location.href = `product-detail.html?id=${id}`; },
 
     toggleWebsiteLanguage() {
         this.lang = this.lang === 'mr' ? 'en' : 'mr';
         document.querySelectorAll('[data-mr][data-en]').forEach(el => {
             el.textContent = el.getAttribute(`data-${this.lang}`);
         });
+        this.updateHeaderLocationLabel();
         this.switchMiniApp(this.activeTab);
-        this.renderServiceGroups();
-        this.renderTravelShowcase(this.activeTravelMode || 'cab');
-        this.loadShoppingCategories();
+        this.renderShopCategories();
+        this.renderBazaarSections();
+        this.renderServicesScreen();
+        this.renderFleetStrips();
+        this.renderAccountScreen();
         this.loadCityBulletin();
     },
 
-    async updateTopCartBadge() {
-        const badge = document.getElementById('topCartCount');
-        if (!badge || !this.isLoggedIn()) return;
-        try {
-            const res = await api.getCart();
-            const cnt = res.data?.item_count || res.data?.items?.length || 0;
-            if (res.success && cnt > 0) {
-                badge.textContent = cnt;
-                badge.style.display = 'inline-block';
-            }
-        } catch (_) {}
+    updateHeaderLocationLabel() {
+        const lbl = document.getElementById('headerLocationLabel');
+        if (lbl) lbl.textContent = this.lang === 'mr' ? this.currentLocation.mr : this.currentLocation.en;
     },
 
+    // =====================================================
+    // Screen Switcher (True 5 Mini-Apps)
+    // =====================================================
+    switchMiniApp(tabKey) {
+        this.activeTab = tabKey;
+        const theme = MINI_APP_THEMES[tabKey] || MINI_APP_THEMES.home;
+        const topbar = document.getElementById('hcTopbar');
+        const hero = document.getElementById('hcHero');
+        const searchBtn = document.getElementById('hcSearchBtn');
+        if (topbar) topbar.style.background = theme.grad;
+        if (hero) hero.style.background = theme.grad;
+        if (searchBtn) searchBtn.style.background = theme.accent;
+
+        document.querySelectorAll('.hc-tab-btn, .hc-mnav-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === tabKey);
+        });
+
+        const isMr = this.lang === 'mr';
+        const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setTxt('hcHeaderTitle', isMr ? theme.titleMr : theme.titleEn);
+        setTxt('hcHeaderSub', isMr ? theme.subMr : theme.subEn);
+
+        ['home', 'seva', 'bazaar', 'auto', 'account'].forEach(k => {
+            const el = document.getElementById(`screen-${k}`);
+            if (el) {
+                el.classList.toggle('hidden', k !== tabKey);
+                el.classList.toggle('active', k === tabKey);
+            }
+        });
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        if (tabKey === 'auto') {
+            setTimeout(() => this.initHingoliMap(), 120);
+        }
+        if (tabKey === 'bazaar') {
+            this.renderBazaarSections();
+        }
+        if (tabKey === 'seva') {
+            this.renderServicesScreen();
+        }
+        if (tabKey === 'account') {
+            this.renderAccountScreen();
+        }
+    },
+
+    openServiceFromHome(serviceKey) {
+        this.switchMiniApp('seva');
+        this.selectedServiceKey = '';
+        setTimeout(() => this.expandServiceCategory(serviceKey), 180);
+    },
+
+    // =====================================================
+    // Data Loaders
+    // =====================================================
     async loadHomePage() {
+        this.updateHeaderLocationLabel();
+        this.renderFleetStrips();
+        this.renderServicesScreen();
+        this.renderAccountScreen();
+
         await Promise.all([
             this.loadBanners(),
-            this.switchMiniApp('home'),
-            this.loadShoppingCategories(),
-            this.loadBazaarProducts(),
-            this.renderServiceGroups(),
-            this.renderTravelShowcase('cab'),
-            this.loadCityBulletin()
+            this.loadShopCategories(),
+            this.loadAllBazaarProducts(),
+            this.loadCityBulletin(),
+            this.loadAccountDirectory()
         ]);
     },
 
     async loadBanners() {
         const container = document.getElementById('bannerCarousel');
         if (!container) return;
-
         try {
-            const response = await api.getBanners('home_top');
-            const banners = Array.isArray(response.data) ? response.data : [];
-            if (response.success && banners.length > 0) {
+            const res = await api.getBanners('home_top');
+            const banners = Array.isArray(res.data) ? res.data : [];
+            if (res.success && banners.length > 0) {
                 container.innerHTML = `
                     <div class="hc-banner-slides">
                         ${banners.map((b, i) => `
@@ -416,8 +429,8 @@ const app = {
                         `).join('')}
                     </div>
                     ${banners.length > 1 ? `
-                        <button type="button" class="hc-banner-nav prev" onclick="app.stepSlide(-1)" aria-label="Previous banner">‹</button>
-                        <button type="button" class="hc-banner-nav next" onclick="app.stepSlide(1)" aria-label="Next banner">›</button>
+                        <button type="button" class="hc-banner-nav prev" onclick="app.stepSlide(-1)">‹</button>
+                        <button type="button" class="hc-banner-nav next" onclick="app.stepSlide(1)">›</button>
                         <div class="hc-banner-dots">
                             ${banners.map((_, i) => `<button type="button" class="dot ${i === 0 ? 'active' : ''}" onclick="app.goToSlide(${i})"></button>`).join('')}
                         </div>
@@ -426,217 +439,215 @@ const app = {
                 if (banners.length > 1) this.startBannerRotation(banners.length);
                 return;
             }
-        } catch (err) {
-            console.log('Banner fallback active');
-        }
+        } catch (_) {}
         container.parentElement?.classList.add('hidden');
     },
 
-    handleBannerClick(linkUrl) {
-        if (linkUrl === 'services') return this.switchMiniApp('seva');
-        if (linkUrl === 'market' || linkUrl === 'bazaar') return this.switchMiniApp('bazaar');
-        if (linkUrl === 'transport' || linkUrl === 'auto') return this.switchMiniApp('auto');
+    handleBannerClick(url) {
+        if (url === 'services') return this.switchMiniApp('seva');
+        if (url === 'market' || url === 'bazaar') return this.switchMiniApp('bazaar');
+        if (url === 'transport' || url === 'auto') return this.switchMiniApp('auto');
         this.goToListings('');
     },
 
-    startBannerRotation(totalSlides) {
+    startBannerRotation(n) {
         if (this.bannerInterval) clearInterval(this.bannerInterval);
-        this.totalSlides = totalSlides;
+        this.totalSlides = n;
         this.bannerInterval = setInterval(() => {
-            this.currentSlide = (this.currentSlide + 1) % totalSlides;
+            this.currentSlide = (this.currentSlide + 1) % n;
             this.goToSlide(this.currentSlide);
         }, 4200);
     },
 
     stepSlide(delta) {
-        const total = this.totalSlides || document.querySelectorAll('.hc-banner-slide').length || 1;
+        const total = this.totalSlides || 1;
         this.goToSlide((this.currentSlide + delta + total) % total);
     },
 
-    goToSlide(index) {
-        this.currentSlide = index;
-        document.querySelectorAll('.hc-banner-slide').forEach((s, i) => s.classList.toggle('active', i === index));
-        document.querySelectorAll('.hc-banner-dots .dot').forEach((d, i) => d.classList.toggle('active', i === index));
+    goToSlide(i) {
+        this.currentSlide = i;
+        document.querySelectorAll('.hc-banner-slide').forEach((s, idx) => s.classList.toggle('active', idx === i));
+        document.querySelectorAll('.hc-banner-dots .dot').forEach((d, idx) => d.classList.toggle('active', idx === i));
     },
 
-    async switchMiniApp(tabKey) {
-        this.activeTab = tabKey;
-        const theme = MINI_APP_THEMES[tabKey] || MINI_APP_THEMES.home;
-        const topbar = document.getElementById('hcTopbar');
-        const hero = document.getElementById('hcHero');
-        if (topbar) topbar.style.background = theme.grad;
-        if (hero) hero.style.background = theme.grad;
-
-        document.querySelectorAll('.hc-tab-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.tab === tabKey);
-        });
-
-        const isMr = this.lang === 'mr';
-        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-        setTxt('hcHeaderTitle', isMr ? theme.titleMr : theme.titleEn);
-        setTxt('hcHeaderSub', isMr ? theme.subMr : theme.subEn);
-        setTxt('hcHeroBadge', isMr ? theme.badgeMr : theme.badgeEn);
-        setTxt('hcHeroTitle', isMr ? theme.heroTitleMr : theme.heroTitleEn);
-        setTxt('hcHeroDesc', isMr ? theme.heroDescMr : theme.heroDescEn);
-        const searchBtn = document.getElementById('hcSearchBtn');
-        if (searchBtn) searchBtn.style.background = theme.accent;
-
-        const panel = document.getElementById('miniAppCards');
-        const ctxBox = document.getElementById('miniAppContextBox');
-        const panelTitle = document.getElementById('panelTitle');
-        const viewAll = document.getElementById('panelViewAll');
-        if (!panel) return;
-
-        // Toggle visibility of home subsections or highlight relevant section cleanly
-        if (tabKey === 'auto') {
-            if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली ऑटो, टूर कॅब व शिफ्टिंग टेम्पो' : 'Hingoli Auto, Tour Cab & Shifting Tempo';
-            if (viewAll) { viewAll.href = 'https://play.google.com/store/apps/details?id=com.hingoli.hub'; viewAll.textContent = isMr ? 'अ‍ॅपमध्ये बुक करा →' : 'Book in App →'; viewAll.style.color = theme.accent; }
-            if (ctxBox) ctxBox.innerHTML = `<div class="hc-notice-card" style="margin-bottom:14px;"><strong>📍 Pickup:</strong> Gandhi Chowk / Bus Stand / Railway Station, Hingoli &nbsp;•&nbsp; <strong>Route:</strong> 4-Wheeler Map Distance + Exact Pin Picker</div>`;
-            panel.innerHTML = [
-                { img: `${R2_TRAVEL_BASE}car_dzire.png`, title: isMr ? 'ऑटो रिक्षा (3 प्रवासी • शहर राइड)' : 'Auto Rickshaw (3 Passengers • City)', sub: isMr ? 'हिंगोलीत तात्काळ पिकअप • अ‍ॅपद्वारे थेट बुकिंग' : 'Instant Hingoli city pickup via Android app', price: '₹30+' },
-                { img: `${R2_TRAVEL_BASE}car_ertiga.png`, title: isMr ? 'टूर साठी कॅब (7 Verified ट्रॅव्हल एजन्सीज)' : 'Tour Cab (7 Verified Hingoli Agencies)', sub: isMr ? 'Dzire, Ertiga, Carens, Scorpio, Urbania उपलब्ध' : 'Dzire, Ertiga, Carens, Scorpio, Urbania', price: '₹11/km+' },
-                { img: `${R2_TRAVEL_BASE}tempo_ace.png`, title: isMr ? 'शिफ्टिंग साठी टेम्पो (घर/माल वाहतूक)' : 'Shifting Tempo & Goods Carrier', sub: isMr ? 'छोटा हत्ती, बोलेरो पिकअप, आयशर टेम्पो' : 'Tata Ace, Bolero Pik-Up, Eicher Container', price: '₹180+' }
-            ].map(item => `
-                <article class="listing-card" style="padding:14px;text-align:center;" onclick="document.getElementById('homeTravelSection')?.scrollIntoView({behavior:'smooth'})">
-                    <img src="${item.img}" alt="${components.esc(item.title)}" style="width:100%;height:120px;object-fit:contain;margin-bottom:8px;">
-                    <h3 class="listing-title">${item.title}</h3>
-                    <p style="font-size:0.78rem;color:#64748B;margin:4px 0 8px;">${item.sub}</p>
-                    <div class="listing-price" style="color:#16A34A;font-weight:800;">${item.price}</div>
-                </article>
-            `).join('');
-            return;
-        }
-
-        if (tabKey === 'account') {
-            const loggedIn = this.isLoggedIn();
-            const user = this.getUser();
-            if (panelTitle) panelTitle.textContent = isMr ? 'खाते, शहर डिरेक्टरी व नोकऱ्या' : 'Account, City Directory & Jobs';
-            if (viewAll) { viewAll.href = loggedIn ? 'dashboard.html' : 'login.html'; viewAll.textContent = loggedIn ? 'Dashboard →' : 'Login →'; viewAll.style.color = theme.accent; }
-            if (ctxBox) {
-                ctxBox.innerHTML = `
-                    <div class="hc-account-quick">
-                        <a href="${loggedIn ? 'dashboard.html' : 'login.html'}" class="hc-acc-tile"><span>👤</span><strong>${loggedIn ? (user?.username || 'My Dashboard') : (isMr ? 'लॉगिन / नोंदणी' : 'Login / Register')}</strong></a>
-                        <a href="orders.html" class="hc-acc-tile"><span>📦</span><strong>${isMr ? 'माझ्या ऑर्डर्स' : 'My Orders'}</strong></a>
-                        <a href="cart.html" class="hc-acc-tile"><span>🛒</span><strong>${isMr ? 'बाजार कार्ट' : 'Bazaar Cart'}</strong></a>
-                        <a href="listings.html?type=business" class="hc-acc-tile"><span>📖</span><strong>${isMr ? 'व्यवसाय डिरेक्टरी' : 'Directory'}</strong></a>
-                        <a href="listings.html?type=jobs" class="hc-acc-tile"><span>💼</span><strong>${isMr ? 'नोकरी पोर्टल' : 'Hingoli Jobs'}</strong></a>
-                        <a href="/privacy-policy.html" class="hc-acc-tile"><span>🔒</span><strong>${isMr ? 'गोपनीयता व अटी' : 'Privacy & Terms'}</strong></a>
-                    </div>
-                `;
-            }
-            panel.innerHTML = Array(4).fill(components.listingCardSkeleton()).join('');
-            try {
-                const res = await api.getListings({ type: 'business', per_page: 8, status: 'active' });
-                const list = Array.isArray(res.data) ? res.data : res.data?.listings || [];
-                panel.innerHTML = list.length ? list.map(l => components.listingCard(l)).join('') : components.emptyState('No directory listings');
-            } catch (_) {
-                panel.innerHTML = components.emptyState('Explore Directory & Jobs via links above');
-            }
-            return;
-        }
-
-        if (ctxBox) ctxBox.innerHTML = '';
-        panel.innerHTML = Array(4).fill(components.listingCardSkeleton()).join('');
-
-        try {
-            if (tabKey === 'bazaar') {
-                if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोली बाजार • ऑनलाइन वस्तू' : 'Hingoli Bazaar • Shop Products';
-                if (viewAll) { viewAll.href = 'listings.html?type=selling'; viewAll.textContent = isMr ? 'सर्व 160+ वस्तू →' : 'View All 160+ →'; viewAll.style.color = theme.accent; }
-                const res = await api.getProducts({ per_page: 8, page: 1 });
-                const prods = res.data?.products || [];
-                panel.innerHTML = prods.length ? prods.map(p => components.productCard(p)).join('') : components.emptyState('No Bazaar products found');
-                return;
-            }
-
-            if (tabKey === 'seva') {
-                if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोलीतील खात्रीशीर सेवा प्रदाते' : 'Verified Hingoli Service Providers';
-                if (viewAll) { viewAll.href = 'listings.html?type=services'; viewAll.textContent = isMr ? 'सर्व सेवा →' : 'View All Services →'; viewAll.style.color = theme.accent; }
-                const res = await api.getListings({ type: 'services', per_page: 8, status: 'active' });
-                const list = Array.isArray(res.data) ? res.data : res.data?.listings || [];
-                this.allServicesCache = list;
-                panel.innerHTML = list.length ? list.map(l => components.listingCard(l)).join('') : components.emptyState('No service listings found');
-                return;
-            }
-
-            // Default Home Tab: Top featured listings across Hingoli
-            if (panelTitle) panelTitle.textContent = isMr ? 'हिंगोलीतील प्रमुख सेवा व व्यवसाय' : 'Featured Services & Businesses in Hingoli';
-            if (viewAll) { viewAll.href = 'listings.html'; viewAll.textContent = isMr ? 'सर्व पहा →' : 'Explore All →'; viewAll.style.color = theme.accent; }
-            const res = await api.getListings({ is_featured: 1, per_page: 8, status: 'active' });
-            const list = Array.isArray(res.data) ? res.data : res.data?.listings || [];
-            panel.innerHTML = list.length ? list.map(l => components.listingCard(l)).join('') : components.emptyState('Explore Services & Bazaar below');
-        } catch (err) {
-            panel.innerHTML = components.errorState('Could not load Hingoli listings');
-        }
-    },
-
-    async loadShoppingCategories() {
-        const grid = document.getElementById('shopCategoriesGrid');
-        if (!grid) return;
+    async loadShopCategories() {
         try {
             const res = await api.getShopCategories();
-            const cats = Array.isArray(res.data) ? res.data : [];
-            const isMr = this.lang === 'mr';
-            // Show top 10 main Bazaar shopping categories cleanly (2 rows x 5 on desktop)
-            const picked = cats.filter(c => [1, 7, 8, 10, 9, 12, 11, 2, 13, 16].includes(Number(c.id))).slice(0, 10);
-            const list = picked.length ? picked : cats.slice(0, 10);
-            grid.innerHTML = list.map(c => `
-                <a href="listings.html?type=selling&shop_category_id=${c.id}" class="hc-shop-cat-card">
-                    <div class="hc-shop-cat-thumb">
-                        <img src="${components.esc(c.image_url)}" alt="${components.esc(c.name)}" loading="lazy">
-                    </div>
-                    <span class="hc-shop-cat-label">${components.esc(isMr && c.name_mr ? c.name_mr : c.name)}</span>
-                </a>
-            `).join('');
+            this.shopCategoriesCache = Array.isArray(res.data) ? res.data : [];
+            this.renderShopCategories();
         } catch (_) {}
     },
 
-    async loadBazaarProducts() {
-        const grid = document.getElementById('bazaarProductsGrid');
-        if (!grid) return;
+    renderShopCategories() {
+        const isMr = this.lang === 'mr';
+        const picked = this.shopCategoriesCache.filter(c => [1, 7, 8, 10, 9, 12, 11, 2, 13, 16].includes(Number(c.id))).slice(0, 10);
+        const list = picked.length ? picked : this.shopCategoriesCache.slice(0, 10);
+        const html = list.map(c => `
+            <a href="listings.html?type=selling&shop_category_id=${c.id}" class="hc-shop-cat-card">
+                <div class="hc-shop-cat-thumb">
+                    <img src="${components.esc(c.image_url)}" alt="${components.esc(c.name)}" loading="lazy">
+                </div>
+                <span class="hc-shop-cat-label">${components.esc(isMr && c.name_mr ? c.name_mr : c.name)}</span>
+            </a>
+        `).join('');
+        ['homeShopCategoriesGrid', 'bazaarShopCategoriesGrid'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        });
+    },
+
+    async loadAllBazaarProducts() {
         try {
-            const res = await api.getProducts({ per_page: 12, page: 1 });
-            const products = res.data?.products || [];
-            grid.innerHTML = products.length ? products.map(p => components.productCard(p)).join('') : components.emptyState('No products yet');
-        } catch (_) {
-            grid.innerHTML = components.emptyState('Could not load Hingoli Bazaar products');
+            // Initial batch of 100 matching Android pagination rule
+            const res = await api.getProducts({ per_page: 100, page: 1 });
+            this.allProductsCache = res.data?.products || [];
+            this.renderBazaarSections();
+        } catch (_) {}
+    },
+
+    renderBazaarSections() {
+        const qtyMap = components.getCartQuantityMap();
+        const products = this.allProductsCache;
+        const deals = products.filter(p => Number(p.discounted_price || 0) > 0 && Number(p.discounted_price) < Number(p.price || 0)).slice(0, 12);
+        const dealSource = deals.length ? deals : products.slice(0, 10);
+
+        const dealsHtml = dealSource.length
+            ? dealSource.map(p => components.bazaarDealCard(p, qtyMap[Number(p.product_id)] || 0, true)).join('')
+            : components.emptyState('No deals yet');
+
+        ['homeDealsRow', 'bazaarHotDealsRow'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = dealsHtml;
+        });
+
+        // Render per-category Bazaar horizontal rows inside #bazaarCategorySections
+        const secContainer = document.getElementById('bazaarCategorySections');
+        if (secContainer && products.length) {
+            const isMr = this.lang === 'mr';
+            secContainer.innerHTML = BAZAAR_SECTIONS.map(sec => {
+                const items = products.filter(p => sec.matchIds.includes(Number(p.shop_category_id))).slice(0, 10);
+                if (!items.length) return '';
+                return `
+                    <section class="hc-panel">
+                        <div class="hc-section-hdr">
+                            <h2>${isMr ? sec.mr : sec.en}</h2>
+                            <a href="listings.html?type=selling&shop_category_id=${sec.id}" style="font-size:0.82rem;font-weight:700;color:#EA580C;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See all →'}</a>
+                        </div>
+                        <div class="hc-hscroll-row">
+                            ${items.map(p => components.bazaarDealCard(p, qtyMap[Number(p.product_id)] || 0, true)).join('')}
+                        </div>
+                    </section>
+                `;
+            }).join('');
         }
     },
 
-    renderServiceGroups() {
+    // =====================================================
+    // Bazaar Guest + Logged-In Cart Sync
+    // =====================================================
+    async addToBazaarCart(encodedPayload) {
+        try {
+            const decoded = JSON.parse(encodedPayload.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+            const cart = components.getGuestCart();
+            const existing = cart.find(i => Number(i.product_id) === Number(decoded.product_id));
+            if (existing) existing.quantity += 1;
+            else cart.push({ ...decoded, quantity: 1 });
+            components.saveGuestCart(cart);
+
+            if (this.isLoggedIn()) {
+                api.addToCart(decoded.product_id, 1).catch(() => {});
+            }
+            this.refreshCartBadges();
+            this.renderBazaarSections();
+        } catch (e) { console.error(e); }
+    },
+
+    updateBazaarQty(productId, delta) {
+        const cart = components.getGuestCart();
+        const idx = cart.findIndex(i => Number(i.product_id) === Number(productId));
+        if (idx === -1) return;
+        cart[idx].quantity += delta;
+        if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+        components.saveGuestCart(cart);
+        this.refreshCartBadges();
+        this.renderBazaarSections();
+    },
+
+    refreshCartBadges() {
+        const cart = components.getGuestCart();
+        const count = cart.reduce((s, i) => s + Number(i.quantity || 0), 0);
+        const total = cart.reduce((s, i) => s + (Number(i.price || 0) * Number(i.quantity || 0)), 0);
+
+        const topBadge = document.getElementById('topCartCount');
+        if (topBadge) {
+            topBadge.textContent = count;
+            topBadge.style.display = count > 0 ? 'inline-block' : 'none';
+        }
+
+        const bar = document.getElementById('floatingBazaarCartBar');
+        const title = document.getElementById('floatingCartTitle');
+        if (bar && title) {
+            if (count > 0) {
+                bar.classList.remove('hidden');
+                title.textContent = this.lang === 'mr'
+                    ? `${count} वस्तू • ₹${components.formatPrice(total)}`
+                    : `${count} item${count > 1 ? 's' : ''} • ₹${components.formatPrice(total)}`;
+            } else {
+                bar.classList.add('hidden');
+            }
+        }
+    },
+
+    // =====================================================
+    // Services Screen + Inline Liquid Expand
+    // =====================================================
+    renderServicesScreen() {
         const grid = document.getElementById('serviceGroupsGrid');
         if (!grid) return;
         const isMr = this.lang === 'mr';
-        grid.innerHTML = SERVICE_GROUPS.map(grp => `
-            <div class="hc-svc-group">
-                <h3 class="hc-svc-group-title">${isMr ? grp.titleMr : grp.titleEn}</h3>
-                <div class="hc-svc-tiles">
-                    ${grp.cards.map(card => `
-                        <button type="button" class="hc-svc-tile ${this.selectedServiceKey === card.key ? 'active' : ''}" onclick="app.expandServiceCategory('${card.key}')">
-                            <img src="${card.img}" alt="${components.esc(card.en)}" loading="lazy" onerror="this.style.display='none'">
-                            <span>${isMr ? card.mr : card.en}</span>
-                        </button>
-                    `).join('')}
+        const q = (document.getElementById('sevaFilterInput')?.value || '').trim().toLowerCase();
+
+        grid.innerHTML = SERVICE_GROUPS.map(grp => {
+            const visibleCards = q
+                ? grp.cards.filter(c => c.mr.toLowerCase().includes(q) || c.en.toLowerCase().includes(q))
+                : grp.cards;
+            if (!visibleCards.length) return '';
+            const hasActive = visibleCards.some(c => c.key === this.selectedServiceKey);
+            return `
+                <div class="hc-svc-group">
+                    <h3 class="hc-svc-group-title">${isMr ? grp.titleMr : grp.titleEn}</h3>
+                    <div class="hc-svc-tiles">
+                        ${visibleCards.map(card => `
+                            <button type="button" class="hc-svc-tile ${this.selectedServiceKey === card.key ? 'active' : ''}" onclick="app.expandServiceCategory('${card.key}')">
+                                <img src="${card.img}" alt="${components.esc(card.en)}" loading="lazy" onerror="this.style.display='none'">
+                                <span>${isMr ? card.mr : card.en}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    ${hasActive ? `<div id="svcExpand_${grp.key}" class="hc-expand-drawer"></div>` : ''}
                 </div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
+
+        if (this.selectedServiceKey) {
+            this.populateActiveServiceDrawer();
+        }
     },
 
-    async expandServiceCategory(key) {
-        const box = document.getElementById('serviceExpandResults');
-        if (!box) return;
-        if (this.selectedServiceKey === key && !box.classList.contains('hidden')) {
-            this.selectedServiceKey = '';
-            box.classList.add('hidden');
-            this.renderServiceGroups();
-            return;
-        }
-        this.selectedServiceKey = key;
-        this.renderServiceGroups();
+    expandServiceCategory(key) {
+        this.selectedServiceKey = this.selectedServiceKey === key ? '' : key;
+        this.renderServicesScreen();
+    },
 
-        const tile = SERVICE_GROUPS.flatMap(g => g.cards).find(c => c.key === key);
+    async populateActiveServiceDrawer() {
+        const grp = SERVICE_GROUPS.find(g => g.cards.some(c => c.key === this.selectedServiceKey));
+        if (!grp) return;
+        const tile = grp.cards.find(c => c.key === this.selectedServiceKey);
+        const box = document.getElementById(`svcExpand_${grp.key}`);
+        if (!box || !tile) return;
+
         const isMr = this.lang === 'mr';
-        box.classList.remove('hidden');
-        box.innerHTML = `<div class="hc-expand-hdr"><strong>${isMr ? tile.mr : tile.en}</strong><button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${key}')">✕</button></div><div class="hc-cards-grid">${Array(4).fill(components.listingCardSkeleton()).join('')}</div>`;
+        box.innerHTML = `<div class="hc-expand-hdr"><strong>${isMr ? tile.mr : tile.en}</strong><button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${tile.key}')">✕</button></div><div class="hc-cards-grid">${Array(3).fill(components.listingCardSkeleton()).join('')}</div>`;
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
         try {
@@ -646,50 +657,33 @@ const app = {
                 const hay = `${item.title || ''} ${item.category_name || ''} ${item.subcategory_name || ''} ${item.description || ''}`.toLowerCase();
                 return tile.kw.some(k => hay.includes(k.toLowerCase()));
             });
-            const finalRows = (matched.length ? matched : all).slice(0, 8);
+            const rows = (matched.length ? matched : all).slice(0, 6);
             box.innerHTML = `
                 <div class="hc-expand-hdr">
-                    <strong>${isMr ? tile.mr : tile.en} (${matched.length || finalRows.length})</strong>
+                    <strong>${isMr ? tile.mr : tile.en} (${rows.length})</strong>
                     <div style="display:flex;gap:8px;align-items:center;">
                         <a href="listings.html?type=services&search=${encodeURIComponent(tile.en)}" style="font-size:0.8rem;font-weight:700;color:#0D9488;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See All →'}</a>
-                        <button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${key}')">✕</button>
+                        <button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${tile.key}')">✕</button>
                     </div>
                 </div>
-                <div class="hc-cards-grid">
-                    ${finalRows.map(l => components.listingCard(l)).join('')}
-                </div>
+                <div class="hc-cards-grid">${rows.map(l => components.listingCard(l)).join('')}</div>
             `;
-        } catch (_) {
-            box.innerHTML = `<div class="hc-expand-hdr"><strong>${isMr ? tile.mr : tile.en}</strong><button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${key}')">✕</button></div><p style="color:#64748B;font-size:0.85rem;">Unable to load providers right now.</p>`;
-        }
+        } catch (_) {}
     },
 
-    activeTravelMode: 'cab',
+    // =====================================================
+    // Tour Sathi Cab & Shifting Tempo Liquid Expand
+    // =====================================================
+    renderFleetStrips() {
+        this.renderFleetTarget('homeCabFleetStrip', 'homeCabExpandBox', CAB_FLEET, 'cab', 'selectedHomeCab', 'home');
+        this.renderFleetTarget('homeTempoFleetStrip', 'homeTempoExpandBox', TEMPO_FLEET, 'tempo', 'selectedHomeTempo', 'home');
+        this.renderFleetTarget('autoCabFleetStrip', 'autoCabExpandBox', CAB_FLEET, 'cab', 'selectedAutoCab', 'auto');
+        this.renderFleetTarget('autoTempoFleetStrip', 'autoTempoExpandBox', TEMPO_FLEET, 'tempo', 'selectedAutoTempo', 'auto');
 
-    renderTravelShowcase(mode = 'cab') {
-        this.activeTravelMode = mode;
-        document.getElementById('travelTabCab')?.classList.toggle('active', mode === 'cab');
-        document.getElementById('travelTabTempo')?.classList.toggle('active', mode === 'tempo');
-
-        const fleetEl = document.getElementById('travelFleetStrip');
-        const agenciesEl = document.getElementById('travelAgenciesGrid');
-        const isMr = this.lang === 'mr';
-
-        if (fleetEl) {
-            const fleet = mode === 'tempo' ? TEMPO_FLEET : CAB_FLEET;
-            fleetEl.innerHTML = fleet.map(v => `
-                <div class="hc-fleet-card">
-                    <img src="${v.img}" alt="${components.esc(v.name)}" loading="lazy">
-                    <div class="hc-fleet-name">${components.esc(v.name)}</div>
-                    <div class="hc-fleet-seats">${components.esc(v.seats)}</div>
-                    <div class="hc-fleet-rate">${components.esc(v.rate)}</div>
-                </div>
-            `).join('');
-        }
-
-        if (agenciesEl) {
-            const list = TRAVEL_AGENCIES.filter(a => a.type === mode);
-            agenciesEl.innerHTML = list.map(a => `
+        const autoAgencies = document.getElementById('autoCabAgenciesGrid');
+        if (autoAgencies) {
+            const isMr = this.lang === 'mr';
+            autoAgencies.innerHTML = TRAVEL_AGENCIES.filter(a => a.type === 'cab').map(a => `
                 <article class="hc-agency-card" onclick="app.openAgencyModal('${a.id}')">
                     <img src="${a.banner}" alt="${components.esc(a.nameEn)}" class="hc-agency-banner" loading="lazy">
                     <div class="hc-agency-body">
@@ -708,50 +702,374 @@ const app = {
         }
     },
 
-    openAgencyModal(id) {
-        const agency = TRAVEL_AGENCIES.find(a => a.id === id);
-        const modal = document.getElementById('agencyModal');
-        const body = document.getElementById('agencyModalBody');
-        if (!agency || !modal || !body) return;
+    renderFleetTarget(stripId, expandId, fleet, type, stateProp, scope) {
+        const strip = document.getElementById(stripId);
+        const expand = document.getElementById(expandId);
+        if (!strip) return;
+        const selectedKey = this[stateProp];
         const isMr = this.lang === 'mr';
 
+        strip.innerHTML = fleet.map(v => `
+            <div class="hc-fleet-card ${selectedKey === v.key ? 'active' : ''}" onclick="app.toggleVehicleExpand('${stateProp}', '${components.esc(v.key)}', '${type}')">
+                <img src="${v.img}" alt="${components.esc(v.key)}" loading="lazy">
+                <div class="hc-fleet-name">${components.esc(isMr && v.mr ? v.mr : v.key)}</div>
+                <div class="hc-fleet-seats">${components.esc(v.seats)}</div>
+                <div class="hc-fleet-rate">${components.esc(v.rate)}</div>
+            </div>
+        `).join('');
+
+        if (!expand) return;
+        if (!selectedKey) {
+            expand.classList.add('hidden');
+            expand.innerHTML = '';
+            return;
+        }
+        const matches = TRAVEL_AGENCIES.filter(a => a.type === type && a.vehicles.some(vx => vx.toLowerCase().includes(selectedKey.toLowerCase())));
+        const finalAgencies = matches.length ? matches : TRAVEL_AGENCIES.filter(a => a.type === type);
+
+        expand.classList.remove('hidden');
+        expand.innerHTML = `
+            <div class="hc-expand-hdr">
+                <strong>${components.esc(selectedKey)} — ${finalAgencies.length} ${isMr ? 'एजन्सीज उपलब्ध' : 'Agencies Available'}</strong>
+                <button type="button" class="hc-close-btn" onclick="app.toggleVehicleExpand('${stateProp}', '', '${type}')">✕</button>
+            </div>
+            <div class="hc-agencies-grid">
+                ${finalAgencies.map(a => `
+                    <article class="hc-agency-card compact" onclick="app.openAgencyModal('${a.id}')">
+                        <div class="hc-agency-body">
+                            <div class="hc-agency-top">
+                                <h4>${components.esc(isMr ? a.nameMr : a.nameEn)}</h4>
+                                <span class="hc-rating-pill">★ ${a.rating}</span>
+                            </div>
+                            <p class="hc-agency-addr">📍 ${components.esc(isMr ? a.addressMr : a.addressEn)}</p>
+                            <div class="hc-agency-foot">
+                                <strong>${components.esc(a.vehicles.find(vx => vx.toLowerCase().includes(selectedKey.toLowerCase())) || a.vehicles[0])}</strong>
+                                <span class="hc-link-cta">${isMr ? 'माहिती व बुक →' : 'View & Book →'}</span>
+                            </div>
+                        </div>
+                    </article>
+                `).join('')}
+            </div>
+        `;
+    },
+
+    toggleVehicleExpand(stateProp, key) {
+        this[stateProp] = this[stateProp] === key ? null : (key || null);
+        this.renderFleetStrips();
+    },
+
+    // =====================================================
+    // Agency Detail Modal with Info / Photos / Reviews Tabs
+    // =====================================================
+    agencyModalTab: 'info',
+
+    openAgencyModal(id, tab = 'info') {
+        this.activeAgencyId = id;
+        this.agencyModalTab = tab;
+        const a = TRAVEL_AGENCIES.find(x => x.id === id);
+        const modal = document.getElementById('agencyModal');
+        const body = document.getElementById('agencyModalBody');
+        if (!a || !modal || !body) return;
+        const isMr = this.lang === 'mr';
+
+        let tabHtml = '';
+        if (tab === 'photos') {
+            tabHtml = a.gallery.length
+                ? `<div class="hc-modal-gallery">${a.gallery.map(g => `<img src="${R2_TRAVEL_GALLERY}${g}" alt="Vehicle">`).join('')}</div>`
+                : `<div class="hc-modal-gallery">${CAB_FLEET.slice(0, 4).map(c => `<img src="${c.img}" style="object-fit:contain;background:#F8FAFC;" alt="${components.esc(c.key)}">`).join('')}</div>`;
+        } else if (tab === 'reviews') {
+            tabHtml = `<div class="hc-modal-reviews">${a.reviews.map(r => `<div class="hc-notice-card"><strong>★ ${components.esc(r.author)}</strong><p style="font-size:0.8rem;color:#475569;margin-top:3px;">${components.esc(r.text)}</p></div>`).join('')}</div>`;
+        } else {
+            tabHtml = `
+                <h4>${isMr ? 'उपलब्ध गाड्या व दर (प्रति किमी)' : 'Available Fleet & Per-KM Rates'}</h4>
+                <ul class="hc-modal-list">${a.vehicles.map(v => `<li>• ${components.esc(v)}</li>`).join('')}</ul>
+                <h4>${isMr ? 'लोकप्रिय मार्ग' : 'Popular Routes'}</h4>
+                <ul class="hc-modal-list">${a.routes.map(r => `<li>📍 ${components.esc(r)}</li>`).join('')}</ul>
+            `;
+        }
+
         body.innerHTML = `
-            <div class="hc-modal-banner" style="background-image:url('${agency.banner}')">
+            <div class="hc-modal-banner" style="background-image:url('${a.banner}')">
                 <button type="button" class="hc-modal-close" onclick="app.closeAgencyModal()">✕</button>
                 <div class="hc-modal-banner-overlay">
-                    <span class="hc-rating-pill">★ ${agency.rating} (${agency.reviewsCount} Google Reviews)</span>
-                    <h3>${components.esc(isMr ? agency.nameMr : agency.nameEn)}</h3>
-                    <p>📍 ${components.esc(isMr ? agency.addressMr : agency.addressEn)}</p>
+                    <span class="hc-rating-pill">★ ${a.rating} (${a.reviewsCount} Google Reviews)</span>
+                    <h3>${components.esc(isMr ? a.nameMr : a.nameEn)}</h3>
+                    <p>📍 ${components.esc(isMr ? a.addressMr : a.addressEn)}</p>
                 </div>
             </div>
+            <div class="hc-modal-tabs">
+                <button type="button" class="${tab === 'info' ? 'active' : ''}" onclick="app.openAgencyModal('${a.id}', 'info')">${isMr ? 'माहिती (Info)' : 'Info'}</button>
+                <button type="button" class="${tab === 'photos' ? 'active' : ''}" onclick="app.openAgencyModal('${a.id}', 'photos')">${isMr ? 'फोटो (Photos)' : 'Photos'}</button>
+                <button type="button" class="${tab === 'reviews' ? 'active' : ''}" onclick="app.openAgencyModal('${a.id}', 'reviews')">${isMr ? 'अभिप्राय (Reviews)' : 'Reviews'}</button>
+            </div>
             <div class="hc-modal-content">
-                <h4>${isMr ? 'उपलब्ध गाड्या व दर (प्रति किमी)' : 'Available Fleet & Per-KM Rates'}</h4>
-                <ul class="hc-modal-list">${agency.vehicles.map(v => `<li>${components.esc(v)}</li>`).join('')}</ul>
-
-                <h4>${isMr ? 'लोकप्रिय मार्ग' : 'Popular Routes'}</h4>
-                <ul class="hc-modal-list">${agency.routes.map(r => `<li>• ${components.esc(r)}</li>`).join('')}</ul>
-
-                ${agency.gallery.length ? `
-                    <h4>${isMr ? 'गॅलरी फोटो' : 'Photos'}</h4>
-                    <div class="hc-modal-gallery">${agency.gallery.map(g => `<img src="${R2_TRAVEL_GALLERY}${g}" alt="Vehicle">`).join('')}</div>
-                ` : ''}
-
-                <h4>${isMr ? 'ग्राहकांचे अभिप्राय' : 'Customer Reviews'}</h4>
-                <div class="hc-modal-reviews">
-                    ${agency.reviews.map(r => `<div class="hc-notice-card"><strong>★ ${components.esc(r.author)}</strong><p style="font-size:0.8rem;color:#475569;margin-top:3px;">${components.esc(r.text)}</p></div>`).join('')}
-                </div>
-
+                ${tabHtml}
                 <div class="hc-modal-actions">
-                    <a href="https://play.google.com/store/apps/details?id=com.hingoli.hub" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;text-align:center;">📱 ${isMr ? 'अ‍ॅपमध्ये कॉल व चॅट बुक करा' : 'Book & Chat in App'}</a>
-                    <button type="button" class="btn btn-outline" onclick="app.openWhatsApp('${components.esc(agency.nameEn)} Booking Inquiry')">💬 WhatsApp</button>
+                    <a href="https://play.google.com/store/apps/details?id=com.hingoli.hub" target="_blank" rel="noopener" class="btn btn-primary" style="flex:1;text-align:center;">📞 ${isMr ? 'अ‍ॅपमध्ये कॉल / चॅट बुक करा' : 'Call & Book in App'}</a>
+                    <button type="button" class="btn btn-outline" onclick="app.openWhatsApp('${components.esc(a.nameEn)} Booking Inquiry')">💬 WhatsApp</button>
                 </div>
             </div>
         `;
         modal.classList.remove('hidden');
     },
 
-    closeAgencyModal() {
-        document.getElementById('agencyModal')?.classList.add('hidden');
+    closeAgencyModal() { document.getElementById('agencyModal')?.classList.add('hidden'); },
+
+    // =====================================================
+    // Live Leaflet Hingoli Map, Auto/Cab Route & Fare Calc
+    // =====================================================
+    initHingoliMap() {
+        const el = document.getElementById('hingoliLeafletMap');
+        if (!el || typeof L === 'undefined') return;
+        if (this.leafletMap) {
+            this.leafletMap.invalidateSize();
+            return;
+        }
+        this.leafletMap = L.map(el).setView([this.pickupPoint.lat, this.pickupPoint.lng], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(this.leafletMap);
+
+        this.updateMapMarkers();
+
+        // Add subtle nearby Auto & Cab mascots on Hingoli center roads
+        const nearby = [
+            [19.7169, 77.1479, '🛺'], [19.7138, 77.1510, '🛺'],
+            [19.7185, 77.1469, '🚕'], [19.7119, 77.1499, '🚕']
+        ];
+        nearby.forEach(([lat, lng, icon]) => {
+            L.marker([lat, lng], {
+                icon: L.divIcon({ className: 'hc-map-mascot', html: icon, iconSize: [24, 24] })
+            }).addTo(this.leafletMap);
+        });
+    },
+
+    updateMapMarkers() {
+        if (!this.leafletMap) return;
+        if (this.pickupMarker) this.leafletMap.removeLayer(this.pickupMarker);
+        if (this.dropMarker) this.leafletMap.removeLayer(this.dropMarker);
+
+        this.pickupMarker = L.marker([this.pickupPoint.lat, this.pickupPoint.lng], {
+            icon: L.divIcon({ className: 'hc-pin hc-pin-green', html: '📍', iconSize: [28, 28] })
+        }).addTo(this.leafletMap).bindPopup(this.pickupPoint.mr);
+
+        if (this.dropPoint) {
+            this.dropMarker = L.marker([this.dropPoint.lat, this.dropPoint.lng], {
+                icon: L.divIcon({ className: 'hc-pin hc-pin-red', html: '🏁', iconSize: [28, 28] })
+            }).addTo(this.leafletMap).bindPopup(this.dropPoint.mr);
+            this.fetchDrivingRoute();
+        } else {
+            if (this.routeLayer) { this.leafletMap.removeLayer(this.routeLayer); this.routeLayer = null; }
+            this.leafletMap.setView([this.pickupPoint.lat, this.pickupPoint.lng], 15);
+            document.getElementById('autoFareLabel').textContent = '—';
+            document.getElementById('cabFareLabel').textContent = '—';
+            document.getElementById('routeSummaryStrip')?.classList.add('hidden');
+        }
+    },
+
+    async fetchDrivingRoute() {
+        if (!this.pickupPoint || !this.dropPoint) return;
+        let distKm = this.haversineKm(this.pickupPoint, this.dropPoint) * 1.28;
+        let etaMin = Math.max(4, Math.round(distKm * 3.2));
+        let coords = [[this.pickupPoint.lat, this.pickupPoint.lng], [this.dropPoint.lat, this.dropPoint.lng]];
+
+        try {
+            const url = `https://router.project-osrm.org/route/v1/driving/${this.pickupPoint.lng},${this.pickupPoint.lat};${this.dropPoint.lng},${this.dropPoint.lat}?overview=full&geometries=geojson`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.routes?.length) {
+                distKm = Math.max(0.8, data.routes[0].distance / 1000);
+                etaMin = Math.max(3, Math.round(data.routes[0].duration / 60));
+                coords = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            }
+        } catch (_) {}
+
+        if (this.routeLayer) this.leafletMap.removeLayer(this.routeLayer);
+        this.routeLayer = L.polyline(coords, { color: '#16A34A', weight: 5, opacity: 0.9 }).addTo(this.leafletMap);
+        this.leafletMap.fitBounds(this.routeLayer.getBounds(), { padding: [36, 36] });
+
+        const autoFare = Math.round((30 + Math.max(0, distKm - 1.5) * 15) / 5) * 5;
+        const cabFare = Math.round((99 + Math.max(0, distKm - 2.0) * 22) / 5) * 5;
+
+        document.getElementById('autoFareLabel').textContent = `₹${autoFare}`;
+        document.getElementById('cabFareLabel').textContent = `₹${cabFare}`;
+        document.getElementById('rideEtaBadge').textContent = `${distKm.toFixed(1)} km • ${etaMin} min`;
+
+        const summary = document.getElementById('routeSummaryStrip');
+        if (summary) {
+            summary.classList.remove('hidden');
+            summary.textContent = `🛣️ ${distKm.toFixed(1)} km • ~${etaMin} mins (4-wheeler Hingoli route)`;
+        }
+    },
+
+    haversineKm(a, b) {
+        const R = 6371;
+        const dLat = (b.lat - a.lat) * Math.PI / 180;
+        const dLon = (b.lng - a.lng) * Math.PI / 180;
+        const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+    },
+
+    showLocationSuggestions(field) {
+        const input = document.getElementById(field === 'pickup' ? 'autoPickupInput' : 'autoDropInput');
+        const box = document.getElementById(field === 'pickup' ? 'pickupSuggestBox' : 'dropSuggestBox');
+        const otherBox = document.getElementById(field === 'pickup' ? 'dropSuggestBox' : 'pickupSuggestBox');
+        otherBox?.classList.add('hidden');
+        if (!input || !box) return;
+
+        const q = input.value.trim().toLowerCase();
+        const matches = (q
+            ? HINGOLI_LANDMARKS.filter(l => l.en.toLowerCase().includes(q) || l.mr.includes(q))
+            : HINGOLI_LANDMARKS).slice(0, 3);
+
+        box.classList.remove('hidden');
+        box.innerHTML = matches.length
+            ? matches.map((l, idx) => `
+                <button type="button" class="hc-suggest-item" onclick="app.pickLandmark('${field}', '${components.esc(l.en)}')">
+                    <span>📍</span><span>${this.lang === 'mr' ? l.mr : l.en}</span>
+                </button>
+            `).join('')
+            : `<div class="hc-suggest-item" style="color:#64748B;">Hingoli city places only</div>`;
+    },
+
+    pickLandmark(field, enLabel) {
+        const lm = HINGOLI_LANDMARKS.find(l => l.en === enLabel);
+        if (!lm) return;
+        const txt = this.lang === 'mr' ? lm.mr : lm.en;
+        if (field === 'pickup') {
+            this.pickupPoint = lm;
+            document.getElementById('autoPickupInput').value = txt;
+            document.getElementById('pickupSuggestBox')?.classList.add('hidden');
+        } else {
+            this.dropPoint = lm;
+            document.getElementById('autoDropInput').value = txt;
+            document.getElementById('dropSuggestBox')?.classList.add('hidden');
+        }
+        this.updateMapMarkers();
+    },
+
+    clearRouteField(field) {
+        if (field === 'pickup') {
+            document.getElementById('autoPickupInput').value = '';
+        } else {
+            this.dropPoint = null;
+            document.getElementById('autoDropInput').value = '';
+            this.updateMapMarkers();
+        }
+        this.showLocationSuggestions(field);
+    },
+
+    detectAutoGps() {
+        if (!navigator.geolocation) return alert('GPS not supported in this browser.');
+        navigator.geolocation.getCurrentPosition(pos => {
+            const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude, en: 'Current Hingoli Location', mr: 'सध्याचे हिंगोली लोकेशन' };
+            this.pickupPoint = pt;
+            document.getElementById('autoPickupInput').value = this.lang === 'mr' ? pt.mr : pt.en;
+            document.getElementById('pickupSuggestBox')?.classList.add('hidden');
+            this.updateMapMarkers();
+        }, () => {
+            this.pickLandmark('pickup', 'Gandhi Chowk, Hingoli');
+        }, { enableHighAccuracy: false, timeout: 5000 });
+    },
+
+    selectRideType(type) {
+        this.selectedRideType = type;
+        document.getElementById('rideOptAuto')?.classList.toggle('active', type === 'auto');
+        document.getElementById('rideOptCab')?.classList.toggle('active', type === 'cab');
+        const btn = document.getElementById('bookRideBtn');
+        if (btn) {
+            btn.textContent = type === 'cab'
+                ? (this.lang === 'mr' ? `कॅब बुक करा (${this.cabSeats} प्रवासी)` : `Book Cab (${this.cabSeats} Seats)`)
+                : (this.lang === 'mr' ? 'ऑटो बुक करा' : 'Book Auto Now');
+        }
+    },
+
+    stepCabSeats(delta) {
+        this.cabSeats = Math.max(1, Math.min(7, this.cabSeats + delta));
+        const el = document.getElementById('cabSeatsCount');
+        if (el) el.textContent = String(this.cabSeats);
+        this.selectRideType('cab');
+    },
+
+    confirmRideBooking() {
+        const dropLabel = this.dropPoint ? (this.lang === 'mr' ? this.dropPoint.mr : this.dropPoint.en) : 'Selected Hingoli Drop';
+        const pickupLabel = this.lang === 'mr' ? this.pickupPoint.mr : this.pickupPoint.en;
+        const msg = `${this.selectedRideType.toUpperCase()} Ride Request on Hingoli Connect - Super app:\nPickup: ${pickupLabel}\nDrop: ${dropLabel}`;
+        this.openWhatsApp(msg);
+    },
+
+    // Location Modal
+    openLocationModal() {
+        const modal = document.getElementById('locationModal');
+        const list = document.getElementById('locationLandmarksList');
+        if (list) {
+            list.innerHTML = HINGOLI_LANDMARKS.map(l => `
+                <button type="button" class="hc-suggest-item" style="border:1px solid #E2E8F0;border-radius:10px;" onclick="app.setHeaderLocation('${components.esc(l.en)}')">
+                    <span>📍</span><span>${this.lang === 'mr' ? l.mr : l.en}</span>
+                </button>
+            `).join('');
+        }
+        modal?.classList.remove('hidden');
+    },
+
+    closeLocationModal() { document.getElementById('locationModal')?.classList.add('hidden'); },
+
+    setHeaderLocation(enLabel) {
+        const lm = HINGOLI_LANDMARKS.find(l => l.en === enLabel);
+        if (lm) {
+            this.currentLocation = lm;
+            this.pickupPoint = lm;
+            this.updateHeaderLocationLabel();
+        }
+        this.closeLocationModal();
+    },
+
+    detectHeaderGps() {
+        if (!navigator.geolocation) return this.closeLocationModal();
+        navigator.geolocation.getCurrentPosition(pos => {
+            this.currentLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, en: 'Hingoli GPS', mr: 'हिंगोली (GPS)' };
+            this.pickupPoint = this.currentLocation;
+            this.updateHeaderLocationLabel();
+            this.closeLocationModal();
+        }, () => this.closeLocationModal(), { enableHighAccuracy: false, timeout: 4000 });
+    },
+
+    // =====================================================
+    // Account, Bulletin & Directory
+    // =====================================================
+    renderAccountScreen() {
+        const banner = document.getElementById('accountProfileBanner');
+        if (!banner) return;
+        const isMr = this.lang === 'mr';
+        if (this.isLoggedIn()) {
+            const u = this.getUser();
+            banner.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <strong style="font-size:1.05rem;">👤 ${components.esc(u?.username || 'Hingoli User')}</strong>
+                        <p style="font-size:0.8rem;color:#475569;">${components.esc(u?.phone || 'Verified Member')}</p>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <a href="dashboard.html" class="btn btn-primary">Dashboard</a>
+                        <button type="button" class="btn btn-outline" onclick="app.logout()">Logout</button>
+                    </div>
+                </div>
+            `;
+        } else {
+            banner.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <strong style="font-size:1rem;">👋 ${isMr ? 'हिंगोली कनेक्टमध्ये स्वागत आहे' : 'Welcome to Hingoli Connect - Super app'}</strong>
+                        <p style="font-size:0.8rem;color:#475569;">${isMr ? 'ऑर्डर्स, बुकिंग व पत्ते सेव्ह करण्यासाठी लॉगिन करा.' : 'Login to track orders, saved addresses & bookings.'}</p>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <a href="login.html" class="btn btn-primary">${isMr ? 'लॉगिन करा' : 'Login'}</a>
+                        <a href="register.html" class="btn btn-outline">${isMr ? 'नोंदणी करा' : 'Register'}</a>
+                    </div>
+                </div>
+            `;
+        }
     },
 
     async loadCityBulletin() {
@@ -773,161 +1091,133 @@ const app = {
         } catch (_) {}
     },
 
+    async loadAccountDirectory() {
+        const grid = document.getElementById('accountDirectoryGrid');
+        if (!grid) return;
+        try {
+            const res = await api.getListings({ type: 'business', per_page: 8, status: 'active' });
+            const list = Array.isArray(res.data) ? res.data : res.data?.listings || [];
+            grid.innerHTML = list.length ? list.map(l => components.listingCard(l)).join('') : components.emptyState('No directory items');
+        } catch (_) {}
+    },
+
     // =====================================================
-    // Listings & Detail Helpers (Shared Across Sub-Pages)
+    // Shared Helpers for Sub-Pages
     // =====================================================
     filterByCategory(categoryId) {
-        const params = new URLSearchParams(window.location.search);
-        params.set('category', categoryId);
-        params.delete('page');
-        window.location.search = params.toString();
+        const p = new URLSearchParams(window.location.search);
+        p.set('category', categoryId);
+        window.location.search = p.toString();
     },
 
     filterByType(type) {
-        const params = new URLSearchParams(window.location.search);
-        if (type) params.set('type', type);
-        else params.delete('type');
-        params.delete('category');
-        params.delete('shop_category_id');
-        params.delete('page');
-        window.location.search = params.toString();
+        const p = new URLSearchParams(window.location.search);
+        if (type) p.set('type', type);
+        else p.delete('type');
+        p.delete('category');
+        p.delete('shop_category_id');
+        window.location.search = p.toString();
     },
 
     currentListing: null,
 
     async loadListingDetail() {
-        const params = new URLSearchParams(window.location.search);
-        const id = params.get('id');
+        const id = new URLSearchParams(window.location.search).get('id');
         if (!id) {
             document.getElementById('listingDetail').innerHTML = components.errorState('Listing not found');
             return;
         }
         try {
-            const response = await api.getListingById(id);
-            if (response.success && response.data) {
-                this.currentListing = response.data;
-                this.renderListingDetail(response.data);
+            const res = await api.getListingById(id);
+            if (res.success && res.data) {
+                this.currentListing = res.data;
+                this.renderListingDetail(res.data);
                 await this.loadReviews(id);
-                if (response.data.listing_type === 'services') await this.loadPriceList(id);
+                if (res.data.listing_type === 'services') await this.loadPriceList(id);
             } else {
                 document.getElementById('listingDetail').innerHTML = components.errorState('Listing not found');
             }
         } catch (_) {
-            document.getElementById('listingDetail').innerHTML = components.errorState('Failed to load listing details');
+            document.getElementById('listingDetail').innerHTML = components.errorState('Failed to load listing');
         }
     },
 
-    renderListingDetail(listing) {
-        document.title = `${listing.title} - Hingoli Connect - Super app`;
-        const heroImage = document.getElementById('heroImage');
+    renderListingDetail(l) {
+        document.title = `${l.title} - Hingoli Connect - Super app`;
+        const hero = document.getElementById('heroImage');
         const fallback = 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png';
-        if (heroImage) {
-            heroImage.src = listing.main_image_url || fallback;
-            heroImage.onerror = () => heroImage.src = fallback;
+        if (hero) {
+            hero.src = l.main_image_url || fallback;
+            hero.onerror = () => hero.src = fallback;
         }
-        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-        setTxt('listingTitle', listing.title);
-        setTxt('listingCategory', listing.category_name || listing.listing_type);
-        setTxt('listingLocation', listing.location || listing.city || 'Hingoli');
-        setTxt('listingDescription', listing.description || 'No description provided.');
-        if (listing.avg_rating > 0) setTxt('listingRating', `★ ${parseFloat(listing.avg_rating).toFixed(1)}`);
-        setTxt('listingViews', `${listing.view_count || 0} views`);
-        this.setupContactButtons(listing);
+        const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        setTxt('listingTitle', l.title);
+        setTxt('listingCategory', l.category_name || l.listing_type);
+        setTxt('listingLocation', l.location || l.city || 'Hingoli');
+        setTxt('listingDescription', l.description || 'Verified local listing in Hingoli.');
+        if (l.avg_rating > 0) setTxt('listingRating', `★ ${parseFloat(l.avg_rating).toFixed(1)}`);
+        setTxt('listingViews', `${l.view_count || 0} views`);
+        this.setupContactButtons(l);
     },
 
-    async loadReviews(listingId) {
-        const container = document.getElementById('reviewsContainer');
-        if (!container) return;
+    async loadReviews(id) {
+        const box = document.getElementById('reviewsContainer');
+        if (!box) return;
         try {
-            const response = await api.getListingReviews(listingId);
-            if (response.success && response.data?.length > 0) {
-                container.innerHTML = response.data.map(review => `
+            const res = await api.getListingReviews(id);
+            if (res.success && res.data?.length) {
+                box.innerHTML = res.data.map(r => `
                     <div class="review-card">
                         <div class="review-header">
-                            <span class="review-rating">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</span>
-                            <span class="review-date">${new Date(review.created_at).toLocaleDateString()}</span>
+                            <span class="review-rating">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+                            <span class="review-date">${new Date(r.created_at).toLocaleDateString()}</span>
                         </div>
-                        <p class="review-text">${components.esc(review.comment || '')}</p>
-                        <p class="review-author">- ${components.esc(review.reviewer_name || 'Verified User')}</p>
+                        <p class="review-text">${components.esc(r.comment || '')}</p>
+                        <p class="review-author">- ${components.esc(r.reviewer_name || 'Verified User')}</p>
                     </div>
                 `).join('');
             } else {
-                container.innerHTML = '<p class="no-reviews">No reviews yet</p>';
+                box.innerHTML = '<p class="no-reviews">No reviews yet</p>';
             }
         } catch (_) {}
     },
 
-    async loadPriceList(listingId) {
-        const container = document.getElementById('priceListContainer');
-        if (!container) return;
+    async loadPriceList(id) {
+        const box = document.getElementById('priceListContainer');
+        if (!box) return;
         try {
-            const response = await api.getListingPriceList(listingId);
-            if (response.success && response.data?.length > 0) {
-                const section = document.getElementById('priceListSection');
-                if (section) section.style.display = 'block';
-                container.innerHTML = `
-                    <table class="price-table">
-                        <thead><tr><th>Service</th><th>Price</th></tr></thead>
-                        <tbody>
-                            ${response.data.map(item => `<tr><td>${components.esc(item.name)}</td><td>₹${components.formatPrice(item.price)}</td></tr>`).join('')}
-                        </tbody>
-                    </table>
-                `;
+            const res = await api.getListingPriceList(id);
+            if (res.success && res.data?.length) {
+                document.getElementById('priceListSection').style.display = 'block';
+                box.innerHTML = `<table class="price-table"><thead><tr><th>Service</th><th>Price</th></tr></thead><tbody>${res.data.map(i => `<tr><td>${components.esc(i.name)}</td><td>₹${components.formatPrice(i.price)}</td></tr>`).join('')}</tbody></table>`;
             }
         } catch (_) {}
     },
 
-    setupContactButtons(listing) {
-        const callBtn = document.getElementById('callButton');
-        const whatsappBtn = document.getElementById('whatsappButton');
-        const chatBtn = document.getElementById('chatButton');
-        if (callBtn) callBtn.onclick = () => this.callSupport();
-        if (whatsappBtn) whatsappBtn.onclick = () => this.openWhatsApp(listing.title);
-        if (chatBtn) chatBtn.onclick = () => this.openLiveChat();
+    setupContactButtons(l) {
+        const c = document.getElementById('callButton');
+        const w = document.getElementById('whatsappButton');
+        const ch = document.getElementById('chatButton');
+        if (c) c.onclick = () => this.callSupport();
+        if (w) w.onclick = () => this.openWhatsApp(`I want your service: ${l.title}`);
+        if (ch) ch.onclick = () => this.openWhatsApp(`Book / Inquiry: ${l.title}`);
     },
 
-    shareListing(listing) {
-        const url = window.location.href;
-        const text = `Check out "${listing?.title || 'this listing'}" on Hingoli Connect - Super app!`;
-        if (navigator.share) navigator.share({ title: listing?.title, text, url });
-        else { navigator.clipboard.writeText(`${text}\n${url}`); alert('Link copied to clipboard!'); }
-    },
-
-    // Authentication
     initAuth() {
         const authNav = document.getElementById('authNav');
-        const topAuthLink = document.getElementById('topAuthLink');
         if (this.isLoggedIn()) {
             const user = this.getUser();
             if (authNav) {
-                authNav.innerHTML = `
-                    <div class="user-menu" style="display:flex;align-items:center;gap:8px;">
-                        <a href="dashboard.html" style="color:white;text-decoration:none;font-size:13px;">👤 ${components.esc(user?.username || 'User')}</a>
-                        <button onclick="app.logout()" class="btn btn-white" style="padding:4px 12px;font-size:11px;">Logout</button>
-                    </div>
-                `;
-            }
-            if (topAuthLink) {
-                topAuthLink.href = 'dashboard.html';
-                topAuthLink.textContent = `👤 ${user?.username || 'Account'}`;
+                authNav.innerHTML = `<div class="user-menu" style="display:flex;align-items:center;gap:8px;"><a href="dashboard.html" style="color:white;text-decoration:none;font-size:13px;">👤 ${components.esc(user?.username || 'User')}</a><button onclick="app.logout()" class="btn btn-white" style="padding:4px 12px;font-size:11px;">Logout</button></div>`;
             }
         } else if (authNav) {
             authNav.innerHTML = `<a href="login.html" class="btn btn-white">👤 Login</a>`;
         }
     },
 
-    isLoggedIn() {
-        return !!localStorage.getItem('auth_token');
-    },
-
-    getUser() {
-        try { return JSON.parse(localStorage.getItem('user')); } catch { return null; }
-    },
-
-    getToken() {
-        return localStorage.getItem('auth_token');
-    },
-
+    isLoggedIn() { return !!localStorage.getItem('auth_token'); },
+    getUser() { try { return JSON.parse(localStorage.getItem('user')); } catch { return null; } },
+    getToken() { return localStorage.getItem('auth_token'); },
     logout() {
         localStorage.removeItem('auth_token');
         localStorage.removeItem('refresh_token');
