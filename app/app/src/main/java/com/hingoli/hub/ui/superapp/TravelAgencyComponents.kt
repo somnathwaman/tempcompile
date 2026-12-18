@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -124,7 +125,7 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesEn = listOf("Hingoli ↔ Pune", "Hingoli ↔ Nagpur", "Nanded Station / Airport"),
         vehicles = listOf(
             TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, true, R.drawable.img_car_ertiga),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga),
             TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio),
             TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta)
         ),
@@ -147,7 +148,7 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesEn = listOf("Hingoli ↔ Mumbai", "Hingoli ↔ Hyderabad", "Jyotirlinga Tour Package"),
         vehicles = listOf(
             TravelVehicleRate(1, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga),
-            TravelVehicleRate(2, "FORCE CRUISER", "12 Seater", 17, 18, 300, true, R.drawable.img_car_cruiser),
+            TravelVehicleRate(2, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser),
             TravelVehicleRate(3, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller),
             TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania)
         ),
@@ -157,172 +158,95 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
     )
 )
 
-val HINGOLI_TEMPO_AGENCY = TravelAgencyCatalog(
-    id = "balaji_tempo",
-    ownerUserId = 1004L,
-    listingId = 5004L,
-    nameEn = "BALAJI GOODS & TEMPO TRANSPORT",
-    nameMr = "बालाजी ट्रान्सपोर्ट व टेम्पो सर्व्हिस",
-    sinceLabel = "Since 2015 • Hingoli Market Yard",
-    addressMr = "मार्केट यार्ड रोड, हिंगोली, महाराष्ट्र",
-    addressEn = "Market Yard Road, Hingoli, Maharashtra",
-    rating = 4.8,
-    reviewCount = 142,
-    isTempoAgency = true,
-    popularRoutesMr = listOf("शहर घर शिफ्टिंग व सामान वाहतूक", "हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक", "शेतमाल व होलसेल लोडिंग"),
-    popularRoutesEn = listOf("City House Shifting & Goods Transport", "Hingoli ↔ Nanded / Parbhani / Akola Cargo", "Farm & Wholesale Loading"),
-    vehicles = listOf(
-        TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹250+"),
-        TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, true, R.drawable.img_tempo_pickup, flatPriceLabel = "₹450+"),
-        TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹900+"),
-        TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹180+")
+val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
+    TravelAgencyCatalog(
+        id = "balaji_tempo",
+        ownerUserId = 1004L,
+        listingId = 5004L,
+        nameEn = "BALAJI GOODS & TEMPO TRANSPORT",
+        nameMr = "बालाजी ट्रान्सपोर्ट व टेम्पो सर्व्हिस",
+        sinceLabel = "Since 2015 • Hingoli Market Yard",
+        addressMr = "मार्केट यार्ड रोड, हिंगोली, महाराष्ट्र",
+        addressEn = "Market Yard Road, Hingoli, Maharashtra",
+        rating = 4.8,
+        reviewCount = 142,
+        isTempoAgency = true,
+        popularRoutesMr = listOf("शहर घर शिफ्टिंग व सामान वाहतूक", "हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक", "शेतमाल व होलसेल लोडिंग"),
+        popularRoutesEn = listOf("City House Shifting & Goods Transport", "Hingoli ↔ Nanded / Parbhani / Akola Cargo", "Farm & Wholesale Loading"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹250+"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹450+"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹900+"),
+            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹180+")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("b1", "गणेश शिंदे", 5, "घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.", "3 दिवसांपूर्वी"),
+            TravelAgencyReview("b2", "महेश राठोड", 5, "दुकान माल वाहतुकीसाठी छोटा हत्ती नेहमी वापरतो. उत्तम दर!", "1 आठवड्यापूर्वी")
+        )
     ),
-    initialReviews = listOf(
-        TravelAgencyReview("b1", "गणेश शिंदे", 5, "घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.", "3 दिवसांपूर्वी"),
-        TravelAgencyReview("b2", "महेश राठोड", 5, "दुकान माल वाहतुकीसाठी छोटा हत्ती नेहमी वापरतो. उत्तम दर!", "1 आठवड्यापूर्वी")
+    TravelAgencyCatalog(
+        id = "mahalaxmi_tempo",
+        ownerUserId = 1005L,
+        listingId = 5005L,
+        nameEn = "MAHALAXMI GOODS CARRIER",
+        nameMr = "महालक्ष्मी गुड्स कॅरिअर हिंगोली",
+        sinceLabel = "Since 2017 • Hingoli Station Road",
+        addressMr = "स्टेशन रोड, हिंगोली, महाराष्ट्र",
+        addressEn = "Station Road, Hingoli, Maharashtra",
+        rating = 4.7,
+        reviewCount = 89,
+        isTempoAgency = true,
+        popularRoutesMr = listOf("दुकान डिलिव्हरी व पॅकिंग", "हिंगोली ↔ वसमत / कळमनुरी मालवाहतूक"),
+        popularRoutesEn = listOf("Shop Delivery & Packing", "Hingoli ↔ Vasmat / Kalamnuri Cargo"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹240+"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹420+"),
+            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹170+")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("mt1", "विशाल मोरे", 5, "किराणा माल वाहतुकीसाठी अतिशय स्वस्त आणि जलद सेवा.", "6 दिवसांपूर्वी")
+        )
+    ),
+    TravelAgencyCatalog(
+        id = "shivshakti_tempo",
+        ownerUserId = 1006L,
+        listingId = 5006L,
+        nameEn = "SHIVSHAKTI LOADING SERVICES",
+        nameMr = "शिवशक्ती लोडिंग व टेम्पो सर्व्हिस",
+        sinceLabel = "Since 2019 • Nanded Road, Hingoli",
+        addressMr = "नांदेड रोड, पलटण, हिंगोली",
+        addressEn = "Nanded Road, Paltan, Hingoli",
+        rating = 4.8,
+        reviewCount = 67,
+        isTempoAgency = true,
+        popularRoutesMr = listOf("बांधकाम साहित्य व सिमेंट लोडिंग", "हिंगोली ↔ नांदेड / परभणी कंटेनर"),
+        popularRoutesEn = listOf("Hardware & Cement Shifting", "Hingoli ↔ Nanded / Parbhani Cargo"),
+        vehicles = listOf(
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹260+"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹460+"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹850+")
+        ),
+        initialReviews = listOf(
+            TravelAgencyReview("st1", "सुनील जाधव", 5, "आयशर टेम्पो परभणी ट्रिपसाठी उत्कृष्ट रेट आणि सुरक्षित सर्व्हिस.", "5 दिवसांपूर्वी")
+        )
     )
 )
+
+val HINGOLI_TEMPO_AGENCY = HINGOLI_TEMPO_AGENCIES.first()
 
 @Composable
 fun CarBookingCatalogSection(
     isMarathi: Boolean,
     onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
 ) {
-    val featuredAgency = HINGOLI_TRAVEL_AGENCIES.first()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp)
-    ) {
-        Text(
-            text = if (isMarathi) "कार बुक करा" else "Book a Car",
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 16.5.sp,
-            color = DarkSlate,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Minimalist Featured Tours & Travels Agency Header (NO background box/banner, just clean text + link)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenAgency(featuredAgency, featuredAgency.vehicles.firstOrNull()) }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (isMarathi) featuredAgency.nameMr else featuredAgency.nameEn,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.5.sp,
-                        color = DarkSlate,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
-                }
-                Text(
-                    text = "${featuredAgency.rating} ★ (${featuredAgency.reviewCount}) • ${if (isMarathi) featuredAgency.addressMr else featuredAgency.addressEn}",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isMarathi) "सर्व गाड्या पहा →" else "View All →",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = PravasThemeColor
-            )
-        }
-
-        // Featured Agency's 7 Vehicles Horizontal Row
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(featuredAgency.vehicles, key = { it.number }) { vehicle ->
-                TravelVehicleCatalogCard(
-                    vehicle = vehicle,
-                    isMarathi = isMarathi,
-                    onClick = { onOpenAgency(featuredAgency, vehicle) }
-                )
-            }
-        }
-
-        // Other Tours & Travels Agencies (Minimalist listing rows that open each agency's full sub-screen)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = if (isMarathi) "इतर ट्रॅव्हल एजन्सी" else "More Travel Agencies",
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.5.sp,
-            color = DarkSlate,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(HINGOLI_TRAVEL_AGENCIES.drop(1), key = { it.id }) { agency ->
-                Column(
-                    modifier = Modifier
-                        .width(220.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onOpenAgency(agency, agency.vehicles.firstOrNull()) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = agency.vehicles.first().imageRes),
-                            contentDescription = agency.nameEn,
-                            modifier = Modifier.size(width = 52.dp, height = 34.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isMarathi) agency.nameMr else agency.nameEn,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = DarkSlate,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${agency.rating} ★ (${agency.reviewCount}) • ${agency.vehicles.size} ${if (isMarathi) "गाड्या" else "Cars"}",
-                                fontSize = 10.5.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isMarathi) agency.addressMr else agency.addressEn,
-                        fontSize = 10.5.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isMarathi) "सर्व गाड्या पहा →" else "View Vehicles →",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = PravasThemeColor
-                    )
-                }
-            }
-        }
-    }
+    VehicleFirstCatalogSection(
+        sectionTitle = if (isMarathi) "कार बुक करा" else "Book a Car",
+        providersHeaderPrefix = if (isMarathi) "उपलब्ध ट्रॅव्हल एजन्सी" else "Available Travel Agencies",
+        agencies = HINGOLI_TRAVEL_AGENCIES,
+        accentColor = PravasThemeColor,
+        isMarathi = isMarathi,
+        onOpenAgency = onOpenAgency
+    )
 }
 
 @Composable
@@ -330,36 +254,217 @@ fun TempoBookingCatalogSection(
     isMarathi: Boolean,
     onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
 ) {
-    val tempoAgency = HINGOLI_TEMPO_AGENCY
+    VehicleFirstCatalogSection(
+        sectionTitle = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
+        providersHeaderPrefix = if (isMarathi) "उपलब्ध टेम्पो सर्व्हिस" else "Available Tempo Services",
+        agencies = HINGOLI_TEMPO_AGENCIES,
+        accentColor = SevaThemeColor,
+        isMarathi = isMarathi,
+        onOpenAgency = onOpenAgency
+    )
+}
+
+@Composable
+private fun VehicleFirstCatalogSection(
+    sectionTitle: String,
+    providersHeaderPrefix: String,
+    agencies: List<TravelAgencyCatalog>,
+    accentColor: Color,
+    isMarathi: Boolean,
+    onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit
+) {
+    val uniqueVehicles = remember(agencies) {
+        agencies.flatMap { it.vehicles }.distinctBy { it.name }
+    }
+    var selectedVehicleName by remember(agencies) { mutableStateOf<String?>(null) }
+
+    val matchingProviders = remember(agencies, selectedVehicleName) {
+        if (selectedVehicleName == null) {
+            agencies.map { agency ->
+                agency to agency.vehicles.minByOrNull { it.acRatePerKm }
+            }
+        } else {
+            agencies.mapNotNull { agency ->
+                val matched = agency.vehicles.firstOrNull { it.name == selectedVehicleName }
+                if (matched != null) agency to matched else null
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 18.dp)
     ) {
-        Text(
-            text = if (isMarathi) "टेम्पो बुक करा" else "Book a Tempo",
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 16.5.sp,
-            color = DarkSlate,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-        )
-
-        // Minimalist Tempo Agency Header (NO background box/banner image)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpenAgency(tempoAgency, tempoAgency.vehicles.firstOrNull()) }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = sectionTitle,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 16.5.sp,
+                color = DarkSlate
+            )
+            if (selectedVehicleName != null) {
+                Surface(
+                    modifier = Modifier.clickable { selectedVehicleName = null },
+                    shape = RoundedCornerShape(999.dp),
+                    color = accentColor.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+                ) {
                     Text(
-                        text = if (isMarathi) tempoAgency.nameMr else tempoAgency.nameEn,
+                        text = if (isMarathi) "सर्व वाहने ×" else "All Vehicles ×",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        // Row 1: Unique 3D Vehicles shown directly under heading (no duplicate business repetition)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(uniqueVehicles, key = { it.name }) { vehicle ->
+                val isSelected = selectedVehicleName == vehicle.name
+                Surface(
+                    modifier = Modifier
+                        .width(126.dp)
+                        .clickable {
+                            selectedVehicleName = if (isSelected) null else vehicle.name
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) accentColor else Color(0xFFE2E8F0)
+                    ),
+                    shadowElevation = if (isSelected) 3.dp else 1.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = vehicle.imageRes),
+                                contentDescription = vehicle.name,
+                                modifier = Modifier.fillMaxSize().padding(3.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(
+                            text = vehicle.name,
+                            color = if (isSelected) accentColor else DarkSlate,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = vehicle.seatsLabel,
+                            color = TextSecondary,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // Row 2: Agencies / Providers below filtered by the selected 3D vehicle (with fare & details)
+        Text(
+            text = if (selectedVehicleName != null) {
+                "$selectedVehicleName • $providersHeaderPrefix (${matchingProviders.size})"
+            } else {
+                "$providersHeaderPrefix (${matchingProviders.size})"
+            },
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            color = DarkSlate,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            matchingProviders.forEach { (agency, matchedVehicle) ->
+                AgencyProviderOfferCard(
+                    agency = agency,
+                    vehicle = matchedVehicle,
+                    showSpecificVehicle = selectedVehicleName != null,
+                    accentColor = accentColor,
+                    isMarathi = isMarathi,
+                    onClick = { onOpenAgency(agency, matchedVehicle) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgencyProviderOfferCard(
+    agency: TravelAgencyCatalog,
+    vehicle: TravelVehicleRate?,
+    showSpecificVehicle: Boolean,
+    accentColor: Color,
+    isMarathi: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 1.dp
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (isMarathi) agency.nameMr else agency.nameEn,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         color = DarkSlate,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -368,82 +473,77 @@ fun TempoBookingCatalogSection(
                     Spacer(modifier = Modifier.width(5.dp))
                     Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
                 }
-                Text(
-                    text = "${tempoAgency.rating} ★ (${tempoAgency.reviewCount}) • ${if (isMarathi) tempoAgency.addressMr else tempoAgency.addressEn}",
-                    fontSize = 11.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(shape = RoundedCornerShape(6.dp), color = SuccessGreen) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(String.format(Locale.US, "%.1f", agency.rating), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (isMarathi) "सर्व टेम्पो पहा →" else "View All →",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = SevaThemeColor
-            )
-        }
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(tempoAgency.vehicles, key = { it.number }) { tempo ->
-                Surface(
-                    modifier = Modifier
-                        .width(152.dp)
-                        .clickable { onOpenAgency(tempoAgency, tempo) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                    shadowElevation = 1.5.dp
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(80.dp)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = tempo.imageRes),
-                                contentDescription = tempo.name,
-                                modifier = Modifier.fillMaxSize().padding(4.dp),
-                                contentScale = ContentScale.Fit
-                            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = "${if (isMarathi) agency.addressMr else agency.addressEn} • ${agency.reviewCount} ${if (isMarathi) "रिव्ह्यूज" else "reviews"} • ${agency.vehicles.size} ${if (agency.isTempoAgency) (if (isMarathi) "टेम्पो" else "Tempos") else (if (isMarathi) "गाड्या" else "Cars")}",
+                fontSize = 11.sp,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (vehicle != null) {
+                    val fareText = buildString {
+                        if (showSpecificVehicle) {
+                            append("${vehicle.name} (${vehicle.seatsLabel}): ")
+                        } else {
+                            append(if (isMarathi) "सुरुवात " else "From ")
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
+                        if (vehicle.flatPriceLabel != null) {
+                            append("${vehicle.flatPriceLabel} (₹${vehicle.acRatePerKm}/km)")
+                        } else if (vehicle.nonAcRatePerKm != null) {
+                            append("Non-AC ₹${vehicle.nonAcRatePerKm}/km • AC ₹${vehicle.acRatePerKm}/km")
+                        } else {
+                            append("AC ₹${vehicle.acRatePerKm}/km")
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = tempo.name,
+                            text = fareText,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            color = DarkSlate,
+                            color = TravelNavy,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = tempo.seatsLabel,
-                            fontSize = 10.5.sp,
-                            color = TextSecondary,
-                            maxLines = 1
+                            text = if (isMarathi) "किमान ${vehicle.minKmPerDay} KM/दिवस" else "Min ${vehicle.minKmPerDay} KM/Day",
+                            fontSize = 10.sp,
+                            color = TextSecondary
                         )
-                        Spacer(modifier = Modifier.height(5.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = SevaThemeColor.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = "${tempo.flatPriceLabel ?: "₹${tempo.acRatePerKm}/km"} • ${if (isMarathi) "पहा / बुक" else "View"}",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SevaThemeDark,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
                     }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isMarathi) "पहा व बुक करा →" else "View & Book →",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor
+                )
             }
         }
     }
