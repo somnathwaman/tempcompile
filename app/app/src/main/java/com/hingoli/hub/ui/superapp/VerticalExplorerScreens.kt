@@ -3,8 +3,10 @@ package com.hingoli.hub.ui.superapp
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -894,20 +896,22 @@ fun CityTransportScreen(
                 .onGloballyPositioned { coords -> cardWidthPx = coords.size.width }
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                Canvas(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 20.dp)
-                        .width(2.dp)
-                        .height(34.dp)
-                ) {
-                    drawLine(
-                        color = Color(0xFFCBD5E1),
-                        start = Offset(size.width / 2f, 0f),
-                        end = Offset(size.width / 2f, size.height),
-                        strokeWidth = 3f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
-                    )
+                if (!(isEditingSearch && activeField == "pickup" && searchSuggestions.isNotEmpty())) {
+                    Canvas(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 20.dp)
+                            .width(2.dp)
+                            .height(34.dp)
+                    ) {
+                        drawLine(
+                            color = Color(0xFFCBD5E1),
+                            start = Offset(size.width / 2f, 0f),
+                            end = Offset(size.width / 2f, size.height),
+                            strokeWidth = 3f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -1250,14 +1254,14 @@ fun CityTransportScreen(
                     }
                 }
 
-                // OVERLAPPING ROUNDED WHITE RIDE SHEET (Auto & Cab Only + Book Button)
+                // OVERLAPPING ROUNDED RIDE SHEET (Seamless #F8FAFC canvas without bottom shadow break)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 370.dp),
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    color = Color.White,
-                    shadowElevation = 10.dp
+                    color = Color(0xFFF8FAFC),
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -1653,23 +1657,7 @@ private fun FloatingTimelineInputRow(
     onSelectSuggestion: (HingoliGeoPoint) -> Unit,
     isMarathi: Boolean
 ) {
-    val belowAnchorProvider = remember(density) {
-        val gapPx = with(density) { 4.dp.roundToPx() }
-        object : PopupPositionProvider {
-            override fun calculatePosition(
-                anchorBounds: IntRect,
-                windowSize: IntSize,
-                layoutDirection: LayoutDirection,
-                popupContentSize: IntSize
-            ): IntOffset {
-                val x = anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-                val y = anchorBounds.bottom + gapPx
-                return IntOffset(x, y)
-            }
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1728,61 +1716,50 @@ private fun FloatingTimelineInputRow(
             }
         }
 
-        if (isExpanded && suggestions.isNotEmpty()) {
-            Popup(
-                popupPositionProvider = belowAnchorProvider,
-                onDismissRequest = onDismiss,
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true
-                )
+        // Inline suggestions expanding directly from the active input row with zero extra space below
+        AnimatedVisibility(
+            visible = isExpanded && suggestions.isNotEmpty(),
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFAFAFF))
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
-                    shadowElevation = 10.dp,
-                    border = BorderStroke(1.dp, PravasThemeColor.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .then(
-                            if (popupWidthPx > 0) {
-                                Modifier.width(with(density) { popupWidthPx.toDp() })
-                            } else {
-                                Modifier.fillMaxWidth(0.92f)
-                            }
+                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 0.7.dp)
+                suggestions.take(3).forEachIndexed { idx, spot ->
+                    val title = if (isMarathi) spot.labelMr else spot.label
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectSuggestion(spot) }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = null,
+                            tint = PravasThemeColor,
+                            modifier = Modifier.size(16.dp)
                         )
-                        .heightIn(max = 190.dp)
-                ) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        suggestions.forEachIndexed { idx, spot ->
-                            val title = if (isMarathi) spot.labelMr else spot.label
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelectSuggestion(spot) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Place,
-                                    contentDescription = null,
-                                    tint = PravasThemeColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = title,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = TextPrimary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (idx < suggestions.lastIndex) {
-                                HorizontalDivider(color = BorderLight, thickness = 0.6.dp)
-                            }
-                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = title,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (idx < suggestions.take(3).lastIndex) {
+                        HorizontalDivider(
+                            color = BorderLight,
+                            thickness = 0.6.dp,
+                            modifier = Modifier.padding(start = 36.dp, end = 12.dp)
+                        )
                     }
                 }
             }
