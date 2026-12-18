@@ -274,18 +274,75 @@ const app = {
         this.initAuth();
         this.refreshCartBadges();
 
+        const pathTab = this.resolveTabFromPath(window.location.pathname);
         const page = this.getCurrentPage();
-        if (page === 'index' || page === '') {
+
+        if (pathTab || page === 'index' || page === '') {
             const tabParam = new URLSearchParams(window.location.search).get('tab');
             await this.loadHomePage();
-            if (tabParam && ['home', 'seva', 'bazaar', 'auto', 'account'].includes(tabParam)) {
-                this.switchMiniApp(tabParam);
+            const initialTab = pathTab || (['home', 'seva', 'bazaar', 'auto', 'account'].includes(tabParam) ? tabParam : 'home');
+            if (initialTab !== 'home') {
+                this.switchMiniApp(initialTab, false);
+            } else {
+                this.syncActiveNav('/');
             }
+            window.addEventListener('popstate', () => {
+                const t = this.resolveTabFromPath(window.location.pathname) || 'home';
+                this.switchMiniApp(t, false);
+            });
         } else if (page === 'listing-detail') {
             await this.loadListingDetail();
         }
 
         this.initSearch();
+    },
+
+    resolveTabFromPath(pathname) {
+        const clean = (pathname || '/').replace(/\/+$/, '').toLowerCase() || '/';
+        if (clean === '/' || clean === '/index' || clean === '/index.html') return 'home';
+        if (clean === '/service' || clean === '/services') return 'seva';
+        if (clean === '/shopping' || clean === '/bazaar') return 'bazaar';
+        if (clean === '/auto' || clean === '/travel' || clean === '/rides') return 'auto';
+        if (clean === '/account') return 'account';
+        return null;
+    },
+
+    getPathForTab(tabKey) {
+        if (tabKey === 'seva') return '/service';
+        if (tabKey === 'bazaar') return '/shopping';
+        if (tabKey === 'auto') return '/auto';
+        if (tabKey === 'account') return '/account';
+        return '/';
+    },
+
+    navigateRoute(routePath, event) {
+        if (event) event.preventDefault();
+        const targetTab = this.resolveTabFromPath(routePath);
+        if (targetTab && document.getElementById('screen-home')) {
+            if (window.location.pathname !== routePath) {
+                window.history.pushState({ tab: targetTab }, '', routePath);
+            }
+            this.switchMiniApp(targetTab, false);
+            return false;
+        }
+        window.location.href = routePath;
+        return false;
+    },
+
+    syncActiveNav(routePath) {
+        const clean = (routePath || '/').replace(/\/+$/, '').toLowerCase() || '/';
+        document.querySelectorAll('.hc-nav-link').forEach(link => {
+            const dr = (link.getAttribute('data-route') || '').toLowerCase();
+            link.classList.toggle('active', dr === clean || (clean === '/services' && dr === '/service') || (clean === '/bazaar' && dr === '/shopping'));
+        });
+    },
+
+    toggleMobileDrawer(force) {
+        const menu = document.getElementById('hcMobileDrawer');
+        if (!menu) return;
+        const open = typeof force === 'boolean' ? force : !menu.classList.contains('active');
+        menu.classList.toggle('active', open);
+        document.body.style.overflow = open ? 'hidden' : '';
     },
 
     getCurrentPage() {
@@ -316,12 +373,17 @@ const app = {
         const params = new URLSearchParams();
         if (query) params.set('search', query);
         if (category) params.set('type', category);
-        window.location.href = `listings.html?${params.toString()}`;
+        window.location.href = `/listings.html?${params.toString()}`;
     },
 
-    goToListings(type = '') { window.location.href = type ? `listings.html?type=${type}` : 'listings.html'; },
-    viewListing(id) { window.location.href = `listing-detail.html?id=${id}`; },
-    viewProduct(id) { window.location.href = `product-detail.html?id=${id}`; },
+    goToListings(type = '') {
+        if (type === 'business') return (window.location.href = '/directory');
+        if (type === 'jobs') return (window.location.href = '/jobs');
+        if (type === 'selling') return (window.location.href = '/listings.html?type=selling');
+        window.location.href = type ? `/listings.html?type=${type}` : '/listings.html';
+    },
+    viewListing(id) { window.location.href = `/listing-detail.html?id=${id}`; },
+    viewProduct(id) { window.location.href = `/product-detail.html?id=${id}`; },
 
     toggleWebsiteLanguage() {
         this.lang = this.lang === 'mr' ? 'en' : 'mr';
@@ -346,8 +408,14 @@ const app = {
     // =====================================================
     // Screen Switcher (True 5 Mini-Apps)
     // =====================================================
-    switchMiniApp(tabKey) {
+    switchMiniApp(tabKey, pushUrl = true) {
         this.activeTab = tabKey;
+        const targetRoute = this.getPathForTab(tabKey);
+        if (pushUrl && document.getElementById('screen-home') && window.location.pathname !== targetRoute) {
+            window.history.pushState({ tab: tabKey }, '', targetRoute);
+        }
+        this.syncActiveNav(targetRoute);
+
         const theme = MINI_APP_THEMES[tabKey] || MINI_APP_THEMES.home;
         const topbar = document.getElementById('hcTopbar');
         const hero = document.getElementById('hcHero');
@@ -364,6 +432,15 @@ const app = {
         const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
         setTxt('hcHeaderTitle', isMr ? theme.titleMr : theme.titleEn);
         setTxt('hcHeaderSub', isMr ? theme.subMr : theme.subEn);
+
+        const titles = {
+            home: 'Hingoli Connect - Super app | Hingoli, Maharashtra',
+            seva: 'Services - Hingoli Connect - Super app',
+            bazaar: 'Shopping (Hingoli Bazaar) - Hingoli Connect - Super app',
+            auto: 'Auto, Cab & Travel - Hingoli Connect - Super app',
+            account: 'Account & City Hub - Hingoli Connect - Super app'
+        };
+        document.title = titles[tabKey] || titles.home;
 
         ['home', 'seva', 'bazaar', 'auto', 'account'].forEach(k => {
             const el = document.getElementById(`screen-${k}`);
@@ -483,7 +560,7 @@ const app = {
         const picked = this.shopCategoriesCache.filter(c => [1, 7, 8, 10, 9, 12, 11, 2, 13, 16].includes(Number(c.id))).slice(0, 10);
         const list = picked.length ? picked : this.shopCategoriesCache.slice(0, 10);
         const html = list.map(c => `
-            <a href="listings.html?type=selling&shop_category_id=${c.id}" class="hc-shop-cat-card">
+            <a href="/listings.html?type=selling&shop_category_id=${c.id}" class="hc-shop-cat-card">
                 <div class="hc-shop-cat-thumb">
                     <img src="${components.esc(c.image_url)}" alt="${components.esc(c.name)}" loading="lazy">
                 </div>
@@ -531,7 +608,7 @@ const app = {
                     <section class="hc-panel">
                         <div class="hc-section-hdr">
                             <h2>${isMr ? sec.mr : sec.en}</h2>
-                            <a href="listings.html?type=selling&shop_category_id=${sec.id}" style="font-size:0.82rem;font-weight:700;color:#EA580C;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See all →'}</a>
+                            <a href="/listings.html?type=selling&shop_category_id=${sec.id}" style="font-size:0.82rem;font-weight:700;color:#EA580C;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See all →'}</a>
                         </div>
                         <div class="hc-hscroll-row">
                             ${items.map(p => components.bazaarDealCard(p, qtyMap[Number(p.product_id)] || 0, true)).join('')}
@@ -662,7 +739,7 @@ const app = {
                 <div class="hc-expand-hdr">
                     <strong>${isMr ? tile.mr : tile.en} (${rows.length})</strong>
                     <div style="display:flex;gap:8px;align-items:center;">
-                        <a href="listings.html?type=services&search=${encodeURIComponent(tile.en)}" style="font-size:0.8rem;font-weight:700;color:#0D9488;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See All →'}</a>
+                        <a href="/listings.html?type=services&search=${encodeURIComponent(tile.en)}" style="font-size:0.8rem;font-weight:700;color:#0D9488;text-decoration:none;">${isMr ? 'सर्व पहा →' : 'See All →'}</a>
                         <button type="button" class="hc-close-btn" onclick="app.expandServiceCategory('${tile.key}')">✕</button>
                     </div>
                 </div>

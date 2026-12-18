@@ -15,68 +15,70 @@
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://hingoliconnect.in/">
 
-    <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="icon" type="image/png" href="/images/logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-    <link rel="stylesheet" href="css/styles.css?v=20261218b">
+    <link rel="stylesheet" href="/css/styles.css?v=20261218c">
 </head>
 
 <body class="superapp-body">
-    <!-- Dynamic App Header matching Hingoli Connect - Super app -->
+    <!-- Ideal Single-Row Desktop Website Header (Text-only nav, zero menu icons) -->
     <header class="hc-topbar" id="hcTopbar">
         <div class="hc-topbar-inner">
-            <a href="javascript:void(0)" onclick="app.switchMiniApp('home')" class="hc-brand">
-                <img src="images/logo.png" alt="Hingoli Connect - Super app" style="background:#fff;border-radius:12px;padding:2px;">
+            <a href="/" onclick="return app.navigateRoute('/', event)" class="hc-brand">
+                <img src="/images/logo.png" alt="Hingoli Connect - Super app" style="background:#fff;border-radius:10px;padding:2px;">
                 <div>
-                    <div class="hc-brand-title" id="hcHeaderTitle">Hingoli Connect - Super app</div>
-                    <div class="hc-brand-sub" id="hcHeaderSub">तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये</div>
+                    <div class="hc-brand-title" id="hcHeaderTitle">Hingoli Connect</div>
+                    <div class="hc-brand-sub" id="hcHeaderSub">Super app • Hingoli, MH</div>
                 </div>
             </a>
 
+            <!-- Desktop Clean Text-Only Menu (No Icons) -->
+            <nav class="hc-desktop-nav" aria-label="Main Navigation">
+                <a href="/" class="hc-nav-link active" data-route="/" data-tab="home" onclick="return app.navigateRoute('/', event)" data-mr="होम" data-en="Home">Home</a>
+                <a href="/service" class="hc-nav-link" data-route="/service" data-tab="seva" onclick="return app.navigateRoute('/service', event)" data-mr="सेवा" data-en="Services">Services</a>
+                <a href="/shopping" class="hc-nav-link" data-route="/shopping" data-tab="bazaar" onclick="return app.navigateRoute('/shopping', event)" data-mr="शॉपिंग" data-en="Shopping">Shopping</a>
+                <a href="/auto" class="hc-nav-link" data-route="/auto" data-tab="auto" onclick="return app.navigateRoute('/auto', event)" data-mr="ऑटो व कॅब" data-en="Auto &amp; Cab">Auto &amp; Cab</a>
+                <a href="/directory" class="hc-nav-link" data-route="/directory" data-mr="व्यवसाय" data-en="Directory">Directory</a>
+                <a href="/jobs" class="hc-nav-link" data-route="/jobs" data-mr="नोकरी" data-en="Jobs">Jobs</a>
+                <a href="/account" class="hc-nav-link" data-route="/account" data-tab="account" onclick="return app.navigateRoute('/account', event)" data-mr="खाते" data-en="Account">Account</a>
+            </nav>
+
             <div class="hc-top-actions">
-                <button type="button" class="hc-loc-pill" onclick="app.openLocationModal()" title="Change Hingoli Location">
-                    <span>📍</span>
-                    <span id="headerLocationLabel">हिंगोली, MH</span>
+                <button type="button" class="hc-loc-pill hide-mobile" onclick="app.openLocationModal()" title="Select Hingoli Location">
+                    <span id="headerLocationLabel">Hingoli, MH</span>
                     <span>▾</span>
                 </button>
-                <a href="cart.html" class="hc-pill-btn" title="Hingoli Bazaar Cart">🛒 <span id="topCartCount" style="display:none;">0</span></a>
-                <button type="button" class="hc-pill-btn" id="langToggleBtn" onclick="app.toggleWebsiteLanguage()">EN / मराठी</button>
+                <a href="/cart" class="hc-pill-btn" title="Shopping Cart">Cart <span id="topCartCount" class="hc-count-badge" style="display:none;">0</span></a>
+                <button type="button" class="hc-pill-btn" id="langToggleBtn" onclick="app.toggleWebsiteLanguage()">मराठी / EN</button>
+                <button type="button" class="hc-hamburger show-mobile" onclick="app.toggleMobileDrawer()" aria-label="Open Menu">☰</button>
             </div>
         </div>
-
-        <!-- Desktop / Web 5-Tab Bar matching Android Bottom Navigation -->
-        <nav class="hc-miniapp-strip" aria-label="Super App Navigation">
-            <div class="hc-miniapp-tabs">
-                <button type="button" class="hc-tab-btn active" data-tab="home" style="--tab-accent: #0B63B8;" onclick="app.switchMiniApp('home')">
-                    <span class="hc-tab-bar"></span>
-                    <span class="hc-tab-icon">🏠</span>
-                    <span data-mr="होम" data-en="Home">होम</span>
-                </button>
-                <button type="button" class="hc-tab-btn" data-tab="seva" style="--tab-accent: #0D9488;" onclick="app.switchMiniApp('seva')">
-                    <span class="hc-tab-bar"></span>
-                    <span class="hc-tab-icon">🛠️</span>
-                    <span data-mr="सेवा" data-en="Services">सेवा</span>
-                </button>
-                <button type="button" class="hc-tab-btn" data-tab="bazaar" style="--tab-accent: #EA580C;" onclick="app.switchMiniApp('bazaar')">
-                    <span class="hc-tab-bar"></span>
-                    <span class="hc-tab-icon">🛍️</span>
-                    <span data-mr="बाजार" data-en="Bazaar">बाजार</span>
-                </button>
-                <button type="button" class="hc-tab-btn" data-tab="auto" style="--tab-accent: #16A34A;" onclick="app.switchMiniApp('auto')">
-                    <span class="hc-tab-bar"></span>
-                    <span class="hc-tab-icon">🛺</span>
-                    <span data-mr="ऑटो" data-en="Auto">ऑटो</span>
-                </button>
-                <button type="button" class="hc-tab-btn" data-tab="account" style="--tab-accent: #1E293B;" onclick="app.switchMiniApp('account')">
-                    <span class="hc-tab-bar"></span>
-                    <span class="hc-tab-icon">👤</span>
-                    <span data-mr="खाते" data-en="Account">खाते</span>
-                </button>
-            </div>
-        </nav>
     </header>
+
+    <!-- Mobile Slide Drawer -->
+    <div id="hcMobileDrawer" class="mobile-menu" onclick="if(event.target===this)app.toggleMobileDrawer(false)">
+        <div class="mobile-menu-content">
+            <div class="mobile-menu-header">
+                <span style="font-weight: 800; font-size: 15px;">Hingoli Connect - Super app</span>
+                <button type="button" class="mobile-menu-close" onclick="app.toggleMobileDrawer(false)">✕</button>
+            </div>
+            <div class="mobile-menu-links">
+                <a href="/" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/', event)">Home</a>
+                <a href="/service" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/service', event)">Services</a>
+                <a href="/shopping" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/shopping', event)">Shopping (Hingoli Bazaar)</a>
+                <a href="/auto" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/auto', event)">Auto, Cab &amp; Tempo</a>
+                <a href="/directory">Business Directory</a>
+                <a href="/jobs">Jobs in Hingoli</a>
+                <a href="/account" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/account', event)">Account &amp; City Info</a>
+                <a href="/cart">Shopping Cart</a>
+                <a href="/about">About Us</a>
+                <a href="/contact">Contact Support</a>
+            </div>
+        </div>
+    </div>
 
     <!-- Curved Color Search Strip (Always accessible, color shifts with screen like App) -->
     <section class="hc-hero hc-hero-curved hc-compact-hero" id="hcHero">
@@ -115,7 +117,7 @@
                         <h3 data-mr="बुक" data-en="Book Ride">बुक</h3>
                         <p data-mr="ऑटो व कॅब बुकिंग" data-en="Auto &amp; Cab Rides">ऑटो व कॅब बुकिंग</p>
                     </div>
-                    <img src="images/img_home_hero_auto.png" alt="Auto Book">
+                    <img src="/images/img_home_hero_auto.png" alt="Auto Book">
                 </div>
                 <div class="hc-split-card hc-split-bazaar" onclick="app.switchMiniApp('bazaar')">
                     <div>
@@ -123,7 +125,7 @@
                         <h3 data-mr="बाजार" data-en="Bazaar">बाजार</h3>
                         <p data-mr="स्थानिक बाजारपेठ" data-en="Online Shopping">स्थानिक बाजारपेठ</p>
                     </div>
-                    <img src="images/img_home_hero_bazaar.png" alt="Hingoli Bazaar">
+                    <img src="/images/img_home_hero_bazaar.png" alt="Hingoli Bazaar">
                 </div>
             </section>
 
@@ -135,19 +137,19 @@
                 </div>
                 <div class="hc-home-svc-photos">
                     <div class="hc-svc-photo-card" onclick="app.openServiceFromHome('ac')">
-                        <img src="images/img_home_svc_ac.jpg" alt="AC Repair">
+                        <img src="/images/img_home_svc_ac.jpg" alt="AC Repair">
                         <span data-mr="AC रिपेअर व सर्व्हिस" data-en="AC REPAIR &amp; SERVICE">AC रिपेअर व सर्व्हिस</span>
                     </div>
                     <div class="hc-svc-photo-card" onclick="app.openServiceFromHome('painter')">
-                        <img src="images/img_home_svc_painter.jpg" alt="Painters">
+                        <img src="/images/img_home_svc_painter.jpg" alt="Painters">
                         <span data-mr="पेंटर्स" data-en="PAINTERS">पेंटर्स</span>
                     </div>
                     <div class="hc-svc-photo-card" onclick="app.openServiceFromHome('cleaning')">
-                        <img src="images/img_home_svc_pest.jpg" alt="Pest Control">
+                        <img src="/images/img_home_svc_pest.jpg" alt="Pest Control">
                         <span data-mr="पेस्ट कंट्रोल" data-en="PEST CONTROL">पेस्ट कंट्रोल</span>
                     </div>
                     <div class="hc-svc-photo-card" onclick="app.openServiceFromHome('plumber')">
-                        <img src="images/img_home_svc_plumber.jpg" alt="Plumbers">
+                        <img src="/images/img_home_svc_plumber.jpg" alt="Plumbers">
                         <span data-mr="प्लंबर्स" data-en="PLUMBERS">प्लंबर्स</span>
                     </div>
                 </div>
@@ -267,14 +269,14 @@
                     <p class="hc-fest-desc" data-mr="किराणा, मोबाईल व सर्व शॉपिंगवर बंपर सूट • सुरक्षित Razorpay पेमेंट" data-en="Grocery, mobiles &amp; electronics with secure Razorpay online checkout">किराणा, मोबाईल व सर्व शॉपिंगवर बंपर सूट • सुरक्षित Razorpay पेमेंट</p>
                     <span class="hc-fest-btn" data-mr="आता खरेदी करा →" data-en="Shop Now →">आता खरेदी करा →</span>
                 </div>
-                <img src="images/img_bazaar_festival_banner.png" alt="Super Saver Festival">
+                <img src="/images/img_bazaar_festival_banner.png" alt="Super Saver Festival">
             </section>
 
             <!-- Bazaar Filter Input + 2-Row Categories -->
             <section class="hc-panel">
                 <div class="hc-section-hdr">
                     <h2 data-mr="शॉपिंग श्रेण्या" data-en="Shop by Category">शॉपिंग श्रेण्या</h2>
-                    <a href="listings.html?type=selling" style="font-size:0.84rem;font-weight:700;color:#EA580C;text-decoration:none;" data-mr="सर्व 160+ वस्तू →" data-en="View All 160+ →">सर्व 160+ वस्तू →</a>
+                    <a href="/listings.html?type=selling" style="font-size:0.84rem;font-weight:700;color:#EA580C;text-decoration:none;" data-mr="सर्व 160+ वस्तू →" data-en="View All 160+ →">सर्व 160+ वस्तू →</a>
                 </div>
                 <div class="hc-shop-cat-grid" id="bazaarShopCategoriesGrid"></div>
             </section>
@@ -426,7 +428,7 @@
     </main>
 
     <!-- Floating Bazaar Cart Bar matching Android App -->
-    <div id="floatingBazaarCartBar" class="hc-floating-cart hidden" onclick="window.location.href='cart.html'">
+    <div id="floatingBazaarCartBar" class="hc-floating-cart hidden" onclick="window.location.href='/cart'">
         <div>
             <strong id="floatingCartTitle">0 वस्तू कार्टमध्ये</strong>
             <div style="font-size:0.74rem;opacity:0.9;" data-mr="सुरक्षित Razorpay पेमेंटसाठी क्लिक करा" data-en="Tap to view cart &amp; Razorpay checkout">सुरक्षित Razorpay पेमेंटसाठी क्लिक करा</div>
@@ -469,10 +471,11 @@
             <div class="footer-links">
                 <h4>Super App Sections</h4>
                 <ul>
-                    <li><a href="listings.html?type=services">सेवा (Services)</a></li>
-                    <li><a href="listings.html?type=selling">हिंगोली बाजार (Bazaar)</a></li>
-                    <li><a href="listings.html?type=business">व्यवसाय (Directory)</a></li>
-                    <li><a href="listings.html?type=jobs">नोकरी (Jobs)</a></li>
+                    <li><a href="/service">Services</a></li>
+                    <li><a href="/shopping">Shopping (Bazaar)</a></li>
+                    <li><a href="/auto">Auto &amp; Cab</a></li>
+                    <li><a href="/directory">Business Directory</a></li>
+                    <li><a href="/jobs">Jobs</a></li>
                 </ul>
             </div>
             <div class="footer-links">
@@ -541,9 +544,9 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="js/api.js?v=20261218b"></script>
-    <script src="js/components.js?v=20261218b"></script>
-    <script src="js/app.js?v=20261218b"></script>
+    <script src="/js/api.js?v=20261218c"></script>
+    <script src="/js/components.js?v=20261218c"></script>
+    <script src="/js/app.js?v=20261218c"></script>
 </body>
 
 </html>

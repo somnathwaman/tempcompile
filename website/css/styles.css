@@ -3104,7 +3104,95 @@ body.superapp-body {
     display: none;
 }
 
+/* Desktop Ideal Website Text-Only Nav + Mobile Hygiene */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.hc-topbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.hc-desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+.hc-nav-link {
+    color: rgba(255, 255, 255, 0.9);
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 99px;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hc-nav-link:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+
+.hc-nav-link.active {
+    background: #FFFFFF;
+    color: #084B8C;
+    font-weight: 800;
+}
+
+.hc-count-badge {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 5px;
+    border-radius: 99px;
+    background: #F59E0B;
+    color: #0F172A;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-align: center;
+    margin-left: 4px;
+}
+
+.hc-hamburger {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 1020px) {
+    .hc-desktop-nav { gap: 2px; }
+    .hc-nav-link { font-size: 0.8rem; padding: 6px 8px; }
+}
+
 @media (max-width: 768px) {
+    .hc-desktop-nav { display: none; }
+    .hc-hamburger { display: inline-flex; }
+    .hc-topbar-inner { padding: 8px 12px; gap: 8px; }
+    .hc-brand-title { font-size: 0.96rem; }
+    .hc-brand-sub { font-size: 0.68rem; }
+    .hc-brand img { width: 34px; height: 34px; }
+    .hc-pill-btn { padding: 5px 8px; font-size: 0.74rem; }
+    .hc-search-wrap input,
+    .hc-search-wrap select,
+    .hc-route-field-wrap input,
+    .hc-inline-filter { font-size: 16px !important; }
     .hc-shop-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hc-svc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hc-social-grid { grid-template-columns: 1fr; }
