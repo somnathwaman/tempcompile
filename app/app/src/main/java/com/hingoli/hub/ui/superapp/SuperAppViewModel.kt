@@ -466,14 +466,14 @@ class SuperAppViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val carsRes = apiService.getListings(
-                    type = "business",
+                    listingType = "business",
                     categoryId = 150093,
                     subcategoryId = 150149,
                     city = "Hingoli",
                     perPage = 20
                 )
                 val temposRes = apiService.getListings(
-                    type = "services",
+                    listingType = "services",
                     categoryId = 120007,
                     subcategoryId = 120062,
                     city = "Hingoli",
