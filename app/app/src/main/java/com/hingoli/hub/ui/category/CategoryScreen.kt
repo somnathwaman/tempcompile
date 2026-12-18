@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -100,6 +102,8 @@ fun CategoryScreen(
     var selectedExpertFilter by remember { mutableStateOf("Nearby") }
     var sevaQuery by remember { mutableStateOf("") }
     var selectedServiceFilterKey by remember { mutableStateOf("all") }
+    var isCategoriesExpanded by remember { mutableStateOf(false) }
+    var promotedRow2Key by remember { mutableStateOf<String?>(null) }
     var showHealthMode by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -147,6 +151,7 @@ fun CategoryScreen(
                 showHealthMode = (preselectedFilter == MiniAppFilters.SEVA_HEALTH)
                 if (showHealthMode) {
                     selectedServiceFilterKey = "doctor"
+                    promotedRow2Key = "doctor"
                     superAppViewModel.loadHealthListings()
                 }
             } else if (listingType == "business") {
@@ -545,31 +550,17 @@ fun CategoryScreen(
                     } else {
                         superState.featuredServiceExperts
                     }
-                    val serviceFilters = remember {
-                        listOf(
-                            Triple("all", "All", "सर्व सेवा") to listOf<String>(),
-                            Triple("electrician", "Electrician", "इलेक्ट्रिशियन") to listOf("electr", "wiring"),
-                            Triple("plumber", "Plumber", "प्लंबर्स") to listOf("plumb", "pipe", "water", "tank"),
-                            Triple("mechanic", "Mechanic", "मेकॅनिक") to listOf("mechan", "garage", "auto", "bike", "car "),
-                            Triple("ac", "AC Repair", "AC रिपेअर") to listOf("ac ", "ac&", "fridge", "cool", "wash", "appli"),
-                            Triple("carpenter", "Carpenter", "सुतार सेवा") to listOf("carpenter", "furniture", "wood", "plywood"),
-                            Triple("cleaning", "Cleaning", "पेस्ट व सफाई") to listOf("clean", "swachh", "safai", "pest", "tank"),
-                            Triple("doctor", "Doctors", "डॉक्टर") to listOf("doctor", "clinic", "hospital", "health", "medical"),
-                            Triple("lab", "Lab Test", "लॅब टेस्ट") to listOf("lab", "diagnostic", "blood", "path", "test", "scan", "x-ray"),
-                            Triple("salon", "Salon", "सलून व ब्युटी") to listOf("salon", "bridal", "beauty", "parl", "hair"),
-                            Triple("painter", "Painter", "पेंटर्स") to listOf("paint", "whitewash", "colour", "color"),
-                            Triple("tutor", "Tutor", "ट्यूशन") to listOf("tuition", "tutor", "teacher"),
-                            Triple("photo", "Events", "फोटोग्राफी") to listOf("photo", "wedding", "event", "video", "mandap")
-                        )
-                    }
                     val filteredExperts = remember(baseExperts, selectedServiceFilterKey, selectedExpertFilter, sevaQuery, liveUserLocation) {
-                        val activeDef = serviceFilters.firstOrNull { it.first.first == selectedServiceFilterKey }
-                        val kws = activeDef?.second ?: emptyList()
+                        val kws = if (selectedServiceFilterKey == "all") {
+                            emptyList()
+                        } else {
+                            SERVICE_POPULAR_TILES.firstOrNull { it.filterKey == selectedServiceFilterKey }?.keywords.orEmpty()
+                        }
                         val origin = liveUserLocation ?: HingoliGeoPoint(19.7174, 77.1494, "Hingoli", "हिंगोली")
                         val filtered = baseExperts.filter { item ->
                             val prof = inferServiceProfession(item)
                             val catOk = kws.isEmpty() || run {
-                                val hay = "${item.title} ${item.categoryName ?: ""} $prof ${item.description ?: ""}".lowercase()
+                                val hay = "${item.title} ${item.categoryName ?: ""} ${item.subcategoryName ?: ""} $prof ${item.description ?: ""}".lowercase()
                                 kws.any { hay.contains(it) }
                             }
                             val filterOk = when (selectedExpertFilter) {
@@ -671,12 +662,10 @@ fun CategoryScreen(
 
                         if (listingType == "services") {
                             if (sevaQuery.isBlank()) {
-                                // Section 1 (TOP): लोकप्रिय सेवा — 2 Rows x 4 Column Grid of White Square Category Cards (Top Thumbnail + Centered Label Below)
+                                // Section 1 (TOP): लोकप्रिय सेवा — 4-Column Row-Major Grid (2 Rows collapsed, inline downward expansion on 'सर्व पहा')
                                 item(key = "seva_popular_grid") {
-                                    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
-                                    val cardSize = ((screenWidthDp - 28.dp - 24.dp) / 4f).coerceIn(76.dp, 92.dp)
-                                    val allAndCategoryColumns = remember(isMarathi) {
-                                        val allItem = PopularServiceTileDef(
+                                    val allItem = remember {
+                                        PopularServiceTileDef(
                                             routeId = 0,
                                             filterKey = "all",
                                             titleMr = "सर्व सेवा",
@@ -687,8 +676,41 @@ fun CategoryScreen(
                                             photoRes = R.drawable.img_svc_photo_all,
                                             keywords = emptyList()
                                         )
-                                        (listOf(allItem) + SERVICE_POPULAR_TILES).chunked(2)
                                     }
+                                    val row1Main = remember { SERVICE_POPULAR_TILES.take(3) }
+                                    val restMain = remember { SERVICE_POPULAR_TILES.drop(3) }
+                                    val orderedMain = remember(promotedRow2Key) {
+                                        val promoted = promotedRow2Key?.let { key ->
+                                            restMain.firstOrNull { it.filterKey == key }
+                                        }
+                                        if (promoted != null) {
+                                            row1Main + listOf(promoted) + restMain.filter { it.filterKey != promoted.filterKey }
+                                        } else {
+                                            SERVICE_POPULAR_TILES
+                                        }
+                                    }
+                                    val allGridTiles = remember(orderedMain) { listOf(allItem) + orderedMain }
+                                    val previewRows = remember(allGridTiles) { allGridTiles.take(8).chunked(4) }
+                                    val expandedRows = remember(allGridTiles) { allGridTiles.drop(8).chunked(4) }
+
+                                    val onTileSelected: (PopularServiceTileDef) -> Unit = { tile ->
+                                        val wasExpanded = isCategoriesExpanded
+                                        val isAllTile = tile.filterKey == "all"
+                                        val isAlreadySelected = selectedServiceFilterKey == tile.filterKey
+                                        if (wasExpanded) {
+                                            selectedServiceFilterKey = if (isAllTile) "all" else tile.filterKey
+                                            if (!isAllTile && restMain.any { it.filterKey == tile.filterKey }) {
+                                                promotedRow2Key = tile.filterKey
+                                            }
+                                            isCategoriesExpanded = false
+                                        } else {
+                                            selectedServiceFilterKey = when {
+                                                isAllTile || isAlreadySelected -> "all"
+                                                else -> tile.filterKey
+                                            }
+                                        }
+                                    }
+
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             modifier = Modifier
@@ -703,58 +725,91 @@ fun CategoryScreen(
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = TextPrimary
                                             )
-                                            Row(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { onSuperAppNavigate(Screen.AllServices.route) }
-                                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = if (isMarathi) "सर्व पहा" else "View All",
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = SevaEmerald
-                                                )
-                                                Icon(
-                                                    imageVector = Icons.Default.ChevronRight,
-                                                    contentDescription = null,
-                                                    tint = SevaEmerald,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
+                                            if (expandedRows.isNotEmpty()) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable { isCategoriesExpanded = !isCategoriesExpanded }
+                                                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = when {
+                                                            isCategoriesExpanded && isMarathi -> "कमी पहा"
+                                                            isCategoriesExpanded -> "Show Less"
+                                                            isMarathi -> "सर्व पहा"
+                                                            else -> "View All"
+                                                        },
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = SevaEmerald
+                                                    )
+                                                    Spacer(modifier = Modifier.width(2.dp))
+                                                    Icon(
+                                                        imageVector = if (isCategoriesExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = null,
+                                                        tint = SevaEmerald,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
                                             }
                                         }
 
-                                        LazyRow(
-                                            contentPadding = PaddingValues(horizontal = 14.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            items(allAndCategoryColumns, key = { pair -> pair.first().routeId }) { columnTiles ->
-                                                Column(
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            previewRows.forEach { rowTiles ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    columnTiles.forEach { tile ->
+                                                    rowTiles.forEach { tile ->
                                                         val label = if (isMarathi) tile.titleMr else tile.titleEn
                                                         PopularServicePhotoCard(
                                                             title = label,
                                                             photoRes = tile.photoRes,
                                                             isSelected = selectedServiceFilterKey == tile.filterKey,
-                                                            onClick = {
-                                                                val isAllTile = tile.filterKey == "all"
-                                                                val isAlreadySelected = selectedServiceFilterKey == tile.filterKey
-                                                                selectedServiceFilterKey = when {
-                                                                    isAllTile -> "all"
-                                                                    isAlreadySelected -> "all"
-                                                                    else -> tile.filterKey
-                                                                }
-                                                                if (isAllTile || !isAlreadySelected) {
-                                                                    coroutineScope.launch {
-                                                                        listState.animateScrollToItem(1)
-                                                                    }
-                                                                }
-                                                            },
-                                                            modifier = Modifier.size(cardSize)
+                                                            onClick = { onTileSelected(tile) },
+                                                            modifier = Modifier.weight(1f)
                                                         )
+                                                    }
+                                                    repeat(4 - rowTiles.size) {
+                                                        Spacer(modifier = Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+
+                                            AnimatedVisibility(
+                                                visible = isCategoriesExpanded,
+                                                enter = expandVertically() + fadeIn(),
+                                                exit = shrinkVertically() + fadeOut()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    expandedRows.forEach { rowTiles ->
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            rowTiles.forEach { tile ->
+                                                                val label = if (isMarathi) tile.titleMr else tile.titleEn
+                                                                PopularServicePhotoCard(
+                                                                    title = label,
+                                                                    photoRes = tile.photoRes,
+                                                                    isSelected = selectedServiceFilterKey == tile.filterKey,
+                                                                    onClick = { onTileSelected(tile) },
+                                                                    modifier = Modifier.weight(1f)
+                                                                )
+                                                            }
+                                                            repeat(4 - rowTiles.size) {
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }

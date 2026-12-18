@@ -152,13 +152,24 @@ val SERVICE_POPULAR_TILES = listOf(
     PopularServiceTileDef(
         routeId = -203,
         filterKey = "ac",
-        titleMr = "AC रिपेअर",
-        titleEn = "AC Repair",
+        titleMr = "AC व फ्रिज",
+        titleEn = "AC & Fridge",
         borderColor = Color(0xFF99F6E4),
         iconTintBg = Color(0xFFCCFBF1),
         iconRes = R.drawable.ic_svc_appliances,
         photoRes = R.drawable.img_home_svc_ac,
-        keywords = listOf("ac ", "ac&", "cool", "fridge", "wash", "appli", "tv")
+        keywords = listOf("ac ", "ac&", "cool", "fridge", "wash", "appli", "tv", "ro")
+    ),
+    PopularServiceTileDef(
+        routeId = -204,
+        filterKey = "mechanic",
+        titleMr = "मेकॅनिक",
+        titleEn = "Mechanic",
+        borderColor = Color(0xFFCBD5E1),
+        iconTintBg = Color(0xFFF1F5F9),
+        iconRes = R.drawable.ic_svc_bike_repair,
+        photoRes = R.drawable.img_svc_photo_mechanic,
+        keywords = listOf("mechan", "garage", "bike", "car ", "scooter", "puncture", "tractor")
     ),
     PopularServiceTileDef(
         routeId = -209,
@@ -191,7 +202,7 @@ val SERVICE_POPULAR_TILES = listOf(
         iconTintBg = Color(0xFFE0E7FF),
         iconRes = R.drawable.ic_svc_stethoscope,
         photoRes = R.drawable.img_svc_photo_doctor,
-        keywords = listOf("doctor", "clinic", "hospital", "dental", "health", "physio")
+        keywords = listOf("doctor", "clinic", "hospital", "dental", "health", "physio", "medical")
     ),
     PopularServiceTileDef(
         routeId = -206,
@@ -235,7 +246,51 @@ val SERVICE_POPULAR_TILES = listOf(
         iconTintBg = Color(0xFFFFEDD5),
         iconRes = R.drawable.ic_svc_camera,
         photoRes = R.drawable.img_svc_photo_events,
-        keywords = listOf("photo", "wedding", "event", "video", "mandap")
+        keywords = listOf("photo", "wedding", "event", "video", "mandap", "cater")
+    ),
+    PopularServiceTileDef(
+        routeId = -212,
+        filterKey = "tutor",
+        titleMr = "ट्यूशन",
+        titleEn = "Tuition",
+        borderColor = Color(0xFFDDD6FE),
+        iconTintBg = Color(0xFFF5F3FF),
+        iconRes = R.drawable.ic_svc_tutor,
+        photoRes = R.drawable.img_svc_photo_tutor,
+        keywords = listOf("tuition", "tutor", "teacher", "coaching", "class", "academy", "education")
+    ),
+    PopularServiceTileDef(
+        routeId = -213,
+        filterKey = "tech",
+        titleMr = "मोबाईल व CCTV",
+        titleEn = "Tech & CCTV",
+        borderColor = Color(0xFFBFDBFE),
+        iconTintBg = Color(0xFFEFF6FF),
+        iconRes = R.drawable.ic_svc_computer,
+        photoRes = R.drawable.img_svc_photo_tech,
+        keywords = listOf("computer", "laptop", "mobile", "cctv", "wifi", "internet", "digital", "it ")
+    ),
+    PopularServiceTileDef(
+        routeId = -214,
+        filterKey = "construction",
+        titleMr = "बांधकाम",
+        titleEn = "Construction",
+        borderColor = Color(0xFFFED7AA),
+        iconTintBg = Color(0xFFFFF7ED),
+        iconRes = R.drawable.ic_svc_mason,
+        photoRes = R.drawable.img_svc_photo_construction,
+        keywords = listOf("mason", "construct", "weld", "fabricat", "tile", "marble", "renovat", "contractor")
+    ),
+    PopularServiceTileDef(
+        routeId = -215,
+        filterKey = "daily",
+        titleMr = "टिफिन व इतर",
+        titleEn = "Daily Needs",
+        borderColor = Color(0xFFD9F99D),
+        iconTintBg = Color(0xFFF7FEE7),
+        iconRes = R.drawable.ic_svc_chef,
+        photoRes = R.drawable.img_svc_photo_tiffin,
+        keywords = listOf("tiffin", "cook", "chef", "milk", "driver", "security", "maid", "daily", "packers", "tempo")
     )
 )
 
