@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Punchy Magnifying Glass + Coral Location Pin (Justdial style with sharp outline) -->
+    <path
+        android:fillColor="#E0E7FF"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="2.0"
+        android:pathData="M21,8 C13.8,8 8,13.8 8,21 C8,28.2 13.8,34 21,34 C28.2,34 34,28.2 34,21 C34,13.8 28.2,8 21,8 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,12 C16,12 12,16 12,21 C12,26 16,30 21,30 C26,30 30,26 30,21 C30,16 26,12 21,12 Z"/>
+    <path
+        android:fillColor="#6D28D9"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M31,28 L42,39 L38.5,42.5 L27.5,31.5 Z"/>
+    <path
+        android:fillColor="#EF4444"
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:pathData="M21,13.5 C18.2,13.5 16,15.7 16,18.5 C16,22.2 21,27.5 21,27.5 C21,27.5 26,22.2 26,18.5 C26,15.7 23.8,13.5 21,13.5 Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,16.8 A1.7,1.7 0 1,1 21,20.2 A1.7,1.7 0 1,1 21,16.8 Z"/>
+</vector>

@@ -378,11 +378,14 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Mockup-matched Hero Split (बुक + बाजार) + 5-Column Quick Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी)
+            // Mockup-matched Hero Split (बुक + बाजार) -> Home Services Photo Cards -> 5-Column Clean Punchy Quick Row
             item(key = "super_app_grid") {
                 SuperAppServiceGrid(
                     isMarathi = isMarathi,
                     onServicesClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
+                    onServiceCardClick = { routeId, title ->
+                        onSuperAppNavigate(Screen.Listings.createRoute("services", routeId, title))
+                    },
                     onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
                     onBazaarClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
                     onDirectoryClick = { onSuperAppNavigate(Screen.Businesses.route) },
@@ -470,58 +473,6 @@ fun HomeScreen(
                                 )
                             }
                         }
-                    }
-                }
-            }
-            
-            // Sleek Super-App Highlights Layout below "हिंगोलीत व्यवसाय वाढवा"
-            item(key = "home_flash_utilities") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = if (isMarathi) "शहर झटपट सेवा" else "Quick City Access",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        HomeFlashMiniCard(
-                            emoji = "⚡",
-                            title = if (isMarathi) "१२ मि. बाजार" else "12 Min Mart",
-                            subtitle = if (isMarathi) "५०% पर्यंत सूट" else "Up to 50% OFF",
-                            bgColor = Color(0xFFFFF7ED),
-                            borderColor = Color(0xFFFED7AA),
-                            titleColor = Color(0xFFC2410C),
-                            onClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomeFlashMiniCard(
-                            emoji = "🛠️",
-                            title = if (isMarathi) "तज्ञ कारागीर" else "Expert Pros",
-                            subtitle = if (isMarathi) "घरी येऊन सेवा" else "Verified Visit",
-                            bgColor = Color(0xFFF0FDFA),
-                            borderColor = Color(0xFF99F6E4),
-                            titleColor = Color(0xFF0F766E),
-                            onClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        HomeFlashMiniCard(
-                            emoji = "🚕",
-                            title = if (isMarathi) "कार व ट्रॅव्हल" else "Car & Auto",
-                            subtitle = if (isMarathi) "₹११/किमी पासून" else "From ₹11/km",
-                            bgColor = Color(0xFFEEF2FF),
-                            borderColor = Color(0xFFC7D2FE),
-                            titleColor = Color(0xFF3730A3),
-                            onClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
             }
@@ -1680,15 +1631,21 @@ private data class SuperAppTile(
     val titleEn: String,
     val titleMr: String,
     val iconRes: Int,
-    val bgTint: Color,
-    val noCardBox: Boolean = false,
     val onClick: () -> Unit
+)
+
+private data class HomeServicePhotoItem(
+    val routeId: Int,
+    val titleMr: String,
+    val titleEn: String,
+    val imageRes: Int
 )
 
 @Composable
 private fun SuperAppServiceGrid(
     isMarathi: Boolean,
     onServicesClick: () -> Unit,
+    onServiceCardClick: (routeId: Int, title: String) -> Unit,
     onTransportClick: () -> Unit,
     onBazaarClick: () -> Unit,
     onDirectoryClick: () -> Unit,
@@ -1697,12 +1654,21 @@ private fun SuperAppServiceGrid(
     onJobsClick: () -> Unit
 ) {
     val quickRowTiles = listOf(
-        SuperAppTile("Service", "सेवा", R.drawable.ic_color_mechanic, Color(0xFFFEF3C7), false, onServicesClick),
-        SuperAppTile("Search", "शोध", R.drawable.ic_color_shodh, Color(0xFFEDE9FE), false, onDirectoryClick),
-        SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_svc_doctor, Color(0xFFFEE2E2), false, onHealthClick),
-        SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_color_food, Color(0xFFFFEDD5), false, onFoodClick),
-        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_color_jobs, Color(0xFFDBEAFE), false, onJobsClick)
+        SuperAppTile("Service", "सेवा", R.drawable.ic_home_quick_seva, onServicesClick),
+        SuperAppTile("Search", "शोध", R.drawable.ic_home_quick_shodh, onDirectoryClick),
+        SuperAppTile("Doctors", "डॉक्टर", R.drawable.ic_home_quick_doctor, onHealthClick),
+        SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_home_quick_hotels, onFoodClick),
+        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_home_quick_jobs, onJobsClick)
     )
+
+    val homeServiceCards = remember {
+        listOf(
+            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", R.drawable.img_home_svc_ac),
+            HomeServicePhotoItem(-208, "पेंटर्स", "PAINTERS", R.drawable.img_home_svc_painter),
+            HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", R.drawable.img_home_svc_pest),
+            HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", R.drawable.img_home_svc_plumber)
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -1762,20 +1728,103 @@ private fun SuperAppServiceGrid(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // 5-Column Compact Service Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी)
+        // HOME SERVICES PHOTO SECTION (Just below Booking & Bazaar — matching Reference Screenshot 1)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onServicesClick)
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            quickRowTiles.forEach { tile ->
-                SuperAppTileItem(
-                    tile = tile,
-                    isMarathi = isMarathi,
-                    modifier = Modifier.weight(1f)
-                )
+            Text(
+                text = if (isMarathi) "घरगुती सेवा" else "Home Services",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF0F172A)
+            )
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = "All Home Services",
+                tint = Color(0xFF334155),
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            homeServiceCards.forEach { card ->
+                val label = if (isMarathi) card.titleMr else card.titleEn
+                val singleLineTitle = label.replace("\n", " ")
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(114.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onServiceCardClick(card.routeId, singleLineTitle) }
+                ) {
+                    Image(
+                        painter = painterResource(id = card.imageRes),
+                        contentDescription = singleLineTitle,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Transparent,
+                                        Color(0xBB0F172A)
+                                    )
+                                )
+                            )
+                    )
+                    Text(
+                        text = label,
+                        color = Color.White,
+                        fontSize = 9.5.sp,
+                        lineHeight = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(horizontal = 6.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // 5-Column Frameless Punchy Icon Row (सेवा | शोध | डॉक्टर | हॉटेल्स | नोकरी — Reference Screenshot 2 style)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFF1F5F9))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Top
+            ) {
+                quickRowTiles.forEach { tile ->
+                    SuperAppTileItem(
+                        tile = tile,
+                        isMarathi = isMarathi,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -1857,48 +1906,6 @@ private fun HomeHeroSplitCard(
 }
 
 @Composable
-private fun HomeFlashMiniCard(
-    emoji: String,
-    title: String,
-    subtitle: String,
-    bgColor: Color,
-    borderColor: Color,
-    titleColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(emoji, fontSize = 20.sp)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = title,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                fontSize = 9.5.sp,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
 private fun HomeHubUtilityTile(
     icon: ImageVector,
     title: String,
@@ -1957,44 +1964,24 @@ private fun SuperAppTileItem(
 ) {
     val label = if (isMarathi) tile.titleMr else tile.titleEn
     Column(
-        modifier = modifier.clickable(onClick = tile.onClick),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = tile.onClick)
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp),
-            shape = RoundedCornerShape(16.dp),
-            shadowElevation = 1.5.dp
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                tile.bgTint,
-                                tile.bgTint.copy(alpha = 0.65f)
-                            )
-                        )
-                    )
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = tile.iconRes),
-                    contentDescription = label,
-                    modifier = Modifier.size(38.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(5.dp))
+        Image(
+            painter = painterResource(id = tile.iconRes),
+            contentDescription = label,
+            modifier = Modifier.size(38.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            color = Color(0xFF111827),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
