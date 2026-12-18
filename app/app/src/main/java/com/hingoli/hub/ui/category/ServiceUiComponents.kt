@@ -71,6 +71,7 @@ data class PopularServiceTileDef(
     val borderColor: Color,
     val iconTintBg: Color,
     @DrawableRes val iconRes: Int,
+    @DrawableRes val photoRes: Int,
     val keywords: List<String>
 )
 
@@ -134,16 +135,18 @@ val SERVICE_POPULAR_TILES = listOf(
         borderColor = Color(0xFFFDE68A),
         iconTintBg = Color(0xFFFEF9C3),
         iconRes = R.drawable.ic_svc_electrician,
+        photoRes = R.drawable.img_svc_photo_electrician,
         keywords = listOf("electr", "wiring", "inverter", "switch")
     ),
     PopularServiceTileDef(
         routeId = -202,
         filterKey = "plumber",
-        titleMr = "प्लंबर",
-        titleEn = "Plumber",
+        titleMr = "प्लंबर्स",
+        titleEn = "Plumbers",
         borderColor = Color(0xFFBAE6FD),
         iconTintBg = Color(0xFFE0F2FE),
         iconRes = R.drawable.ic_svc_plumber,
+        photoRes = R.drawable.img_home_svc_plumber,
         keywords = listOf("plumb", "pipe", "water", "tank", "ro", "purifier")
     ),
     PopularServiceTileDef(
@@ -154,17 +157,30 @@ val SERVICE_POPULAR_TILES = listOf(
         borderColor = Color(0xFF99F6E4),
         iconTintBg = Color(0xFFCCFBF1),
         iconRes = R.drawable.ic_svc_appliances,
+        photoRes = R.drawable.img_home_svc_ac,
         keywords = listOf("ac ", "ac&", "cool", "fridge", "wash", "appli", "tv")
     ),
     PopularServiceTileDef(
-        routeId = -204,
-        filterKey = "mechanic",
-        titleMr = "मेकॅनिक",
-        titleEn = "Mechanic",
-        borderColor = Color(0xFFFED7AA),
-        iconTintBg = Color(0xFFFFEDD5),
-        iconRes = R.drawable.ic_div_repair_tools,
-        keywords = listOf("mechan", "garage", "bike", "car", "auto", "puncture")
+        routeId = -209,
+        filterKey = "painter",
+        titleMr = "पेंटर्स",
+        titleEn = "Painters",
+        borderColor = Color(0xFFFECDD3),
+        iconTintBg = Color(0xFFFFE4E6),
+        iconRes = R.drawable.ic_svc_painter,
+        photoRes = R.drawable.img_home_svc_painter,
+        keywords = listOf("paint", "whitewash", "colour", "color")
+    ),
+    PopularServiceTileDef(
+        routeId = -207,
+        filterKey = "cleaning",
+        titleMr = "पेस्ट व सफाई",
+        titleEn = "Pest & Clean",
+        borderColor = Color(0xFFFDE68A),
+        iconTintBg = Color(0xFFFEF3C7),
+        iconRes = R.drawable.ic_svc_cleaning,
+        photoRes = R.drawable.img_home_svc_pest,
+        keywords = listOf("clean", "safai", "swachh", "pest", "tank")
     ),
     PopularServiceTileDef(
         routeId = -205,
@@ -174,6 +190,7 @@ val SERVICE_POPULAR_TILES = listOf(
         borderColor = Color(0xFFC7D2FE),
         iconTintBg = Color(0xFFE0E7FF),
         iconRes = R.drawable.ic_svc_stethoscope,
+        photoRes = R.drawable.img_svc_photo_doctor,
         keywords = listOf("doctor", "clinic", "hospital", "dental", "health", "physio")
     ),
     PopularServiceTileDef(
@@ -184,27 +201,41 @@ val SERVICE_POPULAR_TILES = listOf(
         borderColor = Color(0xFFA5F3FC),
         iconTintBg = Color(0xFFCFFAFE),
         iconRes = R.drawable.ic_svc_lab,
+        photoRes = R.drawable.img_svc_photo_lab,
         keywords = listOf("lab", "diagnostic", "blood", "path", "test", "scan", "x-ray")
-    ),
-    PopularServiceTileDef(
-        routeId = -207,
-        filterKey = "cleaning",
-        titleMr = "सफाई सेवा",
-        titleEn = "Cleaning",
-        borderColor = Color(0xFFFECDD3),
-        iconTintBg = Color(0xFFFFE4E6),
-        iconRes = R.drawable.ic_svc_cleaning,
-        keywords = listOf("clean", "safai", "swachh", "pest", "tank")
     ),
     PopularServiceTileDef(
         routeId = -208,
         filterKey = "carpenter",
-        titleMr = "सुतार व पेंटर",
+        titleMr = "सुतार सेवा",
         titleEn = "Carpenter",
         borderColor = Color(0xFFBBF7D0),
         iconTintBg = Color(0xFFDCFCE7),
         iconRes = R.drawable.ic_svc_carpenter,
-        keywords = listOf("carpenter", "wood", "furniture", "paint", "mason")
+        photoRes = R.drawable.img_svc_photo_carpenter,
+        keywords = listOf("carpenter", "wood", "furniture", "plywood")
+    ),
+    PopularServiceTileDef(
+        routeId = -210,
+        filterKey = "salon",
+        titleMr = "सलून व ब्युटी",
+        titleEn = "Salon",
+        borderColor = Color(0xFFFBCFE8),
+        iconTintBg = Color(0xFFFDF2F8),
+        iconRes = R.drawable.ic_svc_salon,
+        photoRes = R.drawable.img_svc_photo_salon,
+        keywords = listOf("salon", "bridal", "beauty", "parl", "hair")
+    ),
+    PopularServiceTileDef(
+        routeId = -211,
+        filterKey = "photo",
+        titleMr = "फोटोग्राफी",
+        titleEn = "Events",
+        borderColor = Color(0xFFFED7AA),
+        iconTintBg = Color(0xFFFFEDD5),
+        iconRes = R.drawable.ic_svc_camera,
+        photoRes = R.drawable.img_svc_photo_events,
+        keywords = listOf("photo", "wedding", "event", "video", "mandap")
     )
 )
 
@@ -288,6 +319,77 @@ fun ServiceDivisionCard(
                     contentScale = ContentScale.Fit
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun PopularServicePhotoCard(
+    tile: PopularServiceTileDef,
+    isMarathi: Boolean,
+    isSelected: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = if (isMarathi) tile.titleMr else tile.titleEn
+    Surface(
+        modifier = modifier
+            .height(98.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        border = if (isSelected) BorderStroke(2.5.dp, SevaEmerald) else BorderStroke(0.5.dp, Color(0xFFE2E8F0)),
+        shadowElevation = if (isSelected) 4.dp else 1.dp
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = tile.photoRes),
+                contentDescription = label,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Transparent,
+                                if (isSelected) SevaEmeraldDark.copy(alpha = 0.88f) else Color(0xCC0F172A)
+                            )
+                        )
+                    )
+            )
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(5.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(SevaEmerald),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
         }
     }
 }
