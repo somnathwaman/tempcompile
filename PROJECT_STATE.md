@@ -8,11 +8,11 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`app/`)** | **Hingoli Connect** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.10` (`versionCode = 10`, `compileSdk/targetSdk = 36`) |
+| **Main App (`app/`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.8` (`versionCode = 8`, Play Console Production `8 (1.0.8)`) |
 | **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #48308618144` (`Hingoli Connect Android CI`, commit `4f73e6c`, Debug APK `HingoliConnect-v1.0.10-debug.apk` `26.28 MB`; latest Play Store Release: `Run #48112755120` `connect-v1.0.7`) |
+| **Latest Green Android CI Run** | `Run #50282848069` (`Hingoli Connect Android CI`, commit `9119b2c`, GitHub Release `connect-v1.0.8`, signed `HingoliConnect-v1.0.8-release.aab` committed to Google Play Production `8 (1.0.8)`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -47,6 +47,12 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 10: Hingoli Connect - Super app v1.0.8 Play Console Production Release (`8 (1.0.8)`), Fast GPS Picker, Bazaar 100-Item Pagination & Legal Compliance (2026-12-18)
+- **Fast Location & Map Picker (`HingoliMapComponents.kt`):** Added `navigationBarsPadding()` + `imePadding()` inside `HingoliLocationPickerSheet` so the `"हे लोकेशन निवडा"` action clears system navigation bars and keyboard; enabled fast fused/cached fixes (`setWaitForAccurateLocation(false)` + balanced/landmark fallbacks) so `"लोकेशन शोधत आहे..."` resolves quickly; added `100ms` debounce, local landmark pre-match, `ImeAction.Search`, and 1-tap auto-select confirmation.
+- **Bazaar Bottom Bar Clearance & 100-Item Pagination (`OldCategoryScreen.kt`, `OldProductListViewModel.kt`, `OldProductListScreen.kt`, `SuperAppViewModel.kt`):** Added `.navigationBarsPadding()` and cleared the `68dp` bottom nav + `BazaarFloatingCartBar`; added incremental 100-item batch pagination (`loadMoreProducts()`) triggered near scroll end.
+- **Rebrand & Legal Pages (`build.gradle.kts`, `strings.xml`, `values-mr/strings.xml`, `web/api/v1/*.html`):** Rebranded to **Hingoli Connect - Super app** (`versionCode = 8`, `versionName = "1.0.8"`), updated `privacy-policy.html`, `terms-of-service.html`, `refund-policy.html`, `about-app.html`, and `delete-account.html` for Services, Bazaar (Razorpay online checkout), Auto/Cab/Tempo Maps, Directory/Jobs, Firebase RTDB/FCM & Foreground Location, deployed to `/var/www/hingoliconnect/api/v1/`.
+- **CI Release & Google Play Console Production:** Verified GitHub Actions `Run #50282848069` (`success`, `connect-v1.0.8`) and uploaded/committed `HingoliConnect-v1.0.8-release.aab` (`versionCode = 8`) directly to Google Play Console **Production** (`status: completed`), updating `mr-IN` and `en-US` Store Listings (`title: "Hingoli Connect - Super app"`) and `contactWebsite` (`https://hingoliconnect.in`).
 
 ### Milestone 9: Clean 7-Item Home Launcher, Unique Job/Trade SVGs, Direct Bazaar (`New`/`Old`) & Owner Chat (`v1.0.10`) (2026-12-09)
 - **Home Grid Cleanup (`HomeScreen.kt`):** Removed Wholesale & Near Me; kept only **Service**, **Book** (large `ic_rapido_auto` with no square card box), **Bazaar** (no `"old"`), **Search**, **Doctors**, **Hotels**, and **Jobs** with clean 1-word titles + header Chat shortcut.
