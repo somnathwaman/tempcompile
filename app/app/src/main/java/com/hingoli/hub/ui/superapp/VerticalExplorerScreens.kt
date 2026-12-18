@@ -685,6 +685,7 @@ fun CityTransportScreen(
         // Defer background API load slightly so map & UI render instantaneously on frame 1
         delay(250)
         viewModel.loadBookings("transport")
+        viewModel.loadTravelCatalog()
         if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
             locationTracker.requestLocationPermission()
         } else if (locationTracker.hasPermission && !hasAutoSnappedGps && !isPickupClearedByUser) {
@@ -1507,6 +1508,7 @@ fun CityTransportScreen(
         item(key = "car_booking_section") {
             CarBookingCatalogSection(
                 isMarathi = isMarathi,
+                agencies = uiState.travelAgencies,
                 onOpenAgency = { agency, vehicle ->
                     activeTravelAgencyDetail = agency to vehicle
                 },
@@ -1518,6 +1520,7 @@ fun CityTransportScreen(
         item(key = "tempo_booking_section") {
             TempoBookingCatalogSection(
                 isMarathi = isMarathi,
+                agencies = uiState.tempoAgencies,
                 onOpenAgency = { agency, tempo ->
                     activeTravelAgencyDetail = agency to tempo
                 },

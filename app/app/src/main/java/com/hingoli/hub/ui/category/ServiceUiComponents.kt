@@ -223,7 +223,7 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleEn = "Tutoring",
         cards = listOf(
             PopularServiceTileDef(-212, "tutor", "होम ट्यूटर", "Home Tutor", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_tutor, R.drawable.img_svc_photo_tutor, null, listOf("home tutor", "tuition", "tutor", "teacher")),
-            PopularServiceTileDef(-228, "coaching", "कोचिंग क्लासेस", "Coaching", Color(0xFFBAE6FD), Color(0xFFE0F2FE), R.drawable.ic_svc_tutor, null, "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=800&q=80", listOf("coaching", "academy", "classes", "mpsc", "neet", "jee")),
+            PopularServiceTileDef(-228, "coaching", "कोचिंग क्लासेस", "Coaching", Color(0xFFBAE6FD), Color(0xFFE0F2FE), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}coaching-classes.jpg", listOf("coaching", "academy", "classes", "mpsc", "neet", "jee")),
             PopularServiceTileDef(-229, "comp_edu", "कॉम्प्युटर क्लास", "Computer Edu", Color(0xFFC7D2FE), Color(0xFFEEF2FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}computer-training.jpg", listOf("computer training", "ms-cit", "mscit", "tally", "coding")),
             PopularServiceTileDef(-230, "english", "इंग्रजी व कला", "English & Arts", Color(0xFFFECDD3), Color(0xFFFFF1F2), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}english-speaking.jpg", listOf("english", "spoken", "music", "dance", "yoga"))
         )
@@ -247,7 +247,7 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
             PopularServiceTileDef(-204, "bike", "बाईक गॅरेज", "Bike Garage", Color(0xFFCBD5E1), Color(0xFFF1F5F9), R.drawable.ic_svc_bike_repair, null, "${R2_CAT_BASE}bike-repair.jpg", listOf("bike", "scooter", "two wheeler", "garage")),
             PopularServiceTileDef(-234, "car_mech", "कार मेकॅनिक", "Car Mechanic", Color(0xFFBFDBFE), Color(0xFFEFF6FF), R.drawable.ic_svc_bike_repair, R.drawable.img_svc_photo_mechanic, null, listOf("car mechanic", "car ", "mechan", "dent", "auto electr")),
             PopularServiceTileDef(-235, "car_wash", "कार वॉश व पंक्चर", "Wash & Puncture", Color(0xFFA5F3FC), Color(0xFFECFEFF), R.drawable.ic_svc_cleaning, null, "${R2_CAT_BASE}car-wash.jpg", listOf("car wash", "wash", "puncture", "tyre", "towing")),
-            PopularServiceTileDef(-236, "tractor", "ट्रॅक्टर दुरुस्ती", "Tractor Repair", Color(0xFFBBF7D0), Color(0xFFDCFCE7), R.drawable.ic_svc_tractor, null, "https://images.unsplash.com/photo-1530267981375-f0de937f5f13?w=800&q=80", listOf("tractor", "agri", "harvester", "farm"))
+            PopularServiceTileDef(-236, "tractor", "ट्रॅक्टर दुरुस्ती", "Tractor Repair", Color(0xFFBBF7D0), Color(0xFFDCFCE7), R.drawable.ic_svc_tractor, null, "${R2_CAT_BASE}tractor-repair.jpg", listOf("tractor", "agri", "harvester", "farm"))
         )
     )
 )

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.hingoli.hub.R
 import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ private val TravelGold = Color(0xFFD97706)
 private val TravelGoldBright = Color(0xFFF59E0B)
 private val TravelGoldSoft = Color(0xFFFEF3C7)
 private val TravelCanvas = Color(0xFFF8FAFC)
+private const val R2_TRAVEL_BASE = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
+private const val R2_TRAVEL_BANNER = "${R2_TRAVEL_BASE}travel_agency_banner.png"
 
 data class TravelVehicleRate(
     val number: Int,
@@ -74,7 +77,8 @@ data class TravelVehicleRate(
     val minKmPerDay: Int = 300,
     val isPremiumChoice: Boolean = false,
     @DrawableRes val imageRes: Int,
-    val flatPriceLabel: String? = null
+    val flatPriceLabel: String? = null,
+    val imageUrl: String? = null
 )
 
 data class TravelAgencyReview(
@@ -101,14 +105,15 @@ data class TravelAgencyCatalog(
     val popularRoutesMr: List<String>,
     val popularRoutesEn: List<String>,
     val vehicles: List<TravelVehicleRate>,
-    val initialReviews: List<TravelAgencyReview>
+    val initialReviews: List<TravelAgencyReview>,
+    val bannerUrl: String? = R2_TRAVEL_BANNER
 )
 
 val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
     TravelAgencyCatalog(
         id = "tuljai",
-        ownerUserId = 1001L,
-        listingId = 5001L,
+        ownerUserId = 1L,
+        listingId = 2150721L,
         nameEn = "TULJAI TOURS & TRAVELS",
         nameMr = "तुळजाई टूर्स अँड ट्रॅव्हल्स",
         sinceLabel = "Since 2014 • Hingoli, Maharashtra",
@@ -119,13 +124,13 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे", "हिंगोली ↔ मुंबई", "हिंगोली ↔ छत्रपती संभाजीनगर", "शिर्डी / तुळजापूर यात्रा", "नांदेड विमानतळ ड्रॉप"),
         popularRoutesEn = listOf("Hingoli ↔ Pune", "Hingoli ↔ Mumbai", "Hingoli ↔ Chh. Sambhajinagar", "Shirdi / Tuljapur Yatra", "Nanded Airport Drop"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, R.drawable.img_car_carens),
-            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio),
-            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser),
-            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller),
-            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania)
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
+            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("t1", "राजेश देशमुख", 5, "पुणे फॅमिली ट्रिपसाठी Kia Carens बुक केली होती. स्वच्छ गाडी आणि वेळेवर सेवा!", "2 दिवसांपूर्वी"),
@@ -135,8 +140,8 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
     ),
     TravelAgencyCatalog(
         id = "mauli",
-        ownerUserId = 1002L,
-        listingId = 5002L,
+        ownerUserId = 2L,
+        listingId = 2150722L,
         nameEn = "MAULI TOURS & CABS",
         nameMr = "माऊली टूर्स अँड कॅब्स",
         sinceLabel = "Since 2018 • Hingoli, Maharashtra",
@@ -147,10 +152,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे", "हिंगोली ↔ नागपूर", "नांदेड रेल्वे / एअरपोर्ट"),
         popularRoutesEn = listOf("Hingoli ↔ Pune", "Hingoli ↔ Nagpur", "Nanded Station / Airport"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta)
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("m1", "प्रशांत जाधव", 5, "अतिशय वेळेवर सेवा आणि स्वच्छ एर्टिगा गाडी मिळाली.", "4 दिवसांपूर्वी")
@@ -158,8 +163,8 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
     ),
     TravelAgencyCatalog(
         id = "siddheshwar",
-        ownerUserId = 1003L,
-        listingId = 5003L,
+        ownerUserId = 3L,
+        listingId = 2150723L,
         nameEn = "SIDDHESHWAR TRAVELS",
         nameMr = "सिद्धेश्वर ट्रॅव्हल्स हिंगोली",
         sinceLabel = "Since 2016 • Hingoli, Maharashtra",
@@ -170,10 +175,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ मुंबई", "हिंगोली ↔ हैदराबाद", "ज्योतिर्लिंग दर्शन पॅकेज"),
         popularRoutesEn = listOf("Hingoli ↔ Mumbai", "Hingoli ↔ Hyderabad", "Jyotirlinga Tour Package"),
         vehicles = listOf(
-            TravelVehicleRate(1, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga),
-            TravelVehicleRate(2, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser),
-            TravelVehicleRate(3, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller),
-            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania)
+            TravelVehicleRate(1, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(2, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(3, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
+            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("s1", "निलेश चव्हाण", 5, "औंढा नागनाथ व परळी यात्रेसाठी 12 सीटर क्रुझर बुक केली, उत्कृष्ट अनुभव.", "5 दिवसांपूर्वी")
@@ -184,8 +189,8 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
 val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
     TravelAgencyCatalog(
         id = "balaji_tempo",
-        ownerUserId = 1004L,
-        listingId = 5004L,
+        ownerUserId = 1L,
+        listingId = 2150724L,
         nameEn = "BALAJI GOODS & TEMPO TRANSPORT",
         nameMr = "बालाजी ट्रान्सपोर्ट व टेम्पो सर्व्हिस",
         sinceLabel = "Since 2015 • Hingoli Market Yard",
@@ -197,10 +202,10 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("शहर घर शिफ्टिंग व सामान वाहतूक", "हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक", "शेतमाल व होलसेल लोडिंग"),
         popularRoutesEn = listOf("City House Shifting & Goods Transport", "Hingoli ↔ Nanded / Parbhani / Akola Cargo", "Farm & Wholesale Loading"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹250+"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹450+"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹900+"),
-            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹180+")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹250+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹450+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹900+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png"),
+            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹180+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("b1", "गणेश शिंदे", 5, "घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.", "3 दिवसांपूर्वी"),
@@ -209,8 +214,8 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
     ),
     TravelAgencyCatalog(
         id = "mahalaxmi_tempo",
-        ownerUserId = 1005L,
-        listingId = 5005L,
+        ownerUserId = 2L,
+        listingId = 2150725L,
         nameEn = "MAHALAXMI GOODS CARRIER",
         nameMr = "महालक्ष्मी गुड्स कॅरिअर हिंगोली",
         sinceLabel = "Since 2017 • Hingoli Station Road",
@@ -222,9 +227,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("दुकान डिलिव्हरी व पॅकिंग", "हिंगोली ↔ वसमत / कळमनुरी मालवाहतूक"),
         popularRoutesEn = listOf("Shop Delivery & Packing", "Hingoli ↔ Vasmat / Kalamnuri Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹240+"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹420+"),
-            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹170+")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹240+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹420+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹170+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("mt1", "विशाल मोरे", 5, "किराणा माल वाहतुकीसाठी अतिशय स्वस्त आणि जलद सेवा.", "6 दिवसांपूर्वी")
@@ -232,8 +237,8 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
     ),
     TravelAgencyCatalog(
         id = "shivshakti_tempo",
-        ownerUserId = 1006L,
-        listingId = 5006L,
+        ownerUserId = 3L,
+        listingId = 2150726L,
         nameEn = "SHIVSHAKTI LOADING SERVICES",
         nameMr = "शिवशक्ती लोडिंग व टेम्पो सर्व्हिस",
         sinceLabel = "Since 2019 • Nanded Road, Hingoli",
@@ -245,9 +250,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("बांधकाम साहित्य व सिमेंट लोडिंग", "हिंगोली ↔ नांदेड / परभणी कंटेनर"),
         popularRoutesEn = listOf("Hardware & Cement Shifting", "Hingoli ↔ Nanded / Parbhani Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹260+"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹460+"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹850+")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹260+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹460+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹850+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("st1", "सुनील जाधव", 5, "आयशर टेम्पो परभणी ट्रिपसाठी उत्कृष्ट रेट आणि सुरक्षित सर्व्हिस.", "5 दिवसांपूर्वी")
@@ -260,13 +265,14 @@ val HINGOLI_TEMPO_AGENCY = HINGOLI_TEMPO_AGENCIES.first()
 @Composable
 fun CarBookingCatalogSection(
     isMarathi: Boolean,
+    agencies: List<TravelAgencyCatalog> = HINGOLI_TRAVEL_AGENCIES,
     onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit,
     onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
         sectionTitle = if (isMarathi) "टूर साठी कॅब बुक करा" else "Book a Cab for Tour",
         providersHeaderPrefix = if (isMarathi) "उपलब्ध ट्रॅव्हल एजन्सी" else "Available Travel Agencies",
-        agencies = HINGOLI_TRAVEL_AGENCIES,
+        agencies = agencies.ifEmpty { HINGOLI_TRAVEL_AGENCIES },
         accentColor = PravasThemeColor,
         isMarathi = isMarathi,
         onOpenAgency = onOpenAgency,
@@ -277,13 +283,14 @@ fun CarBookingCatalogSection(
 @Composable
 fun TempoBookingCatalogSection(
     isMarathi: Boolean,
+    agencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
     onOpenAgency: (TravelAgencyCatalog, TravelVehicleRate?) -> Unit,
     onBookRedirectChat: (TravelAgencyCatalog, TravelVehicleRate, Boolean) -> Unit
 ) {
     VehicleFirstCatalogSection(
         sectionTitle = if (isMarathi) "शिफ्टिंग साठी टेम्पो बुक करा" else "Book a Tempo for Shifting",
         providersHeaderPrefix = if (isMarathi) "उपलब्ध टेम्पो सर्व्हिस" else "Available Tempo Services",
-        agencies = HINGOLI_TEMPO_AGENCIES,
+        agencies = agencies.ifEmpty { HINGOLI_TEMPO_AGENCIES },
         accentColor = SevaThemeColor,
         isMarathi = isMarathi,
         onOpenAgency = onOpenAgency,
@@ -475,9 +482,11 @@ private fun VehicleFirstCatalogSection(
                                         .height(60.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = vehicle.imageRes),
+                                    AsyncImage(
+                                        model = vehicle.imageUrl ?: vehicle.imageRes,
                                         contentDescription = vehicle.name,
+                                        placeholder = painterResource(id = vehicle.imageRes),
+                                        error = painterResource(id = vehicle.imageRes),
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .padding(3.dp)
@@ -1028,9 +1037,11 @@ fun TravelVehicleCatalogCard(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = vehicle.imageRes),
+                AsyncImage(
+                    model = vehicle.imageUrl ?: vehicle.imageRes,
                     contentDescription = vehicle.name,
+                    placeholder = painterResource(id = vehicle.imageRes),
+                    error = painterResource(id = vehicle.imageRes),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit
                 )
@@ -1115,7 +1126,7 @@ fun TravelAgencyDetailSubScreen(
     var selectedVehicle by remember { mutableStateOf(initialVehicle ?: agency.vehicles.first()) }
     var useAc by remember { mutableStateOf(true) }
     var showWebRtcCallInfo by remember { mutableStateOf(false) }
-    var previewPhoto by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var previewPhoto by remember { mutableStateOf<Triple<String, String?, Int>?>(null) }
 
     val reviews = remember(agency.id) { mutableStateListOf(*agency.initialReviews.toTypedArray()) }
     var newReviewRating by remember { mutableIntStateOf(5) }
@@ -1138,9 +1149,11 @@ fun TravelAgencyDetailSubScreen(
                             .fillMaxWidth()
                             .height(216.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = agency.bannerRes),
+                        AsyncImage(
+                            model = agency.bannerUrl ?: agency.bannerRes,
                             contentDescription = agency.nameEn,
+                            placeholder = painterResource(id = agency.bannerRes),
+                            error = painterResource(id = agency.bannerRes),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
@@ -1445,7 +1458,7 @@ fun TravelAgencyDetailSubScreen(
                                             modifier = Modifier
                                                 .width(156.dp)
                                                 .clickable {
-                                                    previewPhoto = "${v.number}. ${v.name} — $caption" to v.imageRes
+                                                    previewPhoto = Triple("${v.number}. ${v.name} — $caption", v.imageUrl, v.imageRes)
                                                 },
                                             shape = RoundedCornerShape(12.dp),
                                             color = Color.White,
@@ -1453,9 +1466,11 @@ fun TravelAgencyDetailSubScreen(
                                             shadowElevation = 1.dp
                                         ) {
                                             Column {
-                                                Image(
-                                                    painter = painterResource(id = v.imageRes),
+                                                AsyncImage(
+                                                    model = v.imageUrl ?: v.imageRes,
                                                     contentDescription = "${v.name} $caption",
+                                                    placeholder = painterResource(id = v.imageRes),
+                                                    error = painterResource(id = v.imageRes),
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(102.dp)
@@ -1599,14 +1614,16 @@ fun TravelAgencyDetailSubScreen(
         )
     }
 
-    previewPhoto?.let { (caption, imgRes) ->
+    previewPhoto?.let { (caption, imgUrl, imgRes) ->
         AlertDialog(
             onDismissRequest = { previewPhoto = null },
             title = { Text(caption, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TravelNavy) },
             text = {
-                Image(
-                    painter = painterResource(id = imgRes),
+                AsyncImage(
+                    model = imgUrl ?: imgRes,
                     contentDescription = caption,
+                    placeholder = painterResource(id = imgRes),
+                    error = painterResource(id = imgRes),
                     modifier = Modifier.fillMaxWidth().height(200.dp),
                     contentScale = ContentScale.Fit
                 )

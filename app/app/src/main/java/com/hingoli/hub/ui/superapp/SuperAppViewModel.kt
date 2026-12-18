@@ -2,11 +2,15 @@ package com.hingoli.hub.ui.superapp
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.hingoli.hub.R
 import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.api.TokenManager
 import com.hingoli.hub.data.model.*
 import com.hingoli.hub.data.repository.ChatRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +35,8 @@ data class SuperAppUiState(
     val marketNewProducts: List<ShopProduct> = emptyList(),
     val favoriteListings: List<Listing> = emptyList(),
     val favoritesCount: Int = 0,
+    val travelAgencies: List<TravelAgencyCatalog> = HINGOLI_TRAVEL_AGENCIES,
+    val tempoAgencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
     val partnerSummary: PartnerSummaryResponse? = null,
     val statusMessage: String? = null,
     val error: String? = null
@@ -453,6 +459,140 @@ class SuperAppViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
             }
+        }
+    }
+
+    fun loadTravelCatalog() {
+        viewModelScope.launch {
+            try {
+                val carsRes = apiService.getListings(
+                    type = "business",
+                    categoryId = 150093,
+                    subcategoryId = 150149,
+                    city = "Hingoli",
+                    perPage = 20
+                )
+                val temposRes = apiService.getListings(
+                    type = "services",
+                    categoryId = 120007,
+                    subcategoryId = 120062,
+                    city = "Hingoli",
+                    perPage = 20
+                )
+                val carListings = (carsRes.body()?.data ?: emptyList())
+                    .filter { it.subcategoryId == 150149 || it.listingId in 2150721L..2150723L }
+                val tempoListings = (temposRes.body()?.data ?: emptyList())
+                    .filter { it.subcategoryId == 120062 || it.listingId in 2150724L..2150726L }
+
+                val liveCars = hydrateTravelAgencies(carListings, isTempo = false)
+                val liveTempos = hydrateTravelAgencies(tempoListings, isTempo = true)
+
+                _uiState.value = _uiState.value.copy(
+                    travelAgencies = if (liveCars.isNotEmpty()) liveCars else _uiState.value.travelAgencies,
+                    tempoAgencies = if (liveTempos.isNotEmpty()) liveTempos else _uiState.value.tempoAgencies
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private suspend fun hydrateTravelAgencies(
+        listings: List<Listing>,
+        isTempo: Boolean
+    ): List<TravelAgencyCatalog> = coroutineScope {
+        val baseList = if (isTempo) HINGOLI_TEMPO_AGENCIES else HINGOLI_TRAVEL_AGENCIES
+        listings.map { listing ->
+            async {
+                val fallback = baseList.firstOrNull {
+                    it.listingId == listing.listingId || it.nameEn.equals(listing.title, ignoreCase = true)
+                }
+                val plItems = runCatching {
+                    apiService.getListingPriceList(listing.listingId).body()?.data ?: emptyList()
+                }.getOrDefault(emptyList())
+                val apiReviews = runCatching {
+                    apiService.getListingReviews(listing.listingId).body()?.data ?: emptyList()
+                }.getOrDefault(emptyList())
+
+                val vehicles = if (plItems.isNotEmpty()) {
+                    plItems.mapIndexed { idx, item ->
+                        val desc = item.itemDescription.orEmpty()
+                        val parts = desc.split("•").map { it.trim() }.filter { it.isNotBlank() }
+                        val seatsLabel = parts.firstOrNull() ?: if (isTempo) "Tempo" else "Seater"
+                        val flatMatch = Regex("₹\\d+\\+?").find(desc)?.value
+                        val nonAcMatch = Regex("Non-AC\\s*₹(\\d+)/km").find(desc)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        val acRate = item.price.toInt().coerceAtLeast(1)
+                        val fallbackVeh = fallback?.vehicles?.firstOrNull {
+                            it.name.equals(item.itemName, ignoreCase = true)
+                        }
+                        TravelVehicleRate(
+                            number = idx + 1,
+                            name = item.itemName,
+                            seatsLabel = seatsLabel,
+                            nonAcRatePerKm = nonAcMatch ?: item.discountedPrice?.toInt() ?: fallbackVeh?.nonAcRatePerKm,
+                            acRatePerKm = acRate,
+                            minKmPerDay = if (isTempo) 100 else 300,
+                            isPremiumChoice = item.isPopular,
+                            imageRes = fallbackVeh?.imageRes ?: inferVehicleDrawable(item.itemName, isTempo),
+                            flatPriceLabel = if (isTempo) (flatMatch ?: fallbackVeh?.flatPriceLabel ?: "₹${acRate * 15}+") else null,
+                            imageUrl = item.imageUrl ?: fallbackVeh?.imageUrl
+                        )
+                    }
+                } else {
+                    fallback?.vehicles ?: emptyList()
+                }
+
+                val reviews = if (apiReviews.isNotEmpty()) {
+                    apiReviews.map { r ->
+                        TravelAgencyReview(
+                            id = r.reviewId.toString(),
+                            author = r.reviewer?.username ?: "Hingoli Customer",
+                            rating = r.rating,
+                            comment = r.content.orEmpty(),
+                            dateLabel = r.createdAt?.take(10) ?: ""
+                        )
+                    }
+                } else {
+                    fallback?.initialReviews ?: emptyList()
+                }
+
+                TravelAgencyCatalog(
+                    id = fallback?.id ?: "ag_${listing.listingId}",
+                    ownerUserId = listing.user?.userId ?: fallback?.ownerUserId ?: 1L,
+                    listingId = listing.listingId,
+                    nameEn = listing.title,
+                    nameMr = fallback?.nameMr ?: listing.title,
+                    sinceLabel = fallback?.sinceLabel ?: "Verified Partner • Hingoli",
+                    addressMr = fallback?.addressMr ?: (listing.location ?: "हिंगोली"),
+                    addressEn = listing.location ?: fallback?.addressEn ?: "Hingoli",
+                    rating = if (listing.avgRating > 0.0) listing.avgRating else (fallback?.rating ?: 4.8),
+                    reviewCount = if (listing.reviewCount > 0) listing.reviewCount else (fallback?.reviewCount ?: 20),
+                    isTempoAgency = isTempo,
+                    bannerRes = fallback?.bannerRes ?: R.drawable.img_travel_agency_banner,
+                    popularRoutesMr = fallback?.popularRoutesMr ?: listOf(listing.description ?: "हिंगोली शहर व बाहेरगाव"),
+                    popularRoutesEn = fallback?.popularRoutesEn ?: listOf(listing.description ?: "Hingoli Local & Outstation"),
+                    vehicles = vehicles,
+                    initialReviews = reviews,
+                    bannerUrl = listing.mainImageUrl ?: fallback?.bannerUrl
+                )
+            }
+        }.awaitAll().filter { it.vehicles.isNotEmpty() }
+    }
+
+    private fun inferVehicleDrawable(name: String, isTempo: Boolean): Int {
+        val n = name.lowercase()
+        return when {
+            isTempo && (n.contains("ace") || n.contains("हत्ती")) -> R.drawable.img_tempo_ace
+            isTempo && n.contains("bolero") || n.contains("pik") -> R.drawable.img_tempo_pickup
+            isTempo && n.contains("eicher") || n.contains("आयशर") -> R.drawable.img_tempo_eicher
+            isTempo -> R.drawable.img_tempo_cargo_auto
+            n.contains("ertiga") -> R.drawable.img_car_ertiga
+            n.contains("carens") -> R.drawable.img_car_carens
+            n.contains("scorpio") -> R.drawable.img_car_scorpio
+            n.contains("cruiser") -> R.drawable.img_car_cruiser
+            n.contains("traveller") -> R.drawable.img_car_traveller
+            n.contains("urbania") -> R.drawable.img_car_urbania
+            n.contains("creta") -> R.drawable.img_car_creta
+            else -> R.drawable.img_car_dzire
         }
     }
 }

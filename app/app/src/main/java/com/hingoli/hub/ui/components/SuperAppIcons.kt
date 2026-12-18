@@ -257,7 +257,7 @@ fun SmoothThumbImage(
     val context = LocalContext.current
     val request = remember(url, targetWidthPx, targetHeightPx) {
         ImageRequest.Builder(context)
-            .data(url ?: "https://via.placeholder.com/300")
+            .data(url ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png")
             .size(targetWidthPx, targetHeightPx)
             .precision(Precision.INEXACT)
             .crossfade(false)

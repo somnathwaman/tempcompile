@@ -21,7 +21,7 @@ JSON_OUT = BASE_DIR / "scripts" / "hingoli_jiomart_appliances.json"
 SQL_OUT = BASE_DIR / "db" / "migrations" / "003_hingoli_jiomart_catalog.sql"
 
 HINGOLI_PINCODE = "431513"
-TARGET_LISTING_ID = 2150701
+TARGET_LISTING_ID = 2150720
 TARGET_OWNER_USER_ID = 3
 START_PRODUCT_ID = 1499201
 

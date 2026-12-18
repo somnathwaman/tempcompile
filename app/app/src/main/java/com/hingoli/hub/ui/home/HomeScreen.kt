@@ -137,6 +137,7 @@ fun HomeScreen(
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val superState by superAppViewModel.uiState.collectAsState()
     val cityUiState by cityViewModel.uiState.collectAsState()
     var showCityPicker by remember { mutableStateOf(false) }
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
@@ -211,6 +212,10 @@ fun HomeScreen(
     // Load data when city changes
     LaunchedEffect(cityUiState.selectedCity?.cityId) {
         viewModel.loadHomeData(cityUiState.selectedCity?.name)
+    }
+
+    LaunchedEffect(Unit) {
+        superAppViewModel.loadTravelCatalog()
     }
     
     val context = LocalContext.current
@@ -651,10 +656,11 @@ fun HomeScreen(
                 }
             }
 
-            // Tour Car Booking & Shifting Tempo Booking (replaced My Hingoli Hub 4-card grid)
+            // Tour Car Booking & Shifting Tempo Booking (backed by Database API & Cloudflare R2)
             item(key = "home_tour_car_booking") {
                 CarBookingCatalogSection(
                     isMarathi = isMarathi,
+                    agencies = superState.travelAgencies,
                     onOpenAgency = { agency, vehicle ->
                         activeTravelAgencyDetail = agency to vehicle
                     },
@@ -665,6 +671,7 @@ fun HomeScreen(
             item(key = "home_shifting_tempo_booking") {
                 TempoBookingCatalogSection(
                     isMarathi = isMarathi,
+                    agencies = superState.tempoAgencies,
                     onOpenAgency = { agency, tempo ->
                         activeTravelAgencyDetail = agency to tempo
                     },
@@ -858,7 +865,7 @@ private fun HomeListingCard(
     ) {
         Column {
             AsyncImage(
-                model = listing.mainImageUrl ?: "https://via.placeholder.com/140",
+                model = listing.mainImageUrl ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png",
                 contentDescription = listing.title,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -968,7 +975,7 @@ private fun HomeShopProductCard(
     ) {
         Column {
             AsyncImage(
-                model = product.imageUrl ?: "https://via.placeholder.com/140",
+                model = product.imageUrl ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png",
                 contentDescription = product.productName,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1384,7 +1391,7 @@ private fun SocialMediaFooter(
         ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://cdn-icons-png.flaticon.com/512/174/174855.png",
+                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png",
                 title = "Instagram",
                 subtitle = if (isMarathi) "रील्स, ऑफर्स व स्टोरीज" else "Reels, Deals & Stories",
                 ctaText = if (isMarathi) "फॉलो करा" else "Follow",
@@ -1396,7 +1403,7 @@ private fun SocialMediaFooter(
             )
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://cdn-icons-png.flaticon.com/512/124/124010.png",
+                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png",
                 title = "Facebook",
                 subtitle = if (isMarathi) "हिंगोली समुदाय पेज" else "Hingoli Community",
                 ctaText = if (isMarathi) "जोडा" else "Join",
@@ -1415,7 +1422,7 @@ private fun SocialMediaFooter(
         ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://cdn-icons-png.flaticon.com/512/300/300218.png",
+                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png",
                 title = "Play Store",
                 subtitle = if (isMarathi) "५★ रेटिंग व अभिप्राय द्या" else "Rate 5★ & Review",
                 ctaText = if (isMarathi) "रेट करा ★" else "Rate ★",
@@ -1427,7 +1434,7 @@ private fun SocialMediaFooter(
             )
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://cdn-icons-png.flaticon.com/512/733/733585.png",
+                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png",
                 title = "WhatsApp",
                 subtitle = if (isMarathi) "चॅनेल व थेट संपर्क" else "Updates & Support",
                 ctaText = if (isMarathi) "संदेश" else "Chat",
