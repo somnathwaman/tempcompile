@@ -720,7 +720,7 @@ private fun SuperSaverFestivalBanner(
 }
 
 @Composable
-private fun BazaarCategoryTile(
+fun BazaarCategoryTile(
     category: BazaarShoppingCategory,
     isMarathi: Boolean,
     isSelected: Boolean,

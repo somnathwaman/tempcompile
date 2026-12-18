@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -72,8 +73,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,8 @@ import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
 import com.hingoli.hub.ui.components.*
+import com.hingoli.hub.ui.old.BAZAAR_SHOPPING_CATEGORIES
+import com.hingoli.hub.ui.old.BazaarCategoryTile
 import com.hingoli.hub.ui.old.BazaarDealGreen
 import com.hingoli.hub.ui.old.BazaarOrange
 import com.hingoli.hub.ui.old.BazaarOrangeDark
@@ -327,82 +332,87 @@ fun HomeScreen(
                 }
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = Color.White,
                     shadowElevation = 2.dp
                 ) {
-                    TextField(
-                        value = uiState.searchQuery,
-                        onValueChange = { viewModel.onSearchQueryChanged(it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                text = if (isMarathi) "सेवा, दुकान, B2B, डॉक्टर किंवा जुनी वस्तू शोधा..." else "Search services, shops, B2B, doctors, old items...",
-                                color = TextSecondary,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint = HomeThemeColor
-                            )
-                        },
-                        trailingIcon = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = {
-                                        viewModel.onSearchQueryChanged("")
-                                        viewModel.searchListings()
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else {
-                                IconButton(
-                                    onClick = {
-                                        try {
-                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isMarathi) "mr-IN" else "en-IN")
-                                            }
-                                            voiceLauncher.launch(intent)
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Mic,
-                                        contentDescription = "Voice Search",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(
-                            onSearch = { viewModel.searchListings() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = HomeThemeColor,
+                            modifier = Modifier.size(19.dp)
                         )
-                    )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (uiState.searchQuery.isEmpty()) {
+                                Text(
+                                    text = if (isMarathi) "सेवा, दुकान, B2B, डॉक्टर किंवा वस्तू शोधा..." else "Search services, shops, B2B, doctors...",
+                                    color = TextSecondary,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = uiState.searchQuery,
+                                onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                singleLine = true,
+                                textStyle = TextStyle(color = TextPrimary, fontSize = 13.sp),
+                                cursorBrush = SolidColor(HomeThemeColor),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = { viewModel.searchListings() }
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    viewModel.onSearchQueryChanged("")
+                                    viewModel.searchListings()
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        } else {
+                            IconButton(
+                                onClick = {
+                                    try {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (isMarathi) "mr-IN" else "en-IN")
+                                        }
+                                        voiceLauncher.launch(intent)
+                                    } catch (_: Exception) {
+                                    }
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = "Voice Search",
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -1323,7 +1333,7 @@ private fun GridShopProductCard(
 }
 
 /**
- * Punchy Hero Social Media Cards for YouTube, Instagram, Facebook and Play Store
+ * Punchy Hero Social Media Cards: 1. Instagram, 2. Facebook, 3. Play Store, 4. WhatsApp
  */
 @Composable
 private fun SocialMediaFooter(
@@ -1331,10 +1341,10 @@ private fun SocialMediaFooter(
 ) {
     val context = LocalContext.current
 
-    val youtubeUrl = "https://www.youtube.com/@hingolihub"
     val instagramUrl = "https://www.instagram.com/hingolihub"
     val facebookUrl = "https://www.facebook.com/hingolihub"
     val playStoreUrl = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
+    val whatsappUrl = "https://wa.me/?text=Hingoli%20Connect"
 
     Column(
         modifier = Modifier
@@ -1367,23 +1377,11 @@ private fun SocialMediaFooter(
             }
         }
 
-        // Row 1: YouTube & Instagram Hero Cards
+        // Row 1: 1. Instagram & 2. Facebook
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SocialHeroCard(
-                modifier = Modifier.weight(1f),
-                iconUrl = "https://cdn-icons-png.flaticon.com/512/1384/1384060.png",
-                title = "YouTube",
-                subtitle = if (isMarathi) "शहर अपडेट्स व व्हिडिओ" else "Local Videos & News",
-                ctaText = if (isMarathi) "पहा" else "Watch",
-                gradientColors = listOf(Color(0xFF991B1B), Color(0xFFDC2626), Color(0xFFEF4444)),
-                ctaAccentColor = Color(0xFFB91C1C),
-                onClick = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl))) }
-                }
-            )
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/174/174855.png",
@@ -1396,13 +1394,6 @@ private fun SocialMediaFooter(
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))) }
                 }
             )
-        }
-
-        // Row 2: Facebook & Play Store Hero Cards
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/124/124010.png",
@@ -1415,6 +1406,13 @@ private fun SocialMediaFooter(
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl))) }
                 }
             )
+        }
+
+        // Row 2: 3. Play Store & 4. WhatsApp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
                 iconUrl = "https://cdn-icons-png.flaticon.com/512/300/300218.png",
@@ -1425,6 +1423,18 @@ private fun SocialMediaFooter(
                 ctaAccentColor = Color(0xFF047857),
                 onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(playStoreUrl))) }
+                }
+            )
+            SocialHeroCard(
+                modifier = Modifier.weight(1f),
+                iconUrl = "https://cdn-icons-png.flaticon.com/512/733/733585.png",
+                title = "WhatsApp",
+                subtitle = if (isMarathi) "चॅनेल व थेट संपर्क" else "Updates & Support",
+                ctaText = if (isMarathi) "संदेश" else "Chat",
+                gradientColors = listOf(Color(0xFF075E54), Color(0xFF128C7E), Color(0xFF25D366)),
+                ctaAccentColor = Color(0xFF075E54),
+                onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl))) }
                 }
             )
         }
@@ -1740,13 +1750,6 @@ private fun StatText(
     )
 }
 
-private data class SuperAppTile(
-    val titleEn: String,
-    val titleMr: String,
-    val iconRes: Int,
-    val onClick: () -> Unit
-)
-
 private data class HomeServicePhotoItem(
     val routeId: Int,
     val titleMr: String,
@@ -1767,38 +1770,7 @@ private fun SuperAppServiceGrid(
     onJobsClick: () -> Unit,
     onSuperAppNavigate: (String) -> Unit
 ) {
-    val quickGridTiles = listOf(
-        // Row 1
-        SuperAppTile("Service", "सेवा", R.drawable.ic_home_quick_seva, onServicesClick),
-        SuperAppTile("Search", "शोध", R.drawable.ic_home_quick_shodh, onDirectoryClick),
-        SuperAppTile("Room Book", "रूम बुकिंग", R.drawable.ic_home_quick_room) {
-            onServiceCardClick(-216, if (isMarathi) "रूम बुकिंग" else "Room Booking")
-        },
-        SuperAppTile("Hotels", "हॉटेल्स", R.drawable.ic_home_quick_hotels, onFoodClick),
-        // Row 2
-        SuperAppTile("Jobs", "नोकरी", R.drawable.ic_home_quick_jobs, onJobsClick),
-        SuperAppTile("Auto", "ऑटो राइड", R.drawable.ic_home_quick_auto, onTransportClick),
-        SuperAppTile("Bazaar", "बाजार", R.drawable.ic_home_quick_bazaar, onBazaarClick),
-        SuperAppTile("Cars", "कार बुकिंग", R.drawable.ic_home_quick_car, onTransportClick),
-        // Row 3
-        SuperAppTile("Near Me", "जवळपास", R.drawable.ic_home_quick_nearme) { onSuperAppNavigate(Screen.NearMe.route) },
-        SuperAppTile("Tempo", "टेम्पो व माल", R.drawable.ic_home_quick_tempo, onTransportClick),
-        SuperAppTile("Lab Test", "लॅब टेस्ट", R.drawable.ic_home_quick_lab) {
-            onServiceCardClick(-206, if (isMarathi) "लॅब टेस्ट" else "Lab Test")
-        },
-        SuperAppTile("Repair", "दुरुस्ती", R.drawable.ic_home_quick_repair) {
-            onServiceCardClick(-201, if (isMarathi) "इलेक्ट्रिशियन" else "Electrician")
-        },
-        // Row 4
-        SuperAppTile("Salon", "सलून व ब्युटी", R.drawable.ic_home_quick_salon) {
-            onServiceCardClick(-210, if (isMarathi) "सलून व ब्युटी" else "Salon")
-        },
-        SuperAppTile("Wholesale", "B2B होलसेल", R.drawable.ic_home_quick_b2b) { onSuperAppNavigate(Screen.B2bWholesale.route) },
-        SuperAppTile("Hotel Book", "हॉटेल बुकिंग", R.drawable.ic_home_quick_hotel_stay) {
-            onServiceCardClick(-217, if (isMarathi) "हॉटेल बुकिंग" else "Hotel Booking")
-        },
-        SuperAppTile("All Seva", "सर्व सेवा", R.drawable.ic_home_quick_all) { onSuperAppNavigate(Screen.AllServices.route) }
-    )
+    val shoppingCategoryColumns = remember { BAZAAR_SHOPPING_CATEGORIES.chunked(2) }
 
     val homeServiceCards = remember {
         listOf(
@@ -1812,10 +1784,12 @@ private fun SuperAppServiceGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(vertical = 4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1836,7 +1810,9 @@ private fun SuperAppServiceGrid(
 
         // Top 2 Illustrated Hero Split Cards ("बुक" Auto + "बाजार" Local Market)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             HomeHeroSplitCard(
@@ -1869,12 +1845,12 @@ private fun SuperAppServiceGrid(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // HOME SERVICES PHOTO SECTION (Just below Booking & Bazaar — matching Reference Screenshot 1)
+        // HOME SERVICES PHOTO SECTION (Just below Booking & Bazaar)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onServicesClick)
-                .padding(vertical = 2.dp),
+                .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1893,7 +1869,9 @@ private fun SuperAppServiceGrid(
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             homeServiceCards.forEach { card ->
@@ -1941,34 +1919,74 @@ private fun SuperAppServiceGrid(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // 4-Row x 4-Column Frameless Punchy Icon Grid (Reference Screenshot 2 style covering all app features)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFF1F5F9))
+        // Shopping Shrenya 2-Row Grid (same layout & categories as Bazaar main screen)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
+            Text(
+                text = if (isMarathi) "शॉपिंग श्रेण्या" else "Shop by Category",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary
+            )
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                quickGridTiles.chunked(4).forEach { rowTiles ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        rowTiles.forEach { tile ->
-                            SuperAppTileItem(
-                                tile = tile,
-                                isMarathi = isMarathi,
-                                modifier = Modifier.weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        onSuperAppNavigate(
+                            Screen.OldProducts.createRoute(
+                                -1,
+                                if (isMarathi) "सर्व उत्पादने" else "All Products"
                             )
-                        }
+                        )
+                    }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isMarathi) "सर्व पहा" else "View All",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BazaarOrange
+                )
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = BazaarOrange,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(shoppingCategoryColumns, key = { pair -> pair.first().id }) { pair ->
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    pair.forEach { cat ->
+                        BazaarCategoryTile(
+                            category = cat,
+                            isMarathi = isMarathi,
+                            isSelected = false,
+                            onClick = {
+                                onSuperAppNavigate(
+                                    Screen.OldProducts.createRoute(
+                                        cat.id,
+                                        if (isMarathi) cat.titleMr else cat.titleEn
+                                    )
+                                )
+                            }
+                        )
                     }
                 }
             }
@@ -2048,39 +2066,6 @@ private fun HomeHeroSplitCard(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SuperAppTileItem(
-    tile: SuperAppTile,
-    isMarathi: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val label = if (isMarathi) tile.titleMr else tile.titleEn
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = tile.onClick)
-            .padding(vertical = 4.dp, horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Image(
-            painter = painterResource(id = tile.iconRes),
-            contentDescription = label,
-            modifier = Modifier.size(54.dp),
-            contentScale = ContentScale.Fit
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF111827),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
