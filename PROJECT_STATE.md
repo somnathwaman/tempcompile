@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.16` (`versionCode = 16`, inline pulsing radar Searching -> Driver Name/Vehicle/Call/PIN -> Completed animations replacing Auto/Cab rows + Book button, 12s accepted/in-progress polling, customer-only) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.8.1` (`versionCode = 14`, clean default white top bar + transparent system bars, Ride Accepted animation, gyro/compass 3D map rotation + arrow marker, road-following OSRM route + turn instructions, left-to-right `SlideToCompleteRide`, full-screen `RideCompletedOverlay`) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.18` (`versionCode = 18`, mandatory OTP-only login as first screen, 10s logo hold non-admin `Play Reviewer` demo login, inline Searching/Driver/PIN/Completed animations, server-side `POST /bookings/{id}/cancel`) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.9.1` (`versionCode = 16`, punchy `"Join As"` landing + role-based KYC registration w/ photo upload + pending verification screen, 10s logo hold non-admin `9999999999` reviewer login, auto-fit OSRM route + high-accuracy 5s active GPS + gyro compass follow, call customer, driver cancel ride w/ reason dialog, left-to-right `SlideToCompleteRide`, full-screen `RideCompletedOverlay`, clean white top bar + transparent system bars) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50475242332` (`partner-v2.8.1-debug`, `d47fcfa`, `success`, `4m35s`) • `Run #50475029342` (`connect-v1.0.16-debug`, `745cf02`, `success`, asset live) |
+| **Latest Green Android CI Run** | `Run #50478355718` (`connect-v1.0.18-debug`, `597e6b7`, `success`, `7m50s`) • `Run #50478356183` (`partner-v2.9.1-debug`, `597e6b7`, `success`, `4m43s`) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
