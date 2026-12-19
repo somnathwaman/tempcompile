@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.14` (`versionCode = 14`, customer-only, FCM-optimized low-API WebRTC & 30s Auto map, `price_unit` rate-card badges, `auto_rider`/`cab_rider`/`tempo_driver` live map markers) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.4.0` (`versionCode = 9`, zero-polling FCM HTTP v1 push for calls/chats/rides/deliveries, movement-based GPS, strict **8 immutable single roles** incl. `delivery_boy`, Google Maps live pickup/drop, rich unit-priced Rate Catalog) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.16` (`versionCode = 16`, inline pulsing radar Searching -> Driver Name/Vehicle/Call/PIN -> Completed animations replacing Auto/Cab rows + Book button, 12s accepted/in-progress polling, customer-only) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.8.1` (`versionCode = 14`, clean default white top bar + transparent system bars, Ride Accepted animation, gyro/compass 3D map rotation + arrow marker, road-following OSRM route + turn instructions, left-to-right `SlideToCompleteRide`, full-screen `RideCompletedOverlay`) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50473483669` (`partner-v2.7.0-live`, `1285750`, `success`, `8m01s`) • `Run #50472455134` (`connect-v1.0.15`, `91cfb27`, `success`, `11m40s`) • FCM HTTP v1 live (`/var/www/hingoliconnect/firebase-service-account.json`, outside web root) |
+| **Latest Green Android CI Run** | `Run #50475242332` (`partner-v2.8.1-debug`, `d47fcfa`, `success`, `4m35s`) • `Run #50475029342` (`connect-v1.0.16-debug`, `745cf02`, `success`, asset live) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
