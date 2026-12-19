@@ -54,6 +54,7 @@ data class PartnerUiState(
     val nearbyRides: List<PartnerRequestItem> = emptyList(),
     val pendingRideOffer: PartnerRequestItem? = null,
     val completedRideBanner: PartnerRequestItem? = null,
+    val customerCancelledAlert: String? = null,
     val todayRides: PartnerTodayRidesData = PartnerTodayRidesData(),
     val rideHistory: PartnerTodayRidesData = PartnerTodayRidesData(),
     val activeDeliveries: List<PartnerDeliveryOrder> = emptyList(),
@@ -965,6 +966,25 @@ class PartnerViewModel @Inject constructor(
 
     fun dismissCompletedRideBanner() {
         _uiState.update { it.copy(completedRideBanner = null) }
+    }
+
+    fun handleCustomerCancelled(bookingId: Long, reason: String) {
+        val cleanReason = reason.ifBlank { "Cancelled by customer" }
+        _uiState.update { s ->
+            val wasActive = bookingId <= 0L ||
+                s.activeRides.any { it.bookingId == bookingId } ||
+                s.pendingRideOffer?.bookingId == bookingId
+            s.copy(
+                activeRides = if (bookingId > 0L) s.activeRides.filterNot { it.bookingId == bookingId } else emptyList(),
+                pendingRideOffer = if (s.pendingRideOffer?.bookingId == bookingId) null else s.pendingRideOffer,
+                customerCancelledAlert = if (wasActive) cleanReason else s.customerCancelledAlert
+            )
+        }
+        refreshAll()
+    }
+
+    fun dismissCustomerCancelledAlert() {
+        _uiState.update { it.copy(customerCancelledAlert = null) }
     }
 
     fun cancelRide(bookingId: Long, reason: String) {

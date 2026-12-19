@@ -1580,12 +1580,11 @@ fun CityTransportScreen(
                                             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
                                         }
                                     },
+                                    onCancelWithReason = { reason ->
+                                        viewModel.cancelActiveRideBooking(currentRide.bookingId, reason)
+                                    },
                                     onDismissOrBookAgain = {
-                                        if (currentRide.status == "pending" || currentRide.status == "confirmed") {
-                                            viewModel.cancelActiveRideBooking(currentRide.bookingId)
-                                        } else {
-                                            viewModel.clearActiveRideBooking()
-                                        }
+                                        viewModel.clearActiveRideBooking()
                                     }
                                 )
                             }
@@ -1631,8 +1630,131 @@ private fun InlineRideBookingStatusView(
     ride: com.hingoli.hub.data.model.ServiceBooking,
     isMarathi: Boolean,
     onCallDriver: (String) -> Unit,
+    onCancelWithReason: (String) -> Unit,
     onDismissOrBookAgain: () -> Unit
 ) {
+    var showCancelDialog by remember(ride.bookingId) { mutableStateOf(false) }
+
+    if (showCancelDialog) {
+        val reasons = listOf(
+            "Booked by mistake" to "चुकून बुक झाले",
+            "Driver taking too long" to "ड्रायव्हरला खूप वेळ लागत आहे",
+            "Changed my plan" to "माझा प्लॅन बदलला",
+            "Wrong pickup / drop" to "चुकीचे पिकअप / ड्रॉप ठिकाण",
+            "Driver asked to cancel" to "ड्रायव्हरने रद्द करण्यास सांगितले",
+            "Other" to "इतर कारण"
+        )
+        var selectedReason by remember { mutableStateOf(reasons.first().first) }
+        var customNote by remember { mutableStateOf("") }
+        val isStarted = ride.status == "in_progress"
+
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = {
+                Text(
+                    text = if (isMarathi) "राईड रद्द करायची का?" else "Cancel Trip?",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp,
+                    color = DarkSlate
+                )
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    if (isStarted) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFEF3C7),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (isMarathi) {
+                                    "ही राईड सुरू झालेली आहे. रद्द केल्यास ड्रायव्हरला लगेच सूचना जाईल."
+                                } else {
+                                    "This trip has already started. Cancelling will notify the driver immediately."
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF92400E),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (isMarathi) "कृपया रद्द करण्याचे कारण निवडा:" else "Please select a reason:",
+                        fontSize = 12.5.sp,
+                        color = TextSecondary
+                    )
+                    reasons.forEach { (en, mr) ->
+                        val active = selectedReason == en
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                            border = BorderStroke(
+                                if (active) 1.5.dp else 1.dp,
+                                if (active) Color(0xFFDC2626) else Color(0xFFE2E8F0)
+                            ),
+                            modifier = Modifier.fillMaxWidth().clickable { selectedReason = en }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isMarathi) mr else en,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) Color(0xFF991B1B) else DarkSlate
+                                )
+                                if (active) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (selectedReason == "Other") {
+                        OutlinedTextField(
+                            value = customNote,
+                            onValueChange = { customNote = it },
+                            placeholder = { Text(if (isMarathi) "तुमचे कारण लिहा (ऐच्छिक)" else "Write reason (optional)", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val finalReason = if (selectedReason == "Other" && customNote.isNotBlank()) {
+                            "Other: ${customNote.trim()}"
+                        } else selectedReason
+                        showCancelDialog = false
+                        onCancelWithReason(finalReason)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(if (isMarathi) "रद्द करा" else "Confirm Cancel", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) {
+                    Text(if (isMarathi) "नाही, सुरू ठेवा" else "Keep Trip", color = DarkSlate)
+                }
+            }
+        )
+    }
+
     when (ride.status) {
         "pending", "confirmed" -> {
             val infinite = rememberInfiniteTransition(label = "radar_search")
@@ -1760,9 +1882,9 @@ private fun InlineRideBookingStatusView(
                         }
                     }
 
-                    TextButton(onClick = onDismissOrBookAgain) {
+                    TextButton(onClick = { showCancelDialog = true }) {
                         Text(
-                            text = if (isMarathi) "रद्द करा / बंद करा" else "Cancel / Close",
+                            text = if (isMarathi) "राईड रद्द करा" else "Cancel Trip",
                             color = Color(0xFFDC2626),
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp
@@ -1938,13 +2060,31 @@ private fun InlineRideBookingStatusView(
                         }
                     }
 
-                    Text(
-                        text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
-                        fontSize = 11.5.sp,
-                        color = Color(0xFF166534),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF166534),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { showCancelDialog = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (isMarathi) "रद्द करा" else "Cancel Trip",
+                                color = Color(0xFFDC2626),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
             }
         }

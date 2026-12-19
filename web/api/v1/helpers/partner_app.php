@@ -870,22 +870,22 @@ function hc_partner_ride_cancel(array $partner, int $bookingId): void {
     $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
         ->execute([$bookingId, $pid]);
 
-    // Notify customer via FCM push if available
+    // Notify customer via FCM HTTP v1 push if available
     $custUid = (int)($row['user_id'] ?? 0);
-    if ($custUid > 0 && function_exists('hc_fcm_send_to_token')) {
+    if ($custUid > 0 && function_exists('hc_push_to_user')) {
         try {
-            $tStmt = $db->prepare("SELECT fcm_token FROM user_fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 3");
-            $tStmt->execute([$custUid]);
-            foreach ($tStmt->fetchAll(PDO::FETCH_COLUMN) as $tok) {
-                if (!empty($tok)) {
-                    hc_fcm_send_to_token((string)$tok, [
-                        'type' => 'ride_cancelled',
-                        'booking_id' => (string)$bookingId,
-                        'title' => 'Ride Cancelled',
-                        'body' => 'Driver cancelled the ride: ' . $reason,
-                    ]);
-                }
-            }
+            hc_push_to_user(
+                $db,
+                $custUid,
+                'Ride Cancelled by Driver',
+                'Driver cancelled the ride: ' . $reason,
+                [
+                    'type' => 'ride_cancelled',
+                    'booking_id' => (string)$bookingId,
+                    'reason' => $reason,
+                ],
+                false
+            );
         } catch (Throwable $e) { /* non-fatal */ }
     }
 

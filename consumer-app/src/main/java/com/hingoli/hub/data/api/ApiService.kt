@@ -590,7 +590,10 @@ interface ApiService {
     suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBooking>>
 
     @POST("bookings/{id}/cancel")
-    suspend fun cancelBooking(@Path("id") bookingId: Long): Response<ApiResponse<Map<String, Any>>>
+    suspend fun cancelBooking(
+        @Path("id") bookingId: Long,
+        @Body body: Map<String, String> = emptyMap()
+    ): Response<ApiResponse<Map<String, Any>>>
 
     @GET("chat/threads")
     suspend fun getCustomerChatThreads(

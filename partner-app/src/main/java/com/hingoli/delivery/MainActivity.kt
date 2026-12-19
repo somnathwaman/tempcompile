@@ -149,6 +149,11 @@ fun HingoliPartnerAppRoot(
                     viewModel.refreshActiveChatMessages()
                 }
                 "new_ride" -> if (role.isRider) viewModel.pollNearbyRides {}
+                "ride_cancelled_by_customer" -> if (role.isRider) {
+                    val bid = ev.data["booking_id"]?.toLongOrNull() ?: 0L
+                    val reason = ev.data["reason"] ?: ev.data["body"] ?: "Cancelled by customer"
+                    viewModel.handleCustomerCancelled(bid, reason)
+                }
                 "new_delivery" -> if (role.isDeliveryBoy) viewModel.pollNearbyDeliveries {}
             }
         }
@@ -290,6 +295,55 @@ fun HingoliPartnerAppRoot(
 
     // Full-screen Active Ride Map takes over the whole screen for Riders once accepted!
     if (role.isRider) {
+        val cancelAlertReason = state.customerCancelledAlert
+        if (cancelAlertReason != null) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissCustomerCancelledAlert,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Cancel,
+                        contentDescription = null,
+                        tint = PartnerRed,
+                        modifier = Modifier.size(40.dp)
+                    )
+                },
+                title = {
+                    Text(
+                        text = if (state.isMarathi) "ग्राहकाने राईड रद्द केली" else "Customer Cancelled Ride",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (state.isMarathi) "कारण: $cancelAlertReason" else "Reason: $cancelAlertReason",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PartnerTextPrimary
+                        )
+                        Text(
+                            text = if (state.isMarathi) {
+                                "तुम्ही ऑनलाइन आहात. नवीन राईड येताच सूचना मिळेल."
+                            } else {
+                                "You are back online and ready for the next ride."
+                            },
+                            fontSize = 12.5.sp,
+                            color = PartnerTextSecondary
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = viewModel::dismissCustomerCancelledAlert,
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(if (state.isMarathi) "ठीक आहे (होम)" else "OK, Back to Home", fontWeight = FontWeight.Bold)
+                    }
+                }
+            )
+        }
         val completedRide = state.completedRideBanner
         if (completedRide != null) {
             RideCompletedOverlay(

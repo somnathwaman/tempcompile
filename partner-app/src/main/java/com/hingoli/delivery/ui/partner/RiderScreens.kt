@@ -428,6 +428,7 @@ private data class OsrmRouteInfo(
     val points: List<LatLng>,
     val distanceMeters: Double,
     val durationSeconds: Double,
+    val nextStepMeters: Double,
     val nextInstructionEn: String,
     val nextInstructionMr: String,
     val maneuverModifier: String
@@ -469,10 +470,12 @@ private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteIn
             var en = "Follow the highlighted route"
             var mr = "दाखवलेल्या मार्गाने जा"
             var modifier = "straight"
+            var nextStepMeters = 0.0
             val legs = route.optJSONArray("legs")
             if (legs != null && legs.length() > 0) {
                 val steps = legs.getJSONObject(0).optJSONArray("steps")
                 if (steps != null && steps.length() > 0) {
+                    nextStepMeters = steps.getJSONObject(0).optDouble("distance", 0.0)
                     val step = if (steps.length() > 1) steps.getJSONObject(1) else steps.getJSONObject(0)
                     val man = step.optJSONObject("maneuver")
                     val type = man?.optString("type", "") ?: ""
@@ -513,6 +516,7 @@ private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteIn
                 points = pts,
                 distanceMeters = dist,
                 durationSeconds = dur,
+                nextStepMeters = nextStepMeters,
                 nextInstructionEn = en,
                 nextInstructionMr = mr,
                 maneuverModifier = modifier
@@ -638,15 +642,18 @@ fun ActiveRideMapScreen(
     val me = if (hasDriverGps) LatLng(riderLat!!, riderLng!!) else HINGOLI_CENTER
     val isInProgress = ride.status == "in_progress"
     val target = if (isInProgress) drop else pickup
-    val routeColor = if (isInProgress) PartnerGreen else PartnerBlue
-    val routeOuterColor = if (isInProgress) Color(0xFF065F46) else Color(0xFF1E3A8A)
+    val routeColor = if (isInProgress) Color(0xFF0F9D58) else Color(0xFF1A73E8)
+    val routeOuterColor = if (isInProgress) Color(0xFF0B6B3A) else Color(0xFF1557B0)
 
-    // Auto-dismiss Ride Accepted animation after 1.6s
+    // Brief full-route overview during Ride Accepted animation, then auto-switch into Google-style 3D navigation!
     LaunchedEffect(ride.bookingId) {
         if (ride.status == "accepted") {
             showAcceptedAnim = true
             delay(1600L)
             showAcceptedAnim = false
+            followGyro = true
+        } else if (ride.status == "in_progress") {
+            followGyro = true
         }
     }
 
@@ -718,12 +725,12 @@ fun ActiveRideMapScreen(
                 runCatching {
                     cam.animate(
                         CameraUpdateFactory.newCameraPosition(
-                            CameraPosition.Builder()
-                                .target(me)
-                                .zoom(16.5f)
-                                .bearing(headingDeg)
-                                .tilt(48f)
-                                .build()
+                        CameraPosition.Builder()
+                            .target(me)
+                            .zoom(17.0f)
+                            .bearing(headingDeg)
+                            .tilt(52f)
+                            .build()
                         ),
                         durationMs = 300
                     )
@@ -819,6 +826,19 @@ fun ActiveRideMapScreen(
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
+                        val stepMeters = (routeInfo?.nextStepMeters ?: 0.0).roundToInt()
+                        if (stepMeters >= 15) {
+                            Text(
+                                text = if (stepMeters >= 1000) {
+                                    String.format(Locale.US, "%.1f km", stepMeters / 1000.0)
+                                } else {
+                                    "$stepMeters m"
+                                },
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                        }
                         Text(
                             text = if (isMr) {
                                 routeInfo?.nextInstructionMr ?: if (isInProgress) "ड्रॉपकडे जात आहात" else "पिकअपकडे जात आहात"
@@ -898,28 +918,98 @@ fun ActiveRideMapScreen(
             }
         }
 
-        // Gyro Re-center / Follow Compass Floating Button
+        // Google Maps-style Re-center Pill (appears immediately when user drags/pans map or views overview)
+        AnimatedVisibility(
+            visible = !followGyro,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.9f),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 14.dp, bottom = if (isInProgress) 182.dp else 296.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color.White,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                modifier = Modifier.clickable {
+                    followGyro = true
+                    lastAnimBearing = -999f
+                    scope.launch {
+                        runCatching {
+                            cam.animate(
+                                CameraUpdateFactory.newCameraPosition(
+                                    CameraPosition.Builder()
+                                        .target(me)
+                                        .zoom(17.0f)
+                                        .bearing(headingDeg)
+                                        .tilt(52f)
+                                        .build()
+                                ),
+                                durationMs = 380
+                            )
+                        }
+                    }
+                }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = "Re-center",
+                        tint = Color(0xFF1A73E8),
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        text = if (isMr) "मध्यभागी आणा" else "Re-center",
+                        color = Color(0xFF1A73E8),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        // Route Overview / Toggle 3D Follow FAB on bottom-right
         FloatingActionButton(
             onClick = {
-                followGyro = true
-                scope.launch {
-                    runCatching {
-                        cam.animate(
-                            CameraUpdateFactory.newCameraPosition(
-                                CameraPosition.Builder()
-                                    .target(me)
-                                    .zoom(16.5f)
-                                    .bearing(headingDeg)
-                                    .tilt(48f)
-                                    .build()
-                            ),
-                            durationMs = 350
-                        )
+                if (followGyro) {
+                    followGyro = false
+                    scope.launch {
+                        runCatching {
+                            val builder = LatLngBounds.builder()
+                            polylinePoints.forEach { builder.include(it) }
+                            builder.include(me)
+                            builder.include(target)
+                            cam.animate(CameraUpdateFactory.newLatLngBounds(builder.build(), 160), durationMs = 450)
+                        }
+                    }
+                } else {
+                    followGyro = true
+                    lastAnimBearing = -999f
+                    scope.launch {
+                        runCatching {
+                            cam.animate(
+                                CameraUpdateFactory.newCameraPosition(
+                                    CameraPosition.Builder()
+                                        .target(me)
+                                        .zoom(17.0f)
+                                        .bearing(headingDeg)
+                                        .tilt(52f)
+                                        .build()
+                                ),
+                                durationMs = 380
+                            )
+                        }
                     }
                 }
             },
-            containerColor = if (followGyro) PartnerBlue else Color.White,
-            contentColor = if (followGyro) Color.White else PartnerBlue,
+            containerColor = if (followGyro) Color(0xFF1A73E8) else Color.White,
+            contentColor = if (followGyro) Color.White else Color(0xFF1A73E8),
             shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -927,7 +1017,11 @@ fun ActiveRideMapScreen(
                 .padding(end = 14.dp, bottom = if (isInProgress) 182.dp else 296.dp)
                 .size(48.dp)
         ) {
-            Icon(Icons.Default.MyLocation, contentDescription = "Follow Compass", modifier = Modifier.size(22.dp))
+            Icon(
+                imageVector = if (followGyro) Icons.Default.Route else Icons.Default.Navigation,
+                contentDescription = if (followGyro) "Route Overview" else "Start Navigation",
+                modifier = Modifier.size(22.dp)
+            )
         }
 
         // Bottom Action Card (PIN in Stage 1 / Slide Left-to-Right in Stage 2)

@@ -249,16 +249,48 @@ function handleBookings(string $method, array $subSegments = []): void {
 
     if ($method === 'POST' && ctype_digit($subId) && $subAction === 'cancel') {
         $bid = (int)$subId;
-        $stmt = $db->prepare("SELECT booking_id, status FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $body = getJsonBody();
+        $reason = trim((string)($body['reason'] ?? 'Cancelled by customer'));
+        if ($reason === '') $reason = 'Cancelled by customer';
+        $stmt = $db->prepare("SELECT booking_id, status, assigned_partner_id, pickup_location, drop_location FROM service_bookings WHERE booking_id = ? LIMIT 1");
         $stmt->execute([$bid]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('Booking not found', 404);
-        if (!in_array((string)$row['status'], ['pending', 'confirmed', 'accepted'], true)) {
+        if (!in_array((string)$row['status'], ['pending', 'confirmed', 'accepted', 'in_progress'], true)) {
             errorResponse('This booking cannot be cancelled now.', 400);
         }
-        $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ' | Cancelled by customer') WHERE booking_id = ?")
-            ->execute([$bid]);
-        successResponse(['booking_id' => $bid, 'status' => 'cancelled'], 'Booking cancelled');
+        $prevStatus = (string)$row['status'];
+        $noteSuffix = ' | Cancelled by customer (' . $prevStatus . '): ' . substr($reason, 0, 140);
+        $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ?) WHERE booking_id = ?")
+            ->execute([$noteSuffix, $bid]);
+
+        // Notify assigned driver immediately via FCM HTTP v1 push + dismiss ride permanently for them
+        $partnerId = (int)($row['assigned_partner_id'] ?? 0);
+        if ($partnerId > 0) {
+            $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
+                ->execute([$bid, $partnerId]);
+            if (function_exists('hc_push_to_partner')) {
+                try {
+                    hc_push_to_partner(
+                        $db,
+                        $partnerId,
+                        'Ride Cancelled by Customer',
+                        'Reason: ' . $reason,
+                        [
+                            'type' => 'ride_cancelled_by_customer',
+                            'booking_id' => (string)$bid,
+                            'reason' => $reason,
+                            'prev_status' => $prevStatus,
+                            'title' => 'Ride Cancelled by Customer',
+                            'body' => 'Reason: ' . $reason,
+                        ],
+                        true
+                    );
+                } catch (Throwable $e) { /* non-fatal */ }
+            }
+        }
+
+        successResponse(['booking_id' => $bid, 'status' => 'cancelled', 'reason' => $reason], 'Ride cancelled');
         return;
     }
 
