@@ -49,21 +49,16 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build Debug APK (Fast)
+      if: steps.mode.outputs.build_release != 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:assembleDebug --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
+      run: ./gradlew :partner-app:assembleDebug --no-daemon --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=512m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
-    - name: Build Signed Release APK
+    - name: Build Signed Release APK & AAB (Single Daemon)
       if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:assembleRelease --build-cache --parallel
-
-    - name: Build Signed Release AAB (App Bundle)
-      if: steps.mode.outputs.build_release == 'true'
-      env:
-        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:bundleRelease --build-cache --parallel
+      run: ./gradlew :partner-app:assembleRelease :partner-app:bundleRelease --no-daemon --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=512m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
     - name: Rename build outputs with version
       run: |
@@ -71,10 +66,11 @@ jobs:
         BASE_VER="${VER%-debug}"
         BASE_VER="${BASE_VER%-release}"
         BASE_VER="${BASE_VER%-prod}"
-        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk "partner-app/build/outputs/apk/debug/HingoliConnectPartner-${BASE_VER}-debug.apk"
         if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
           mv partner-app/build/outputs/apk/release/partner-app-release.apk "partner-app/build/outputs/apk/release/HingoliConnectPartner-${BASE_VER}-release.apk"
           mv partner-app/build/outputs/bundle/release/partner-app-release.aab "partner-app/build/outputs/bundle/release/HingoliConnectPartner-${BASE_VER}-release.aab"
+        else
+          mv partner-app/build/outputs/apk/debug/partner-app-debug.apk "partner-app/build/outputs/apk/debug/HingoliConnectPartner-${BASE_VER}-debug.apk"
         fi
 
     - name: Create Debug Release
@@ -98,7 +94,6 @@ jobs:
         draft: false
         prerelease: false
         files: |
-          partner-app/build/outputs/apk/debug/HingoliConnectPartner-*-debug.apk
           partner-app/build/outputs/apk/release/HingoliConnectPartner-*-release.apk
           partner-app/build/outputs/bundle/release/HingoliConnectPartner-*-release.aab
         generate_release_notes: true

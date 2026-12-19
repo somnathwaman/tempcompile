@@ -49,21 +49,16 @@ jobs:
       run: chmod +x gradlew
 
     - name: Build Debug APK (Fast)
+      if: steps.mode.outputs.build_release != 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:assembleDebug --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
+      run: ./gradlew :consumer-app:assembleDebug --no-daemon --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=512m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
-    - name: Build Signed Release APK
+    - name: Build Signed Release APK & AAB (Single Daemon)
       if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:assembleRelease --build-cache --parallel
-
-    - name: Build Signed Release AAB (App Bundle)
-      if: steps.mode.outputs.build_release == 'true'
-      env:
-        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:bundleRelease --build-cache --parallel
+      run: ./gradlew :consumer-app:assembleRelease :consumer-app:bundleRelease --no-daemon --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=512m -XX:+UseParallelGC -Dfile.encoding=UTF-8"
 
     - name: Rename build outputs with version
       run: |
@@ -71,10 +66,11 @@ jobs:
         BASE_VER="${VER%-debug}"
         BASE_VER="${BASE_VER%-release}"
         BASE_VER="${BASE_VER%-prod}"
-        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "consumer-app/build/outputs/apk/debug/HingoliConnect-${BASE_VER}-debug.apk"
         if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
           mv consumer-app/build/outputs/apk/release/consumer-app-release.apk "consumer-app/build/outputs/apk/release/HingoliConnect-${BASE_VER}-release.apk"
           mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab "consumer-app/build/outputs/bundle/release/HingoliConnect-${BASE_VER}-release.aab"
+        else
+          mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "consumer-app/build/outputs/apk/debug/HingoliConnect-${BASE_VER}-debug.apk"
         fi
 
     - name: Create Debug Release
@@ -98,7 +94,6 @@ jobs:
         draft: false
         prerelease: false
         files: |
-          consumer-app/build/outputs/apk/debug/HingoliConnect-*-debug.apk
           consumer-app/build/outputs/apk/release/HingoliConnect-*-release.apk
           consumer-app/build/outputs/bundle/release/HingoliConnect-*-release.aab
         generate_release_notes: true
