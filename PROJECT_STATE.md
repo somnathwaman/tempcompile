@@ -13,7 +13,7 @@
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50441239186` (`Hingoli Connect Android CI`, commit `dd77887`, `success` in 7m58s — single multi-module Gradle workspace `:core`, `:consumer-app`, `:partner-app` on Android API 36; latest Play Store release: `Run #50282848069` / `connect-v1.0.8` -> `8 (1.0.8)`) |
+| **Latest Green Android CI Run** | `Run #50443973460` (`Hingoli Connect Android CI`, commit `39b42fd`, `success` in 5m09s — JDK 25, Gradle `9.9.4`, AGP `9.5.3`, built-in Kotlin `2.2.10`, KSP `2.3.16`, Hilt `2.61`, Firebase BoM `35.3.0`, Razorpay `1.6.41`; latest Play Store release: `Run #50282848069` / `connect-v1.0.8` -> `8 (1.0.8)`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
@@ -27,8 +27,8 @@
 ## 2. Verified Architecture & Modernization Plan
 
 ### 2.1 Current Codebase Inventory
-- **`:consumer-app` (`consumer-app/`, `com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt + Retrofit + Coil + DataStore + Firebase RTDB/FCM + Google Maps/Location + Media3 ExoPlayer + `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 8`, `versionName = "1.0.8"`, Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`), pointing to `https://hingoliconnect.in/api/v1/`.
-- **`:partner-app` (`partner-app/`, `com.hellohingoli.app` — Hingoli Connect Partner):** Jetpack Compose Material 3 + Hilt + Retrofit + DataStore + `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 2`, `versionName = "2.0.0"`, 16 KB page-size aligned, legacy dynamic ZegoCloud SDK removed).
+- **`:consumer-app` (`consumer-app/`, `com.hingoli.hub` — Hingoli Connect):** 100% Jetpack Compose Material 3 + Hilt `2.61` + Retrofit + Coil + DataStore + Firebase BoM `35.3.0` + Google Maps/Location + Media3 ExoPlayer + Razorpay `1.6.41` + `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 8`, `versionName = "1.0.8"`, Gradle `9.9.4`, AGP `9.5.3`, built-in Kotlin `2.2.10`, KSP `2.3.16`, JDK `25`-compatible / `JavaVersion.VERSION_17`), pointing to `https://hingoliconnect.in/api/v1/`.
+- **`:partner-app` (`partner-app/`, `com.hellohingoli.app` — Hingoli Connect Partner):** Jetpack Compose Material 3 + Hilt `2.61` + Retrofit + DataStore + Firebase BoM `35.3.0` + `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, `versionCode = 2`, `versionName = "2.0.0"`, 16 KB page-size aligned, legacy dynamic ZegoCloud SDK removed).
 - **`:core` (`core/`, `com.hingoli.core`):** Shared Android library module holding `HingoliConfig`, `CoreApiResponse`/`CorePagination`, and `HingoliBrandPalette` (`compileSdk = 36`, `minSdk = 26`).
 - **`sms-gateway/` (`com.hellohingoli.smsgateway`):** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`) + Room `2.6.1` (`compileSdk = 35`, `minSdk = 24`).
 - **`website/` & `apiv5/`:** Static HTML/JS storefront (`website/`) + PHP REST router (`apiv5/`) rebranded to **Hingoli Connect**.
