@@ -584,7 +584,7 @@ interface ApiService {
     ): Response<ApiResponse<CallModeResponse>>
 
     @GET("bookings/{id}")
-    suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBookingDto>>
+    suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBooking>>
 
     @GET("chat/threads")
     suspend fun getCustomerChatThreads(

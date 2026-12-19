@@ -38,7 +38,7 @@ data class SuperAppUiState(
     val travelAgencies: List<TravelAgencyCatalog> = HINGOLI_TRAVEL_AGENCIES,
     val tempoAgencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
     val onlineCaptains: List<LiveCaptainDto> = emptyList(),
-    val activeRideBooking: ServiceBookingDto? = null,
+    val activeRideBooking: ServiceBooking? = null,
     val customerChatThreads: List<CustomerRtcThreadDto> = emptyList(),
     val activeCustomerThread: CustomerRtcThreadDto? = null,
     val activeCustomerMessages: List<CustomerRtcMessageDto> = emptyList(),
