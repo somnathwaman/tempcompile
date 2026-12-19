@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.34` (`versionCode = 34`, dead screens removed `-4.5k` lines, `res/drawable` `1.6 MB → 428 KB` WebP/cleanup, tightened R8 `proguard-rules.pro`, `appcompat` removed, unified headers/tokens/radii/typography, route-aware status-bar icons, zero-permission SIM Phone Hint + 10s logo hold) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.10.8` (`versionCode = 27`, unified 2-way MySQL chat + Chat tab replacing Bookings, SIM Phone Hint on KYC Register + 6 per-role logo-hold demo logins, stray `threadId` alert fix) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • **`v1.0.11` (`versionCode = 11`, Play Console `production` committed — `editId=03104595985523306741`, `mr-IN`+`en-US` descriptions updated & committed `editId=15828712194494454957`, `21.67 MB` release APK / `18.64 MB` AAB — `-10.15 MB / -32%` vs `v1.0.15-release`, R8 DTOs `32/32` verified)** |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • **`v2.0.2` (`versionCode = 6`, Play Console `production` committed with `changesNotSentForReview=true` — `editId=11396761792695866910`, `21.93 MB` release APK / `17.80 MB` AAB, R8 DTOs `25/25` verified)** |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50529017668` (`connect-v1.0.34-debug`, `0b52d16`, `success`, `7m26s`, **`43.26 MB`**, down from `45.32 MB` on `v1.0.32`!) • `Run #50526924453` (`partner-v2.10.8-debug`, `ed18736`, `success`, `5m19s`) |
+| **Latest Green Android CI Run** | `Run #50536717519` (`connect-v1.0.11-prod`, `a17a84f`, `success`, **`21.67 MB` APK / `18.64 MB` AAB**) • `Run #50536717623` (`partner-v2.0.2-prod`, `a17a84f`, `success`, **`21.93 MB` APK / `17.80 MB` AAB**) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
@@ -50,6 +50,14 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 13: Signed Production Release Builds & Play Console Prep (2026-12-19)
+- **Single-daemon CI (`864069d`):** Skipped redundant debug APK builds on `*-release` / `*-prod` tags (`--no-daemon -Xmx3584m`).
+- **R8 ProGuard smoke-test fix (`a17a84f`):** Smoke testing `v1.0.10`/`v2.0.1` caught stripped `:core` Gson DTOs (`PopupAdItem`, `RemoteBootstrapData`). Added keeps in `core/consumer-rules.pro`, `consumer-app/proguard-rules.pro` (`TokenRefreshData`, `BazaarDeliveryConfigDto`, `core.{ads,config}.**`), and `partner-app/proguard-rules.pro` (`core.{model,ads,config}.**`, `@SerializedName`).
+- **Hingoli Connect `11 (1.0.11)` (`a17a84f`, `Run #50536717519`, `success`):** **`21.67 MB` release APK (`-32%` vs `31.82 MB` `v1.0.15-release`)**, **`18.64 MB` AAB**; DEX `32/32` critical R8/DTO symbols PASS, 16 KB `arm64-v8a` PASS, v2/v3 signing PASS, `MAPS_API_KEY` injected, `14` WebP drawables. Data Safety (`HTTP 204`), `mr-IN`+`en-US` listings, `8/8` phone screenshots, and **`production` track release `11 (1.0.11)`** committed with `changesNotSentForReview=true` (`editId=03104595985523306741`). Live in UserDrop.
+- **Hingoli Connect Partner `6 (2.0.2)` (`a17a84f`, `Run #50536717623`, `success`):** **`21.93 MB` release APK**, **`17.80 MB` AAB**; DEX `25/25` critical R8/DTO symbols PASS, `MAPS_API_KEY` injected. Data Safety (`HTTP 204`), `en-US`+`mr-IN` listings, `8/8` phone screenshots, `4/4` 7-inch + `4/4` 10-inch tablet screenshots, and **`production` track release `6 (2.0.2)`** committed with `changesNotSentForReview=true` (`editId=11396761792695866910`). Live in UserDrop.
+- **Hingoli Connect listings finalized (`editId=15828712194494454957`):** Replaced `medicines`/`औषधे` → `personal care & wellness`/`पर्सनल केअर` and `Razorpay` → `online checkout`/`ऑनलाईन पेमेंट` (committed via auto-review mode after Play Console cleared blockers).
+- **Legal pages pushed (`3c4b94f`)** and **`scripts/sync_userdrop_apks.py` `per_page=100` fix pushed (`56e3ca2`)**.
 
 ### Milestone 12: Dead-Screen Removal, Asset/R8 Size Diet, UI Consistency & Play Policy Compliance (2026-12-19)
 - **Connect `v1.0.34` (`0b52d16`, `Run #50529017668`, `43.26 MB` debug, `-2.06 MB` vs `v1.0.32` debug `45.32 MB`):**
