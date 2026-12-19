@@ -690,6 +690,7 @@ function hc_partner_rides_today(array $partner): void {
         SELECT *
         FROM service_bookings
         WHERE assigned_partner_id = ?
+          AND status IN ('completed', 'in_progress', 'accepted')
           AND (DATE(created_at) = CURDATE() OR DATE(ride_completed_at) = CURDATE())
         ORDER BY booking_id DESC
         LIMIT 50
@@ -719,6 +720,7 @@ function hc_partner_rides_history(array $partner): void {
         SELECT *
         FROM service_bookings
         WHERE assigned_partner_id = ?
+          AND status IN ('completed', 'in_progress', 'accepted')
         ORDER BY booking_id DESC
         LIMIT 60
     ");

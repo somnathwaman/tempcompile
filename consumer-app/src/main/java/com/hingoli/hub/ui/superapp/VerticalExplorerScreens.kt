@@ -651,6 +651,18 @@ fun CityTransportScreen(
     var validationTip by remember { mutableStateOf<String?>(null) }
 
     val coroutineScope = rememberCoroutineScope()
+    var driverInAppCall by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
+
+    driverInAppCall?.let { (bookingId, driverName, partnerId) ->
+        com.hingoli.hub.ui.call.WebRtcOutgoingCallDialog(
+            calleeName = driverName,
+            listingId = bookingId,
+            listingTitle = "Ride #$bookingId",
+            partnerId = partnerId,
+            superAppViewModel = viewModel,
+            onDismiss = { driverInAppCall = null }
+        )
+    }
     val pickupFocusRequester = remember { FocusRequester() }
     val dropFocusRequester = remember { FocusRequester() }
 
@@ -1576,8 +1588,23 @@ fun CityTransportScreen(
                                     ride = currentRide,
                                     isMarathi = isMarathi,
                                     onCallDriver = { phone ->
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                        coroutineScope.launch {
+                                            val mode = viewModel.resolveCallMode(
+                                                listingId = 0L,
+                                                ownerUserId = 0L,
+                                                partnerId = currentRide.assignedPartnerId
+                                            )
+                                            if (mode.callMode == "inapp" && mode.partnerId > 0L) {
+                                                driverInAppCall = Triple(
+                                                    currentRide.bookingId,
+                                                    currentRide.driverName ?: mode.ownerName,
+                                                    mode.partnerId
+                                                )
+                                            } else {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                                }
+                                            }
                                         }
                                     },
                                     onCancelWithReason = { reason ->

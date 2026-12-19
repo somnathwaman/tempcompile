@@ -505,7 +505,8 @@ fun ServiceLiquidCategorySection(
     onSelectFilterKey: (String?) -> Unit,
     onSelectExpertFilter: (String) -> Unit,
     onListingClick: (Long) -> Unit,
-    onBookChatClick: (Listing) -> Unit
+    onBookChatClick: (Listing) -> Unit,
+    onCallListing: ((Listing) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val groupTitle = if (isMarathi) group.titleMr else group.titleEn
@@ -971,7 +972,9 @@ fun ServiceLiquidCategorySection(
                                                 userLocation = userLocation,
                                                 onCardClick = { onListingClick(listing.listingId) },
                                                 onCallClick = {
-                                                    if (!dialPhone.isNullOrBlank()) {
+                                                    if (onCallListing != null) {
+                                                        onCallListing(listing)
+                                                    } else if (!dialPhone.isNullOrBlank()) {
                                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
                                                     } else {
                                                         onListingClick(listing.listingId)

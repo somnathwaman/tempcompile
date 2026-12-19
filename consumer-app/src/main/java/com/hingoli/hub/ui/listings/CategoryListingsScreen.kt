@@ -43,6 +43,7 @@ import com.hingoli.hub.ui.city.CitySelectionBottomSheet
 import com.hingoli.hub.ui.city.CitySelectionViewModel
 import com.hingoli.hub.ui.components.*
 import com.hingoli.hub.ui.superapp.SuperAppViewModel
+import kotlinx.coroutines.launch
 import com.hingoli.hub.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +75,19 @@ fun CategoryListingsScreen(
     var showCityPicker by remember { mutableStateOf(false) }
     var showAllServicesSheet by remember { mutableStateOf(false) }
     var bookingTargetListing by remember { mutableStateOf<Listing?>(null) }
+    val callScope = rememberCoroutineScope()
+    var inAppCallTarget by remember { mutableStateOf<Pair<Listing, com.hingoli.hub.data.model.CallModeResponse>?>(null) }
+
+    inAppCallTarget?.let { (targetListing, mode) ->
+        com.hingoli.hub.ui.call.WebRtcOutgoingCallDialog(
+            calleeName = mode.ownerName,
+            listingId = targetListing.listingId,
+            listingTitle = targetListing.title,
+            partnerId = mode.partnerId,
+            superAppViewModel = superAppViewModel,
+            onDismiss = { inAppCallTarget = null }
+        )
+    }
 
     val voiceSearchLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -560,10 +574,15 @@ fun CategoryListingsScreen(
                                         isMarathi = uiState.isMarathi,
                                         onCardClick = { onListingClick(listing.listingId) },
                                         onCallClick = {
-                                            if (!dialPhone.isNullOrBlank()) {
-                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
-                                            } else {
-                                                onListingClick(listing.listingId)
+                                            callScope.launch {
+                                                val mode = superAppViewModel.resolveCallMode(listing.listingId, listing.user?.userId ?: 0L)
+                                                if (mode.callMode == "inapp") {
+                                                    inAppCallTarget = listing to mode
+                                                } else if (!dialPhone.isNullOrBlank()) {
+                                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
+                                                } else {
+                                                    onListingClick(listing.listingId)
+                                                }
                                             }
                                         },
                                         onBookClick = {

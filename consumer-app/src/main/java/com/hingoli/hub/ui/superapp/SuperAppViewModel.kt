@@ -116,9 +116,13 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
-    suspend fun resolveCallMode(listingId: Long, ownerUserId: Long): CallModeResponse {
+    suspend fun resolveCallMode(listingId: Long, ownerUserId: Long, partnerId: Long? = null): CallModeResponse {
         return try {
-            val res = apiService.getCallMode(listingId = listingId, ownerUserId = ownerUserId)
+            val res = apiService.getCallMode(
+                listingId = listingId.takeIf { it > 0L },
+                ownerUserId = ownerUserId.takeIf { it > 0L },
+                partnerId = partnerId?.takeIf { it > 0L }
+            )
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
                 res.body()!!.data!!
             } else CallModeResponse(callMode = "direct")

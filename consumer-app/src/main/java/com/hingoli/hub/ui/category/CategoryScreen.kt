@@ -111,6 +111,32 @@ fun CategoryScreen(
     var shodhSection by remember { mutableStateOf(MiniAppFilters.SHODH_DIRECTORY) }
     var liveUserLocation by remember { mutableStateOf<HingoliGeoPoint?>(sharedGpsLocation) }
     var showLocationPicker by remember { mutableStateOf(false) }
+    var inAppCallTarget by remember { mutableStateOf<Pair<Listing, com.hingoli.hub.data.model.CallModeResponse>?>(null) }
+
+    inAppCallTarget?.let { (targetListing, mode) ->
+        com.hingoli.hub.ui.call.WebRtcOutgoingCallDialog(
+            calleeName = mode.ownerName,
+            listingId = targetListing.listingId,
+            listingTitle = targetListing.title,
+            partnerId = mode.partnerId,
+            superAppViewModel = superAppViewModel,
+            onDismiss = { inAppCallTarget = null }
+        )
+    }
+
+    fun triggerSmartListingCall(listing: Listing) {
+        val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
+        coroutineScope.launch {
+            val mode = superAppViewModel.resolveCallMode(listing.listingId, listing.user?.userId ?: 0L)
+            if (mode.callMode == "inapp") {
+                inAppCallTarget = listing to mode
+            } else if (!dialPhone.isNullOrBlank()) {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
+            } else {
+                onListingClick(listing.listingId)
+            }
+        }
+    }
 
     LaunchedEffect(sharedGpsLocation) {
         if (sharedGpsLocation != null) {
@@ -751,11 +777,7 @@ fun CategoryScreen(
                                                 userLocation = liveUserLocation,
                                                 onCardClick = { onListingClick(listing.listingId) },
                                                 onCallClick = {
-                                                    if (!dialPhone.isNullOrBlank()) {
-                                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialPhone")))
-                                                    } else {
-                                                        onListingClick(listing.listingId)
-                                                    }
+                                                    triggerSmartListingCall(listing)
                                                 },
                                                 onBookClick = {
                                                     superAppViewModel.startProviderChat(
@@ -809,7 +831,8 @@ fun CategoryScreen(
                                                         )
                                                     )
                                                 }
-                                            }
+                                            },
+                                            onCallListing = { listing -> triggerSmartListingCall(listing) }
                                         )
                                     }
                                 }
@@ -1018,8 +1041,7 @@ fun CategoryScreen(
                                             listing = biz,
                                             onClick = { onListingClick(biz.listingId) },
                                             onDialClick = {
-                                                val phone = biz.user?.phone?.filter { ch -> ch.isDigit() }?.takeLast(10)
-                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone ?: "02456221144"}")))
+                                                triggerSmartListingCall(biz)
                                             },
                                             onWhatsAppClick = {
                                                 val phone = biz.user?.phone?.filter { ch -> ch.isDigit() }?.takeLast(10)
