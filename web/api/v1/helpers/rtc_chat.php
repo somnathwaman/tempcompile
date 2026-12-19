@@ -26,9 +26,8 @@ function hc_resolve_partner_for_listing(PDO $db, ?int $listingId, ?int $ownerUse
         $row = $stmt->fetch();
         if ($row) return $row;
     }
-    // Fallback to primary Hingoli partner desk (Tuljai / partner_id = 1) so messages/calls always land in Partner App
-    $fb = $db->query("SELECT * FROM partner_profiles WHERE partner_id = 1 LIMIT 1")->fetch();
-    return $fb ?: null;
+    // Return null instead of silently routing unrelated shops/services to Tuljai (partner_id=1)
+    return null;
 }
 
 function hc_resolve_call_mode(string $method): void {
@@ -162,7 +161,10 @@ function handleRtcChatApi(string $method, array $segments): void {
                     if (!$targetPartner) {
                         $targetPartner = hc_resolve_partner_for_listing($db, $listingId, !empty($body['owner_user_id']) ? (int)$body['owner_user_id'] : null);
                     }
-                    $pid = $targetPartner ? (int)$targetPartner['partner_id'] : 1;
+                    if (!$targetPartner) {
+                        errorResponse('This listing owner is not registered on Hingoli Connect Partner yet. Please call directly.', 404);
+                    }
+                    $pid = (int)$targetPartner['partner_id'];
 
                     $find = $db->prepare("
                         SELECT * FROM partner_chat_threads

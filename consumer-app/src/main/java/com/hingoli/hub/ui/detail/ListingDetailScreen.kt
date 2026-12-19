@@ -1643,12 +1643,20 @@ private fun PriceListItemCard(
                 }
             }
             
-            Text(
-                text = "₹${String.format("%,.0f", item.price)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = OnSurface,
-                fontWeight = FontWeight.Bold
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                val activePrice = item.discountedPrice?.takeIf { it > 0 && it < item.price } ?: item.price
+                Text(
+                    text = "₹${String.format("%,.0f", activePrice)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = OnSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = item.priceUnitDisplay(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OnSurfaceVariant
+                )
+            }
             
             if (isOwnListing) {
                 Spacer(modifier = Modifier.width(8.dp))

@@ -91,9 +91,10 @@ fun HingoliPartnerAppRoot(
         permLauncher.launch(perms.toTypedArray())
     }
 
-    // Real-time chat threads & incoming WebRTC call polling while logged in
-    LaunchedEffect(state.isLoggedIn) {
-        if (!state.isLoggedIn) return@LaunchedEffect
+    // Real-time chat threads & incoming WebRTC call polling (Business/Agency/Service/Shop roles ONLY — never Riders/Delivery!)
+    LaunchedEffect(state.isLoggedIn, state.profile?.role) {
+        val role = state.profile?.roleEnum ?: return@LaunchedEffect
+        if (!state.isLoggedIn || role.isRider || role.isDeliveryBoy) return@LaunchedEffect
         PartnerRideAlertHelper.ensureChannel(context)
         while (true) {
             viewModel.pollChatThreads { t ->
@@ -159,11 +160,11 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Live GPS heartbeat + 1 km nearby ride alert polling while logged in as Captain & online
+    // Live GPS heartbeat + 1 km matching ride/delivery alert polling (Riders & Delivery Boy ONLY!)
     @SuppressLint("MissingPermission")
     LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role) {
-        val isCaptain = state.profile?.roleEnum?.isCaptain == true
-        if (!state.isLoggedIn || !isCaptain || state.profile?.isOnline != true) return@LaunchedEffect
+        val role = state.profile?.roleEnum ?: return@LaunchedEffect
+        if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true) return@LaunchedEffect
         PartnerRideAlertHelper.ensureChannel(context)
         val fused = LocationServices.getFusedLocationProviderClient(context)
         while (true) {
@@ -175,10 +176,23 @@ fun HingoliPartnerAppRoot(
                         if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude)
                     }
             }
-            viewModel.pollNearbyRides { ride ->
-                PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
+            if (role.isRider) {
+                viewModel.pollNearbyRides { ride ->
+                    PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
+                }
+            } else if (role.isDeliveryBoy) {
+                viewModel.pollNearbyDeliveries { order ->
+                    PartnerRideAlertHelper.showNearbyDeliveryNotification(
+                        context = context,
+                        orderId = order.orderId,
+                        orderNumber = order.orderNumber,
+                        shopName = order.shopName,
+                        dropAddress = order.deliveryAddress,
+                        deliveryFee = order.deliveryEarnings
+                    )
+                }
             }
-            delay(10_000L)
+            delay(8_000L)
         }
     }
 
@@ -211,14 +225,67 @@ fun HingoliPartnerAppRoot(
         return
     }
 
+    val role = state.profile?.roleEnum ?: state.selectedRole
+
+    // Full-screen Active Ride Map takes over the whole screen for Riders once accepted!
+    if (role.isRider) {
+        val activeRide = state.activeRides.firstOrNull()
+        if (activeRide != null) {
+            ActiveRideMapScreen(
+                ride = activeRide,
+                riderLat = state.lastLat,
+                riderLng = state.lastLng,
+                isMr = state.isMarathi,
+                onStartWithPin = viewModel::startRideWithPin,
+                onComplete = viewModel::completeRide
+            )
+            return
+        }
+        val offer = state.pendingRideOffer
+        if (offer != null) {
+            IncomingRideOfferOverlay(
+                ride = offer,
+                isMr = state.isMarathi,
+                onAccept = viewModel::acceptRide,
+                onDecline = viewModel::declineRide
+            )
+            return
+        }
+    }
+
+    // Full-screen Active Delivery / Incoming Order Offer takes over for Delivery Boy!
+    if (role.isDeliveryBoy) {
+        val activeDelivery = state.activeDeliveries.firstOrNull()
+        if (activeDelivery != null) {
+            ActiveDeliveryScreen(
+                order = activeDelivery,
+                isMr = state.isMarathi,
+                onPickup = viewModel::pickupDelivery,
+                onComplete = viewModel::completeDelivery
+            )
+            return
+        }
+        val offer = state.pendingDeliveryOffer
+        if (offer != null) {
+            IncomingDeliveryOfferOverlay(
+                order = offer,
+                isMr = state.isMarathi,
+                onAccept = viewModel::acceptDelivery,
+                onDecline = viewModel::declineDelivery
+            )
+            return
+        }
+    }
+
     val navController = rememberNavController()
-    val tabs = listOf(
-        PartnerTab.Home,
-        PartnerTab.Requests,
-        PartnerTab.Manage,
-        PartnerTab.Inbox,
-        PartnerTab.Account
-    )
+    // Strictly isolated bottom tabs per single role!
+    val tabs = remember(role) {
+        when {
+            role.isRider -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
+            role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
+            else -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -228,9 +295,20 @@ fun HingoliPartnerAppRoot(
                 val currentDest = navBackStackEntry?.destination
                 tabs.forEach { tab ->
                     val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
+                    val label = when {
+                        tab == PartnerTab.Requests && role.isRider -> if (state.isMarathi) "राईड्स" else "Rides"
+                        tab == PartnerTab.Requests && role.isDeliveryBoy -> if (state.isMarathi) "डिलिव्हरी" else "Deliveries"
+                        tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "ऑर्डर्स" else "Orders"
+                        tab == PartnerTab.Requests -> if (state.isMarathi) "बुकिंग्ज" else "Bookings"
+                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> if (state.isMarathi) "गाड्या" else "Fleet"
+                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SERVICE_PROVIDER -> if (state.isMarathi) "दर पत्रक" else "Rates"
+                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "उत्पादने" else "Products"
+                        tab == PartnerTab.Manage -> if (state.isMarathi) "व्यवसाय" else "Business"
+                        else -> if (state.isMarathi) tab.labelMr else tab.labelEn
+                    }
                     NavigationBarItem(
-                        icon = { Icon(tab.icon, contentDescription = tab.labelEn) },
-                        label = { Text(if (state.isMarathi) tab.labelMr else tab.labelEn) },
+                        icon = { Icon(tab.icon, contentDescription = label) },
+                        label = { Text(label, maxLines = 1) },
                         selected = selected,
                         onClick = {
                             navController.navigate(tab.route) {
@@ -250,64 +328,83 @@ fun HingoliPartnerAppRoot(
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(PartnerTab.Home.route) {
-                PartnerHomeScreen(
-                    state = state,
-                    onToggleDuty = { online ->
-                        if (online && state.profile?.roleEnum?.isCaptain == true) {
-                            requestCaptainPermissions()
-                        }
-                        viewModel.toggleDuty(online)
-                    },
-                    onRefresh = viewModel::refreshAll,
-                    onOpenTab = { target ->
-                        navController.navigate(target) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    onToggleLanguage = viewModel::toggleLanguage,
-                    onActivatePass = viewModel::activateDailyPass,
-                    onAcceptRide = viewModel::acceptRide,
-                    onStartRide = viewModel::startRideWithPin,
-                    onCompleteRide = viewModel::completeRide,
-                    onRequestPermissions = { requestCaptainPermissions() }
-                )
+                when {
+                    role.isRider -> RiderHomeScreen(
+                        state = state,
+                        onToggleDuty = viewModel::toggleDuty,
+                        onRefresh = viewModel::refreshAll,
+                        onRequestPermissions = { requestCaptainPermissions() },
+                        onToggleLanguage = viewModel::toggleLanguage
+                    )
+                    role.isDeliveryBoy -> DeliveryHomeScreen(
+                        state = state,
+                        onToggleDuty = viewModel::toggleDuty,
+                        onRefresh = viewModel::refreshAll,
+                        onRequestPermissions = { requestCaptainPermissions() },
+                        onToggleLanguage = viewModel::toggleLanguage
+                    )
+                    else -> PartnerHomeScreen(
+                        state = state,
+                        onToggleDuty = { online -> viewModel.toggleDuty(online) },
+                        onRefresh = viewModel::refreshAll,
+                        onOpenTab = { target ->
+                            navController.navigate(target) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onToggleLanguage = viewModel::toggleLanguage,
+                        onActivatePass = viewModel::activateDailyPass,
+                        onAcceptRide = viewModel::acceptRide,
+                        onStartRide = viewModel::startRideWithPin,
+                        onCompleteRide = viewModel::completeRide,
+                        onRequestPermissions = { requestCaptainPermissions() }
+                    )
+                }
             }
             composable(PartnerTab.Requests.route) {
-                PartnerRequestsScreen(
-                    state = state,
-                    onUpdateRequestStatus = viewModel::updateRequestStatus,
-                    onUpdateOrderStatus = viewModel::updateOrderStatus,
-                    onRefresh = viewModel::refreshAll
-                )
+                when {
+                    role.isRider -> RiderHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
+                    role.isDeliveryBoy -> DeliveryHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
+                    else -> PartnerRequestsScreen(
+                        state = state,
+                        onUpdateRequestStatus = viewModel::updateRequestStatus,
+                        onUpdateOrderStatus = viewModel::updateOrderStatus,
+                        onRefresh = viewModel::refreshAll
+                    )
+                }
             }
-            composable(PartnerTab.Manage.route) {
-                PartnerManageScreen(
-                    state = state,
-                    onCreateListing = viewModel::createListing,
-                    onToggleListingStatus = viewModel::toggleListingStatus,
-                    onToggleProductStock = viewModel::toggleProductStock,
-                    onAddProduct = viewModel::addProduct,
-                    onToggleFleet = viewModel::toggleFleetAvailability,
-                    onUpdateFleetRate = viewModel::updateFleetRate,
-                    onAddFleet = viewModel::addFleetVehicle,
-                    onAddRateItem = viewModel::addRateItem,
-                    onDeleteRateItem = viewModel::deleteRateItem,
-                    onPostJob = viewModel::postJob,
-                    onCloseJob = viewModel::closeJob
-                )
-            }
-            composable(PartnerTab.Inbox.route) {
-                PartnerInboxScreen(
-                    state = state,
-                    onReplyReview = viewModel::replyReview,
-                    onRefresh = viewModel::refreshAll,
-                    onOpenThread = viewModel::openChatThread,
-                    onCloseThread = viewModel::closeChatThread,
-                    onSendChatReply = viewModel::sendPartnerChatReply,
-                    onRefreshChat = viewModel::refreshActiveChatMessages
-                )
+            if (!role.isRider && !role.isDeliveryBoy) {
+                composable(PartnerTab.Manage.route) {
+                    PartnerManageScreen(
+                        state = state,
+                        onCreateListing = viewModel::createListing,
+                        onToggleListingStatus = viewModel::toggleListingStatus,
+                        onToggleProductStock = viewModel::toggleProductStock,
+                        onAddProduct = viewModel::addProduct,
+                        onToggleFleet = viewModel::toggleFleetAvailability,
+                        onUpdateFleetRate = viewModel::updateFleetRate,
+                        onAddFleet = viewModel::addFleetVehicle,
+                        onAddRateItem = viewModel::addRateItem,
+                        onUpdateRateItem = viewModel::updateRateItem,
+                        onToggleRateItemActive = viewModel::toggleRateItemActive,
+                        onDeleteRateItem = viewModel::deleteRateItem,
+                        onPostJob = viewModel::postJob,
+                        onCloseJob = viewModel::closeJob
+                    )
+                }
+                composable(PartnerTab.Inbox.route) {
+                    PartnerInboxScreen(
+                        state = state,
+                        onReplyReview = viewModel::replyReview,
+                        onRefresh = viewModel::refreshAll,
+                        onOpenThread = viewModel::openChatThread,
+                        onCloseThread = viewModel::closeChatThread,
+                        onSendChatReply = viewModel::sendPartnerChatReply,
+                        onRefreshChat = viewModel::refreshActiveChatMessages
+                    )
+                }
             }
             composable(PartnerTab.Account.route) {
                 PartnerAccountScreen(

@@ -23,7 +23,7 @@ data class PartnerUiState(
     val otp: String = "",
     val regName: String = "",
     val regBusinessName: String = "",
-    val selectedRole: PartnerRole = PartnerRole.SERVICE,
+    val selectedRole: PartnerRole = PartnerRole.SERVICE_PROVIDER,
     val isOtpSent: Boolean = false,
     val isNewPartner: Boolean = false,
     val showUnregisteredWarning: Boolean = false,
@@ -42,7 +42,13 @@ data class PartnerUiState(
     val config: PartnerConfigData = PartnerConfigData(),
     val activeRides: List<PartnerRequestItem> = emptyList(),
     val nearbyRides: List<PartnerRequestItem> = emptyList(),
+    val pendingRideOffer: PartnerRequestItem? = null,
     val todayRides: PartnerTodayRidesData = PartnerTodayRidesData(),
+    val rideHistory: PartnerTodayRidesData = PartnerTodayRidesData(),
+    val activeDeliveries: List<PartnerDeliveryOrder> = emptyList(),
+    val nearbyDeliveries: List<PartnerDeliveryOrder> = emptyList(),
+    val pendingDeliveryOffer: PartnerDeliveryOrder? = null,
+    val deliveryHistory: List<PartnerDeliveryOrder> = emptyList(),
     val pendingEdits: List<PartnerPendingEditItem> = emptyList(),
     val chatThreads: List<RtcChatThread> = emptyList(),
     val activeChatThread: RtcChatThread? = null,
@@ -255,85 +261,24 @@ class PartnerViewModel @Inject constructor(
     fun refreshAll() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            var currentRole = _uiState.value.profile?.roleEnum ?: _uiState.value.selectedRole
             when (val d = repo.getDashboard()) {
-                is Result.Success -> _uiState.update {
-                    it.copy(
-                        dashboard = d.data,
-                        profile = d.data.profile,
-                        selectedRole = d.data.profile.roleEnum
-                    )
+                is Result.Success -> {
+                    currentRole = d.data.profile.roleEnum
+                    _uiState.update {
+                        it.copy(
+                            dashboard = d.data,
+                            profile = d.data.profile,
+                            selectedRole = currentRole
+                        )
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = d.message) }
             }
-            launch {
-                when (val r = repo.getRequests()) {
-                    is Result.Success -> _uiState.update { it.copy(requests = r.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val o = repo.getOrders()) {
-                    is Result.Success -> _uiState.update { it.copy(orders = o.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val p = repo.getProducts()) {
-                    is Result.Success -> _uiState.update { it.copy(products = p.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val f = repo.getFleet()) {
-                    is Result.Success -> _uiState.update { it.copy(fleet = f.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val rc = repo.getRateCard()) {
-                    is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }
-                    is Result.Error -> Unit
-                }
-            }
+            // Shared across all roles
             launch {
                 when (val e = repo.getEarnings()) {
                     is Result.Success -> _uiState.update { it.copy(earnings = e.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val ib = repo.getInbox()) {
-                    is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val ls = repo.getListings()) {
-                    is Result.Success -> _uiState.update { it.copy(listings = ls.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val jb = repo.getJobs()) {
-                    is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val rv = repo.getReviews()) {
-                    is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val cfg = repo.getConfig()) {
-                    is Result.Success -> _uiState.update { it.copy(config = cfg.data) }
-                    is Result.Error -> Unit
-                }
-            }
-            launch {
-                when (val tr = repo.getTodayRides()) {
-                    is Result.Success -> _uiState.update { it.copy(todayRides = tr.data) }
                     is Result.Error -> Unit
                 }
             }
@@ -343,13 +288,81 @@ class PartnerViewModel @Inject constructor(
                     is Result.Error -> Unit
                 }
             }
-            launch {
-                val s = _uiState.value
-                when (val nr = repo.getNearbyRides(s.lastLat, s.lastLng)) {
-                    is Result.Success -> _uiState.update {
-                        it.copy(activeRides = nr.data.activeRides, nearbyRides = nr.data.nearbyRides)
+
+            // Strictly role-scoped fetches (zero wasted 403 calls!)
+            when (currentRole) {
+                PartnerRole.AUTO_RIDER, PartnerRole.CAB_RIDER, PartnerRole.TEMPO_DRIVER -> {
+                    launch {
+                        when (val cfg = repo.getConfig()) {
+                            is Result.Success -> _uiState.update { it.copy(config = cfg.data) }
+                            is Result.Error -> Unit
+                        }
                     }
-                    is Result.Error -> Unit
+                    launch {
+                        when (val tr = repo.getTodayRides()) {
+                            is Result.Success -> _uiState.update { it.copy(todayRides = tr.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                    launch {
+                        when (val rh = repo.getRideHistory()) {
+                            is Result.Success -> _uiState.update { it.copy(rideHistory = rh.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                    launch {
+                        val s = _uiState.value
+                        when (val nr = repo.getNearbyRides(s.lastLat, s.lastLng)) {
+                            is Result.Success -> _uiState.update {
+                                it.copy(activeRides = nr.data.activeRides, nearbyRides = nr.data.nearbyRides)
+                            }
+                            is Result.Error -> Unit
+                        }
+                    }
+                }
+                PartnerRole.DELIVERY_BOY -> {
+                    launch {
+                        when (val nd = repo.getNearbyDeliveries()) {
+                            is Result.Success -> _uiState.update {
+                                it.copy(activeDeliveries = nd.data.activeDeliveries, nearbyDeliveries = nd.data.nearbyDeliveries)
+                            }
+                            is Result.Error -> Unit
+                        }
+                    }
+                    launch {
+                        when (val dh = repo.getDeliveryHistory()) {
+                            is Result.Success -> _uiState.update { it.copy(deliveryHistory = dh.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                }
+                PartnerRole.TRAVEL_AGENCY -> {
+                    launch { when (val r = repo.getRequests()) { is Result.Success -> _uiState.update { it.copy(requests = r.data) }; is Result.Error -> Unit } }
+                    launch { when (val f = repo.getFleet()) { is Result.Success -> _uiState.update { it.copy(fleet = f.data) }; is Result.Error -> Unit } }
+                    launch { when (val ls = repo.getListings()) { is Result.Success -> _uiState.update { it.copy(listings = ls.data) }; is Result.Error -> Unit } }
+                    launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
+                    launch { when (val rv = repo.getReviews()) { is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }; is Result.Error -> Unit } }
+                }
+                PartnerRole.SERVICE_PROVIDER -> {
+                    launch { when (val r = repo.getRequests()) { is Result.Success -> _uiState.update { it.copy(requests = r.data) }; is Result.Error -> Unit } }
+                    launch { when (val rc = repo.getRateCard()) { is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }; is Result.Error -> Unit } }
+                    launch { when (val ls = repo.getListings()) { is Result.Success -> _uiState.update { it.copy(listings = ls.data) }; is Result.Error -> Unit } }
+                    launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
+                    launch { when (val rv = repo.getReviews()) { is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }; is Result.Error -> Unit } }
+                }
+                PartnerRole.SHOP_SELLER -> {
+                    launch { when (val o = repo.getOrders()) { is Result.Success -> _uiState.update { it.copy(orders = o.data) }; is Result.Error -> Unit } }
+                    launch { when (val p = repo.getProducts()) { is Result.Success -> _uiState.update { it.copy(products = p.data) }; is Result.Error -> Unit } }
+                    launch { when (val ls = repo.getListings()) { is Result.Success -> _uiState.update { it.copy(listings = ls.data) }; is Result.Error -> Unit } }
+                    launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
+                    launch { when (val rv = repo.getReviews()) { is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }; is Result.Error -> Unit } }
+                }
+                PartnerRole.BUSINESS_DIRECTORY -> {
+                    launch { when (val r = repo.getRequests()) { is Result.Success -> _uiState.update { it.copy(requests = r.data) }; is Result.Error -> Unit } }
+                    launch { when (val ls = repo.getListings()) { is Result.Success -> _uiState.update { it.copy(listings = ls.data) }; is Result.Error -> Unit } }
+                    launch { when (val jb = repo.getJobs()) { is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }; is Result.Error -> Unit } }
+                    launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
+                    launch { when (val rv = repo.getReviews()) { is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }; is Result.Error -> Unit } }
                 }
             }
             _uiState.update { it.copy(isLoading = false) }
@@ -426,12 +439,12 @@ class PartnerViewModel @Inject constructor(
 
     fun toggleFleetAvailability(vehicleId: Long, available: Boolean) {
         viewModelScope.launch {
-            when (val r = repo.updateFleetVehicle(vehicleId, isAvailable = available)) {
+            when (val r = repo.setFleetAvailability(vehicleId, available)) {
                 is Result.Success -> {
                     _uiState.update { s ->
                         s.copy(
-                            fleet = s.fleet.map { if (it.vehicleId == vehicleId) it.copy(isAvailable = available) else it },
-                            message = if (available) "Vehicle active" else "Vehicle paused"
+                            fleet = s.fleet.map { if (it.vehicleId == vehicleId) it.copy(isAvailable = r.data) else it },
+                            message = if (r.data) "Vehicle marked Available" else "Vehicle marked Busy"
                         )
                     }
                 }
@@ -464,12 +477,53 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun addRateItem(name: String, price: Double) {
+    fun addRateItem(
+        name: String,
+        price: Double,
+        priceUnit: String = "per_service",
+        discountedPrice: Double? = null,
+        description: String = ""
+    ) {
         viewModelScope.launch {
-            when (val r = repo.addRateItem(name, price)) {
+            when (val r = repo.addRateItem(name, price, priceUnit, discountedPrice, description)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
                     refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun updateRateItem(
+        id: Long,
+        name: String,
+        price: Double,
+        priceUnit: String,
+        discountedPrice: Double?,
+        description: String
+    ) {
+        viewModelScope.launch {
+            when (val r = repo.updateRateItem(id, name, price, priceUnit, discountedPrice, description)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun toggleRateItemActive(id: Long, active: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.toggleRateItemActive(id, active)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            rateCard = s.rateCard.map { if (it.id == id) it.copy(isActive = r.data) else it },
+                            message = if (r.data) "Service item resumed" else "Service item paused"
+                        )
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -641,25 +695,124 @@ class PartnerViewModel @Inject constructor(
         _uiState.update { it.copy(incomingCall = null, activeCall = null, callStatusText = "") }
     }
 
+    private val notifiedDeliveryIds = mutableSetOf<Long>()
+    private val dismissedRideIds = mutableSetOf<Long>()
+    private val dismissedDeliveryIds = mutableSetOf<Long>()
+
     fun pollNearbyRides(onNewRideAlert: (PartnerRequestItem) -> Unit) {
         val s = _uiState.value
-        if (!s.isLoggedIn) return
+        if (!s.isLoggedIn || s.profile?.roleEnum?.isRider != true) return
         viewModelScope.launch {
             when (val r = repo.getNearbyRides(s.lastLat, s.lastLng)) {
                 is Result.Success -> {
-                    r.data.nearbyRides.forEach { ride ->
-                        if (notifiedRideIds.add(ride.bookingId)) {
-                            onNewRideAlert(ride)
-                        }
+                    val fresh = r.data.nearbyRides.filterNot { it.bookingId in dismissedRideIds }
+                    val offer = if (r.data.activeRides.isEmpty()) fresh.firstOrNull() else null
+                    if (offer != null && notifiedRideIds.add(offer.bookingId)) {
+                        onNewRideAlert(offer)
                     }
                     _uiState.update {
                         it.copy(
                             activeRides = r.data.activeRides,
-                            nearbyRides = r.data.nearbyRides
+                            nearbyRides = fresh,
+                            pendingRideOffer = offer
                         )
                     }
                 }
                 is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun declineRide(bookingId: Long, reason: String = "declined") {
+        dismissedRideIds.add(bookingId)
+        _uiState.update {
+            it.copy(
+                pendingRideOffer = if (it.pendingRideOffer?.bookingId == bookingId) null else it.pendingRideOffer,
+                nearbyRides = it.nearbyRides.filterNot { r -> r.bookingId == bookingId },
+                message = if (reason == "timeout") {
+                    if (it.isMarathi) "राईडची वेळ संपली" else "Ride offer expired"
+                } else {
+                    if (it.isMarathi) "राईड नाकारली" else "Ride declined"
+                }
+            )
+        }
+        viewModelScope.launch { repo.declineRide(bookingId, reason) }
+    }
+
+    fun pollNearbyDeliveries(onNewDeliveryAlert: (PartnerDeliveryOrder) -> Unit) {
+        val s = _uiState.value
+        if (!s.isLoggedIn || s.profile?.roleEnum?.isDeliveryBoy != true) return
+        viewModelScope.launch {
+            when (val r = repo.getNearbyDeliveries()) {
+                is Result.Success -> {
+                    val fresh = r.data.nearbyDeliveries.filterNot { it.orderId in dismissedDeliveryIds }
+                    val offer = if (r.data.activeDeliveries.isEmpty()) fresh.firstOrNull() else null
+                    if (offer != null && notifiedDeliveryIds.add(offer.orderId)) {
+                        onNewDeliveryAlert(offer)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activeDeliveries = r.data.activeDeliveries,
+                            nearbyDeliveries = fresh,
+                            pendingDeliveryOffer = offer
+                        )
+                    }
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun acceptDelivery(orderId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.acceptDelivery(orderId)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            pendingDeliveryOffer = null,
+                            message = if (it.isMarathi) "ऑर्डर स्वीकारली! दुकानातून पिकअप करा." else "Order accepted! Head to shop for pickup."
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(pendingDeliveryOffer = null, error = r.message) }
+            }
+        }
+    }
+
+    fun declineDelivery(orderId: Long, reason: String = "declined") {
+        dismissedDeliveryIds.add(orderId)
+        _uiState.update {
+            it.copy(
+                pendingDeliveryOffer = if (it.pendingDeliveryOffer?.orderId == orderId) null else it.pendingDeliveryOffer,
+                nearbyDeliveries = it.nearbyDeliveries.filterNot { d -> d.orderId == orderId }
+            )
+        }
+        viewModelScope.launch { repo.declineDelivery(orderId, reason) }
+    }
+
+    fun pickupDelivery(orderId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.pickupDelivery(orderId)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(message = if (it.isMarathi) "पिकअप झाले! ग्राहकाकडे जा." else "Picked up! Navigate to customer.")
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun completeDelivery(orderId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.completeDelivery(orderId)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
     }
@@ -670,13 +823,14 @@ class PartnerViewModel @Inject constructor(
                 is Result.Success -> {
                     _uiState.update {
                         it.copy(
+                            pendingRideOffer = null,
                             message = if (it.isMarathi) "राईड स्वीकारली! सुरू करण्यासाठी ग्राहकाचा 4-अंकी PIN टाका."
                             else "Ride accepted! Enter customer's 4-digit PIN to start."
                         )
                     }
                     refreshAll()
                 }
-                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+                is Result.Error -> _uiState.update { it.copy(pendingRideOffer = null, error = r.message) }
             }
         }
     }

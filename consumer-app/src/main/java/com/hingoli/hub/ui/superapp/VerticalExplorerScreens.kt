@@ -1085,10 +1085,10 @@ fun CityTransportScreen(
                             com.hingoli.hub.ui.components.NearbyMapVehicle(
                                 id = "cap_${c.partnerId}",
                                 point = HingoliGeoPoint(c.lat, c.lng, c.name),
-                                isAuto = c.role == "captain_auto",
+                                isAuto = c.role == "auto_rider" || c.role == "captain_auto",
                                 headingDeg = 0f,
                                 label = c.businessName?.ifBlank { c.name } ?: c.name,
-                                etaLabel = "Live • ${c.vehicleType ?: c.role.removePrefix("captain_").uppercase()} ★${c.rating}"
+                                etaLabel = "Live • ${c.vehicleType ?: c.role.removePrefix("captain_").removeSuffix("_rider").removeSuffix("_driver").uppercase()} ★${c.rating}"
                             )
                         }
                     }

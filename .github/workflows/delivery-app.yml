@@ -25,12 +25,18 @@ jobs:
       run: chmod +x gradlew
     
     - name: Build Debug APK
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
       run: ./gradlew :partner-app:assembleDebug
     
     - name: Build Signed Release APK
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
       run: ./gradlew :partner-app:assembleRelease
     
     - name: Build Signed Release AAB (App Bundle)
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
       run: ./gradlew :partner-app:bundleRelease
     
     - name: Get version name

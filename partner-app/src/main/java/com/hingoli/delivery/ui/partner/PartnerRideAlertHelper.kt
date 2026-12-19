@@ -75,6 +75,7 @@ object PartnerRideAlertHelper {
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setTimeoutAfter(30_000L)
             .setContentIntent(pi)
             .build()
 
@@ -83,6 +84,46 @@ object PartnerRideAlertHelper {
         } catch (_: SecurityException) {
             // Permission revoked at runtime
         }
+    }
+
+    fun showNearbyDeliveryNotification(
+        context: Context,
+        orderId: Long,
+        orderNumber: String,
+        shopName: String,
+        dropAddress: String,
+        deliveryFee: Double
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        ensureChannel(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            (30_000L + orderId).toInt(),
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val fee = String.format(Locale.US, "%.0f", deliveryFee)
+        val notif = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_send)
+            .setContentTitle("New Bazaar Delivery #$orderNumber • ₹$fee")
+            .setContentText("Pickup: $shopName → $dropAddress")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setTimeoutAfter(30_000L)
+            .setContentIntent(pi)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify((30_000L + orderId).toInt(), notif)
+        } catch (_: SecurityException) {}
     }
 
     fun showNewChatNotification(

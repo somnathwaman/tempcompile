@@ -3474,7 +3474,7 @@ function getListingPriceList(int $listingId): void {
     
     $stmt = $db->prepare("
         SELECT item_id, item_name, item_description, item_category,
-               price, discounted_price, currency, duration_minutes,
+               price, discounted_price, price_unit, currency, duration_minutes,
                image_url, sort_order, is_popular
         FROM listing_price_list
         WHERE listing_id = ? AND is_active = 1
@@ -3491,6 +3491,7 @@ function getListingPriceList(int $listingId): void {
             'item_category' => $item['item_category'],
             'price' => (float)$item['price'],
             'discounted_price' => $item['discounted_price'] ? (float)$item['discounted_price'] : null,
+            'price_unit' => $item['price_unit'] ?? 'per_service',
             'currency' => $item['currency'],
             'duration_minutes' => $item['duration_minutes'] ? (int)$item['duration_minutes'] : null,
             'image_url' => $item['image_url'],

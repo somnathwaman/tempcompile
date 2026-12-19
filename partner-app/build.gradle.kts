@@ -24,8 +24,21 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.2.0"
+        versionCode = 8
+        versionName = "2.3.0"
+
+        val localPropsFile = rootProject.file("local.properties")
+        val localMapsApiKey = if (localPropsFile.exists()) {
+            localPropsFile.readLines()
+                .firstOrNull { line -> line.substringBefore("=").trim() == "MAPS_API_KEY" }
+                ?.substringAfter("=")?.trim()?.takeIf { it.isNotBlank() }
+        } else null
+        val mapsApiKey = localMapsApiKey
+            ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { value -> value.isNotBlank() }
+            ?: System.getenv("MAPS_API_KEY")?.takeIf { value -> value.isNotBlank() }
+            ?: ""
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -117,6 +130,10 @@ dependencies {
     implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
+
+    // Google Maps (live Rider & Delivery Boy pickup/drop screens)
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("com.google.maps.android:maps-compose:6.1.2")
     
     // DataStore
     implementation(libs.datastore.preferences)

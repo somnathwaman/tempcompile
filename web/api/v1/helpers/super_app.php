@@ -107,6 +107,7 @@ function hingoli_format_booking(array $b): array {
         'pickup_location' => $b['pickup_location'],
         'drop_location' => $b['drop_location'],
         'vehicle_type' => $b['vehicle_type'],
+        'vehicle_category' => $b['vehicle_category'] ?? null,
         'ride_pin' => $b['ride_pin'] ?? null,
         'assigned_partner_id' => !empty($b['assigned_partner_id']) ? (int)$b['assigned_partner_id'] : null,
         'pickup_lat' => isset($b['pickup_lat']) && $b['pickup_lat'] !== null ? (float)$b['pickup_lat'] : null,
@@ -114,6 +115,7 @@ function hingoli_format_booking(array $b): array {
         'drop_lat' => isset($b['drop_lat']) && $b['drop_lat'] !== null ? (float)$b['drop_lat'] : null,
         'drop_lng' => isset($b['drop_lng']) && $b['drop_lng'] !== null ? (float)$b['drop_lng'] : null,
         'distance_km' => isset($b['distance_km']) && $b['distance_km'] !== null ? (float)$b['distance_km'] : null,
+        'offer_expires_at' => $b['offer_expires_at'] ?? null,
         'estimated_amount' => (float)$b['estimated_amount'],
         'payment_mode' => $b['payment_mode'],
         'status' => $b['status'],
@@ -244,6 +246,9 @@ function handleBookings(string $method): void {
     $db = getDB();
     if ($method === 'GET') {
         $type = getQueryParam('type');
+        // Auto-expire stale unassigned transport rides before returning list
+        $db->exec("UPDATE service_bookings SET status = 'expired' WHERE booking_type IN ('transport','car_rental','tempo_rental') AND assigned_partner_id IS NULL AND status IN ('pending','confirmed') AND offer_expires_at IS NOT NULL AND offer_expires_at < NOW()");
+
         $sql = "SELECT * FROM service_bookings";
         $params = [];
         if ($type) {
@@ -263,7 +268,7 @@ function handleBookings(string $method): void {
         }
         $userId = hingoli_actor_user_id();
         $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
-        $bookingType = in_array(($body['booking_type'] ?? 'service'), ['service', 'doctor', 'transport', 'quote'], true)
+        $bookingType = in_array(($body['booking_type'] ?? 'service'), ['service', 'doctor', 'transport', 'car_rental', 'tempo_rental', 'quote'], true)
             ? $body['booking_type'] : 'service';
         $selectedItems = trim((string)($body['selected_items'] ?? ''));
         $scheduledDate = trim((string)($body['scheduled_date'] ?? 'Today'));
@@ -279,27 +284,47 @@ function handleBookings(string $method): void {
         $dropLng = isset($body['drop_lng']) && $body['drop_lng'] !== null ? (float)$body['drop_lng'] : null;
         $distanceKm = isset($body['distance_km']) && $body['distance_km'] !== null ? (float)$body['distance_km'] : null;
 
-        // Generate 4-digit Ride Start PIN for transport bookings
-        $ridePin = $bookingType === 'transport' ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
+        // Classify vehicle_category for exact single-role dispatch (auto_rider / cab_rider / tempo_driver)
+        $isLiveRide = ($bookingType === 'transport');
+        $vehicleCategory = null;
+        if (in_array($bookingType, ['transport', 'car_rental', 'tempo_rental'], true)) {
+            $needle = strtolower($vehicle . ' ' . $title . ' ' . $bookingType);
+            if (str_contains($needle, 'tempo') || str_contains($needle, 'ace') || str_contains($needle, 'eicher') || str_contains($needle, 'pickup') || str_contains($needle, 'shift')) {
+                $vehicleCategory = 'tempo';
+            } elseif (str_contains($needle, 'cab') || str_contains($needle, 'car') || str_contains($needle, 'dzire') || str_contains($needle, 'ertiga') || str_contains($needle, 'innova') || str_contains($needle, 'suv') || str_contains($needle, 'carens') || str_contains($needle, 'traveller') || str_contains($needle, 'urbania')) {
+                $vehicleCategory = 'cab';
+            } else {
+                $vehicleCategory = 'auto';
+            }
+        }
+        $targetRiderRole = match ($vehicleCategory) {
+            'tempo' => 'tempo_driver',
+            'cab' => 'cab_rider',
+            default => 'auto_rider',
+        };
+
+        // Generate 4-digit Ride Start PIN & 90s offer TTL for live transport rides
+        $ridePin = $isLiveRide ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
+        $offerExpiresSql = $isLiveRide ? 'DATE_ADD(NOW(), INTERVAL 90 SECOND)' : 'NULL';
 
         $stmt = $db->prepare("
             INSERT INTO service_bookings
             (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
-             pickup_location, drop_location, vehicle_type, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
-             estimated_amount, payment_mode, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pay_after_service', 'confirmed', ?)
+             pickup_location, drop_location, vehicle_type, vehicle_category, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
+             offer_expires_at, estimated_amount, payment_mode, status, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $offerExpiresSql, ?, 'pay_after_service', 'confirmed', ?)
         ");
         $stmt->execute([
             $userId, $listingId, $title, $bookingType, $selectedItems ?: null,
             $scheduledDate ?: null, $timeSlot ?: null, $pickup ?: null, $drop ?: null,
-            $vehicle ?: null, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
+            $vehicle ?: null, $vehicleCategory, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
             $amount, $notes ?: null
         ]);
         $id = (int)$db->lastInsertId();
 
-        // Dispatch proximity alert (within captain_dispatch_radius_km, default 1.0 km) to online captains
+        // Dispatch proximity alert ONLY to matching online rider role within captain_dispatch_radius_km (default 1.0 km)
         $notifiedCount = 0;
-        if ($bookingType === 'transport') {
+        if ($isLiveRide) {
             $radiusRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'captain_dispatch_radius_km' LIMIT 1")->fetchColumn();
             $radiusKm = $radiusRaw !== false ? max(0.5, (float)$radiusRaw) : 1.0;
             $capStmt = $db->prepare("
@@ -310,13 +335,13 @@ function handleBookings(string $method): void {
                        )))) AS dist_km
                 FROM partner_profiles
                 WHERE is_online = 1
-                  AND role IN ('captain_auto', 'captain_cab', 'captain_tempo')
+                  AND role = ?
                   AND last_lat IS NOT NULL AND last_lng IS NOT NULL
                 HAVING dist_km <= ?
                 ORDER BY dist_km ASC
                 LIMIT 20
             ");
-            $capStmt->execute([$pickupLat, $pickupLng, $pickupLat, $radiusKm]);
+            $capStmt->execute([$pickupLat, $pickupLng, $pickupLat, $targetRiderRole, $radiusKm]);
             $nearbyCaptains = $capStmt->fetchAll();
             $notifiedCount = count($nearbyCaptains);
 

@@ -28,21 +28,25 @@ import androidx.compose.ui.unit.sp
 import com.hingoli.delivery.data.model.PartnerRole
 
 fun roleIcon(role: PartnerRole): ImageVector = when (role) {
-    PartnerRole.CAPTAIN_AUTO -> Icons.Default.ElectricRickshaw
-    PartnerRole.CAPTAIN_CAB -> Icons.Default.LocalTaxi
-    PartnerRole.CAPTAIN_TEMPO -> Icons.Default.LocalShipping
-    PartnerRole.SERVICE -> Icons.Default.Build
-    PartnerRole.SHOP -> Icons.Default.Storefront
-    PartnerRole.BUSINESS -> Icons.Default.Business
+    PartnerRole.AUTO_RIDER -> Icons.Default.ElectricRickshaw
+    PartnerRole.CAB_RIDER -> Icons.Default.LocalTaxi
+    PartnerRole.TEMPO_DRIVER -> Icons.Default.LocalShipping
+    PartnerRole.DELIVERY_BOY -> Icons.Default.DeliveryDining
+    PartnerRole.TRAVEL_AGENCY -> Icons.Default.DirectionsBus
+    PartnerRole.SERVICE_PROVIDER -> Icons.Default.Build
+    PartnerRole.SHOP_SELLER -> Icons.Default.Storefront
+    PartnerRole.BUSINESS_DIRECTORY -> Icons.Default.Business
 }
 
 fun roleColor(role: PartnerRole): Color = when (role) {
-    PartnerRole.CAPTAIN_AUTO -> PartnerGreen
-    PartnerRole.CAPTAIN_CAB -> PartnerBlue
-    PartnerRole.CAPTAIN_TEMPO -> PartnerAmber
-    PartnerRole.SERVICE -> PartnerTeal
-    PartnerRole.SHOP -> PartnerOrange
-    PartnerRole.BUSINESS -> PartnerNavy
+    PartnerRole.AUTO_RIDER -> PartnerGreen
+    PartnerRole.CAB_RIDER -> PartnerBlue
+    PartnerRole.TEMPO_DRIVER -> PartnerAmber
+    PartnerRole.DELIVERY_BOY -> PartnerOrange
+    PartnerRole.TRAVEL_AGENCY -> PartnerNavy
+    PartnerRole.SERVICE_PROVIDER -> PartnerTeal
+    PartnerRole.SHOP_SELLER -> PartnerOrange
+    PartnerRole.BUSINESS_DIRECTORY -> PartnerNavy
 }
 
 @Composable

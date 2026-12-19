@@ -471,13 +471,15 @@ fun PartnerHomeScreen(
                     )
                     QuickActionTile(
                         title = when (role) {
-                            PartnerRole.SHOP -> if (isMr) "वस्तू व स्टॉक" else "Products & Stock"
-                            PartnerRole.BUSINESS, PartnerRole.CAPTAIN_CAB, PartnerRole.CAPTAIN_TEMPO -> if (isMr) "गाड्या व दर" else "Fleet & Rates"
-                            else -> if (isMr) "सेवा रेट कार्ड" else "Rate Card"
+                            PartnerRole.SHOP_SELLER -> if (isMr) "वस्तू व स्टॉक" else "Products & Stock"
+                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "गाड्या व दर" else "Fleet & Rates"
+                            PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "व्यवसाय व जॉब्स" else "Business & Jobs"
+                            else -> if (isMr) "सेवा रेट कार्ड" else "Rate Catalog"
                         },
                         subtitle = when (role) {
-                            PartnerRole.SHOP -> "${state.products.size} items"
-                            PartnerRole.BUSINESS, PartnerRole.CAPTAIN_CAB, PartnerRole.CAPTAIN_TEMPO -> "${state.fleet.size} vehicles"
+                            PartnerRole.SHOP_SELLER -> "${state.products.size} items"
+                            PartnerRole.TRAVEL_AGENCY -> "${state.fleet.size} vehicles"
+                            PartnerRole.BUSINESS_DIRECTORY -> "${state.jobs.size} jobs"
                             else -> "${state.rateCard.size} services"
                         },
                         icon = Icons.Default.Inventory2,
@@ -565,7 +567,7 @@ fun PartnerRequestsScreen(
     onRefresh: () -> Unit
 ) {
     val isMr = state.isMarathi
-    var subTab by remember { mutableIntStateOf(if (state.profile?.roleEnum == PartnerRole.SHOP) 1 else 0) }
+    val isShopSeller = state.profile?.roleEnum == PartnerRole.SHOP_SELLER
     val context = LocalContext.current
 
     Column(
@@ -577,7 +579,11 @@ fun PartnerRequestsScreen(
             Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (isMr) "विनंत्या व ऑर्डर्स" else "Requests & Orders",
+                        text = if (isShopSeller) {
+                            if (isMr) "बाजार ऑर्डर्स (${state.orders.size})" else "Shop Orders (${state.orders.size})"
+                        } else {
+                            if (isMr) "ग्राहक बुकिंग्ज (${state.requests.size})" else "Customer Bookings (${state.requests.size})"
+                        },
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -585,19 +591,6 @@ fun PartnerRequestsScreen(
                     IconButton(onClick = onRefresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
                     }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = subTab == 0,
-                        onClick = { subTab = 0 },
-                        label = { Text(if (isMr) "राईड्स व सेवा (${state.requests.size})" else "Rides/Jobs (${state.requests.size})") }
-                    )
-                    FilterChip(
-                        selected = subTab == 1,
-                        onClick = { subTab = 1 },
-                        label = { Text(if (isMr) "बाजार ऑर्डर्स (${state.orders.size})" else "Orders (${state.orders.size})") }
-                    )
                 }
             }
         }
@@ -607,7 +600,7 @@ fun PartnerRequestsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (subTab == 0) {
+            if (!isShopSeller) {
                 if (state.requests.isEmpty()) {
                     item {
                         EmptyPartnerCard(if (isMr) "सध्या नवीन बुकिंग किंवा राईड विनंती नाही." else "No incoming rides or service bookings yet.")
@@ -699,21 +692,22 @@ fun PartnerRequestsScreen(
                                         }) { Text(if (isMr) "कॉल" else "Call", fontSize = 12.sp) }
                                     }
                                     when (o.orderStatus) {
-                                        "pending", "confirmed" -> Button(
+                                        "pending" -> Button(
+                                            onClick = { onUpdateOrderStatus(o.orderId, "confirmed") },
+                                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text(if (isMr) "स्वीकारा" else "Confirm Order", fontSize = 12.sp) }
+                                        "confirmed", "processing" -> Button(
                                             onClick = { onUpdateOrderStatus(o.orderId, "packed") },
                                             colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
                                             modifier = Modifier.weight(1f)
-                                        ) { Text(if (isMr) "पॅक करा" else "Mark Packed", fontSize = 12.sp) }
-                                        "packed" -> Button(
-                                            onClick = { onUpdateOrderStatus(o.orderId, "out_for_delivery") },
-                                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text(if (isMr) "डिलिव्हरीसाठी निघाले" else "Out for Delivery", fontSize = 12.sp) }
-                                        "out_for_delivery" -> Button(
-                                            onClick = { onUpdateOrderStatus(o.orderId, "delivered") },
-                                            colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text(if (isMr) "डिलिव्हरी पूर्ण" else "Mark Delivered", fontSize = 12.sp) }
+                                        ) { Text(if (isMr) "पॅक करा (डिलिव्हरीला पाठवा)" else "Mark Packed → Dispatch", fontSize = 12.sp) }
+                                        "packed" -> Text(
+                                            if (isMr) "डिलिव्हरी बॉय प्रतीक्षेत..." else "Waiting for Delivery Boy...",
+                                            fontSize = 12.sp,
+                                            color = PartnerAmber,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -735,19 +729,37 @@ fun PartnerManageScreen(
     onToggleFleet: (Long, Boolean) -> Unit,
     onUpdateFleetRate: (Long, Int, Int?) -> Unit,
     onAddFleet: (String, String, Boolean, Int) -> Unit,
-    onAddRateItem: (String, Double) -> Unit,
+    onAddRateItem: (String, Double, String, Double?, String) -> Unit,
+    onUpdateRateItem: (Long, String, Double, String, Double?, String) -> Unit,
+    onToggleRateItemActive: (Long, Boolean) -> Unit,
     onDeleteRateItem: (Long) -> Unit,
     onPostJob: (String, String, Double, Double, Int) -> Unit,
     onCloseJob: (Long) -> Unit
 ) {
     val isMr = state.isMarathi
-    val initialTab = when (state.profile?.roleEnum) {
-        PartnerRole.SHOP -> 1
-        PartnerRole.BUSINESS -> 0
-        PartnerRole.CAPTAIN_CAB, PartnerRole.CAPTAIN_TEMPO -> 2
-        else -> 3
+    val role = state.profile?.roleEnum ?: PartnerRole.SERVICE_PROVIDER
+    // Strictly show ONLY tabs belonging to this partner's immutable single role
+    val allowedTabs: List<Pair<Int, String>> = when (role) {
+        PartnerRole.TRAVEL_AGENCY -> listOf(
+            2 to (if (isMr) "गाड्या व दर" else "Fleet & Rates"),
+            0 to (if (isMr) "एजन्सी माहिती" else "Agency Info")
+        )
+        PartnerRole.SERVICE_PROVIDER -> listOf(
+            3 to (if (isMr) "दर पत्रक (Rate Catalog)" else "Rate Catalog"),
+            0 to (if (isMr) "सेवा माहिती" else "Service Info")
+        )
+        PartnerRole.SHOP_SELLER -> listOf(
+            1 to (if (isMr) "माझी उत्पादने" else "My Products"),
+            0 to (if (isMr) "दुकान माहिती" else "Shop Info")
+        )
+        PartnerRole.BUSINESS_DIRECTORY -> listOf(
+            0 to (if (isMr) "व्यवसाय माहिती" else "Business Info"),
+            4 to (if (isMr) "नोकऱ्या (${state.jobs.size})" else "Jobs (${state.jobs.size})")
+        )
+        else -> emptyList()
     }
-    var manageTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var manageTab by remember(role) { mutableIntStateOf(allowedTabs.firstOrNull()?.first ?: 0) }
+    var editingRate by remember { mutableStateOf<PartnerRateItem?>(null) }
     var showAddListing by remember { mutableStateOf(false) }
     var showAddProduct by remember { mutableStateOf(false) }
     var showAddVehicle by remember { mutableStateOf(false) }
@@ -759,7 +771,12 @@ fun PartnerManageScreen(
             Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (isMr) "व्यवसाय, सेवा, गाड्या व जॉब्स" else "Manage Business & Services",
+                        text = when (role) {
+                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "ट्रॅव्हल्स व गाड्या" else "Fleet & Agency"
+                            PartnerRole.SERVICE_PROVIDER -> if (isMr) "सेवा दर पत्रक" else "Service Rate Catalog"
+                            PartnerRole.SHOP_SELLER -> if (isMr) "दुकान व उत्पादने" else "Products & Shop"
+                            else -> if (isMr) "व्यवसाय व नोकऱ्या" else "Business & Jobs"
+                        },
                         color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -785,11 +802,9 @@ fun PartnerManageScreen(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(selected = manageTab == 0, onClick = { manageTab = 0 }, label = { Text(if (isMr) "लिस्टिंग (${state.listings.size})" else "Listings (${state.listings.size})") })
-                    FilterChip(selected = manageTab == 1, onClick = { manageTab = 1 }, label = { Text(if (isMr) "बाजार वस्तू" else "Products") })
-                    FilterChip(selected = manageTab == 2, onClick = { manageTab = 2 }, label = { Text(if (isMr) "गाड्या / टेम्पो" else "Fleet") })
-                    FilterChip(selected = manageTab == 3, onClick = { manageTab = 3 }, label = { Text(if (isMr) "रेट कार्ड" else "Rate Card") })
-                    FilterChip(selected = manageTab == 4, onClick = { manageTab = 4 }, label = { Text(if (isMr) "नोकऱ्या (${state.jobs.size})" else "Jobs (${state.jobs.size})") })
+                    allowedTabs.forEach { (tabId, label) ->
+                        FilterChip(selected = manageTab == tabId, onClick = { manageTab = tabId }, label = { Text(label) })
+                    }
                 }
             }
         }
@@ -900,24 +915,67 @@ fun PartnerManageScreen(
                     }
                 }
                 3 -> {
-                    items(state.rateCard, key = { "rc_${it.id}" }) { rc ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, PartnerBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    if (state.rateCard.isEmpty()) {
+                        item {
+                            EmptyPartnerCard(
+                                if (isMr) "तुमचे सेवा दर जोडण्यासाठी + Add दाबा (उदा. बोअर नळ फिटिंग ₹200 / प्रति सेवा)."
+                                else "Tap + Add to build your price catalog (e.g. Bor Nal Fitting ₹200 / per service)."
+                            )
+                        }
+                    } else {
+                        items(state.rateCard, key = { "rc_${it.id}" }) { rc ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, PartnerBorder),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(rc.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                    Text("₹${String.format(Locale.US, "%.0f", rc.price)}", color = PartnerTeal, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                                }
-                                IconButton(onClick = { onDeleteRateItem(rc.id) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = PartnerRed)
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(rc.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                            val unitLabel = if (isMr) rc.unitEnum.labelMr else rc.unitEnum.labelEn
+                                            val activePrice = rc.discountedPrice ?: rc.price
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    "₹${String.format(Locale.US, "%.0f", activePrice)} / $unitLabel",
+                                                    color = PartnerTeal,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 13.5.sp
+                                                )
+                                                if (rc.discountedPrice != null && rc.discountedPrice < rc.price) {
+                                                    Text(
+                                                        "MRP ₹${String.format(Locale.US, "%.0f", rc.price)}",
+                                                        fontSize = 11.sp,
+                                                        color = PartnerTextSecondary
+                                                    )
+                                                }
+                                            }
+                                            if (rc.description.isNotBlank()) {
+                                                Text(rc.description, fontSize = 11.5.sp, color = PartnerTextSecondary)
+                                            }
+                                        }
+                                        Switch(
+                                            checked = rc.isActive,
+                                            onCheckedChange = { onToggleRateItemActive(rc.id, it) }
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { editingRate = rc }) {
+                                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(if (isMr) "दर बदला" else "Edit Rate", fontSize = 12.sp)
+                                        }
+                                        TextButton(onClick = { onDeleteRateItem(rc.id) }) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = PartnerRed, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(if (isMr) "काढा" else "Delete", color = PartnerRed, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -956,7 +1014,7 @@ fun PartnerManageScreen(
 
     if (showAddListing) {
         var title by remember { mutableStateOf("") }
-        var type by remember { mutableStateOf(if (state.profile?.roleEnum == PartnerRole.BUSINESS) "business" else "services") }
+        var type by remember { mutableStateOf(if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business") }
         var desc by remember { mutableStateOf("") }
         var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
         AlertDialog(
@@ -1071,28 +1129,81 @@ fun PartnerManageScreen(
         )
     }
 
-    if (showAddRate) {
-        var name by remember { mutableStateOf("") }
-        var price by remember { mutableStateOf("") }
+    if (showAddRate || editingRate != null) {
+        val target = editingRate
+        var name by remember(target?.id) { mutableStateOf(target?.name ?: "") }
+        var price by remember(target?.id) { mutableStateOf(target?.price?.toInt()?.toString() ?: "") }
+        var offer by remember(target?.id) { mutableStateOf(target?.discountedPrice?.toInt()?.toString() ?: "") }
+        var desc by remember(target?.id) { mutableStateOf(target?.description ?: "") }
+        var unit by remember(target?.id) { mutableStateOf(target?.unitEnum ?: PriceUnit.PER_SERVICE) }
         AlertDialog(
-            onDismissRequest = { showAddRate = false },
-            title = { Text(if (isMr) "नवीन सेवा दर जोडा" else "Add Service Rate") },
+            onDismissRequest = { showAddRate = false; editingRate = null },
+            title = {
+                Text(
+                    if (target != null) (if (isMr) "सेवा दर बदला" else "Edit Service Rate")
+                    else (if (isMr) "नवीन सेवा दर जोडा" else "Add Service Rate")
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Service Name (e.g. Fan Repair)") })
-                    OutlinedTextField(value = price, onValueChange = { price = it }, label = { Text("Price (₹)") })
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(if (isMr) "सेवेचे नाव (उदा. बोअर नळ फिटिंग)" else "Service Name (e.g. Bor Nal Fitting)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it },
+                        label = { Text(if (isMr) "दर (₹)" else "Price (₹)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = offer,
+                        onValueChange = { offer = it },
+                        label = { Text(if (isMr) "ऑफर दर (₹, ऐच्छिक)" else "Offer Price (₹, optional)") },
+                        singleLine = true
+                    )
+                    Text(if (isMr) "दर प्रकार निवडा:" else "Pricing Unit:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PriceUnit.entries.forEach { u ->
+                            FilterChip(
+                                selected = unit == u,
+                                onClick = { unit = u },
+                                label = { Text(if (isMr) u.labelMr else u.labelEn, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = desc,
+                        onValueChange = { desc = it },
+                        label = { Text(if (isMr) "टीप (उदा. साहित्य वेगळे)" else "Note (e.g. Materials extra)") }
+                    )
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     val pr = price.toDoubleOrNull() ?: 0.0
+                    val offVal = offer.toDoubleOrNull()?.takeIf { it > 0 }
                     if (name.isNotBlank() && pr > 0) {
-                        onAddRateItem(name.trim(), pr)
+                        if (target != null) {
+                            onUpdateRateItem(target.id, name.trim(), pr, unit.code, offVal, desc.trim())
+                        } else {
+                            onAddRateItem(name.trim(), pr, unit.code, offVal, desc.trim())
+                        }
                         showAddRate = false
+                        editingRate = null
                     }
-                }) { Text("Save") }
+                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
             },
-            dismissButton = { TextButton(onClick = { showAddRate = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { showAddRate = false; editingRate = null }) {
+                    Text(if (isMr) "रद्द" else "Cancel")
+                }
+            }
         )
     }
 }
@@ -1298,7 +1409,8 @@ fun PartnerAccountScreen(
     var vehicleType by remember(profile?.vehicleType) { mutableStateOf(profile?.vehicleType ?: "") }
     var vehicleNo by remember(profile?.vehicleNumber) { mutableStateOf(profile?.vehicleNumber ?: "") }
     var upiId by remember(profile?.upiId) { mutableStateOf(profile?.upiId ?: "") }
-    var role by remember(profile?.role) { mutableStateOf(profile?.roleEnum ?: PartnerRole.SERVICE) }
+    val role = profile?.roleEnum ?: PartnerRole.SERVICE_PROVIDER
+    val showVehicleFields = role.isRider || role.isDeliveryBoy
     var kycDoc by remember(profile?.kycDocRef) { mutableStateOf(profile?.kycDocRef ?: "") }
 
     LazyColumn(
@@ -1336,33 +1448,34 @@ fun PartnerAccountScreen(
         item {
             Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (isMr) "पार्टनर प्रोफाइल व भूमिका" else "Partner Profile & Role", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = businessName, onValueChange = { businessName = it }, label = { Text("Shop / Agency Name") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Hingoli Address") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = vehicleType, onValueChange = { vehicleType = it }, label = { Text("Vehicle Type (if Captain)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = vehicleNo, onValueChange = { vehicleNo = it }, label = { Text("Vehicle No (MH-38-...)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = upiId, onValueChange = { upiId = it }, label = { Text("UPI ID for Payouts") }, modifier = Modifier.fillMaxWidth())
-
-                    Text(if (isMr) "भूमिका बदला" else "Switch Active Role", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                    PartnerRole.entries.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { r ->
-                                FilterChip(
-                                    selected = role == r,
-                                    onClick = { role = r },
-                                    label = { Text(if (isMr) r.titleMr else r.titleEn, fontSize = 11.sp, maxLines = 1) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isMr) "पार्टनर प्रोफाइल" else "Partner Profile", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Surface(shape = RoundedCornerShape(50), color = roleColor(role).copy(alpha = 0.14f)) {
+                            Text(
+                                text = if (isMr) role.titleMr else role.titleEn,
+                                color = roleColor(role),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
                         }
                     }
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                    if (!role.isRider && !role.isDeliveryBoy) {
+                        OutlinedTextField(value = businessName, onValueChange = { businessName = it }, label = { Text("Shop / Agency / Business Name") }, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Hingoli Address") }, modifier = Modifier.fillMaxWidth())
+                    if (showVehicleFields) {
+                        OutlinedTextField(value = vehicleType, onValueChange = { vehicleType = it }, label = { Text("Vehicle Type") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = vehicleNo, onValueChange = { vehicleNo = it }, label = { Text("Vehicle No (MH-38-...)") }, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedTextField(value = upiId, onValueChange = { upiId = it }, label = { Text("UPI ID for Payouts") }, modifier = Modifier.fillMaxWidth())
 
                     Button(
                         onClick = { onSaveProfile(name, role, businessName, address, vehicleType, vehicleNo, upiId) },
                         colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (isMr) "प्रोफाइल जतन करा" else "Save Profile") }
+                    ) { Text(if (isMr) "प्रोफाइल बदलासाठी पाठवा" else "Submit Profile Update") }
                 }
             }
         }

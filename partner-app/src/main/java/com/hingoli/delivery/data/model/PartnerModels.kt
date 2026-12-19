@@ -9,56 +9,101 @@ enum class PartnerRole(
     val subtitleEn: String,
     val subtitleMr: String
 ) {
-    CAPTAIN_AUTO(
-        code = "captain_auto",
-        titleEn = "Auto Captain",
+    AUTO_RIDER(
+        code = "auto_rider",
+        titleEn = "Auto Rider",
         titleMr = "ऑटो चालक",
         subtitleEn = "City rickshaw rides",
         subtitleMr = "शहरातील ऑटो राईड"
     ),
-    CAPTAIN_CAB(
-        code = "captain_cab",
-        titleEn = "Cab Captain",
+    CAB_RIDER(
+        code = "cab_rider",
+        titleEn = "Cab Rider",
         titleMr = "कॅब चालक",
-        subtitleEn = "Local & outstation cab",
-        subtitleMr = "लोकल व आउटस्टेशन कॅब"
+        subtitleEn = "Local cab rides",
+        subtitleMr = "शहरातील कॅब राईड"
     ),
-    CAPTAIN_TEMPO(
-        code = "captain_tempo",
-        titleEn = "Tempo / Delivery",
-        titleMr = "टेम्पो / डिलिव्हरी",
-        subtitleEn = "Shifting & Bazaar orders",
-        subtitleMr = "शिफ्टिंग व बाजार ऑर्डर्स"
+    TEMPO_DRIVER(
+        code = "tempo_driver",
+        titleEn = "Tempo Driver",
+        titleMr = "टेम्पो चालक",
+        subtitleEn = "Shifting & cargo rides",
+        subtitleMr = "शिफ्टिंग व टेम्पो राईड"
     ),
-    SERVICE(
-        code = "service",
+    DELIVERY_BOY(
+        code = "delivery_boy",
+        titleEn = "Delivery Boy",
+        titleMr = "डिलिव्हरी पार्टनर",
+        subtitleEn = "Bazaar shopping orders",
+        subtitleMr = "बाजार ऑर्डर्स डिलिव्हरी"
+    ),
+    TRAVEL_AGENCY(
+        code = "travel_agency",
+        titleEn = "Travel Agency",
+        titleMr = "ट्रॅव्हल्स एजन्सी",
+        subtitleEn = "Fleet, rates & tours",
+        subtitleMr = "गाड्या, दर व टूर बुकिंग"
+    ),
+    SERVICE_PROVIDER(
+        code = "service_provider",
         titleEn = "Service Provider",
         titleMr = "सेवा तज्ञ",
-        subtitleEn = "Electrician, Plumber, AC",
-        subtitleMr = "इलेक्ट्रिशियन, प्लंबर, AC"
+        subtitleEn = "Plumber, Electrician, AC",
+        subtitleMr = "प्लंबर, इलेक्ट्रिशियन, AC"
     ),
-    SHOP(
-        code = "shop",
+    SHOP_SELLER(
+        code = "shop_seller",
         titleEn = "Bazaar Seller",
         titleMr = "बाजार विक्रेता",
-        subtitleEn = "Products & online orders",
-        subtitleMr = "उत्पादने व ऑनलाइन ऑर्डर्स"
+        subtitleEn = "Shop products & orders",
+        subtitleMr = "दुकान वस्तू व ऑर्डर्स"
     ),
-    BUSINESS(
-        code = "business",
-        titleEn = "Business / Travels",
-        titleMr = "व्यवसाय / ट्रॅव्हल्स",
-        subtitleEn = "Fleet, rates & directory",
-        subtitleMr = "गाड्या, दर व व्यवसाय"
+    BUSINESS_DIRECTORY(
+        code = "business_directory",
+        titleEn = "Business Listing",
+        titleMr = "व्यवसाय लिस्टिंग",
+        subtitleEn = "Profile, leads & jobs",
+        subtitleMr = "प्रोफाइल, चौकशी व नोकऱ्या"
     );
 
+    val isRider: Boolean
+        get() = this == AUTO_RIDER || this == CAB_RIDER || this == TEMPO_DRIVER
+
+    val isDeliveryBoy: Boolean
+        get() = this == DELIVERY_BOY
+
     val isCaptain: Boolean
-        get() = this == CAPTAIN_AUTO || this == CAPTAIN_CAB || this == CAPTAIN_TEMPO
+        get() = isRider
 
     companion object {
         fun fromCode(code: String?): PartnerRole {
-            return entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: SERVICE
+            return when (code?.lowercase()) {
+                "auto_rider", "captain_auto" -> AUTO_RIDER
+                "cab_rider", "captain_cab" -> CAB_RIDER
+                "tempo_driver", "captain_tempo" -> TEMPO_DRIVER
+                "delivery_boy" -> DELIVERY_BOY
+                "travel_agency" -> TRAVEL_AGENCY
+                "service_provider", "service" -> SERVICE_PROVIDER
+                "shop_seller", "shop" -> SHOP_SELLER
+                "business_directory", "business" -> BUSINESS_DIRECTORY
+                else -> SERVICE_PROVIDER
+            }
         }
+    }
+}
+
+enum class PriceUnit(val code: String, val labelEn: String, val labelMr: String) {
+    PER_SERVICE("per_service", "per service", "प्रति सेवा"),
+    PER_DAY("per_day", "per day", "प्रति दिवस"),
+    PER_HOUR("per_hour", "per hour", "प्रति तास"),
+    PER_VISIT("per_visit", "per visit", "प्रति व्हिजिट"),
+    PER_SQFT("per_sqft", "per sq.ft", "प्रति चौ.फूट"),
+    PER_POINT("per_point", "per point", "प्रति पॉईंट"),
+    STARTING_FROM("starting_from", "starting from", "सुरुवातीचा दर");
+
+    companion object {
+        fun fromCode(code: String?): PriceUnit =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: PER_SERVICE
     }
 }
 
@@ -153,6 +198,9 @@ data class PartnerRequestItem(
     @SerializedName("drop_lng") val dropLng: Double? = null,
     @SerializedName("distance_km") val distanceKm: Double? = null,
     @SerializedName("pickup_distance_km") val pickupDistanceKm: Double? = null,
+    @SerializedName("vehicle_category") val vehicleCategory: String? = null,
+    @SerializedName("offer_expires_at") val offerExpiresAt: String? = null,
+    @SerializedName("seconds_remaining") val secondsRemaining: Int = 30,
     @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
     @SerializedName("payment_mode") val paymentMode: String? = null,
     val status: String = "confirmed",
@@ -192,7 +240,37 @@ data class PartnerRateItem(
     val id: Long,
     @SerializedName("listing_id") val listingId: Long = 0,
     val name: String = "",
-    val price: Double = 0.0
+    val description: String = "",
+    val price: Double = 0.0,
+    @SerializedName("discounted_price") val discountedPrice: Double? = null,
+    @SerializedName("price_unit") val priceUnit: String = "per_service",
+    @SerializedName("is_active") val isActive: Boolean = true
+) {
+    val unitEnum: PriceUnit get() = PriceUnit.fromCode(priceUnit)
+}
+
+data class PartnerDeliveryOrder(
+    @SerializedName("order_id") val orderId: Long,
+    @SerializedName("order_number") val orderNumber: String = "",
+    @SerializedName("total_amount") val totalAmount: Double = 0.0,
+    @SerializedName("payment_method") val paymentMethod: String = "razorpay",
+    @SerializedName("payment_status") val paymentStatus: String = "pending",
+    @SerializedName("order_status") val orderStatus: String = "packed",
+    @SerializedName("delivery_earnings") val deliveryEarnings: Double = 40.0,
+    @SerializedName("shop_name") val shopName: String = "Hingoli Bazaar Shop",
+    @SerializedName("shop_address") val shopAddress: String = "Gandhi Chowk, Hingoli",
+    @SerializedName("customer_name") val customerName: String = "Hingoli Customer",
+    @SerializedName("customer_phone") val customerPhone: String = "",
+    @SerializedName("delivery_address") val deliveryAddress: String = "Hingoli",
+    @SerializedName("item_count") val itemCount: Int = 1,
+    @SerializedName("offer_expires_at") val offerExpiresAt: String? = null,
+    @SerializedName("seconds_remaining") val secondsRemaining: Int = 30,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerNearbyDeliveriesData(
+    @SerializedName("active_deliveries") val activeDeliveries: List<PartnerDeliveryOrder> = emptyList(),
+    @SerializedName("nearby_deliveries") val nearbyDeliveries: List<PartnerDeliveryOrder> = emptyList()
 )
 
 data class PartnerOrderItem(

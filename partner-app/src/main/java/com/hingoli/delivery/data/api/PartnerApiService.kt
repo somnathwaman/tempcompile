@@ -42,14 +42,39 @@ interface PartnerApiService {
     @GET("partner/rides/today")
     suspend fun getTodayRides(): Response<ApiResponse<PartnerTodayRidesData>>
 
+    @GET("partner/rides/history")
+    suspend fun getRideHistory(): Response<ApiResponse<PartnerTodayRidesData>>
+
     @POST("partner/rides/{id}/accept")
     suspend fun acceptRide(@Path("id") bookingId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
+
+    @POST("partner/rides/{id}/decline")
+    suspend fun declineRide(@Path("id") bookingId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
 
     @POST("partner/rides/{id}/start")
     suspend fun startRide(@Path("id") bookingId: Long, @Body body: Map<String, String>): Response<ApiResponse<PartnerRequestItem>>
 
     @POST("partner/rides/{id}/complete")
     suspend fun completeRide(@Path("id") bookingId: Long, @Body body: Map<String, @JvmSuppressWildcards Any?> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
+
+    // Delivery Boy dispatch endpoints
+    @GET("partner/deliveries/nearby")
+    suspend fun getNearbyDeliveries(): Response<ApiResponse<PartnerNearbyDeliveriesData>>
+
+    @GET("partner/deliveries/history")
+    suspend fun getDeliveryHistory(): Response<ApiResponse<List<PartnerDeliveryOrder>>>
+
+    @POST("partner/deliveries/{id}/accept")
+    suspend fun acceptDelivery(@Path("id") orderId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerDeliveryOrder>>
+
+    @POST("partner/deliveries/{id}/decline")
+    suspend fun declineDelivery(@Path("id") orderId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("partner/deliveries/{id}/pickup")
+    suspend fun pickupDelivery(@Path("id") orderId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("partner/deliveries/{id}/complete")
+    suspend fun completeDelivery(@Path("id") orderId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<Map<String, Any>>>
 
     @GET("partner/pending-edits")
     suspend fun getPendingEdits(): Response<ApiResponse<List<PartnerPendingEditItem>>>
@@ -119,6 +144,12 @@ interface PartnerApiService {
         @Body body: Map<String, @JvmSuppressWildcards Any?>
     ): Response<ApiResponse<Map<String, Any>>>
 
+    @PUT("partner/catalog/products/{id}/availability")
+    suspend fun setProductAvailability(
+        @Path("id") productId: Long,
+        @Body body: Map<String, Boolean>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @GET("partner/catalog/fleet")
     suspend fun getFleet(): Response<ApiResponse<List<PartnerFleetVehicle>>>
 
@@ -131,11 +162,29 @@ interface PartnerApiService {
         @Body body: Map<String, @JvmSuppressWildcards Any?>
     ): Response<ApiResponse<Map<String, Any>>>
 
+    @PUT("partner/catalog/fleet/{id}/availability")
+    suspend fun setFleetAvailability(
+        @Path("id") vehicleId: Long,
+        @Body body: Map<String, Boolean>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @GET("partner/catalog/rate-card")
     suspend fun getRateCard(): Response<ApiResponse<List<PartnerRateItem>>>
 
     @POST("partner/catalog/rate-card")
     suspend fun addRateItem(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/catalog/rate-card/{id}")
+    suspend fun updateRateItem(
+        @Path("id") id: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/catalog/rate-card/{id}/availability")
+    suspend fun setRateItemAvailability(
+        @Path("id") id: Long,
+        @Body body: Map<String, Boolean>
+    ): Response<ApiResponse<Map<String, Any>>>
 
     @DELETE("partner/catalog/rate-card/{id}")
     suspend fun deleteRateItem(@Path("id") id: Long): Response<ApiResponse<Map<String, Any>>>
@@ -159,6 +208,12 @@ interface PartnerApiService {
     suspend fun updateListing(
         @Path("id") listingId: Long,
         @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/listings/{id}/availability")
+    suspend fun setListingAvailability(
+        @Path("id") listingId: Long,
+        @Body body: Map<String, Boolean>
     ): Response<ApiResponse<Map<String, Any>>>
 
     @GET("partner/jobs")

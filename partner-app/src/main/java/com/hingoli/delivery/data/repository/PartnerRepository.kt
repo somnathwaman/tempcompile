@@ -226,9 +226,9 @@ class PartnerRepository @Inject constructor(
 
     suspend fun toggleProductStock(productId: Long, inStock: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            val res = api.updateProduct(productId, mapOf("is_active" to inStock))
+            val res = api.setProductAvailability(productId, mapOf("is_active" to inStock))
             if (res.isSuccessful && res.body()?.success == true) Result.Success(inStock)
-            else Result.Error(res.body()?.message ?: "Update failed")
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Update failed"))
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")
         }
@@ -315,11 +315,71 @@ class PartnerRepository @Inject constructor(
         }
     }
 
-    suspend fun addRateItem(name: String, price: Double): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun setFleetAvailability(vehicleId: Long, available: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            val res = api.addRateItem(mapOf("name" to name, "price" to price))
-            if (res.isSuccessful && res.body()?.success == true) Result.Success("Rate added")
-            else Result.Error(res.body()?.message ?: "Failed to add rate")
+            val res = api.setFleetAvailability(vehicleId, mapOf("is_available" to available))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(available)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Update failed"))
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun addRateItem(
+        name: String,
+        price: Double,
+        priceUnit: String = "per_service",
+        discountedPrice: Double? = null,
+        description: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.addRateItem(
+                mapOf(
+                    "name" to name,
+                    "price" to price,
+                    "price_unit" to priceUnit,
+                    "discounted_price" to discountedPrice,
+                    "description" to description
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Submitted for approval")
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to add rate"))
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun updateRateItem(
+        id: Long,
+        name: String,
+        price: Double,
+        priceUnit: String,
+        discountedPrice: Double?,
+        description: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateRateItem(
+                id,
+                mapOf(
+                    "name" to name,
+                    "price" to price,
+                    "price_unit" to priceUnit,
+                    "discounted_price" to discountedPrice,
+                    "description" to description
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Submitted for approval")
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to update rate"))
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun toggleRateItemActive(id: Long, active: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.setRateItemAvailability(id, mapOf("is_active" to active))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(active)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Update failed"))
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")
         }
@@ -396,9 +456,9 @@ class PartnerRepository @Inject constructor(
     suspend fun toggleListingStatus(listingId: Long, active: Boolean): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val res = api.updateListing(listingId, mapOf("status" to if (active) "active" else "paused"))
+                val res = api.setListingAvailability(listingId, mapOf("is_active" to active))
                 if (res.isSuccessful && res.body()?.success == true) Result.Success(active)
-                else Result.Error(res.body()?.message ?: "Failed to update listing")
+                else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to update listing"))
             } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
         }
 
@@ -482,6 +542,68 @@ class PartnerRepository @Inject constructor(
             val res = api.getTodayRides()
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
             else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load today's rides"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getRideHistory(): Result<PartnerTodayRidesData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getRideHistory()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load ride history"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun declineRide(bookingId: Long, reason: String = "declined"): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.declineRide(bookingId, mapOf("reason" to reason))
+            Result.Success(res.isSuccessful)
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getNearbyDeliveries(): Result<PartnerNearbyDeliveriesData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getNearbyDeliveries()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load deliveries"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getDeliveryHistory(): Result<List<PartnerDeliveryOrder>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getDeliveryHistory()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load delivery history"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun acceptDelivery(orderId: Long): Result<PartnerDeliveryOrder> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.acceptDelivery(orderId)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not accept delivery"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun declineDelivery(orderId: Long, reason: String = "declined"): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.declineDelivery(orderId, mapOf("reason" to reason))
+            Result.Success(res.isSuccessful)
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun pickupDelivery(orderId: Long): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.pickupDelivery(orderId)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(true)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not mark picked up"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun completeDelivery(orderId: Long): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.completeDelivery(orderId)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Delivered!")
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not complete delivery"))
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 

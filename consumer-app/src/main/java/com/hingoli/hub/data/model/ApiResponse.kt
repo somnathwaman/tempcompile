@@ -48,6 +48,9 @@ data class PriceListItem(
     
     @SerializedName("discounted_price")
     val discountedPrice: Double? = null,
+
+    @SerializedName("price_unit")
+    val priceUnit: String? = "per_service",
     
     @SerializedName("duration_minutes")
     val durationMinutes: Int? = null,
@@ -57,7 +60,17 @@ data class PriceListItem(
     
     @SerializedName("is_popular")
     val isPopular: Boolean = false
-)
+) {
+    fun priceUnitDisplay(): String = when (priceUnit?.lowercase()) {
+        "per_day" -> "/ day"
+        "per_hour" -> "/ hour"
+        "per_visit" -> "/ visit"
+        "per_sqft" -> "/ sq.ft"
+        "per_point" -> "/ point"
+        "starting_from" -> "onwards"
+        else -> "/ service"
+    }
+}
 
 data class Review(
     @SerializedName("review_id")

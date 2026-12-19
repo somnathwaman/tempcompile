@@ -101,7 +101,7 @@ data class CreateBookingRequest(
 data class LiveCaptainDto(
     @SerializedName("partner_id") val partnerId: Long,
     val name: String = "Captain",
-    val role: String = "captain_auto",
+    val role: String = "auto_rider",
     @SerializedName("business_name") val businessName: String? = null,
     @SerializedName("vehicle_type") val vehicleType: String? = null,
     @SerializedName("vehicle_number") val vehicleNumber: String? = null,
