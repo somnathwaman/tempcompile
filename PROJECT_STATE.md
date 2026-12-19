@@ -8,7 +8,7 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.30` (`versionCode = 30`, **~2.2 MB smaller APK**: moved 18 service JPGs + 14 car/tempo PNGs + travel banner PNG to Cloudflare R2, suppressed duplicate foreground top call notification leaving single popup overlay + `setOnlyAlertOnce`, dynamic `₹99`/`₹199` fee strings) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.31` (`versionCode = 31`, redesigned punchy gradient LoginScreen w/ floating logo + feature chips + OTP-only sheet + legal links + dead password UI removed, **~2.2 MB smaller APK** via 33 R2-offloaded assets, single foreground incoming call popup, dynamic fees) |
 | **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.10.6` (`versionCode = 25`, backend-driven Support & Legal card with Call/WhatsApp/Privacy/Terms/Delete Account links) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |

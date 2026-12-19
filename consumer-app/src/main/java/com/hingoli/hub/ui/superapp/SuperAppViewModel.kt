@@ -796,9 +796,9 @@ class SuperAppViewModel @Inject constructor(
                             acRatePerKm = acRate,
                             minKmPerDay = if (isTempo) 100 else 300,
                             isPremiumChoice = item.isPopular,
-                            imageRes = fallbackVeh?.imageRes ?: inferVehicleDrawable(item.itemName, isTempo),
+                            imageRes = 0,
                             flatPriceLabel = if (isTempo) (flatMatch ?: fallbackVeh?.flatPriceLabel ?: "₹${acRate * 15}+") else null,
-                            imageUrl = item.imageUrl ?: fallbackVeh?.imageUrl ?: inferVehicleImageUrl(item.serviceName, isTempo)
+                            imageUrl = item.imageUrl ?: fallbackVeh?.imageUrl ?: inferVehicleImageUrl(item.itemName, isTempo)
                         )
                     }
                 } else {
