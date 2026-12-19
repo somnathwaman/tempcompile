@@ -654,15 +654,6 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Surface(shape = RoundedCornerShape(50), color = SuccessGreen.copy(alpha = 0.24f)) {
-                            Text(
-                                text = if (isMarathi) "हिंगोली कनेक्ट पार्टनर" else "HINGOLI CONNECT PARTNER",
-                                color = Color(0xFFBBF7D0),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
                         Text(
                             text = if (isMarathi) {
                                 "तुम्हाला पण हिंगोली कनेक्ट मध्ये काम करायचे आहे का?"

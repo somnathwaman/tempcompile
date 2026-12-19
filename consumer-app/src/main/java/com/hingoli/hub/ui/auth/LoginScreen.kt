@@ -455,28 +455,7 @@ private fun PhoneInputStep(
             lineHeight = 18.sp
         )
 
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "सिम मोबाईल नंबर",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = LoginSlate
-            )
-            if (isSimLocked) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = LoginGreen,
-                    modifier = Modifier.size(13.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(7.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         // Strictly read-only SIM selector field — NO manual typing allowed!
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -546,33 +525,7 @@ private fun PhoneInputStep(
             )
         }
 
-        if (isSimLocked) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = StatusSuccessBg,
-                border = BorderStroke(1.dp, Color(0xFF6EE7B7))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = LoginGreen,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "सिम नंबर निवडले • SIM Verified",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF065F46)
-                    )
-                }
-            }
-        } else if (!hintError.isNullOrBlank()) {
+        if (!hintError.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = hintError,
@@ -642,34 +595,6 @@ private fun PhoneInputStep(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Trust Pill
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = StatusSuccessBg,
-            border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.VerifiedUser,
-                    contentDescription = null,
-                    tint = LoginGreen,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "100% सुरक्षित OTP लॉगिन • पासवर्डची गरज नाही",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF065F46)
-                )
-            }
-        }
     }
 }
 

@@ -89,7 +89,7 @@ def save_state(path: Path, state: dict[str, Any]) -> None:
 
 
 def fetch_releases(token: str, etag: str | None) -> tuple[list[dict[str, Any]] | None, str | None]:
-    url = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+    url = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "hc-userdrop-sync/1.0",
