@@ -61,8 +61,12 @@ fun BannerCarousel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(152.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            pageSpacing = 12.dp,
+            contentPadding = if (banners.size > 1) {
+                PaddingValues(start = 16.dp, end = 44.dp)
+            } else {
+                PaddingValues(horizontal = 16.dp)
+            },
+            pageSpacing = 10.dp,
             beyondViewportPageCount = 1
         ) { page ->
             val banner = banners[page]

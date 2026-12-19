@@ -425,17 +425,21 @@ fun PartnerJoinAsLandingScreen(
                             enabled = !state.isLoading,
                             onReviewerLogin = onReviewerLogin
                         )
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",
+                                text = "हिंगोली कनेक्ट पार्टनर",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = PartnerTextPrimary
+                                color = PartnerTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isMr) "कमाई सुरू करा — तुमची भूमिका निवडा" else "Start earning with Hingoli Connect",
+                                text = "कमाई सुरू करा — तुमची भूमिका निवडा",
                                 fontSize = 11.sp,
-                                color = PartnerTextSecondary
+                                color = PartnerTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -698,7 +702,14 @@ private fun KycPhotoSlotCard(
                 ) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (bitmap != null) PartnerGreen else accent)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(buttonLabel, color = if (bitmap != null) PartnerGreen else accent, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    Text(
+                        buttonLabel,
+                        color = if (bitmap != null) PartnerGreen else accent,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

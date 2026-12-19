@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.location.LocationServices
@@ -543,7 +545,11 @@ fun HingoliPartnerAppRoot(
         NavHost(
             navController = navController,
             startDestination = PartnerTab.Home.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None }
         ) {
             composable(PartnerTab.Home.route) {
                 when {

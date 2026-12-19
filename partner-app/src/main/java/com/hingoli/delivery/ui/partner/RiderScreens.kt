@@ -37,9 +37,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -265,7 +267,7 @@ fun IncomingRideOfferOverlay(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.28f))
     ) {
-        // TOP-50% Floating Incoming Ride Offer Sheet (live map remains visible below!)
+        // Responsive Top Floating Incoming Ride Offer Sheet (auto-sizes, scrolls on short phones, never clips!)
         Surface(
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             color = Color.White,
@@ -274,14 +276,16 @@ fun IncomingRideOfferOverlay(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.50f)
+                .wrapContentHeight()
+                .heightIn(max = 460.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Header + Countdown Badge
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1392,9 +1396,12 @@ fun RideCompletedOverlay(
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(28.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(modifier = Modifier.size(160.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1661,7 +1668,7 @@ fun IncomingDeliveryOfferOverlay(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.28f))
     ) {
-        // TOP-50% Floating Incoming Delivery Offer Sheet
+        // Responsive Top Floating Incoming Delivery Offer Sheet (auto-sizes, scrolls on short phones!)
         Surface(
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             color = Color.White,
@@ -1670,14 +1677,16 @@ fun IncomingDeliveryOfferOverlay(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.50f)
+                .wrapContentHeight()
+                .heightIn(max = 460.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

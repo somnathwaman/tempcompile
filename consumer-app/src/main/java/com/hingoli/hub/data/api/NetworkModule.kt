@@ -145,7 +145,11 @@ object NetworkModule {
         @ApplicationContext context: Context
     ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (com.hingoli.hub.BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
         
         // HTTP Response Cache - 10MB for faster repeat requests
@@ -186,7 +190,9 @@ object NetworkModule {
     @Singleton
     fun provideImageLoader(@ApplicationContext context: Context): coil.ImageLoader {
         return coil.ImageLoader.Builder(context)
-            .crossfade(true)
+            .crossfade(false)
+            .allowRgb565(true)
+            .respectCacheHeaders(false)
             .build()
     }
 }
@@ -215,12 +221,27 @@ class TokenManager @Inject constructor(
         private val USER_PHONE_KEY = stringPreferencesKey("user_phone")
     }
     
-    fun getAccessToken(): String? {
-        return runBlocking {
-            dataStore.data.map { preferences ->
-                preferences[ACCESS_TOKEN_KEY]
-            }.first()
+    @Volatile
+    private var cachedAccessToken: String? = null
+    @Volatile
+    private var cachedRefreshToken: String? = null
+    @Volatile
+    private var tokensHydrated: Boolean = false
+
+    private fun hydrateTokensIfNeeded() {
+        if (tokensHydrated) return
+        synchronized(this) {
+            if (tokensHydrated) return
+            val prefs = runBlocking { dataStore.data.first() }
+            cachedAccessToken = prefs[ACCESS_TOKEN_KEY]
+            cachedRefreshToken = prefs[REFRESH_TOKEN_KEY]
+            tokensHydrated = true
         }
+    }
+
+    fun getAccessToken(): String? {
+        hydrateTokensIfNeeded()
+        return cachedAccessToken
     }
     
     suspend fun getAccessTokenFlow() = dataStore.data.map { preferences ->
@@ -228,15 +249,15 @@ class TokenManager @Inject constructor(
     }
     
     fun getRefreshToken(): String? {
-        return runBlocking {
-            dataStore.data.map { preferences ->
-                preferences[REFRESH_TOKEN_KEY]
-            }.first()
-        }
+        hydrateTokensIfNeeded()
+        return cachedRefreshToken
     }
     
     suspend fun saveTokens(accessToken: String, refreshToken: String) {
         android.util.Log.d("TokenManager", "💾 SAVING TOKENS - Access: ${accessToken.take(20)}..., Refresh: ${refreshToken.take(20)}...")
+        cachedAccessToken = accessToken
+        cachedRefreshToken = refreshToken
+        tokensHydrated = true
         dataStore.edit { preferences ->
             preferences[ACCESS_TOKEN_KEY] = accessToken
             preferences[REFRESH_TOKEN_KEY] = refreshToken
@@ -260,6 +281,9 @@ class TokenManager @Inject constructor(
     }
     
     suspend fun clearTokens() {
+        cachedAccessToken = null
+        cachedRefreshToken = null
+        tokensHydrated = true
         dataStore.edit { preferences ->
             preferences.clear()
         }

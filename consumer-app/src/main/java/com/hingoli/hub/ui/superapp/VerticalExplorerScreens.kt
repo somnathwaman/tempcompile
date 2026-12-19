@@ -641,7 +641,6 @@ fun CityTransportScreen(
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
-    var cabPassengers by remember { mutableIntStateOf(1) }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
     var hasAutoSnappedGps by remember { mutableStateOf(sharedGps != null) }
     var isPickupClearedByUser by remember { mutableStateOf(false) }
@@ -1424,94 +1423,29 @@ fun CityTransportScreen(
                                                     }
                                                 }
 
-                                                if (key == "Auto") {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = if (active) Color(0xFFE0E7FF) else Color(0xFFF1F5F9),
-                                                        border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else Color(0xFFE2E8F0))
+                                                val maxPersons = if (key == "Cab") 4 else 3
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (active) Color(0xFFE0E7FF) else Color(0xFFF1F5F9),
+                                                    border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else Color(0xFFE2E8F0))
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                                     ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Person,
-                                                                contentDescription = "Persons",
-                                                                tint = if (active) PravasThemeColor else TextSecondary,
-                                                                modifier = Modifier.size(13.dp)
-                                                            )
-                                                            Text(
-                                                                text = if (isMarathi) "3 व्यक्ती" else "3",
-                                                                fontSize = 11.5.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = if (active) PravasThemeColor else DarkSlate
-                                                            )
-                                                        }
-                                                    }
-                                                } else {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = Color.White,
-                                                        border = BorderStroke(1.dp, if (active) PravasThemeColor.copy(alpha = 0.45f) else Color(0xFFCBD5E1))
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(24.dp)
-                                                                    .clip(RoundedCornerShape(6.dp))
-                                                                    .clickable {
-                                                                        selectedVehicleKey = key
-                                                                        if (cabPassengers > 1) cabPassengers--
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                                                    contentDescription = "Decrease persons",
-                                                                    tint = if (cabPassengers > 1) DarkSlate else Color(0xFFCBD5E1),
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                            }
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 3.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Default.Person,
-                                                                    contentDescription = "Persons",
-                                                                    tint = PravasThemeColor,
-                                                                    modifier = Modifier.size(13.dp)
-                                                                )
-                                                                Text(
-                                                                    text = "$cabPassengers",
-                                                                    fontSize = 12.sp,
-                                                                    fontWeight = FontWeight.ExtraBold,
-                                                                    color = DarkSlate
-                                                                )
-                                                            }
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(24.dp)
-                                                                    .clip(RoundedCornerShape(6.dp))
-                                                                    .clickable {
-                                                                        selectedVehicleKey = key
-                                                                        if (cabPassengers < 6) cabPassengers++
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                                    contentDescription = "Increase persons",
-                                                                    tint = if (cabPassengers < 6) DarkSlate else Color(0xFFCBD5E1),
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                            }
-                                                        }
+                                                        Icon(
+                                                            imageVector = Icons.Default.Person,
+                                                            contentDescription = "Max persons",
+                                                            tint = if (active) PravasThemeColor else TextSecondary,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        Text(
+                                                            text = "$maxPersons person",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (active) PravasThemeColor else DarkSlate
+                                                        )
                                                     }
                                                 }
 
@@ -1545,7 +1479,7 @@ fun CityTransportScreen(
                                                 validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
                                             } else {
                                                 validationTip = null
-                                                val passengerCount = if (selectedVehicleKey == "Cab") cabPassengers else 3
+                                                val passengerCount = if (selectedVehicleKey == "Cab") 4 else 3
                                                 viewModel.createBooking(
                                                     listingTitle = selectedVehicleLabel,
                                                     bookingType = "transport",
@@ -2394,8 +2328,8 @@ private fun FloatingTimelineInputRow(
         // Inline suggestions expanding directly from the active input row with zero extra space below
         AnimatedVisibility(
             visible = isExpanded && suggestions.isNotEmpty(),
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(animationSpec = tween(120)),
+            exit = shrinkVertically(animationSpec = tween(90))
         ) {
             Column(
                 modifier = Modifier

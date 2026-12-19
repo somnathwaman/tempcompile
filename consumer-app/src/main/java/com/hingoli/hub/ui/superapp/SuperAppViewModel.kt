@@ -84,19 +84,21 @@ class SuperAppViewModel @Inject constructor(
                 val myId = tokenManager.getOrCreateEffectiveUserId()
                 val myName = tokenManager.getEffectiveUserName()
                 val resolvedOwnerId = if (ownerUserId > 0L) ownerUserId else (90000L + listingId)
-                // Always mirror real chat message into shared backend Partner Chat Inbox with user's name
-                runCatching {
-                    apiService.sendPartnerChatMessage(
-                        mapOf(
-                            "sender_type" to "customer",
-                            "user_id" to myId,
-                            "owner_user_id" to ownerUserId,
-                            "listing_id" to listingId,
-                            "listing_title" to providerTitle,
-                            "customer_name" to myName,
-                            "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
+                // Fire backend Partner Chat Inbox mirror + FCM push in PARALLEL (never block UI navigation!)
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        apiService.sendPartnerChatMessage(
+                            mapOf(
+                                "sender_type" to "customer",
+                                "user_id" to myId,
+                                "owner_user_id" to ownerUserId,
+                                "listing_id" to listingId,
+                                "listing_title" to providerTitle,
+                                "customer_name" to myName,
+                                "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
+                            )
                         )
-                    )
+                    }
                 }
                 val convId = chatRepository.getOrCreateConversation(
                     currentUserId = myId,

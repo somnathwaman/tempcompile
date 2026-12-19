@@ -8,11 +8,15 @@ import com.hingoli.hub.data.model.Conversation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.util.concurrent.ConcurrentHashMap
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -31,6 +35,14 @@ class ChatRepository @Inject constructor(
     private val messagesRef = database.getReference("messages")
     private val userConversationsRef = database.getReference("userConversations")
     private val userTokensRef = database.getReference("userTokens")
+
+    // In-memory cache of (sorted user pair key -> conversationId) for O(1) chat open
+    private val pairConvCache = ConcurrentHashMap<String, String>()
+    private val ioScope = CoroutineScope(Dispatchers.IO)
+
+    private fun pairKey(userId1: Long, userId2: Long): String {
+        return if (userId1 <= userId2) "${userId1}_$userId2" else "${userId2}_$userId1"
+    }
     
     /**
      * Get all conversations for the current user as a Flow
@@ -78,13 +90,12 @@ class ChatRepository @Inject constructor(
                                     conv.otherUserName = storedName ?: "User $otherUserId"
                                 }
                                 
-                                // Calculate unread count (fetch all messages and filter in code)
-                                messagesRef.child(convId).get()
+                                // Calculate unread count using indexed query (avoids downloading full chat history)
+                                messagesRef.child(convId).orderByChild("isRead").equalTo(false).get()
                                     .addOnSuccessListener { msgSnapshot ->
                                         conv.unreadCount = msgSnapshot.children.count { msg ->
-                                            val isRead = msg.child("isRead").getValue(Boolean::class.java) ?: true
                                             val senderId = msg.child("senderId").getValue(Long::class.java)
-                                            !isRead && senderId != userId
+                                            senderId != userId
                                         }
                                         conversations.add(conv)
                                         fetchedCount++
@@ -181,8 +192,12 @@ class ChatRepository @Inject constructor(
         val existingConvId = findExistingConversation(currentUserId, otherUserId)
         
         if (existingConvId != null) {
-            // Conversation exists - just send listing card message
-            sendListingCardMessage(existingConvId, currentUserId, listingId, listingTitle, listingImage)
+            // Fire listing card message asynchronously so chat screen opens instantly
+            ioScope.launch {
+                runCatching {
+                    sendListingCardMessage(existingConvId, currentUserId, listingId, listingTitle, listingImage)
+                }
+            }
             return existingConvId
         }
         
@@ -210,35 +225,54 @@ class ChatRepository @Inject constructor(
         )
         
         database.reference.updateChildren(updates).await()
+        pairConvCache[pairKey(currentUserId, otherUserId)] = convId
         
-        // Send listing card as first message
-        sendListingCardMessage(convId, currentUserId, listingId, listingTitle, listingImage)
+        // Send listing card asynchronously; Firebase ValueEventListener renders it as soon as it lands
+        ioScope.launch {
+            runCatching {
+                sendListingCardMessage(convId, currentUserId, listingId, listingTitle, listingImage)
+            }
+        }
         
         return convId
     }
     
     /**
      * Find existing conversation between two users (regardless of listing)
+     * Uses O(1) in-memory cache + parallel participantIds lookups to avoid N+1 latency.
      */
     private suspend fun findExistingConversation(
         userId1: Long,
         userId2: Long
     ): String? {
+        val key = pairKey(userId1, userId2)
+        pairConvCache[key]?.let { return it }
+
         val userConvs = userConversationsRef.child(userId1.toString()).get().await()
-        
-        for (convSnapshot in userConvs.children) {
-            val convId = convSnapshot.key ?: continue
-            val conv = conversationsRef.child(convId).get().await()
-            val participants = conv.child("participantIds").children.mapNotNull { 
-                it.getValue(Long::class.java) 
-            }
-            
-            // Check if both users are participants (regardless of listing)
-            if (participants.containsAll(listOf(userId1, userId2))) {
-                return convId
-            }
+        val convIds = userConvs.children.mapNotNull { it.key }
+        if (convIds.isEmpty()) return null
+
+        val match = coroutineScope {
+            convIds.map { convId ->
+                async(Dispatchers.IO) {
+                    val participantSnap = runCatching {
+                        conversationsRef.child(convId).child("participantIds").get().await()
+                    }.getOrNull() ?: return@async null
+                    val participants = participantSnap.children.mapNotNull {
+                        it.getValue(Long::class.java)
+                    }
+                    if (participants.contains(userId1) && participants.contains(userId2)) {
+                        convId
+                    } else {
+                        null
+                    }
+                }
+            }.awaitAll().firstOrNull { it != null }
         }
-        return null
+        if (match != null) {
+            pairConvCache[key] = match
+        }
+        return match
     }
     
     /**

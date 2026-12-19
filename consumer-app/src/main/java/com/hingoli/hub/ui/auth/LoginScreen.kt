@@ -164,8 +164,7 @@ fun LoginScreen(
                 AnimatedContent(
                     targetState = if (uiState.currentStep == AuthStep.OTP_INPUT) AuthStep.OTP_INPUT else AuthStep.PHONE_INPUT,
                     transitionSpec = {
-                        slideInHorizontally { it } + fadeIn() togetherWith
-                        slideOutHorizontally { -it } + fadeOut()
+                        EnterTransition.None togetherWith ExitTransition.None
                     },
                     label = "auth_step"
                 ) { step ->

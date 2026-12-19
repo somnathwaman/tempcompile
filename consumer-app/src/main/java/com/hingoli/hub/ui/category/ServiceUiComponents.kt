@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -695,11 +697,11 @@ fun ServiceLiquidCategorySection(
                     AnimatedVisibility(
                         visible = hasActiveInRow,
                         enter = expandVertically(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                        ) + fadeIn(tween(160)),
+                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
+                        ),
                         exit = shrinkVertically(
-                            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
-                        ) + fadeOut(tween(130))
+                            animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing)
+                        )
                     ) {
                         Box(
                             modifier = Modifier
@@ -875,8 +877,7 @@ fun ServiceLiquidCategorySection(
                             AnimatedContent(
                                 targetState = activeCardInGroup?.filterKey ?: "__NONE__",
                                 transitionSpec = {
-                                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 16 }) togetherWith
-                                        fadeOut(tween(130))
+                                    EnterTransition.None togetherWith ExitTransition.None
                                 },
                                 label = "svcLiquidContent_${group.key}_$rowIndex"
                             ) { targetKey ->

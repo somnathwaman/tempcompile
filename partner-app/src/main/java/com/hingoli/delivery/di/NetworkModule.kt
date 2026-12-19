@@ -58,7 +58,11 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(authInterceptor: Interceptor): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
         
         return OkHttpClient.Builder()
@@ -107,13 +111,28 @@ class TokenManager @Inject constructor(
         private val LANGUAGE_KEY = stringPreferencesKey("partner_lang")
     }
     
+    @Volatile
+    private var cachedAccessToken: String? = null
+    @Volatile
+    private var tokensHydrated: Boolean = false
+
     fun getAccessToken(): String? {
-        return runBlocking {
-            dataStore.data.map { it[ACCESS_TOKEN_KEY] }.first()
+        if (!tokensHydrated) {
+            synchronized(this) {
+                if (!tokensHydrated) {
+                    cachedAccessToken = runBlocking {
+                        dataStore.data.map { it[ACCESS_TOKEN_KEY] }.first()
+                    }
+                    tokensHydrated = true
+                }
+            }
         }
+        return cachedAccessToken
     }
     
     suspend fun saveTokens(accessToken: String, refreshToken: String) {
+        cachedAccessToken = accessToken
+        tokensHydrated = true
         dataStore.edit { prefs ->
             prefs[ACCESS_TOKEN_KEY] = accessToken
             prefs[REFRESH_TOKEN_KEY] = refreshToken
@@ -146,6 +165,8 @@ class TokenManager @Inject constructor(
     }
     
     suspend fun clearTokens() {
+        cachedAccessToken = null
+        tokensHydrated = true
         dataStore.edit { it.clear() }
     }
     
