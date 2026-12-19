@@ -5,37 +5,47 @@ on:
     branches:
       - main
     paths:
-      - 'app/**'
-      - 'delivery-app/**'
+      - 'core/**'
+      - 'consumer-app/**'
+      - 'partner-app/**'
       - 'sms-gateway/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
       - '.github/workflows/android-ci.yml'
   pull_request:
     branches:
       - main
     paths:
-      - 'app/**'
-      - 'delivery-app/**'
+      - 'core/**'
+      - 'consumer-app/**'
+      - 'partner-app/**'
       - 'sms-gateway/**'
+      - 'settings.gradle.kts'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
       - '.github/workflows/android-ci.yml'
   workflow_dispatch:
     inputs:
       app_target:
-        description: 'Android module to build (app, delivery-app, sms-gateway, or all)'
+        description: 'Android module to build (consumer-app, partner-app, sms-gateway, or all)'
         type: choice
         required: true
-        default: 'app'
+        default: 'all'
         options:
-          - app
-          - delivery-app
-          - sms-gateway
           - all
+          - consumer-app
+          - partner-app
+          - sms-gateway
       build_release:
         description: 'Also build Release APK + AAB for selected module(s)'
         type: boolean
         required: true
         default: false
       publish_release:
-        description: 'Publish GitHub Release (connect-v* / hub-v* for app)'
+        description: 'Publish GitHub Release (connect-v* for consumer-app / partner-v* for partner-app)'
         type: boolean
         required: true
         default: false
@@ -49,7 +59,7 @@ concurrency:
 
 jobs:
   compile-check:
-    name: Compile Check (Hingoli Connect Debug)
+    name: Compile Check (Hingoli Connect Multi-Module Debug)
     runs-on: ubuntu-latest
 
     steps:
@@ -67,27 +77,25 @@ jobs:
 
       - name: Accept Android SDK licenses & make gradlew executable
         run: |
-          chmod +x app/gradlew delivery-app/gradlew sms-gateway/gradlew
+          chmod +x gradlew sms-gateway/gradlew
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Compile Main App Debug APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'app' || inputs.app_target == 'all' }}
-        working-directory: app
+      - name: Compile Core & Consumer App Debug APK
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'consumer-app' || inputs.app_target == 'all' }}
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
-          ./gradlew :app:compileDebugKotlin :app:assembleDebug \
+          ./gradlew :core:compileDebugKotlin :consumer-app:compileDebugKotlin :consumer-app:assembleDebug \
             --no-daemon --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
-      - name: Compile Delivery App Debug APK
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'delivery-app' || inputs.app_target == 'all' }}
-        working-directory: delivery-app
+      - name: Compile Partner App Debug APK
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'partner-app' || inputs.app_target == 'all' }}
         run: |
-          ./gradlew :app:compileDebugKotlin :app:assembleDebug \
+          ./gradlew :partner-app:compileDebugKotlin :partner-app:assembleDebug \
             --no-daemon --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
@@ -106,8 +114,8 @@ jobs:
         with:
           name: HingoliConnect-Debug-APKs
           path: |
-            app/app/build/outputs/apk/debug/*.apk
-            delivery-app/app/build/outputs/apk/debug/*.apk
+            consumer-app/build/outputs/apk/debug/*.apk
+            partner-app/build/outputs/apk/debug/*.apk
             sms-gateway/app/build/outputs/apk/debug/*.apk
           if-no-files-found: ignore
           retention-days: 3
@@ -128,8 +136,8 @@ jobs:
           out_dir.mkdir(parents=True, exist_ok=True)
 
           mapping = [
-              ("app/app/build/outputs/apk/debug/app-debug.apk", "app/app/build.gradle.kts", "HingoliConnect"),
-              ("delivery-app/app/build/outputs/apk/debug/app-debug.apk", "delivery-app/app/build.gradle.kts", "HingoliConnectDelivery"),
+              ("consumer-app/build/outputs/apk/debug/consumer-app-debug.apk", "consumer-app/build.gradle.kts", "HingoliConnect"),
+              ("partner-app/build/outputs/apk/debug/partner-app-debug.apk", "partner-app/build.gradle.kts", "HingoliConnectPartner"),
               ("sms-gateway/app/build/outputs/apk/debug/app-debug.apk", "sms-gateway/app/build.gradle.kts", "SMSGateway"),
           ]
 
@@ -173,8 +181,9 @@ jobs:
         with:
           name: HingoliConnect-Compile-Failure-Reports
           path: |
-            app/app/build/reports/**
-            delivery-app/app/build/reports/**
+            core/build/reports/**
+            consumer-app/build/reports/**
+            partner-app/build/reports/**
             sms-gateway/app/build/reports/**
           if-no-files-found: ignore
           retention-days: 3
@@ -202,50 +211,65 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          chmod +x app/gradlew delivery-app/gradlew sms-gateway/gradlew
+          chmod +x gradlew sms-gateway/gradlew
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Extract Main App version
+      - name: Extract app versions
         id: meta
         run: |
           python3 - <<'PY'
           import os, pathlib, re
-          text = pathlib.Path("app/app/build.gradle.kts").read_text(encoding="utf-8")
-          vc = re.search(r'versionCode\s*=\s*(\d+)', text)
-          vn = re.search(r'versionName\s*=\s*"([^"]+)"', text)
-          version_name = vn.group(1) if vn else "1.0.0"
-          version_code = vc.group(1) if vc else "1"
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"version_name={version_name}\n")
-              fh.write(f"version_code={version_code}\n")
+          for key, path in [("consumer", "consumer-app/build.gradle.kts"), ("partner", "partner-app/build.gradle.kts")]:
+              text = pathlib.Path(path).read_text(encoding="utf-8")
+              vc = re.search(r'versionCode\s*=\s*(\d+)', text)
+              vn = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+                  fh.write(f"{key}_version_name={vn.group(1) if vn else '1.0.0'}\n")
+                  fh.write(f"{key}_version_code={vc.group(1) if vc else '1'}\n")
           PY
 
-      - name: Build Main App Release APK & AAB
-        if: ${{ inputs.app_target == 'app' || inputs.app_target == 'all' }}
-        working-directory: app
+      - name: Build Consumer App Release APK & AAB
+        if: ${{ inputs.app_target == 'consumer-app' || inputs.app_target == 'all' }}
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
-          ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease \
+          ./gradlew :consumer-app:assembleDebug :consumer-app:assembleRelease :consumer-app:bundleRelease \
+            --no-daemon --stacktrace --console=plain \
+            -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
+      - name: Build Partner App Release APK & AAB
+        if: ${{ inputs.app_target == 'partner-app' || inputs.app_target == 'all' }}
+        run: |
+          ./gradlew :partner-app:assembleDebug :partner-app:assembleRelease :partner-app:bundleRelease \
             --no-daemon --stacktrace --console=plain \
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Stage Release Artifacts
         env:
-          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          CONSUMER_VER: ${{ steps.meta.outputs.consumer_version_name }}
+          PARTNER_VER: ${{ steps.meta.outputs.partner_version_name }}
         run: |
           mkdir -p dist_release
-          if [ -f app/app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp app/app/build/outputs/apk/debug/app-debug.apk "dist_release/HingoliConnect-v${VERSION_NAME}-debug.apk"
+          if [ -f consumer-app/build/outputs/apk/debug/consumer-app-debug.apk ]; then
+            cp consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "dist_release/HingoliConnect-v${CONSUMER_VER}-debug.apk"
           fi
-          if [ -f app/app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/app/build/outputs/apk/release/app-release.apk "dist_release/HingoliConnect-v${VERSION_NAME}-release.apk"
+          if [ -f consumer-app/build/outputs/apk/release/consumer-app-release.apk ]; then
+            cp consumer-app/build/outputs/apk/release/consumer-app-release.apk "dist_release/HingoliConnect-v${CONSUMER_VER}-release.apk"
           fi
-          if [ -f app/app/build/outputs/bundle/release/app-release.aab ]; then
-            cp app/app/build/outputs/bundle/release/app-release.aab "dist_release/HingoliConnect-v${VERSION_NAME}-release.aab"
+          if [ -f consumer-app/build/outputs/bundle/release/consumer-app-release.aab ]; then
+            cp consumer-app/build/outputs/bundle/release/consumer-app-release.aab "dist_release/HingoliConnect-v${CONSUMER_VER}-release.aab"
+          fi
+          if [ -f partner-app/build/outputs/apk/debug/partner-app-debug.apk ]; then
+            cp partner-app/build/outputs/apk/debug/partner-app-debug.apk "dist_release/HingoliConnectPartner-v${PARTNER_VER}-debug.apk"
+          fi
+          if [ -f partner-app/build/outputs/apk/release/partner-app-release.apk ]; then
+            cp partner-app/build/outputs/apk/release/partner-app-release.apk "dist_release/HingoliConnectPartner-v${PARTNER_VER}-release.apk"
+          fi
+          if [ -f partner-app/build/outputs/bundle/release/partner-app-release.aab ]; then
+            cp partner-app/build/outputs/bundle/release/partner-app-release.aab "dist_release/HingoliConnectPartner-v${PARTNER_VER}-release.aab"
           fi
           ls -lh dist_release
 
@@ -259,12 +283,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Publish GitHub Release (Main App)
-        if: ${{ success() && (inputs.publish_release == true || inputs.publish_release == 'true') && (inputs.app_target == 'app' || inputs.app_target == 'all') }}
+      - name: Publish GitHub Release (Consumer App)
+        if: ${{ success() && (inputs.publish_release == true || inputs.publish_release == 'true') && (inputs.app_target == 'consumer-app' || inputs.app_target == 'all') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
-          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          VERSION_NAME: ${{ steps.meta.outputs.consumer_version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.consumer_version_code }}
         run: |
           set -euo pipefail
           TAG_NAME="connect-v${VERSION_NAME}"
@@ -274,4 +298,21 @@ jobs:
             gh release edit "$TAG_NAME" --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
           else
             gh release create "$TAG_NAME" dist_release/HingoliConnect-v${VERSION_NAME}-* --title "Hingoli Connect v${VERSION_NAME}" --notes "$NOTES"
+          fi
+
+      - name: Publish GitHub Release (Partner App)
+        if: ${{ success() && (inputs.publish_release == true || inputs.publish_release == 'true') && (inputs.app_target == 'partner-app' || inputs.app_target == 'all') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ steps.meta.outputs.partner_version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.partner_version_code }}
+        run: |
+          set -euo pipefail
+          TAG_NAME="partner-v${VERSION_NAME}"
+          NOTES="Hingoli Connect Partner v${VERSION_NAME} (versionCode ${VERSION_CODE}) built via GitHub Actions (${GITHUB_SHA:0:7})."
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist_release/HingoliConnectPartner-v${VERSION_NAME}-* --clobber
+            gh release edit "$TAG_NAME" --title "Hingoli Connect Partner v${VERSION_NAME}" --notes "$NOTES"
+          else
+            gh release create "$TAG_NAME" dist_release/HingoliConnectPartner-v${VERSION_NAME}-* --title "Hingoli Connect Partner v${VERSION_NAME}" --notes "$NOTES"
           fi

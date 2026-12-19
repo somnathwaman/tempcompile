@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'delivery-v*'
+      - 'partner-v*'
 
 jobs:
   build:
@@ -21,49 +22,49 @@ jobs:
         cache: gradle
     
     - name: Grant execute permission for gradlew
-      working-directory: delivery-app
       run: chmod +x gradlew
     
     - name: Build Debug APK
-      working-directory: delivery-app
-      run: ./gradlew assembleDebug
+      run: ./gradlew :partner-app:assembleDebug
     
     - name: Build Signed Release APK
-      working-directory: delivery-app
-      run: ./gradlew assembleRelease
+      run: ./gradlew :partner-app:assembleRelease
     
     - name: Build Signed Release AAB (App Bundle)
-      working-directory: delivery-app
-      run: ./gradlew bundleRelease
+      run: ./gradlew :partner-app:bundleRelease
     
     - name: Get version name
       id: get_version
-      run: echo "VERSION=${GITHUB_REF#refs/tags/delivery-}" >> $GITHUB_OUTPUT
+      run: |
+        RAW="${GITHUB_REF#refs/tags/}"
+        RAW="${RAW#partner-}"
+        RAW="${RAW#delivery-}"
+        echo "VERSION=${RAW}" >> $GITHUB_OUTPUT
     
     - name: Rename build outputs with version
       run: |
-        mv delivery-app/app/build/outputs/apk/debug/app-debug.apk delivery-app/app/build/outputs/apk/debug/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-debug.apk
-        mv delivery-app/app/build/outputs/apk/release/app-release.apk delivery-app/app/build/outputs/apk/release/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.apk
-        mv delivery-app/app/build/outputs/bundle/release/app-release.aab delivery-app/app/build/outputs/bundle/release/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.aab
+        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk
+        mv partner-app/build/outputs/apk/release/partner-app-release.apk partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk
+        mv partner-app/build/outputs/bundle/release/partner-app-release.aab partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
       with:
-        name: Delivery App ${{ steps.get_version.outputs.VERSION }}
+        name: Hingoli Connect Partner ${{ steps.get_version.outputs.VERSION }}
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: false
         files: |
-          delivery-app/app/build/outputs/apk/debug/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-debug.apk
-          delivery-app/app/build/outputs/apk/release/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.apk
-          delivery-app/app/build/outputs/bundle/release/DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.aab
+          partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk
+          partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk
+          partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab
         generate_release_notes: true
         body: |
-          ## Delivery App ${{ steps.get_version.outputs.VERSION }}
+          ## Hingoli Connect Partner ${{ steps.get_version.outputs.VERSION }}
           
           ### Downloads
-          - **Release APK** (Signed, for direct install): `DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.apk`
-          - **Release AAB** (Signed, for Play Store): `DeliveryApp-${{ steps.get_version.outputs.VERSION }}-release.aab`
-          - **Debug APK** (For testing): `DeliveryApp-${{ steps.get_version.outputs.VERSION }}-debug.apk`
+          - **Release APK** (Signed, for direct install): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk`
+          - **Release AAB** (Signed, for Play Store): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab`
+          - **Debug APK** (For testing): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk`
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

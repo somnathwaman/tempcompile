@@ -22,20 +22,22 @@ jobs:
         cache: gradle
     
     - name: Grant execute permission for gradlew
-      working-directory: app
       run: chmod +x gradlew
     
     - name: Build Debug APK
-      working-directory: app
-      run: ./gradlew assembleDebug
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+      run: ./gradlew :consumer-app:assembleDebug
     
     - name: Build Signed Release APK
-      working-directory: app
-      run: ./gradlew assembleRelease
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+      run: ./gradlew :consumer-app:assembleRelease
     
     - name: Build Signed Release AAB (App Bundle)
-      working-directory: app
-      run: ./gradlew bundleRelease
+      env:
+        MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+      run: ./gradlew :consumer-app:bundleRelease
     
     - name: Get version name
       id: get_version
@@ -47,9 +49,9 @@ jobs:
     
     - name: Rename build outputs with version
       run: |
-        mv app/app/build/outputs/apk/debug/app-debug.apk app/app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
-        mv app/app/build/outputs/apk/release/app-release.apk app/app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
-        mv app/app/build/outputs/bundle/release/app-release.aab app/app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
+        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
+        mv consumer-app/build/outputs/apk/release/consumer-app-release.apk consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
+        mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
     
     - name: Create Release
       uses: softprops/action-gh-release@v1
@@ -59,9 +61,9 @@ jobs:
         draft: false
         prerelease: false
         files: |
-          app/app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
-          app/app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
-          app/app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
+          consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
+          consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
+          consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
         generate_release_notes: true
         body: |
           ## Hingoli Connect ${{ steps.get_version.outputs.VERSION }}
