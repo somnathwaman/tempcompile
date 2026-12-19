@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.31` (`versionCode = 31`, redesigned punchy gradient LoginScreen w/ floating logo + feature chips + OTP-only sheet + legal links + dead password UI removed, **~2.2 MB smaller APK** via 33 R2-offloaded assets, single foreground incoming call popup, dynamic fees) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.10.6` (`versionCode = 25`, backend-driven Support & Legal card with Call/WhatsApp/Privacy/Terms/Delete Account links) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.34` (`versionCode = 34`, dead screens removed `-4.5k` lines, `res/drawable` `1.6 MB → 428 KB` WebP/cleanup, tightened R8 `proguard-rules.pro`, `appcompat` removed, unified headers/tokens/radii/typography, route-aware status-bar icons, zero-permission SIM Phone Hint + 10s logo hold) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.10.8` (`versionCode = 27`, unified 2-way MySQL chat + Chat tab replacing Bookings, SIM Phone Hint on KYC Register + 6 per-role logo-hold demo logins, stray `threadId` alert fix) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50517312434` (`connect-v1.0.29-debug`, `cf9c3ba`, `success`, `5m54s`, `47.45 MB`) • `Run #50517312284` (`partner-v2.10.5-debug`, `cf9c3ba`, `success`, `5m01s`) • Building: `connect-v1.0.30-debug` & `partner-v2.10.6-debug` (hardened auth/errors + `admin_api_key`, FCM 2s/3s timeouts, migration `017`, daily DB backup cron, ~2.2 MB R2 asset offload, foreground duplicate call notification fix, Partner Support/Legal links) |
+| **Latest Green Android CI Run** | `Run #50529017668` (`connect-v1.0.34-debug`, `0b52d16`, `success`, `7m26s`, **`43.26 MB`**, down from `45.32 MB` on `v1.0.32`!) • `Run #50526924453` (`partner-v2.10.8-debug`, `ed18736`, `success`, `5m19s`) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
@@ -50,6 +50,15 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 12: Dead-Screen Removal, Asset/R8 Size Diet, UI Consistency & Play Policy Compliance (2026-12-19)
+- **Connect `v1.0.34` (`0b52d16`, `Run #50529017668`, `43.26 MB` debug, `-2.06 MB` vs `v1.0.32` debug `45.32 MB`):**
+  - Removed 8 dead `.kt` files and 11 unreachable routes/stubs (`Reels`, `Selling`, `Jobs`, `CityHub`, `PartnerDashboard`, `SavedFavorites`, `DrawerContent`, `MyListings`, `ProductForm`, `PostProduct`, `EditListing`, `EditProduct`, `NearMe`, `FoodDelivery`, `SHODH_JOBS`), keeping live `HealthEmergencyScreen` (banner `#399927`).
+  - `res/drawable/` shrunk from `1.6 MB` → `428 KB` (`-1.05 MB`): deleted 21 unused drawables (`-335 KB`) and converted 14 remaining PNG/JPGs to WebP (`-736.6 KB`, `-78%`).
+  - Tightened `consumer-app/proguard-rules.pro` (removed broad `-keep` wildcards for Compose/GMS/Firebase/Kotlin/Kotlinx/Coil/Retrofit/OkHttp/Gson/Hilt) so R8 strips unused `material-icons-extended` & SDK code on Release builds; removed unused `libs.androidx.appcompat` while keeping `media3-*` for video popup ads.
+  - UI consistency pass: route-aware `isAppearanceLightStatusBars` in `MainActivity.kt`, `statusBarsPadding()` on `ListingDetailScreen` overlay row, flat bottom nav (`shadowElevation = 0.dp`, `SlateGray`), `CitySelectionBottomSheet` `imePadding()`, 4 remaining `ArrowBack` → `AutoMirrored.Filled.ArrowBack`, unified `PrimaryDark` sub-screen `TopAppBar`s, `HomeThemeColor` unified to `Primary`, 275 inline hex literals → `Color.kt` tokens, 145 fractional `.5.sp` → whole `.sp`, 14 odd radii snapped, localized `MyBookingsScreen` & `ConversationScreen` fallback.
+- **Partner `v2.10.8` (`ed18736`, `Run #50526924453`):** Fixed stray `threadId` refs in `PartnerRideAlertHelper.kt` (`showNearbyRideNotification`, `showNearbyDeliveryNotification`).
+- **Play Policy Legal Pages (deployed live to `/var/www/hingoliconnect/api/v1/*.html`, HTTP `200` on `/` and `/api/v1/`, pending Git push):** Updated `privacy-policy.html`, `terms-of-service.html`, `refund-policy.html`, and `delete-account.html` under **Softweb Technologies** covering both `com.hingoli.hub` and `com.hellohingoli.info` (WebRTC ephemeral `RECORD_AUDIO`, `USE_FULL_SCREEN_INTENT`, Partner `CAMERA`/`CALL_PHONE`/KYC/UPI/wallet, SMS Retriever/Phone Hint, fixed duplicate refund numbering, UGC moderation, multi-app deletion selector, `02456796460` / `+912456796460`).
 
 ### Milestone 11: Hingoli Connect Partner (`com.hellohingoli.app` v2.0.0) Unified Backend & Android Companion App (2026-12-19)
 - **Database Migration (`db/migrations/006_partner_app_schema.sql`):** Added `partner_profiles`, `partner_fleet_vehicles`, and `partner_payouts` to `hingoliconnect_v1` (now **49 tables**) with seeded Hingoli role profiles (`captain_auto`, `captain_cab`, `captain_tempo`, `service`, `shop`, `business`) and 11 Travel/Tempo fleet vehicles linked to real Google-verified agencies (`Tuljai`, `Balaji`).

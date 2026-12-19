@@ -4,39 +4,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Account &amp; Data Deletion - Hingoli Connect - Super app</title>
+    <title>Account &amp; Data Deletion - Hingoli Connect &amp; Partner</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
             line-height: 1.7;
             color: #1A1A1A;
             background: #F8FAFC;
         }
-
         .header {
             background: linear-gradient(135deg, #0D5A96 0%, #116DB6 100%);
             color: #FFFFFF;
             padding: 36px 20px 44px;
             text-align: center;
         }
-
-        .header h1 {
-            font-size: 1.9rem;
-            margin-bottom: 6px;
-        }
-
-        .container {
-            max-width: 780px;
-            margin: 0 auto;
-            padding: 24px 16px 48px;
-        }
-
+        .header h1 { font-size: 1.9rem; margin-bottom: 6px; }
+        .header p { opacity: 0.94; font-size: 0.96rem; }
+        .container { max-width: 780px; margin: 0 auto; padding: 24px 16px 48px; }
         .content {
             background: #FFFFFF;
             padding: 30px 24px;
@@ -44,28 +29,10 @@
             border: 1px solid #E5E7EB;
             margin-top: -22px;
         }
-
-        h2 {
-            color: #0D5A96;
-            margin: 24px 0 10px;
-            font-size: 1.18rem;
-        }
-
-        h2:first-child {
-            margin-top: 0;
-        }
-
-        p,
-        li {
-            margin-bottom: 10px;
-            color: #374151;
-            font-size: 0.95rem;
-        }
-
-        ul {
-            padding-left: 22px;
-        }
-
+        h2 { color: #0D5A96; margin: 24px 0 10px; font-size: 1.18rem; }
+        h2:first-child { margin-top: 0; }
+        p, li { margin-bottom: 10px; color: #374151; font-size: 0.95rem; }
+        ul { padding-left: 22px; }
         .warning {
             background: #FEF2F2;
             border: 1px solid #FECACA;
@@ -73,13 +40,14 @@
             padding: 16px;
             margin: 16px 0;
         }
-
-        .warning h3 {
-            color: #B91C1C;
-            font-size: 1rem;
-            margin-bottom: 6px;
+        .warning h3 { color: #B91C1C; font-size: 1rem; margin-bottom: 6px; }
+        .steps {
+            background: #F0F7FC;
+            border-left: 4px solid #116DB6;
+            border-radius: 0 10px 10px 0;
+            padding: 14px 16px;
+            margin: 14px 0;
         }
-
         .form-card {
             background: #F0F7FC;
             border: 1px solid #BFDBFE;
@@ -87,7 +55,6 @@
             padding: 20px;
             margin: 18px 0;
         }
-
         label {
             display: block;
             font-weight: 600;
@@ -95,10 +62,7 @@
             color: #0D5A96;
             margin-bottom: 5px;
         }
-
-        input,
-        select,
-        textarea {
+        input, select, textarea {
             width: 100%;
             padding: 10px 12px;
             border: 1px solid #CBD5E1;
@@ -106,8 +70,8 @@
             font-size: 0.95rem;
             margin-bottom: 14px;
             font-family: inherit;
+            background: #FFFFFF;
         }
-
         button {
             background: #DC2626;
             color: #FFFFFF;
@@ -119,11 +83,7 @@
             cursor: pointer;
             width: 100%;
         }
-
-        button:hover {
-            background: #B91C1C;
-        }
-
+        button:hover { background: #B91C1C; }
         #statusBox {
             display: none;
             margin-top: 14px;
@@ -132,47 +92,45 @@
             font-size: 0.92rem;
             font-weight: 600;
         }
-
-        .ok {
-            background: #ECFDF5;
-            border: 1px solid #A7F3D0;
-            color: #065F46;
-        }
-
-        .err {
-            background: #FEF2F2;
-            border: 1px solid #FECACA;
-            color: #991B1B;
-        }
-
-        a {
-            color: #116DB6;
-        }
-
-        footer {
-            text-align: center;
-            padding: 20px;
-            color: #6B7280;
-            font-size: 0.88rem;
-        }
+        .ok { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
+        .err { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+        a { color: #116DB6; }
+        code { background: #F1F5F9; padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }
+        .updated { margin-top: 22px; font-size: 0.88rem; color: #6B7280; }
+        footer { text-align: center; padding: 20px; color: #6B7280; font-size: 0.88rem; }
     </style>
 </head>
 
 <body>
     <div class="header">
         <h1>Account &amp; Data Deletion Request</h1>
-        <p>Hingoli Connect - Super app (<code>com.hingoli.hub</code>)</p>
+        <p>Softweb Technologies &mdash; Hingoli Connect (<code>com.hingoli.hub</code>) &amp; Partner (<code>com.hellohingoli.info</code>)</p>
     </div>
 
     <div class="container">
         <div class="content">
             <h2>Request Permanent Account Deletion</h2>
-            <p>Users of <strong>Hingoli Connect - Super app</strong> can request permanent deletion of their account profile, uploaded media, active listings, orders, bookings, and messaging data using this official web form or by contacting support.</p>
+            <p>Users of <strong>Hingoli Connect - Super app</strong> (<code>com.hingoli.hub</code>) and <strong>Hingoli Connect Partner</strong> (<code>com.hellohingoli.info</code>) can permanently request deletion of their account profile, KYC records, uploaded photos, active listings, bookings, and chat associations without needing to reinstall the app.</p>
+
+            <div class="steps">
+                <strong>How to Access Inside the App:</strong>
+                <ul>
+                    <li><strong>Hingoli Connect:</strong> Open the app &rarr; <strong>Account</strong> tab &rarr; <strong>Delete Account</strong> (opens this form directly).</li>
+                    <li><strong>Hingoli Connect Partner:</strong> Submit this web form directly using your registered 10-digit partner mobile number, or email/call/WhatsApp support below.</li>
+                </ul>
+            </div>
 
             <div class="form-card">
                 <form id="deleteForm">
-                    <label for="phone">Registered Mobile Number *</label>
-                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" required>
+                    <label for="app_name">App Account *</label>
+                    <select id="app_name" name="app_name">
+                        <option value="Hingoli Connect (com.hingoli.hub)">Hingoli Connect - Super app (com.hingoli.hub)</option>
+                        <option value="Hingoli Connect Partner (com.hellohingoli.info)">Hingoli Connect Partner (com.hellohingoli.info)</option>
+                        <option value="Both Apps">Both Hingoli Connect &amp; Partner accounts</option>
+                    </select>
+
+                    <label for="phone">Registered 10-Digit Mobile Number *</label>
+                    <input type="tel" id="phone" name="phone" placeholder="e.g. 9876543210" inputmode="tel" required>
 
                     <label for="full_name">Full Name (Optional)</label>
                     <input type="text" id="full_name" name="full_name" placeholder="Your registered name">
@@ -180,12 +138,12 @@
                     <label for="reason">Deletion Scope / Reason</label>
                     <select id="reason" name="reason">
                         <option value="Delete entire account & all associated data">Delete entire account &amp; all associated data</option>
-                        <option value="Delete my business/service/old-item listings">Delete my listings &amp; uploaded photos only</option>
-                        <option value="No longer using Hingoli Connect">No longer using Hingoli Connect</option>
+                        <option value="Delete my business/service/product listings & photos only">Delete my listings &amp; uploaded photos only (keep account)</option>
+                        <option value="No longer using the app">No longer using the app</option>
                     </select>
 
                     <label for="notes">Additional Details (Optional)</label>
-                    <textarea id="notes" name="notes" rows="3" placeholder="Any specific listing IDs or details..."></textarea>
+                    <textarea id="notes" name="notes" rows="3" placeholder="Any specific listing IDs, pending withdrawal info, or details..."></textarea>
 
                     <button type="submit" id="submitBtn">Submit Account Deletion Request</button>
                 </form>
@@ -195,23 +153,30 @@
             <div class="warning">
                 <h3>What Data Is Deleted vs. Retained</h3>
                 <ul>
-                    <li><strong>Permanently Deleted within 7 Business Days:</strong> User profile details (name, phone number, email, avatar), active business/service/job/old-item listings, uploaded images, favorites, saved notifications, and chat thread associations.</li>
-                    <li><strong>Limited Statutory Retention:</strong> Billing receipts or GST/compliance records (e.g., &#8377;199 subscription or &#8377;99 boost/listing fee ledger records) may be anonymized and retained for up to 180 days strictly where required by Indian accounting and fraud-prevention law.</li>
+                    <li><strong>Permanently Deleted within 7 Business Days:</strong> Account profile (name, phone number, email, avatar), partner KYC photos/documents (once no pending payout dispute exists), active business/service/shop/product listings, uploaded images, FCM notification tokens, saved notifications, and chat thread associations.</li>
+                    <li><strong>Note on In-App Voice Calls:</strong> Live WebRTC call audio is never recorded or stored on our servers.</li>
+                    <li><strong>Limited Statutory Retention:</strong> Anonymized billing/Razorpay payment receipts, partner reward withdrawal logs, GST records, and fraud-prevention audit logs may be retained for up to <strong>180 days</strong> (or longer strictly where mandated by Indian tax and accounting law).</li>
                 </ul>
             </div>
 
             <h2>Alternative Support Contact</h2>
-            <p>You can also email your deletion request directly from your registered email or mentioning your registered 10-digit mobile number to:</p>
+            <p>You can also request deletion by contacting <strong>Softweb Technologies</strong> directly with your registered 10-digit mobile number:</p>
             <ul>
                 <li><strong>Email:</strong> <a href="mailto:support@hingoliconnect.in?subject=Delete%20My%20Account%20-%20Hingoli%20Connect">support@hingoliconnect.in</a></li>
                 <li><strong>Phone:</strong> <a href="tel:02456796460">02456796460</a></li>
                 <li><strong>WhatsApp:</strong> <a href="https://wa.me/912456796460">+912456796460</a></li>
-                <li><strong>Privacy Policy:</strong> <a href="https://hingoliconnect.in/privacy-policy.html">View Privacy Policy</a></li>
+                <li><strong>Related Policies:</strong>
+                    <a href="https://hingoliconnect.in/privacy-policy.html">Privacy Policy</a> &bull;
+                    <a href="https://hingoliconnect.in/terms-of-service.html">Terms of Service</a> &bull;
+                    <a href="https://hingoliconnect.in/refund-policy.html">Refund Policy</a>
+                </li>
             </ul>
+
+            <p class="updated">Last updated: December 19, 2026</p>
         </div>
     </div>
 
-    <footer>&copy; 2026 Hingoli Connect - Super app. All rights reserved.</footer>
+    <footer>&copy; 2026 Softweb Technologies &mdash; Hingoli Connect (<code>hingoliconnect.in</code>). All rights reserved.</footer>
 
     <script>
         document.getElementById('deleteForm').addEventListener('submit', async function (e) {
@@ -222,11 +187,15 @@
             btn.textContent = 'Submitting...';
             statusBox.style.display = 'none';
 
+            const appName = document.getElementById('app_name').value;
+            const rawReason = document.getElementById('reason').value;
+            const rawNotes = document.getElementById('notes').value.trim();
+
             const payload = {
                 phone: document.getElementById('phone').value.trim(),
                 full_name: document.getElementById('full_name').value.trim(),
-                reason: document.getElementById('reason').value,
-                notes: document.getElementById('notes').value.trim()
+                reason: '[' + appName + '] ' + rawReason,
+                notes: rawNotes
             };
 
             try {
@@ -242,11 +211,11 @@
                 statusBox.style.display = 'block';
                 if (res.ok && data.success) {
                     statusBox.className = 'ok';
-                    statusBox.textContent = data.message || 'Deletion request submitted.';
+                    statusBox.textContent = data.message || 'Deletion request submitted. Verified requests are processed within 7 business days.';
                     document.getElementById('deleteForm').reset();
                 } else {
                     statusBox.className = 'err';
-                    statusBox.textContent = data.message || 'Could not submit request. Please check your phone number.';
+                    statusBox.textContent = data.message || 'Could not submit request. Please check your 10-digit mobile number.';
                 }
             } catch (err) {
                 statusBox.style.display = 'block';
