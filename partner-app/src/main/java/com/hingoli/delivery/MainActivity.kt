@@ -257,6 +257,15 @@ fun HingoliPartnerAppRoot(
 
     // Full-screen Active Ride Map takes over the whole screen for Riders once accepted!
     if (role.isRider) {
+        val completedRide = state.completedRideBanner
+        if (completedRide != null) {
+            RideCompletedOverlay(
+                ride = completedRide,
+                isMr = state.isMarathi,
+                onDone = viewModel::dismissCompletedRideBanner
+            )
+            return
+        }
         val activeRide = state.activeRides.firstOrNull()
         if (activeRide != null) {
             ActiveRideMapScreen(

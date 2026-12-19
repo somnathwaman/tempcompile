@@ -43,6 +43,7 @@ data class PartnerUiState(
     val activeRides: List<PartnerRequestItem> = emptyList(),
     val nearbyRides: List<PartnerRequestItem> = emptyList(),
     val pendingRideOffer: PartnerRequestItem? = null,
+    val completedRideBanner: PartnerRequestItem? = null,
     val todayRides: PartnerTodayRidesData = PartnerTodayRidesData(),
     val rideHistory: PartnerTodayRidesData = PartnerTodayRidesData(),
     val activeDeliveries: List<PartnerDeliveryOrder> = emptyList(),
@@ -879,11 +880,14 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun completeRide(bookingId: Long, fareAmount: Double) {
+        val finishedRide = _uiState.value.activeRides.firstOrNull { it.bookingId == bookingId }
+            ?: PartnerRequestItem(bookingId = bookingId, estimatedAmount = fareAmount, status = "completed")
         viewModelScope.launch {
             when (val r = repo.completeRide(bookingId, fareAmount)) {
                 is Result.Success -> {
                     _uiState.update {
                         it.copy(
+                            completedRideBanner = finishedRide.copy(estimatedAmount = fareAmount, status = "completed"),
                             message = if (it.isMarathi) "राईड पूर्ण झाली! ₹${fareAmount.toInt()} नोंद झाली."
                             else "Ride completed! ₹${fareAmount.toInt()} recorded."
                         )
@@ -893,6 +897,10 @@ class PartnerViewModel @Inject constructor(
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
+    }
+
+    fun dismissCompletedRideBanner() {
+        _uiState.update { it.copy(completedRideBanner = null) }
     }
 
     fun createListing(title: String, type: String, description: String, location: String, phone: String) {

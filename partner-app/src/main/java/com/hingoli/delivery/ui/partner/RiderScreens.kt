@@ -1,12 +1,38 @@
 package com.hingoli.delivery.ui.partner
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Path
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
 import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,27 +45,48 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.hingoli.delivery.data.model.PartnerDeliveryOrder
 import com.hingoli.delivery.data.model.PartnerRequestItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val HINGOLI_CENTER = LatLng(19.7173, 77.1489)
 
@@ -375,10 +422,193 @@ fun IncomingRideOfferOverlay(
     }
 }
 
+private data class OsrmRouteInfo(
+    val points: List<LatLng>,
+    val distanceMeters: Double,
+    val durationSeconds: Double,
+    val nextInstructionEn: String,
+    val nextInstructionMr: String,
+    val maneuverModifier: String
+)
+
+private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteInfo? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val urlStr = String.format(
+                Locale.US,
+                "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
+                from.longitude, from.latitude, to.longitude, to.latitude
+            )
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "HingoliConnectPartner/2.8")
+            }
+            val code = conn.responseCode
+            if (code != 200) {
+                conn.disconnect()
+                return@withContext null
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val root = JSONObject(body)
+            val routes = root.optJSONArray("routes") ?: return@withContext null
+            if (routes.length() == 0) return@withContext null
+            val route = routes.getJSONObject(0)
+            val dist = route.optDouble("distance", 0.0)
+            val dur = route.optDouble("duration", 0.0)
+            val coords = route.getJSONObject("geometry").getJSONArray("coordinates")
+            val pts = ArrayList<LatLng>(coords.length())
+            for (i in 0 until coords.length()) {
+                val c = coords.getJSONArray(i)
+                pts.add(LatLng(c.getDouble(1), c.getDouble(0)))
+            }
+            var en = "Follow the highlighted route"
+            var mr = "दाखवलेल्या मार्गाने जा"
+            var modifier = "straight"
+            val legs = route.optJSONArray("legs")
+            if (legs != null && legs.length() > 0) {
+                val steps = legs.getJSONObject(0).optJSONArray("steps")
+                if (steps != null && steps.length() > 0) {
+                    val step = if (steps.length() > 1) steps.getJSONObject(1) else steps.getJSONObject(0)
+                    val man = step.optJSONObject("maneuver")
+                    val type = man?.optString("type", "") ?: ""
+                    modifier = man?.optString("modifier", "straight") ?: "straight"
+                    val roadName = step.optString("name", "").trim()
+                    val onRoadEn = if (roadName.isNotEmpty()) " onto $roadName" else ""
+                    val onRoadMr = if (roadName.isNotEmpty()) " ($roadName)" else ""
+                    when {
+                        type == "arrive" -> {
+                            en = "Arriving at destination"
+                            mr = "गंतव्यस्थानावर पोहोचत आहात"
+                            modifier = "arrive"
+                        }
+                        modifier.contains("uturn") -> {
+                            en = "Make a U-turn$onRoadEn"
+                            mr = "यू-टर्न घ्या$onRoadMr"
+                        }
+                        modifier.contains("left") -> {
+                            en = "Turn left$onRoadEn"
+                            mr = "डावीकडे वळा$onRoadMr"
+                        }
+                        modifier.contains("right") -> {
+                            en = "Turn right$onRoadEn"
+                            mr = "उजवीकडे वळा$onRoadMr"
+                        }
+                        type == "roundabout" || type == "rotary" -> {
+                            en = "Take the roundabout$onRoadEn"
+                            mr = "चौकातून पुढे जा$onRoadMr"
+                        }
+                        else -> {
+                            en = "Continue straight$onRoadEn"
+                            mr = "सरळ पुढे जा$onRoadMr"
+                        }
+                    }
+                }
+            }
+            OsrmRouteInfo(
+                points = pts,
+                distanceMeters = dist,
+                durationSeconds = dur,
+                nextInstructionEn = en,
+                nextInstructionMr = mr,
+                maneuverModifier = modifier
+            )
+        }.getOrNull()
+    }
+
+private fun maneuverIcon(modifier: String): ImageVector = when {
+    modifier == "arrive" -> Icons.Default.Flag
+    modifier.contains("uturn") -> Icons.Default.UTurnLeft
+    modifier.contains("left") -> Icons.Default.TurnLeft
+    modifier.contains("right") -> Icons.Default.TurnRight
+    else -> Icons.Default.Straight
+}
+
+@Composable
+private fun rememberDeviceHeadingDegrees(): Float {
+    val context = LocalContext.current
+    var heading by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(context) {
+        val mgr = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotSensor = mgr?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (mgr == null || rotSensor == null) {
+            return@DisposableEffect onDispose { }
+        }
+        val rotMatrix = FloatArray(9)
+        val orientation = FloatArray(3)
+        var lastAngle = 0f
+        var initialized = false
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                SensorManager.getOrientation(rotMatrix, orientation)
+                val deg = ((Math.toDegrees(orientation[0].toDouble()).toFloat()) + 360f) % 360f
+                if (!initialized) {
+                    lastAngle = deg
+                    heading = deg
+                    initialized = true
+                } else {
+                    var delta = deg - lastAngle
+                    while (delta > 180f) delta -= 360f
+                    while (delta < -180f) delta += 360f
+                    if (kotlin.math.abs(delta) > 1.5f) {
+                        lastAngle = (lastAngle + delta * 0.22f + 360f) % 360f
+                        heading = lastAngle
+                    }
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        mgr.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { mgr.unregisterListener(listener) }
+    }
+    return heading
+}
+
+private fun createNavigationArrowBitmap(colorHex: Int): BitmapDescriptor {
+    val size = 104
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val cx = size / 2f
+    val cy = size / 2f
+    // Soft outer halo
+    val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(65, 37, 99, 235)
+        style = Paint.Style.FILL
+    }
+    c.drawCircle(cx, cy, 46f, haloPaint)
+    // White circle base
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+    }
+    c.drawCircle(cx, cy, 32f, bgPaint)
+    // Crisp directional arrow pointing UP (North = 0°)
+    val arrowPath = Path().apply {
+        moveTo(cx, cy - 23f)
+        lineTo(cx + 16f, cy + 17f)
+        lineTo(cx, cy + 9f)
+        lineTo(cx - 16f, cy + 17f)
+        close()
+    }
+    val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorHex
+        style = Paint.Style.FILL
+    }
+    c.drawPath(arrowPath, arrowPaint)
+    return BitmapDescriptorFactory.fromBitmap(bmp)
+}
+
 /**
  * Full-Screen Active Ride Map (replaces tabs until completed).
- * Stage 1 (accepted): Navigate to Pickup -> Enter customer's 4-digit PIN.
- * Stage 2 (in_progress): Navigate to Drop -> Complete Ride.
+ * Features:
+ *  - Ride Accepted spring celebration animation overlay
+ *  - Live gyro/rotation-vector heading rotating both camera (3D tilted) & rider arrow marker
+ *  - Real road-following OSRM driving route polyline + turn-by-turn redirect instruction banner
+ *  - Stage 1 (accepted): Navigate to Pickup -> Enter customer's 4-digit PIN
+ *  - Stage 2 (in_progress): Navigate to Drop -> Left-to-Right Slide to Complete Ride
  */
 @Composable
 fun ActiveRideMapScreen(
@@ -390,106 +620,318 @@ fun ActiveRideMapScreen(
     onComplete: (Long, Double) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pinInput by remember(ride.bookingId) { mutableStateOf("") }
+    var followGyro by remember(ride.bookingId) { mutableStateOf(true) }
+    var showAcceptedAnim by remember(ride.bookingId) { mutableStateOf(ride.status == "accepted") }
+
     val pickup = LatLng(ride.pickupLat ?: HINGOLI_CENTER.latitude, ride.pickupLng ?: HINGOLI_CENTER.longitude)
     val drop = LatLng(ride.dropLat ?: (pickup.latitude + 0.012), ride.dropLng ?: (pickup.longitude + 0.010))
     val me = LatLng(riderLat ?: pickup.latitude, riderLng ?: pickup.longitude)
     val isInProgress = ride.status == "in_progress"
     val target = if (isInProgress) drop else pickup
+    val routeColor = if (isInProgress) PartnerGreen else PartnerBlue
+    val routeOuterColor = if (isInProgress) Color(0xFF065F46) else Color(0xFF1E3A8A)
+
+    // Auto-dismiss Ride Accepted animation after 1.8s
+    LaunchedEffect(ride.bookingId) {
+        if (ride.status == "accepted") {
+            showAcceptedAnim = true
+            delay(1800L)
+            showAcceptedAnim = false
+        }
+    }
+
+    // Gyro / Compass heading (degrees 0..360)
+    val headingDeg = rememberDeviceHeadingDegrees()
+
+    // Fetch real road-following OSRM route (refetches only if moved >= 35m or stage switched)
+    var routeInfo by remember(ride.bookingId, isInProgress) { mutableStateOf<OsrmRouteInfo?>(null) }
+    var lastRouteOrigin by remember(ride.bookingId, isInProgress) { mutableStateOf<LatLng?>(null) }
+    LaunchedEffect(ride.bookingId, isInProgress, me.latitude, me.longitude, target.latitude, target.longitude) {
+        val prev = lastRouteOrigin
+        val movedMeters = if (prev != null) {
+            val out = FloatArray(1)
+            Location.distanceBetween(prev.latitude, prev.longitude, me.latitude, me.longitude, out)
+            out[0]
+        } else Float.MAX_VALUE
+        if (prev == null || movedMeters >= 35f) {
+            lastRouteOrigin = me
+            routeInfo = fetchOsrmDrivingRoute(me, target)
+        }
+    }
+
+    val polylinePoints = routeInfo?.points?.takeIf { it.size >= 2 } ?: listOf(me, target)
+    val remainingKm = routeInfo?.let { it.distanceMeters / 1000.0 } ?: run {
+        val out = FloatArray(1)
+        Location.distanceBetween(me.latitude, me.longitude, target.latitude, target.longitude, out)
+        out[0] / 1000.0
+    }
+    val remainingMins = routeInfo?.let { (it.durationSeconds / 60.0).roundToInt().coerceAtLeast(1) }
+        ?: (remainingKm * 3.2).roundToInt().coerceAtLeast(1)
 
     val cam = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(target, 14.5f)
+        position = CameraPosition.Builder()
+            .target(me)
+            .zoom(16.2f)
+            .bearing(headingDeg)
+            .tilt(48f)
+            .build()
     }
-    LaunchedEffect(target.latitude, target.longitude) {
-        cam.position = CameraPosition.fromLatLngZoom(target, 14.5f)
+
+    // Smoothly turn camera along gyro heading while follow-mode is active
+    LaunchedEffect(me.latitude, me.longitude, headingDeg, followGyro, isInProgress) {
+        if (followGyro) {
+            runCatching {
+                cam.animate(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(me)
+                            .zoom(16.5f)
+                            .bearing(headingDeg)
+                            .tilt(48f)
+                            .build()
+                    ),
+                    durationMs = 280
+                )
+            }
+        }
     }
+
+    // Disable auto-follow gently if user drags the map manually
+    LaunchedEffect(cam.isMoving) {
+        if (cam.isMoving && cam.cameraMoveStartedReason == com.google.maps.android.compose.CameraMoveStartedReason.GESTURE) {
+            followGyro = false
+        }
+    }
+
+    val meMarkerState = remember { MarkerState(position = me) }
+    val pickupMarkerState = remember { MarkerState(position = pickup) }
+    val dropMarkerState = remember { MarkerState(position = drop) }
+    LaunchedEffect(me.latitude, me.longitude) { meMarkerState.position = me }
+    LaunchedEffect(pickup.latitude, pickup.longitude) { pickupMarkerState.position = pickup }
+    LaunchedEffect(drop.latitude, drop.longitude) { dropMarkerState.position = drop }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = cam) {
-            Marker(state = MarkerState(position = me), title = if (isMr) "तुम्ही" else "You")
-            Marker(state = MarkerState(position = pickup), title = if (isMr) "पिकअप" else "Pickup: ${ride.pickupLocation ?: ""}")
-            Marker(state = MarkerState(position = drop), title = if (isMr) "ड्रॉप" else "Drop: ${ride.dropLocation ?: ""}")
-            Polyline(points = listOf(me, target), color = if (isInProgress) PartnerGreen else PartnerBlue, width = 10f)
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = cam,
+            uiSettings = MapUiSettings(
+                zoomControlsEnabled = false,
+                compassEnabled = false,
+                myLocationButtonEnabled = false
+            )
+        ) {
+            val riderArrowIcon = remember(isInProgress) {
+                runCatching {
+                    createNavigationArrowBitmap(if (isInProgress) 0xFF16A34A.toInt() else 0xFF2563EB.toInt())
+                }.getOrNull()
+            }
+            // Road-following dual-layer route polyline
+            Polyline(points = polylinePoints, color = routeOuterColor, width = 17f, zIndex = 1f)
+            Polyline(points = polylinePoints, color = routeColor, width = 11f, zIndex = 2f)
+
+            // Rotated live rider arrow marker tracking gyro heading
+            Marker(
+                state = meMarkerState,
+                icon = riderArrowIcon,
+                rotation = headingDeg,
+                flat = true,
+                anchor = Offset(0.5f, 0.5f),
+                title = if (isMr) "तुम्ही" else "You",
+                zIndex = 4f
+            )
+            Marker(
+                state = pickupMarkerState,
+                title = if (isMr) "पिकअप: ${ride.pickupLocation ?: ""}" else "Pickup: ${ride.pickupLocation ?: ""}",
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+            )
+            Marker(
+                state = dropMarkerState,
+                title = if (isMr) "ड्रॉप: ${ride.dropLocation ?: ""}" else "Drop: ${ride.dropLocation ?: ""}",
+                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+            )
         }
 
-        // Top Navigate Pill
+        // Top Turn-by-Turn Navigation & Redirect Instruction Banner
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = PartnerNavy,
-            shadowElevation = 6.dp,
+            shape = RoundedCornerShape(18.dp),
+            color = if (isInProgress) Color(0xFF064E3B) else PartnerNavy,
+            shadowElevation = 10.dp,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(14.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isInProgress) {
-                            if (isMr) "ड्रॉपकडे जात आहात" else "Heading to Drop"
-                        } else {
-                            if (isMr) "पिकअपकडे जात आहात" else "Heading to Pickup"
-                        },
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = (if (isInProgress) ride.dropLocation else ride.pickupLocation) ?: "Hingoli",
-                        color = Color.White.copy(0.8f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Button(
-                    onClick = {
-                        val uri = Uri.parse("google.navigation:q=${target.latitude},${target.longitude}&mode=d")
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isMr) "मॅप" else "Map", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = routeColor,
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = maneuverIcon(routeInfo?.maneuverModifier ?: "straight"),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isMr) {
+                                routeInfo?.nextInstructionMr ?: if (isInProgress) "ड्रॉपकडे जात आहात" else "पिकअपकडे जात आहात"
+                            } else {
+                                routeInfo?.nextInstructionEn ?: if (isInProgress) "Heading to Drop" else "Heading to Pickup"
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = (if (isInProgress) ride.dropLocation else ride.pickupLocation) ?: "Hingoli",
+                            color = Color.White.copy(0.78f),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val uri = Uri.parse("google.navigation:q=${target.latitude},${target.longitude}&mode=d")
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.18f)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Navigation, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(if (isMr) "मॅप" else "GMaps", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // Live Distance + ETA + Stage Pill
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.14f)) {
+                        Text(
+                            text = "${String.format(Locale.US, "%.1f", remainingKm)} km",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.14f)) {
+                        Text(
+                            text = "~$remainingMins min",
+                            color = Color(0xFFFDE68A),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isInProgress) PartnerGreen else PartnerAmber
+                    ) {
+                        Text(
+                            text = if (isInProgress) {
+                                if (isMr) "ग्राहकासोबत प्रवास" else "TO DROP"
+                            } else {
+                                if (isMr) "पिकअपकडे" else "TO PICKUP"
+                            },
+                            color = if (isInProgress) Color.White else Color(0xFF451A03),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // Bottom Action Card (PIN or Complete)
+        // Gyro Re-center / Follow Compass Floating Button
+        FloatingActionButton(
+            onClick = {
+                followGyro = true
+                scope.launch {
+                    runCatching {
+                        cam.animate(
+                            CameraUpdateFactory.newCameraPosition(
+                                CameraPosition.Builder()
+                                    .target(me)
+                                    .zoom(16.5f)
+                                    .bearing(headingDeg)
+                                    .tilt(48f)
+                                    .build()
+                            ),
+                            durationMs = 350
+                        )
+                    }
+                }
+            },
+            containerColor = if (followGyro) PartnerBlue else Color.White,
+            contentColor = if (followGyro) Color.White else PartnerBlue,
+            shape = CircleShape,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 14.dp, bottom = if (isInProgress) 182.dp else 235.dp)
+                .size(48.dp)
+        ) {
+            Icon(Icons.Default.MyLocation, contentDescription = "Follow Compass", modifier = Modifier.size(22.dp))
+        }
+
+        // Bottom Action Card (PIN in Stage 1 / Slide Left-to-Right in Stage 2)
         Surface(
-            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = Color.White,
-            shadowElevation = 10.dp,
+            shadowElevation = 14.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.navigationBarsPadding().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = PartnerGreen,
-                        fontSize = 18.sp
-                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFDCFCE7)) {
+                        Text(
+                            "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF15803D),
+                            fontSize = 17.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 if (!isInProgress) {
@@ -505,25 +947,332 @@ fun ActiveRideMapScreen(
                         onClick = { onStartWithPin(ride.bookingId, pinInput) },
                         enabled = pinInput.length == 4,
                         colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text(if (isMr) "PIN तपासा व राईड सुरू करा" else "VERIFY PIN & START RIDE", fontWeight = FontWeight.ExtraBold)
+                        Text(if (isMr) "PIN तपासा व राईड सुरू करा" else "VERIFY PIN & START RIDE", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                     }
                 } else {
-                    Button(
-                        onClick = { onComplete(ride.bookingId, ride.estimatedAmount) },
-                        colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            if (isMr) "राईड पूर्ण करा (₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)})"
-                            else "COMPLETE RIDE (₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)})",
-                            fontWeight = FontWeight.ExtraBold
+                    SlideToCompleteRide(
+                        label = if (isMr) "राईड पूर्ण करण्यासाठी उजवीकडे स्लाइड करा →" else "Slide right to complete ride →",
+                        fareText = "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
+                        onCompleted = { onComplete(ride.bookingId, ride.estimatedAmount) }
+                    )
+                }
+            }
+        }
+
+        // Brief Ride Accepted Celebration Animation Overlay
+        AnimatedVisibility(
+            visible = showAcceptedAnim,
+            enter = fadeIn(tween(240)) + scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
+            exit = fadeOut(tween(280)) + scaleOut(targetScale = 1.05f),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            val ringPulse = rememberInfiniteTransition(label = "acc_ring")
+            val p by ringPulse.animateFloat(
+                initialValue = 0.6f,
+                targetValue = 1.25f,
+                animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "acc_p"
+            )
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = Color(0xFF065F46),
+                shadowElevation = 20.dp,
+                border = BorderStroke(2.dp, Color(0xFF6EE7B7)),
+                modifier = Modifier.padding(28.dp).fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 28.dp, horizontal = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(92.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .scale(p)
+                                .clip(CircleShape)
+                                .background(Color(0xFF34D399).copy(alpha = 0.3f))
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF10B981),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(38.dp))
+                            }
+                        }
+                    }
+                    Text(
+                        text = if (isMr) "राईड स्वीकारली!" else "Ride Accepted!",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)} • ${ride.pickupLocation ?: "Pickup"}",
+                        color = Color(0xFFA7F3D0),
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tactile left-to-right draggable slider for completing a ride safely on arrival.
+ */
+@Composable
+private fun SlideToCompleteRide(
+    label: String,
+    fareText: String,
+    onCompleted: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val trackHeight = 58.dp
+    val thumbSize = 50.dp
+    val paddingPx = with(density) { 4.dp.toPx() }
+    val thumbPx = with(density) { thumbSize.toPx() }
+    var trackWidthPx by remember { mutableFloatStateOf(0f) }
+    val maxDragPx = (trackWidthPx - thumbPx - paddingPx * 2f).coerceAtLeast(1f)
+    val offsetX = remember { Animatable(0f) }
+    var completed by remember { mutableStateOf(false) }
+
+    val progress = (offsetX.value / maxDragPx).coerceIn(0f, 1f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(trackHeight)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFECFDF5))
+            .onSizeChanged { trackWidthPx = it.width.toFloat() },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Green progress fill following thumb
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction = (0.14f + progress * 0.86f).coerceIn(0f, 1f))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF059669), Color(0xFF16A34A))
+                    )
+                )
+        )
+
+        // Centered slider label fading out as thumb moves right
+        Text(
+            text = "$label  ($fareText)",
+            color = if (progress > 0.45f) Color.White else Color(0xFF065F46),
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(start = 58.dp, end = 16.dp)
+                .alpha((1f - progress * 1.15f).coerceIn(0f, 1f))
+        )
+
+        // Draggable white thumb
+        Surface(
+            shape = CircleShape,
+            color = Color.White,
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .size(thumbSize)
+                .pointerInput(maxDragPx, completed) {
+                    if (completed) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (offsetX.value / maxDragPx >= 0.80f && !completed) {
+                                    completed = true
+                                    offsetX.animateTo(maxDragPx, tween(120))
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onCompleted()
+                                } else {
+                                    offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = (offsetX.value + dragAmount).coerceIn(0f, maxDragPx)
+                            scope.launch { offsetX.snapTo(next) }
+                        }
+                    )
+                }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (completed) Icons.Default.Check else Icons.Default.DoubleArrow,
+                    contentDescription = null,
+                    tint = Color(0xFF15803D),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Full-Screen Celebratory Ride Completed Animation ("राईड पूर्ण झाली!").
+ */
+@Composable
+fun RideCompletedOverlay(
+    ride: PartnerRequestItem,
+    isMr: Boolean,
+    onDone: () -> Unit
+) {
+    val popScale = remember(ride.bookingId) { Animatable(0.35f) }
+    LaunchedEffect(ride.bookingId) {
+        popScale.animateTo(
+            1f,
+            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+    val infinite = rememberInfiniteTransition(label = "complete_rings")
+    val ring1 by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart), label = "r1")
+    val ring2 by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, delayMillis = 1000, easing = LinearEasing), RepeatMode.Restart), label = "r2")
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF065F46), Color(0xFF059669), Color(0xFF10B981))
+                )
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Box(modifier = Modifier.size(160.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val maxR = size.minDimension / 2f
+                    listOf(ring1, ring2).forEach { p ->
+                        drawCircle(
+                            color = Color.White.copy(alpha = (1f - p) * 0.35f),
+                            radius = maxR * (0.45f + 0.55f * p),
+                            center = c
                         )
                     }
                 }
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White,
+                    shadowElevation = 18.dp,
+                    modifier = Modifier.size(96.dp).scale(popScale.value)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(56.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = if (isMr) "राईड पूर्ण झाली!" else "Ride Completed!",
+                color = Color.White,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = if (isMr) "उत्कृष्ट कामगिरी! कमाई तुमच्या खात्यात जमा झाली." else "Great trip! Fare has been added to today's earnings.",
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White,
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isMr) "आजची कमाई (ही राईड)" else "TRIP FARE EARNED",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PartnerTextSecondary
+                    )
+                    Text(
+                        text = "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF059669)
+                    )
+                    ride.distanceKm?.takeIf { it > 0 }?.let { km ->
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFECFDF5)) {
+                            Text(
+                                text = if (isMr) "प्रवास: ${String.format(Locale.US, "%.1f", km)} किमी" else "Distance: ${String.format(Locale.US, "%.1f", km)} km",
+                                color = Color(0xFF065F46),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    ride.dropLocation?.takeIf { it.isNotBlank() }?.let { drop ->
+                        Text(
+                            text = drop,
+                            color = PartnerTextSecondary,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Button(
+                onClick = onDone,
+                colors = ButtonDefaults.buttonColors(containerColor = PartnerNavy),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+            ) {
+                Text(
+                    text = if (isMr) "होमवर परत जा" else "Back to Home",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
         }
     }

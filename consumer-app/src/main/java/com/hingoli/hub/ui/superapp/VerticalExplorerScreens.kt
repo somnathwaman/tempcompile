@@ -2,11 +2,24 @@ package com.hingoli.hub.ui.superapp
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -33,6 +46,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -1062,15 +1077,18 @@ fun CityTransportScreen(
         }
     }
 
-    // Poll ONLY while searching for a driver on the active ride (5s during pending; stops once accepted/expired!)
+    // Poll while searching (5s) and gently while ride is accepted/in_progress (12s) so Consumer auto-updates to in_progress & completed!
     val activeRide = uiState.activeRideBooking
     LaunchedEffect(activeRide?.bookingId, activeRide?.status) {
         val ride = activeRide ?: return@LaunchedEffect
-        if (ride.status == "pending" || ride.status == "confirmed") {
-            while (true) {
-                kotlinx.coroutines.delay(5_000L)
-                viewModel.pollActiveRideBooking(ride.bookingId)
-            }
+        val intervalMs = when (ride.status) {
+            "pending", "confirmed" -> 5_000L
+            "accepted", "in_progress" -> 12_000L
+            else -> return@LaunchedEffect
+        }
+        while (true) {
+            kotlinx.coroutines.delay(intervalMs)
+            viewModel.pollActiveRideBooking(ride.bookingId)
         }
     }
 
@@ -1314,312 +1332,257 @@ fun CityTransportScreen(
                             )
                         }
 
-                        (uiState.statusMessage ?: validationTip)?.let { msg ->
-                            Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
-                                Text(msg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                        if (activeRide == null) {
+                            (uiState.statusMessage ?: validationTip)?.let { msg ->
+                                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
+                                    Text(msg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                                }
                             }
                         }
 
-                        vehicles.forEach { (headerTuple, meta) ->
-                            val (key, title, imgRes) = headerTuple
-                            val (fareAmt, badgeText) = meta
-                            val active = selectedVehicleKey == key
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedVehicleKey = key },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (active) Color(0xFFEEF0FF) else Color.White,
-                                border = BorderStroke(
-                                    width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) PravasThemeColor else Color(0xFFE5E7EB)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = imgRes),
-                                        contentDescription = title,
-                                        modifier = Modifier.size(width = 46.dp, height = 34.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            text = title,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.5.sp,
-                                            color = DarkSlate,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (showRates) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = if (active) Color(0xFFE0E7FF) else Color(0xFFF3F4F6)
-                                            ) {
-                                                Text(
-                                                    text = "$badgeText • ${String.format(java.util.Locale.US, "%.1f km", distanceKm)}",
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = if (active) PravasThemeColor else TextSecondary
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Right-side passenger display (Auto = default 3) or stepper (Car = default 1 with arrows)
-                                    if (key == "Auto") {
+                        AnimatedContent(
+                            targetState = activeRide?.let { "${it.bookingId}:${it.status}" } ?: "idle",
+                            transitionSpec = {
+                                (fadeIn(tween(300)) + scaleIn(initialScale = 0.96f, animationSpec = tween(300)))
+                                    .togetherWith(fadeOut(tween(200)))
+                            },
+                            label = "ride_sheet_inline_state"
+                        ) { sheetKey ->
+                            val currentRide = activeRide
+                            if (sheetKey == "idle" || currentRide == null) {
+                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    vehicles.forEach { (headerTuple, meta) ->
+                                        val (key, title, imgRes) = headerTuple
+                                        val (fareAmt, badgeText) = meta
+                                        val active = selectedVehicleKey == key
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (active) Color(0xFFE0E7FF) else Color(0xFFF1F5F9),
-                                            border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else Color(0xFFE2E8F0))
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { selectedVehicleKey = key },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (active) Color(0xFFEEF0FF) else Color.White,
+                                            border = BorderStroke(
+                                                width = if (active) 1.5.dp else 1.dp,
+                                                color = if (active) PravasThemeColor else Color(0xFFE5E7EB)
+                                            )
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Person,
-                                                    contentDescription = "Persons",
-                                                    tint = if (active) PravasThemeColor else TextSecondary,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = if (isMarathi) "3 व्यक्ती" else "3",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (active) PravasThemeColor else DarkSlate
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, if (active) PravasThemeColor.copy(alpha = 0.45f) else Color(0xFFCBD5E1))
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .clickable {
-                                                            selectedVehicleKey = key
-                                                            if (cabPassengers > 1) cabPassengers--
-                                                        },
-                                                    contentAlignment = Alignment.Center
+                                                Image(
+                                                    painter = painterResource(id = imgRes),
+                                                    contentDescription = title,
+                                                    modifier = Modifier.size(width = 46.dp, height = 34.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                                        contentDescription = "Decrease persons",
-                                                        tint = if (cabPassengers > 1) DarkSlate else Color(0xFFCBD5E1),
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Person,
-                                                        contentDescription = "Persons",
-                                                        tint = PravasThemeColor,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
                                                     Text(
-                                                        text = "$cabPassengers",
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = DarkSlate
+                                                        text = title,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.5.sp,
+                                                        color = DarkSlate,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                    if (showRates) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(6.dp),
+                                                            color = if (active) Color(0xFFE0E7FF) else Color(0xFFF3F4F6)
+                                                        ) {
+                                                            Text(
+                                                                text = "$badgeText • ${String.format(java.util.Locale.US, "%.1f km", distanceKm)}",
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                                fontSize = 10.5.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = if (active) PravasThemeColor else TextSecondary
+                                                            )
+                                                        }
+                                                    }
                                                 }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(RoundedCornerShape(6.dp))
-                                                        .clickable {
-                                                            selectedVehicleKey = key
-                                                            if (cabPassengers < 6) cabPassengers++
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                        contentDescription = "Increase persons",
-                                                        tint = if (cabPassengers < 6) DarkSlate else Color(0xFFCBD5E1),
-                                                        modifier = Modifier.size(16.dp)
+
+                                                if (key == "Auto") {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = if (active) Color(0xFFE0E7FF) else Color(0xFFF1F5F9),
+                                                        border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else Color(0xFFE2E8F0))
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Person,
+                                                                contentDescription = "Persons",
+                                                                tint = if (active) PravasThemeColor else TextSecondary,
+                                                                modifier = Modifier.size(13.dp)
+                                                            )
+                                                            Text(
+                                                                text = if (isMarathi) "3 व्यक्ती" else "3",
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (active) PravasThemeColor else DarkSlate
+                                                            )
+                                                        }
+                                                    }
+                                                } else {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color.White,
+                                                        border = BorderStroke(1.dp, if (active) PravasThemeColor.copy(alpha = 0.45f) else Color(0xFFCBD5E1))
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(24.dp)
+                                                                    .clip(RoundedCornerShape(6.dp))
+                                                                    .clickable {
+                                                                        selectedVehicleKey = key
+                                                                        if (cabPassengers > 1) cabPassengers--
+                                                                    },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                                    contentDescription = "Decrease persons",
+                                                                    tint = if (cabPassengers > 1) DarkSlate else Color(0xFFCBD5E1),
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 3.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Person,
+                                                                    contentDescription = "Persons",
+                                                                    tint = PravasThemeColor,
+                                                                    modifier = Modifier.size(13.dp)
+                                                                )
+                                                                Text(
+                                                                    text = "$cabPassengers",
+                                                                    fontSize = 12.sp,
+                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                    color = DarkSlate
+                                                                )
+                                                            }
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(24.dp)
+                                                                    .clip(RoundedCornerShape(6.dp))
+                                                                    .clickable {
+                                                                        selectedVehicleKey = key
+                                                                        if (cabPassengers < 6) cabPassengers++
+                                                                    },
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                                    contentDescription = "Increase persons",
+                                                                    tint = if (cabPassengers < 6) DarkSlate else Color(0xFFCBD5E1),
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                if (showRates) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        text = "₹${fareAmt.toInt()}",
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 16.sp,
+                                                        color = PravasThemeColor
                                                     )
                                                 }
                                             }
                                         }
                                     }
 
-                                    if (showRates) {
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                    Button(
+                                        onClick = {
+                                            val dpPt = dropPoint
+                                            if (pickupText.isBlank()) {
+                                                activeField = "pickup"
+                                                isEditingSearch = true
+                                                pickupFocusRequester.requestFocus()
+                                                validationTip = if (isMarathi) "कृपया पिकअप ठिकाण निवडा" else "Enter pickup location"
+                                            } else if (dpPt == null) {
+                                                activeField = "drop"
+                                                isEditingSearch = true
+                                                dropFocusRequester.requestFocus()
+                                                validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
+                                            } else {
+                                                validationTip = null
+                                                val passengerCount = if (selectedVehicleKey == "Cab") cabPassengers else 3
+                                                viewModel.createBooking(
+                                                    listingTitle = selectedVehicleLabel,
+                                                    bookingType = "transport",
+                                                    selectedItems = "$selectedVehicleLabel • $passengerCount ${if (isMarathi) "व्यक्ती" else "Persons"} (${pickupPoint.label} -> ${dpPt.label}, ${String.format(java.util.Locale.US, "%.1f", distanceKm)} km)",
+                                                    scheduledDate = "Now",
+                                                    timeSlot = "~$etaMins mins",
+                                                    pickupLocation = pickupPoint.label,
+                                                    dropLocation = dpPt.label,
+                                                    vehicleType = selectedVehicleKey,
+                                                    estimatedAmount = selectedFare,
+                                                    pickupLat = pickupPoint.lat,
+                                                    pickupLng = pickupPoint.lng,
+                                                    dropLat = dpPt.lat,
+                                                    dropLng = dpPt.lng,
+                                                    distanceKm = distanceKm
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor)
+                                    ) {
                                         Text(
-                                            text = "₹${fareAmt.toInt()}",
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 16.sp,
-                                            color = PravasThemeColor
+                                            text = when {
+                                                showRates && isMarathi -> "$selectedVehicleLabel बुक करा • ₹${selectedFare.toInt()}"
+                                                showRates -> "Book $selectedVehicleKey • ₹${selectedFare.toInt()}"
+                                                isMarathi -> "$selectedVehicleLabel बुक करा"
+                                                else -> "Book $selectedVehicleKey"
+                                            },
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            fontSize = 14.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Button(
-                            onClick = {
-                                val dpPt = dropPoint
-                                if (pickupText.isBlank()) {
-                                    activeField = "pickup"
-                                    isEditingSearch = true
-                                    pickupFocusRequester.requestFocus()
-                                    validationTip = if (isMarathi) "कृपया पिकअप ठिकाण निवडा" else "Enter pickup location"
-                                } else if (dpPt == null) {
-                                    activeField = "drop"
-                                    isEditingSearch = true
-                                    dropFocusRequester.requestFocus()
-                                    validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
-                                } else {
-                                    validationTip = null
-                                    val passengerCount = if (selectedVehicleKey == "Cab") cabPassengers else 3
-                                    viewModel.createBooking(
-                                        listingTitle = selectedVehicleLabel,
-                                        bookingType = "transport",
-                                        selectedItems = "$selectedVehicleLabel • $passengerCount ${if (isMarathi) "व्यक्ती" else "Persons"} (${pickupPoint.label} -> ${dpPt.label}, ${String.format(java.util.Locale.US, "%.1f", distanceKm)} km)",
-                                        scheduledDate = "Now",
-                                        timeSlot = "~$etaMins mins",
-                                        pickupLocation = pickupPoint.label,
-                                        dropLocation = dpPt.label,
-                                        vehicleType = selectedVehicleKey,
-                                        estimatedAmount = selectedFare,
-                                        pickupLat = pickupPoint.lat,
-                                        pickupLng = pickupPoint.lng,
-                                        dropLat = dpPt.lat,
-                                        dropLng = dpPt.lng,
-                                        distanceKm = distanceKm
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor)
-                        ) {
-                            Text(
-                                text = when {
-                                    showRates && isMarathi -> "$selectedVehicleLabel बुक करा • ₹${selectedFare.toInt()}"
-                                    showRates -> "Book $selectedVehicleKey • ₹${selectedFare.toInt()}"
-                                    isMarathi -> "$selectedVehicleLabel बुक करा"
-                                    else -> "Book $selectedVehicleKey"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontSize = 14.5.sp
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Live Active Ride Status Card (Searching -> Accepted + Driver + PIN -> Expired)
-        uiState.activeRideBooking?.let { ride ->
-            item(key = "active_ride_status_card") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = when (ride.status) {
-                        "accepted", "in_progress" -> Color(0xFFECFDF5)
-                        "expired", "cancelled" -> Color(0xFFFEF2F2)
-                        else -> Color(0xFFEFF6FF)
-                    },
-                    border = BorderStroke(
-                        1.5.dp,
-                        when (ride.status) {
-                            "accepted", "in_progress" -> Color(0xFF16A34A)
-                            "expired", "cancelled" -> Color(0xFFDC2626)
-                            else -> Color(0xFF2563EB)
-                        }
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = when (ride.status) {
-                                    "accepted" -> if (isMarathi) "ड्रायव्हर स्वीकारला! येत आहे" else "Driver Accepted & On The Way"
-                                    "in_progress" -> if (isMarathi) "राईड सुरू आहे" else "Ride In Progress"
-                                    "completed" -> if (isMarathi) "राईड पूर्ण झाली" else "Ride Completed"
-                                    "expired", "cancelled" -> if (isMarathi) "सध्या ड्रायव्हर उपलब्ध नाही" else "No Driver Accepted"
-                                    else -> if (isMarathi) "जवळील ड्रायव्हर शोधत आहोत..." else "Searching for nearby driver..."
-                                },
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
-                                color = Color(0xFF0F172A)
-                            )
-                            TextButton(onClick = { viewModel.clearActiveRideBooking() }) {
-                                Text(if (isMarathi) "बंद" else "Close", fontSize = 11.5.sp)
-                            }
-                        }
-                        if (ride.status == "pending" || ride.status == "confirmed") {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)))
-                            Text(
-                                text = if (isMarathi) "ड्रायव्हर स्वीकारताच 4-अंकी PIN येथे दिसेल." else "4-digit Start PIN & driver details will appear once accepted.",
-                                fontSize = 11.5.sp,
-                                color = Color(0xFF475569)
-                            )
-                        } else if (ride.status == "accepted" || ride.status == "in_progress") {
-                            ride.driverName?.let {
-                                Text(
-                                    text = "${if (isMarathi) "ड्रायव्हर" else "Driver"}: $it • ${ride.driverVehicleNumber ?: ride.vehicleType ?: ""}",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF166534)
+                            } else {
+                                InlineRideBookingStatusView(
+                                    ride = currentRide,
+                                    isMarathi = isMarathi,
+                                    onCallDriver = { phone ->
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                        }
+                                    },
+                                    onDismissOrBookAgain = { viewModel.clearActiveRideBooking() }
                                 )
                             }
-                            ride.ridePin?.let { pin ->
-                                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF16A34A)) {
-                                    Text(
-                                        text = if (isMarathi) "सुरू करण्यासाठी PIN: $pin" else "START PIN: $pin",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        } else if (ride.status == "expired") {
-                            Text(
-                                text = if (isMarathi) "कृपया पुन्हा बुक करा." else "Please tap Book again to notify nearby drivers.",
-                                fontSize = 12.sp,
-                                color = Color(0xFF991B1B)
-                            )
                         }
                     }
                 }
@@ -1654,6 +1617,420 @@ fun CityTransportScreen(
             Spacer(modifier = Modifier.height(48.dp))
         }
     }
+    }
+}
+
+@Composable
+private fun InlineRideBookingStatusView(
+    ride: com.hingoli.hub.data.model.ServiceBooking,
+    isMarathi: Boolean,
+    onCallDriver: (String) -> Unit,
+    onDismissOrBookAgain: () -> Unit
+) {
+    when (ride.status) {
+        "pending", "confirmed" -> {
+            val infinite = rememberInfiniteTransition(label = "radar_search")
+            val pulse1 by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart),
+                label = "p1"
+            )
+            val pulse2 by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1800, delayMillis = 600, easing = LinearEasing), RepeatMode.Restart),
+                label = "p2"
+            )
+            val pulse3 by infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1800, delayMillis = 1200, easing = LinearEasing), RepeatMode.Restart),
+                label = "p3"
+            )
+            val iconScale by infinite.animateFloat(
+                initialValue = 0.92f,
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "ic_scale"
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                border = BorderStroke(1.5.dp, PravasThemeColor.copy(alpha = 0.35f)),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(96.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val maxR = size.minDimension / 2f
+                            listOf(pulse1, pulse2, pulse3).forEach { p ->
+                                drawCircle(
+                                    color = PravasThemeColor.copy(alpha = (1f - p) * 0.45f),
+                                    radius = maxR * (0.28f + 0.72f * p),
+                                    center = center
+                                )
+                            }
+                            drawCircle(
+                                color = PravasThemeColor.copy(alpha = 0.14f),
+                                radius = maxR * 0.40f,
+                                center = center
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = PravasThemeColor,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.size(46.dp).scale(iconScale)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (ride.vehicleType.equals("Cab", ignoreCase = true)) Icons.Default.DirectionsCar else Icons.Default.LocalTaxi,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = if (isMarathi) "जवळील ड्रायव्हर शोधत आहोत..." else "Searching for nearby drivers...",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.5.sp,
+                        color = DarkSlate,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = if (isMarathi) "ड्रायव्हर स्वीकारताच नाव, गाडी नंबर व PIN येथे दिसेल" else "Driver name, vehicle number & PIN will appear right here",
+                        fontSize = 11.5.sp,
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    LinearProgressIndicator(
+                        color = PravasThemeColor,
+                        trackColor = Color(0xFFE0E7FF),
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50))
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkSlate,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "₹${ride.estimatedAmount.toInt()}",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PravasThemeColor
+                            )
+                        }
+                    }
+
+                    TextButton(onClick = onDismissOrBookAgain) {
+                        Text(
+                            text = if (isMarathi) "रद्द करा / बंद करा" else "Cancel / Close",
+                            color = Color(0xFFDC2626),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        "accepted", "in_progress" -> {
+            val isStarted = ride.status == "in_progress"
+            val bounceScale = remember(ride.bookingId, ride.status) { Animatable(0.4f) }
+            LaunchedEffect(ride.bookingId, ride.status) {
+                bounceScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                )
+            }
+            val pinPulse = rememberInfiniteTransition(label = "pin_pulse")
+            val pinGlow by pinPulse.animateFloat(
+                initialValue = 0.96f,
+                targetValue = 1.03f,
+                animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "pin_g"
+            )
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFECFDF5),
+                border = BorderStroke(1.5.dp, Color(0xFF16A34A)),
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF16A34A),
+                                modifier = Modifier.size(32.dp).scale(bounceScale.value)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = if (isStarted) {
+                                        if (isMarathi) "राईड सुरू आहे!" else "Ride In Progress!"
+                                    } else {
+                                        if (isMarathi) "ड्रायव्हर स्वीकारला!" else "Driver Accepted!"
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.5.sp,
+                                    color = Color(0xFF14532D)
+                                )
+                                Text(
+                                    text = if (isStarted) {
+                                        if (isMarathi) "तुमच्या गंतव्यस्थानाकडे जात आहात" else "Heading to your destination"
+                                    } else {
+                                        if (isMarathi) "ड्रायव्हर तुमच्या पिकअपकडे येत आहे" else "Driver is heading to your pickup"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF166534)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "₹${ride.estimatedAmount.toInt()}",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 17.sp,
+                            color = Color(0xFF15803D)
+                        )
+                    }
+
+                    // Driver Name + Vehicle Number + Call
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFDCFCE7),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(26.dp))
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = ride.driverName?.takeIf { it.isNotBlank() } ?: (if (isMarathi) "हिंगोली कनेक्ट ड्रायव्हर" else "Hingoli Connect Driver"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = DarkSlate,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFF1F5F9),
+                                    border = BorderStroke(0.8.dp, Color(0xFFCBD5E1))
+                                ) {
+                                    Text(
+                                        text = (ride.driverVehicleNumber?.takeIf { it.isNotBlank() }
+                                            ?: ride.driverVehicle?.takeIf { it.isNotBlank() }
+                                            ?: ride.vehicleType
+                                            ?: "MH-38"),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFF0F172A),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            ride.driverPhone?.takeIf { it.isNotBlank() }?.let { phone ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF16A34A),
+                                    modifier = Modifier.size(40.dp).clickable { onCallDriver(phone) }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Call, contentDescription = "Call Driver", tint = Color.White, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Bold 4-Digit START PIN
+                    if (!isStarted && !ride.ridePin.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF16A34A),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.fillMaxWidth().scale(pinGlow)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "राईड सुरू करण्यासाठी PIN" else "START RIDE PIN",
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                Surface(shape = RoundedCornerShape(8.dp), color = Color.White) {
+                                    Text(
+                                        text = ride.ridePin.toCharArray().joinToString(" "),
+                                        color = Color(0xFF14532D),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 20.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF166534),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        "completed" -> {
+            val scalePop = remember(ride.bookingId) { Animatable(0.4f) }
+            LaunchedEffect(ride.bookingId) {
+                scalePop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+            }
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFECFDF5),
+                border = BorderStroke(1.5.dp, Color(0xFF16A34A)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF16A34A),
+                        modifier = Modifier.size(54.dp).scale(scalePop.value)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                        }
+                    }
+                    Text(
+                        text = if (isMarathi) "राईड पूर्ण झाली!" else "Ride Completed!",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = Color(0xFF14532D)
+                    )
+                    Text(
+                        text = "₹${ride.estimatedAmount.toInt()} • ${ride.dropLocation ?: ""}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF166534)
+                    )
+                    Button(
+                        onClick = onDismissOrBookAgain,
+                        colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text(
+                            text = if (isMarathi) "नवीन राईड बुक करा" else "Book New Ride",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        else -> {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFEF2F2),
+                border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isMarathi) "सध्या ड्रायव्हर उपलब्ध नाही" else "No Driver Accepted",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.5.sp,
+                        color = Color(0xFF991B1B)
+                    )
+                    Text(
+                        text = if (isMarathi) "कृपया पुन्हा बुक करून प्रयत्न करा." else "Please tap below to notify nearby drivers again.",
+                        fontSize = 12.sp,
+                        color = Color(0xFF7F1D1D),
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = onDismissOrBookAgain,
+                        colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text(if (isMarathi) "पुन्हा बुक करा" else "Try Again", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
+        }
     }
 }
 
