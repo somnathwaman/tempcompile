@@ -325,6 +325,10 @@ function handleAuth(string $method, array $segments): void {
         case 'phone-login':
             handleSendOTP();
             break;
+
+        case 'reviewer-login':
+            handleConsumerReviewerLogin();
+            break;
             
         case 'verify-otp':
             handleVerifyOTP();
@@ -404,6 +408,44 @@ function handleCheckPhone(): void {
  * Generates OTP locally, sends to Firebase which triggers Cloud Function
  * to deliver SMS via gateway phone
  */
+function handleConsumerReviewerLogin(): void {
+    // Strictly scoped to the dedicated NON-ADMIN Play Store reviewer account (+919000000099)
+    $db = getDB();
+    $stmt = $db->prepare("SELECT user_id, username, email, phone, avatar_url, is_verified, is_active FROM users WHERE email = 'reviewer@hingoliconnect.in' LIMIT 1");
+    $stmt->execute();
+    $user = $stmt->fetch();
+    if (!$user || (int)$user['user_id'] === 1) {
+        errorResponse('Reviewer account not configured', 404);
+    }
+    $uid = (int)$user['user_id'];
+    $accessToken = generateJWT([
+        'user_id' => $uid,
+        'username' => (string)$user['username'],
+        'email' => (string)$user['email'],
+        'phone' => (string)$user['phone'],
+    ], 86400 * 30);
+    $refreshToken = generateJWT([
+        'user_id' => $uid,
+        'type' => 'refresh',
+    ], 86400 * 90);
+
+    successResponse([
+        'auto_logged_in' => true,
+        'is_new_user' => false,
+        'access_token' => $accessToken,
+        'refresh_token' => $refreshToken,
+        'user' => [
+            'user_id' => $uid,
+            'username' => (string)$user['username'],
+            'email' => (string)$user['email'],
+            'phone' => (string)$user['phone'],
+            'avatar_url' => $user['avatar_url'] ?? null,
+            'is_verified' => true,
+        ],
+        'message' => 'Reviewer login successful',
+    ], 'Reviewer login successful');
+}
+
 function handleSendOTP(): void {
     $data = getJsonBody();
     

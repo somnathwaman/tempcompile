@@ -112,6 +112,14 @@ function handlePartnerApi(string $method, array $segments): void {
                 hc_partner_login();
                 return;
             }
+            if ($sub === 'register' && $method === 'POST') {
+                hc_partner_register();
+                return;
+            }
+            if ($sub === 'reviewer-login' && $method === 'POST') {
+                hc_partner_reviewer_login();
+                return;
+            }
             if (($sub === 'send-otp' || $sub === 'verify-otp') && $method === 'POST') {
                 errorResponse('OTP login is disabled. Please login with Mobile Number and Password.', 403);
             }
@@ -344,6 +352,151 @@ function hc_partner_login(): void {
         'is_new_partner' => false,
         'partner' => hc_format_partner($partner),
     ], 'Partner login successful');
+}
+
+function hc_partner_register(): void {
+    $body = getJsonBody();
+    $phone = hc_partner_normalize_phone((string)($body['phone'] ?? ''));
+    $name = trim((string)($body['name'] ?? ''));
+    $roleRaw = strtolower(trim((string)($body['role'] ?? '')));
+    $role = match ($roleRaw) {
+        'auto', 'auto_driver', 'auto_rider' => 'auto_rider',
+        'cab', 'cab_driver', 'cab_rider' => 'cab_rider',
+        'tempo', 'tempo_driver' => 'tempo_driver',
+        'delivery', 'delivery_boy' => 'delivery_boy',
+        'travel', 'travel_agency' => 'travel_agency',
+        'service', 'service_provider' => 'service_provider',
+        'shop', 'shop_seller' => 'shop_seller',
+        'business', 'business_directory' => 'business_directory',
+        default => '',
+    };
+    $businessName = trim((string)($body['business_name'] ?? ''));
+    $address = trim((string)($body['address'] ?? ''));
+    $vehicleType = trim((string)($body['vehicle_type'] ?? ''));
+    $vehicleNumber = strtoupper(trim((string)($body['vehicle_number'] ?? '')));
+    $identityType = trim((string)($body['identity_type'] ?? 'aadhaar'));
+    $identityNumber = trim((string)($body['identity_number'] ?? ''));
+    $password = (string)($body['password'] ?? '');
+    $photoB64 = (string)($body['kyc_photo_base64'] ?? '');
+
+    if (strlen($phone) !== 10) errorResponse('Please enter a valid 10-digit mobile number.', 400);
+    if ($name === '') errorResponse('Please enter your full name.', 400);
+    if ($role === '' || !in_array($role, HC_PARTNER_ROLES, true)) {
+        errorResponse('Please select a valid partner role.', 400);
+    }
+    if ($identityNumber === '') errorResponse('Please enter your identity document number (e.g. Aadhaar / DL).', 400);
+    if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && $vehicleNumber === '') {
+        errorResponse('Please enter your vehicle number (e.g. MH-38-XX-1234).', 400);
+    }
+    if ($password !== '' && strlen($password) < 4) {
+        errorResponse('Password must be at least 4 characters.', 400);
+    }
+
+    $db = getDB();
+    $existing = $db->prepare("SELECT partner_id, kyc_status, password_hash FROM partner_profiles WHERE phone = ? LIMIT 1");
+    $existing->execute([$phone]);
+    $row = $existing->fetch();
+
+    if ($row && strtolower((string)$row['kyc_status']) === 'verified') {
+        errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
+    }
+
+    // Optional KYC photo upload (strict JPEG/PNG magic check, max 2.5 MB decoded)
+    $savedPhoto = '';
+    if ($photoB64 !== '') {
+        if (str_contains($photoB64, ',')) {
+            $photoB64 = substr($photoB64, strpos($photoB64, ',') + 1);
+        }
+        $bin = base64_decode($photoB64, true);
+        if ($bin !== false && strlen($bin) > 100 && strlen($bin) <= 2_600_000) {
+            $ext = '';
+            if (substr($bin, 0, 3) === "\xFF\xD8\xFF") $ext = 'jpg';
+            elseif (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") $ext = 'png';
+            if ($ext !== '') {
+                $kycDir = '/var/www/hingoliconnect/uploads/kyc';
+                if (!is_dir($kycDir)) {
+                    @mkdir($kycDir, 0750, true);
+                }
+                $fname = 'kyc_' . $phone . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
+                if (@file_put_contents($kycDir . '/' . $fname, $bin) !== false) {
+                    $savedPhoto = $fname;
+                }
+            }
+        }
+    }
+
+    $docRef = json_encode([
+        'identity_type' => substr($identityType, 0, 32),
+        'identity_number' => substr($identityNumber, 0, 64),
+        'photo_file' => $savedPhoto,
+        'submitted_at' => date('c'),
+    ], JSON_UNESCAPED_UNICODE);
+
+    $pwHash = $password !== ''
+        ? password_hash($password, PASSWORD_DEFAULT)
+        : (($row && !empty($row['password_hash'])) ? (string)$row['password_hash'] : password_hash($phone, PASSWORD_DEFAULT));
+
+    if ($row) {
+        $pid = (int)$row['partner_id'];
+        $db->prepare("
+            UPDATE partner_profiles
+            SET name = ?, role = ?, business_name = ?, address = ?, vehicle_type = ?, vehicle_number = ?,
+                password_hash = ?, kyc_status = 'pending', kyc_doc_ref = ?, is_online = 0, updated_at = NOW()
+            WHERE partner_id = ?
+        ")->execute([
+            $name, $role, $businessName, $address, $vehicleType, $vehicleNumber,
+            $pwHash, $docRef, $pid,
+        ]);
+    } else {
+        $db->prepare("
+            INSERT INTO partner_profiles
+                (user_id, phone, password_hash, name, role, business_name, address, city, vehicle_type, vehicle_number, is_online, kyc_status, kyc_doc_ref)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Hingoli', ?, ?, 0, 'pending', ?)
+        ")->execute([
+            $phone, $pwHash, $name, $role, $businessName, $address, $vehicleType, $vehicleNumber, $docRef,
+        ]);
+        $pid = (int)$db->lastInsertId();
+    }
+
+    successResponse([
+        'partner_id' => $pid,
+        'phone' => $phone,
+        'name' => $name,
+        'role' => $role,
+        'kyc_status' => 'pending',
+        'photo_uploaded' => $savedPhoto !== '',
+    ], 'We are verifying your details. You will get a call shortly!');
+}
+
+function hc_partner_reviewer_login(): void {
+    // Strictly scoped to the dedicated NON-ADMIN Play Store reviewer profile (user_id IS NULL)
+    $db = getDB();
+    $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE phone = '9999999999' AND user_id IS NULL LIMIT 1");
+    $stmt->execute();
+    $partner = $stmt->fetch();
+    if (!$partner) {
+        errorResponse('Reviewer demo account is not configured.', 404);
+    }
+
+    $accessToken = generateJWT([
+        'partner_id' => (int)$partner['partner_id'],
+        'user_id' => (int)$partner['partner_id'],
+        'phone' => '9999999999',
+        'role' => (string)$partner['role'],
+        'scope' => 'partner',
+    ]);
+    $refreshToken = generateJWT([
+        'partner_id' => (int)$partner['partner_id'],
+        'type' => 'refresh',
+        'scope' => 'partner',
+    ], 86400 * 30);
+
+    successResponse([
+        'access_token' => $accessToken,
+        'refresh_token' => $refreshToken,
+        'is_new_partner' => false,
+        'partner' => hc_format_partner($partner),
+    ], 'Reviewer login successful');
 }
 
 function hc_partner_get_flag(PDO $db, string $key, string $default): string {

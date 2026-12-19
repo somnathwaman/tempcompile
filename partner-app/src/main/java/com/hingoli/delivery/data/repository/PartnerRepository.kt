@@ -53,6 +53,37 @@ class PartnerRepository @Inject constructor(
         }
     }
 
+    suspend fun loginAsReviewer(): Result<PartnerAuthResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.reviewerLogin()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                val auth = res.body()!!.data!!
+                tokenManager.saveTokens(auth.accessToken, auth.refreshToken)
+                tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
+                Result.Success(auth)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Reviewer login failed."))
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun registerPartner(
+        request: PartnerRegisterRequest
+    ): Result<PartnerRegisterResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.registerPartner(request)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Registration failed. Please check your details."))
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
     suspend fun sendOtp(phone: String): Result<PartnerSendOtpResponse> = withContext(Dispatchers.IO) {
         try {
             val res = api.sendOtp(PartnerSendOtpRequest(phone))

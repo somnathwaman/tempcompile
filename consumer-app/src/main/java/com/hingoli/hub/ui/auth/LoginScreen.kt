@@ -4,15 +4,21 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -39,14 +45,18 @@ fun LoginScreen(
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var holdProgress by remember { mutableFloatStateOf(0f) }
+    var isHoldingLogo by remember { mutableStateOf(false) }
+
     // Navigate on successful login
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
             onLoginSuccess()
         }
     }
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -54,36 +64,78 @@ fun LoginScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize(),
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
-            // Top Section (Branding) - 50% height with white background
+            // Top Section (Branding) - central logo supports 10s press-and-hold Play Reviewer auto-login
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.5f)
+                    .weight(0.48f)
                     .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Hingoli Connect Logo (vector mark — crisp at all DPIs, avoids 473KB bundled JPG & adaptive-icon painter crash)
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = Color(0xFFF0F7FF),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.size(116.dp)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(134.dp)
+                            .pointerInput(uiState.isLoading, uiState.isLoggedIn) {
+                                detectTapGestures(
+                                    onPress = {
+                                        if (uiState.isLoading || uiState.isLoggedIn) return@detectTapGestures
+                                        isHoldingLogo = true
+                                        holdProgress = 0f
+                                        val timerJob = scope.launch {
+                                            val totalMs = 10_000L
+                                            val stepMs = 100L
+                                            var elapsed = 0L
+                                            while (elapsed < totalMs) {
+                                                delay(stepMs)
+                                                elapsed += stepMs
+                                                holdProgress = (elapsed.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+                                            }
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            isHoldingLogo = false
+                                            holdProgress = 0f
+                                            viewModel.loginAsReviewer()
+                                        }
+                                        tryAwaitRelease()
+                                        timerJob.cancel()
+                                        isHoldingLogo = false
+                                        holdProgress = 0f
+                                    }
+                                )
+                            }
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            com.hingoli.hub.ui.components.HingoliConnectLogoMark(size = 84.dp)
+                        if (isHoldingLogo && holdProgress >= 0.12f) {
+                            CircularProgressIndicator(
+                                progress = { holdProgress },
+                                color = Color(0xFF116DB6),
+                                trackColor = Color(0xFFE0F2FE),
+                                strokeWidth = 4.dp,
+                                modifier = Modifier.size(132.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = Color(0xFFF0F7FF),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(116.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                com.hingoli.hub.ui.components.HingoliConnectLogoMark(size = 84.dp)
+                            }
                         }
                     }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // Tagline with blue accent
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     Text(
                         text = "Hingoli Connect - Super app",
                         style = MaterialTheme.typography.titleMedium,
@@ -91,40 +143,33 @@ fun LoginScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.4.sp
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "हिंगोली कनेक्ट • OTP लॉगिन आवश्यक",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF64748B)
+                    )
                 }
             }
-            
-            // Auth Card - 70% height
+
+            // Auth Card - OTP ONLY (password login removed)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.5f),
+                    .weight(0.52f),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
-                 AnimatedContent(
-                    targetState = uiState.currentStep,
-                     transitionSpec = {
+                AnimatedContent(
+                    targetState = if (uiState.currentStep == AuthStep.OTP_INPUT) AuthStep.OTP_INPUT else AuthStep.PHONE_INPUT,
+                    transitionSpec = {
                         slideInHorizontally { it } + fadeIn() togetherWith
                         slideOutHorizontally { -it } + fadeOut()
                     },
                     label = "auth_step"
                 ) { step ->
                     when (step) {
-                        AuthStep.PHONE_INPUT -> PhoneInputStep(
-                            uiState = uiState,
-                            onPhoneChange = viewModel::updatePhone,
-                            onContinue = viewModel::continueWithPhone
-                        )
-                        AuthStep.PASSWORD_INPUT -> PasswordInputStep(
-                            uiState = uiState,
-                            onPasswordChange = viewModel::updatePassword,
-                            onLogin = viewModel::loginWithPassword,
-                            onLoginWithOtp = viewModel::loginWithOtp,
-                            onForgotPassword = viewModel::forgotPassword,
-                            onBack = viewModel::goBack
-                        )
                         AuthStep.OTP_INPUT -> OtpInputStep(
                             uiState = uiState,
                             title = "Verify Your Phone",
@@ -134,21 +179,10 @@ fun LoginScreen(
                             onResend = viewModel::resendOtp,
                             onBack = viewModel::goBack
                         )
-                        AuthStep.FORGOT_PASSWORD -> OtpInputStep(
+                        else -> PhoneInputStep(
                             uiState = uiState,
-                            title = "Reset Password",
-                            subtitle = "Enter the 6-digit code sent via SMS",
-                            onOtpChange = viewModel::updateOtp,
-                            onVerify = viewModel::verifyOtp,
-                            onResend = viewModel::resendOtp,
-                            onBack = viewModel::goBack
-                        )
-                        AuthStep.RESET_PASSWORD -> ResetPasswordStep(
-                            uiState = uiState,
-                            onNewPasswordChange = viewModel::updateNewPassword,
-                            onConfirmPasswordChange = viewModel::updateConfirmPassword,
-                            onReset = viewModel::resetPassword,
-                            onBack = viewModel::goBack
+                            onPhoneChange = viewModel::updatePhone,
+                            onContinue = viewModel::continueWithPhone
                         )
                     }
                 }
@@ -225,9 +259,9 @@ private fun PhoneInputStep(
                 )
             } else {
                 Text(
-                    text = "Continue",
+                    text = "Get OTP & Continue",
                     color = Color.White,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

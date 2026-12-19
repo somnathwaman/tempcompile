@@ -129,41 +129,42 @@ class LoginViewModel @Inject constructor(
     }
     
     /**
-     * Step 1: Check if phone exists and proceed accordingly
+     * Step 1: Mandatory OTP-only login (password flow removed).
+     * Auto-logs in while DLT SMS registration is pending; otherwise sends a 6-digit OTP.
      */
     fun continueWithPhone() {
         val currentState = _uiState.value
-        
-        if (currentState.phone.isBlank() || currentState.phone.length < 10) {
-            _uiState.value = currentState.copy(error = "Please enter a valid phone number")
+        val cleanPhone = currentState.phone.filter { it.isDigit() }.takeLast(10)
+
+        if (cleanPhone.length != 10) {
+            _uiState.value = currentState.copy(error = "Please enter a valid 10-digit mobile number")
             return
         }
-        
+
+        _uiState.value = currentState.copy(phone = cleanPhone, isLoading = true, error = null)
+        loginWithOtp()
+    }
+
+    /**
+     * Play Store reviewer auto-login triggered by holding the central app logo for 10 seconds.
+     */
+    fun loginAsReviewer() {
+        if (_uiState.value.isLoading || _uiState.value.isLoggedIn) return
         viewModelScope.launch {
-            _uiState.value = currentState.copy(isLoading = true, error = null)
-            
-            val result = authRepository.checkPhone(currentState.phone)
-            
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            val result = authRepository.loginAsReviewer()
             result.fold(
                 onSuccess = { data ->
-                    if (data.exists) {
-                        // Existing user - show password login screen
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            currentStep = AuthStep.PASSWORD_INPUT,
-                            username = data.username,
-                            isExistingUser = true
-                        )
-                    } else {
-                        // New user - send OTP and show signup form
-                        _uiState.value = _uiState.value.copy(isExistingUser = false)
-                        sendOtpForSignup()
-                    }
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isLoggedIn = true,
+                        username = data.user?.username ?: "Play Reviewer"
+                    )
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        error = e.message ?: "Failed to check phone"
+                        error = e.message ?: "Reviewer login failed"
                     )
                 }
             )
@@ -549,23 +550,11 @@ class LoginViewModel @Inject constructor(
      * Go back to previous step
      */
     fun goBack() {
-        val currentState = _uiState.value
-        val previousStep = when (currentState.currentStep) {
-            AuthStep.PASSWORD_INPUT -> AuthStep.PHONE_INPUT
-            AuthStep.OTP_INPUT -> {
-                // Go back to password for existing users, phone for new users
-                if (currentState.isExistingUser) AuthStep.PASSWORD_INPUT else AuthStep.PHONE_INPUT
-            }
-            AuthStep.FORGOT_PASSWORD -> AuthStep.PASSWORD_INPUT
-            AuthStep.RESET_PASSWORD -> AuthStep.FORGOT_PASSWORD
-            else -> AuthStep.PHONE_INPUT
-        }
-        
-        _uiState.value = currentState.copy(
-            currentStep = previousStep,
+        _uiState.value = _uiState.value.copy(
+            currentStep = AuthStep.PHONE_INPUT,
             error = null,
             otp = "",
-            password = if (previousStep == AuthStep.PHONE_INPUT) "" else currentState.password
+            password = ""
         )
     }
 }

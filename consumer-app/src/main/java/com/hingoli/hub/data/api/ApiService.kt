@@ -41,6 +41,9 @@ interface ApiService {
     suspend fun sendOtp(
         @Body request: SendOtpRequest
     ): Response<ApiResponse<SendOtpData>>
+
+    @POST("auth/reviewer-login")
+    suspend fun reviewerLogin(): Response<ApiResponse<SendOtpData>>
     
     @POST("auth/verify-otp")
     suspend fun verifyOtp(

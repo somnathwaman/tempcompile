@@ -13,11 +13,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class PartnerAuthMode {
+    JOIN_AS,
+    REGISTER,
+    LOGIN,
+    KYC_PENDING
+}
+
 data class PartnerUiState(
     val isCheckingAuth: Boolean = true,
     val isLoggedIn: Boolean = false,
     val isMarathi: Boolean = true,
     val isLoading: Boolean = false,
+    val authMode: PartnerAuthMode = PartnerAuthMode.JOIN_AS,
+    val joinRole: PartnerRole = PartnerRole.AUTO_RIDER,
+    val regSubmittedInfo: PartnerRegisterResponse? = null,
     val phone: String = "",
     val password: String = "",
     val otp: String = "",
@@ -105,6 +115,60 @@ class PartnerViewModel @Inject constructor(
 
     fun updatePassword(v: String) {
         _uiState.update { it.copy(password = v, error = null, showUnregisteredWarning = false) }
+    }
+
+    fun setAuthMode(mode: PartnerAuthMode) {
+        _uiState.update { it.copy(authMode = mode, error = null, showUnregisteredWarning = false) }
+    }
+
+    fun selectJoinRole(role: PartnerRole) {
+        _uiState.update { it.copy(joinRole = role, selectedRole = role, error = null) }
+    }
+
+    fun loginAsReviewer() {
+        if (_uiState.value.isLoading || _uiState.value.isLoggedIn) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
+            when (val r = repo.loginAsReviewer()) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            profile = r.data.partner,
+                            selectedRole = r.data.partner.roleEnum,
+                            message = if (it.isMarathi) "डेमो रिव्ह्यूअर लॉगिन यशस्वी!" else "Reviewer demo login successful!"
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
+    }
+
+    fun registerPartner(request: PartnerRegisterRequest) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
+            when (val r = repo.registerPartner(request)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            regSubmittedInfo = r.data,
+                            authMode = PartnerAuthMode.KYC_PENDING,
+                            phone = request.phone,
+                            message = if (it.isMarathi) {
+                                "आम्ही तुमच्या माहितीची पडताळणी करत आहोत. लवकरच कॉल येईल!"
+                            } else {
+                                "We are verifying your details. You will get a call shortly!"
+                            }
+                        )
+                    }
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
     }
 
     fun loginWithPassword() {

@@ -1,37 +1,69 @@
 package com.hingoli.delivery.ui.partner
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hingoli.delivery.R
+import com.hingoli.delivery.data.model.PartnerRegisterRequest
 import com.hingoli.delivery.data.model.PartnerRole
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 /**
  * Unified Hingoli Connect Partner brand mark:
@@ -211,13 +243,863 @@ fun PartnerDynamicTopBar(
     }
 }
 
+/**
+ * Press-and-hold (10s) wrapper around HingoliPartnerLogoMark for Play Store reviewer demo login (9999999999).
+ */
+@Composable
+fun PartnerReviewerHoldLogo(
+    size: Dp = 44.dp,
+    enabled: Boolean = true,
+    onReviewerLogin: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var holding by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size + 16.dp)
+            .pointerInput(enabled) {
+                detectTapGestures(
+                    onPress = {
+                        if (!enabled) return@detectTapGestures
+                        holding = true
+                        progress = 0f
+                        val job = scope.launch {
+                            val totalMs = 10_000L
+                            val stepMs = 100L
+                            var elapsed = 0L
+                            while (elapsed < totalMs) {
+                                delay(stepMs)
+                                elapsed += stepMs
+                                progress = (elapsed.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+                            }
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            holding = false
+                            progress = 0f
+                            onReviewerLogin()
+                        }
+                        tryAwaitRelease()
+                        job.cancel()
+                        holding = false
+                        progress = 0f
+                    }
+                )
+            }
+    ) {
+        if (holding && progress >= 0.12f) {
+            CircularProgressIndicator(
+                progress = { progress },
+                color = PartnerBlue,
+                trackColor = Color(0xFFE0F2FE),
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(size + 14.dp)
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = PartnerBlue.copy(alpha = 0.10f),
+            modifier = Modifier.size(size + 6.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                HingoliPartnerLogoMark(size = size)
+            }
+        }
+    }
+}
+
+private data class JoinRoleCardSpec(
+    val role: PartnerRole,
+    val titleEn: String,
+    val titleMr: String,
+    val subtitleEn: String,
+    val subtitleMr: String,
+    val drawableRes: Int,
+    val accent: Color,
+    val bgTint: Color
+)
+
+/**
+ * FIRST SCREEN of Hingoli Connect Partner:
+ * Punchy "Join As" role cards (Auto Driver, Cab Driver, Business, Service, Shop, Delivery Partner)
+ * with Register & Login buttons + 10-second logo hold reviewer auto-login (9999999999).
+ */
+@Composable
+fun PartnerJoinAsLandingScreen(
+    state: PartnerUiState,
+    onSelectRole: (PartnerRole) -> Unit,
+    onRegisterClick: () -> Unit,
+    onLoginClick: () -> Unit,
+    onReviewerLogin: () -> Unit,
+    onToggleLanguage: () -> Unit
+) {
+    val isMr = state.isMarathi
+    val cards = remember {
+        listOf(
+            JoinRoleCardSpec(
+                role = PartnerRole.AUTO_RIDER,
+                titleEn = "Auto Driver",
+                titleMr = "ऑटो चालक",
+                subtitleEn = "Accept city rides",
+                subtitleMr = "शहरातील राईड्स स्वीकारा",
+                drawableRes = R.drawable.ic_rapido_auto,
+                accent = PartnerGreen,
+                bgTint = Color(0xFFECFDF5)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.CAB_RIDER,
+                titleEn = "Cab Driver",
+                titleMr = "कॅब चालक",
+                subtitleEn = "Local & tour trips",
+                subtitleMr = "लोकल व टूर राईड्स",
+                drawableRes = R.drawable.ic_rapido_cab,
+                accent = PartnerBlue,
+                bgTint = Color(0xFFEFF6FF)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.BUSINESS_DIRECTORY,
+                titleEn = "Business",
+                titleMr = "व्यवसाय",
+                subtitleEn = "Leads & job posts",
+                subtitleMr = "ग्राहक चौकशी व नोकऱ्या",
+                drawableRes = R.drawable.ic_color_shodh,
+                accent = PartnerIndigo,
+                bgTint = Color(0xFFEEF2FF)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.SERVICE_PROVIDER,
+                titleEn = "Service",
+                titleMr = "सेवा तज्ञ",
+                subtitleEn = "Plumber, AC, Electrician",
+                subtitleMr = "प्लंबर, AC, इलेक्ट्रिशियन",
+                drawableRes = R.drawable.ic_color_mechanic,
+                accent = PartnerTeal,
+                bgTint = Color(0xFFF0FDFA)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.SHOP_SELLER,
+                titleEn = "Shop",
+                titleMr = "दुकान / बाजार",
+                subtitleEn = "Sell products online",
+                subtitleMr = "उत्पादने व ऑर्डर्स",
+                drawableRes = R.drawable.ic_color_bag,
+                accent = PartnerOrange,
+                bgTint = Color(0xFFFFF7ED)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.DELIVERY_BOY,
+                titleEn = "Delivery",
+                titleMr = "डिलिव्हरी पार्टनर",
+                subtitleEn = "Deliver bazaar orders",
+                subtitleMr = "बाजार ऑर्डर्स पोहोचवा",
+                drawableRes = R.drawable.ic_rapido_parcel,
+                accent = Color(0xFFD97706),
+                bgTint = Color(0xFFFFFBEB)
+            )
+        )
+    }
+
+    val selectedSpec = cards.firstOrNull { it.role == state.joinRole } ?: cards.first()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .navigationBarsPadding()
+    ) {
+        // Clean default white top bar beneath transparent status bar
+        Surface(color = Color.White, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.statusBarsPadding()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PartnerReviewerHoldLogo(
+                            size = 34.dp,
+                            enabled = !state.isLoading,
+                            onReviewerLogin = onReviewerLogin
+                        )
+                        Column {
+                            Text(
+                                text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PartnerTextPrimary
+                            )
+                            Text(
+                                text = if (isMr) "कमाई सुरू करा — तुमची भूमिका निवडा" else "Start earning with Hingoli Connect",
+                                fontSize = 11.sp,
+                                color = PartnerTextSecondary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = PartnerBlue.copy(alpha = 0.12f),
+                        modifier = Modifier.clickable(onClick = onToggleLanguage)
+                    ) {
+                        Text(
+                            text = if (isMr) "EN" else "मराठी",
+                            color = PartnerBlue,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
+            }
+        }
+
+        // Scrollable Join As Heading + 2x3 Punchy Icon Cards
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = if (isMr) "कोणत्या रूपात जोडायचे? (Join As)" else "Join As",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = PartnerTextPrimary
+                    )
+                    Text(
+                        text = if (isMr) "खालीलपैकी एक कार्ड निवडा आणि नोंदणी करा" else "Pick your partner category below to get started",
+                        fontSize = 13.sp,
+                        color = PartnerTextSecondary
+                    )
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    cards.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            pair.forEach { card ->
+                                val selected = state.joinRole == card.role
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (selected) card.bgTint else Color.White,
+                                    border = BorderStroke(
+                                        width = if (selected) 2.2.dp else 1.dp,
+                                        color = if (selected) card.accent else PartnerBorder
+                                    ),
+                                    shadowElevation = if (selected) 5.dp else 1.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { onSelectRole(card.role) }
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                                        // Checkmark badge when selected
+                                        if (selected) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = card.accent,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .size(24.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = card.bgTint,
+                                                modifier = Modifier.size(66.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Image(
+                                                        painter = painterResource(id = card.drawableRes),
+                                                        contentDescription = card.titleEn,
+                                                        contentScale = ContentScale.Fit,
+                                                        modifier = Modifier.size(50.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = if (isMr) card.titleMr else card.titleEn,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) card.accent else PartnerTextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = if (isMr) card.subtitleMr else card.subtitleEn,
+                                                fontSize = 11.sp,
+                                                color = PartnerTextSecondary,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.isLoading) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = PartnerBlue)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (isMr) "लॉगिन होत आहे..." else "Signing in...", fontSize = 12.5.sp, color = PartnerTextSecondary)
+                    }
+                }
+            }
+            state.error?.let { err ->
+                item {
+                    Text(err, color = PartnerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // Bottom Sticky Register + Login Actions
+        Surface(
+            color = Color.White,
+            shadowElevation = 10.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onRegisterClick,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = selectedSpec.accent),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text(
+                        text = if (isMr) "${selectedSpec.titleMr} म्हणून नोंदणी करा" else "Register as ${selectedSpec.titleEn}",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                OutlinedButton(
+                    onClick = onLoginClick,
+                    border = BorderStroke(1.5.dp, PartnerBlue),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text(
+                        text = if (isMr) "आधीच नोंदणी झाली आहे? लॉगिन करा" else "Already Registered? Login",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = PartnerBlue
+                    )
+                }
+            }
+        }
+    }
+}
+
+private suspend fun uriToCompressedBase64(context: Context, uri: Uri): Pair<Bitmap, String>? =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
+            val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return@withContext null
+            val maxDim = 720
+            val ratio = minOf(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height, 1f)
+            val scaled = if (ratio < 1f) {
+                Bitmap.createScaledBitmap(decoded, (decoded.width * ratio).toInt(), (decoded.height * ratio).toInt(), true)
+            } else decoded
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 76, baos)
+            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            scaled to b64
+        }.getOrNull()
+    }
+
+/**
+ * Role-tailored Partner Onboarding & KYC Registration Form.
+ */
+@Composable
+fun PartnerRegisterKycScreen(
+    state: PartnerUiState,
+    onBack: () -> Unit,
+    onSubmit: (PartnerRegisterRequest) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isMr = state.isMarathi
+    val role = state.joinRole
+    val accent = roleColor(role)
+    val needsVehicle = role.isRider || role.isDeliveryBoy
+    val needsBusinessName = !role.isRider && !role.isDeliveryBoy
+
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf(state.phone) }
+    var address by remember { mutableStateOf("") }
+    var businessName by remember { mutableStateOf("") }
+    var vehicleType by remember {
+        mutableStateOf(
+            when (role) {
+                PartnerRole.AUTO_RIDER -> "Auto Rickshaw"
+                PartnerRole.CAB_RIDER -> "Cab / Sedan"
+                PartnerRole.TEMPO_DRIVER -> "Cargo Tempo"
+                PartnerRole.DELIVERY_BOY -> "Bike / Scooter"
+                else -> ""
+            }
+        )
+    }
+    var vehicleNumber by remember { mutableStateOf("") }
+    var identityType by remember { mutableStateOf(if (role.isRider) "driving_license" else "aadhaar") }
+    var identityNumber by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPass by remember { mutableStateOf(false) }
+    var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var photoBase64 by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    val docTypes = remember(role) {
+        if (role.isRider || role.isDeliveryBoy) {
+            listOf("driving_license" to "Driving License", "aadhaar" to "Aadhaar Card", "pan" to "PAN Card")
+        } else {
+            listOf("aadhaar" to "Aadhaar Card", "shop_act" to "Shop Act / GST", "pan" to "PAN Card")
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = uriToCompressedBase64(context, uri)
+                if (res != null) {
+                    photoBitmap = res.first
+                    photoBase64 = res.second
+                } else {
+                    localError = if (isMr) "फोटो वाचताना अडचण आली." else "Could not load selected image."
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        Surface(color = Color.White, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.statusBarsPadding()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = PartnerTextPrimary)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isMr) "${role.titleMr} नोंदणी व KYC" else "${role.titleEn} Registration & KYC",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp,
+                            color = PartnerTextPrimary
+                        )
+                        Text(
+                            text = if (isMr) "पडताळणीनंतर लगेच खाते सुरू होईल" else "Submit details for quick team verification",
+                            fontSize = 11.sp,
+                            color = PartnerTextSecondary
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (isMr) "मूलभूत माहिती" else "Basic Details", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = accent)
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it; localError = null },
+                            label = { Text(if (isMr) "पूर्ण नाव *" else "Full Name *") },
+                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { if (it.length <= 10 && it.all { c -> c.isDigit() }) { phone = it; localError = null } },
+                            label = { Text(if (isMr) "10-अंकी मोबाईल नंबर *" else "10-Digit Mobile Number *") },
+                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = address,
+                            onValueChange = { address = it },
+                            label = { Text(if (isMr) "पत्ता / हिंगोली परिसर *" else "Address / Hingoli Area *") },
+                            leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text(if (isMr) "लॉगिन पासवर्ड तयार करा *" else "Create Login Password *") },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            trailingIcon = {
+                                IconButton(onClick = { showPass = !showPass }) {
+                                    Icon(if (showPass) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = null)
+                                }
+                            },
+                            visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (needsVehicle) {
+                                if (isMr) "वाहन माहिती" else "Vehicle Details"
+                            } else {
+                                if (isMr) "व्यवसाय / दुकान माहिती" else "Business / Shop Details"
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = accent
+                        )
+                        if (needsVehicle) {
+                            OutlinedTextField(
+                                value = vehicleNumber,
+                                onValueChange = { vehicleNumber = it.uppercase(); localError = null },
+                                label = { Text(if (role.isRider) (if (isMr) "वाहन नंबर (उदा. MH-38-AB-1234) *" else "Vehicle Number (e.g. MH-38-AB-1234) *") else (if (isMr) "बाईक नंबर (उदा. MH-38-AB-1234)" else "Bike Number (e.g. MH-38-AB-1234)")) },
+                                leadingIcon = { Icon(Icons.Default.DirectionsCar, contentDescription = null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = vehicleType,
+                                onValueChange = { vehicleType = it },
+                                label = { Text(if (isMr) "वाहन मॉडेल / प्रकार" else "Vehicle Type / Model") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (needsBusinessName) {
+                            OutlinedTextField(
+                                value = businessName,
+                                onValueChange = { businessName = it; localError = null },
+                                label = { Text(if (isMr) "दुकान / व्यवसायाचे नाव *" else "Business / Shop Name *") },
+                                leadingIcon = { Icon(Icons.Default.Storefront, contentDescription = null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (isMr) "ओळखपत्र व फोटो (KYC)" else "Identity Proof & Photo (KYC)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = accent)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            docTypes.forEach { (code, label) ->
+                                FilterChip(
+                                    selected = identityType == code,
+                                    onClick = { identityType = code },
+                                    label = { Text(label, fontSize = 11.5.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = accent,
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = identityNumber,
+                            onValueChange = { identityNumber = it; localError = null },
+                            label = { Text(if (isMr) "ओळखपत्र नंबर *" else "Identity Document Number *") },
+                            leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (photoBitmap != null) {
+                                Image(
+                                    bitmap = photoBitmap!!.asImageBitmap(),
+                                    contentDescription = "KYC Photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = accent.copy(alpha = 0.10f),
+                                    modifier = Modifier.size(64.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                                    }
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                OutlinedButton(
+                                    onClick = { photoPicker.launch("image/*") },
+                                    border = BorderStroke(1.dp, accent),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp), tint = accent)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (photoBitmap != null) (if (isMr) "फोटो बदला" else "Change Photo")
+                                        else (if (isMr) "ओळखपत्र / स्वतःचा फोटो जोडा" else "Upload ID / Selfie Photo"),
+                                        color = accent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Text(
+                                    text = if (isMr) "स्वच्छ व वाचता येईल असा फोटो अपलोड करा" else "Clear photo helps faster verification",
+                                    fontSize = 10.5.sp,
+                                    color = PartnerTextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            (localError ?: state.error)?.let { err ->
+                item {
+                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFFEF2F2), modifier = Modifier.fillMaxWidth()) {
+                        Text(err, color = Color(0xFF991B1B), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(12.dp))
+                    }
+                }
+            }
+        }
+
+        Surface(color = Color.White, shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.padding(16.dp)) {
+                Button(
+                    onClick = {
+                        when {
+                            name.isBlank() -> localError = if (isMr) "कृपया तुमचे पूर्ण नाव टाका" else "Please enter your full name"
+                            phone.length != 10 -> localError = if (isMr) "कृपया 10-अंकी मोबाईल नंबर टाका" else "Enter a valid 10-digit mobile number"
+                            password.length < 4 -> localError = if (isMr) "पासवर्ड किमान 4 अक्षरांचा ठेवा" else "Password must be at least 4 characters"
+                            role.isRider && vehicleNumber.isBlank() -> localError = if (isMr) "कृपया तुमचा वाहन नंबर टाका" else "Please enter your vehicle number"
+                            needsBusinessName && businessName.isBlank() -> localError = if (isMr) "कृपया दुकान/व्यवसायाचे नाव टाका" else "Please enter business / shop name"
+                            identityNumber.isBlank() -> localError = if (isMr) "कृपया ओळखपत्र नंबर टाका" else "Please enter your identity document number"
+                            else -> {
+                                localError = null
+                                onSubmit(
+                                    PartnerRegisterRequest(
+                                        phone = phone.trim(),
+                                        name = name.trim(),
+                                        role = role.code,
+                                        businessName = businessName.trim(),
+                                        address = address.trim(),
+                                        vehicleType = vehicleType.trim(),
+                                        vehicleNumber = vehicleNumber.trim().uppercase(),
+                                        identityType = identityType,
+                                        identityNumber = identityNumber.trim(),
+                                        password = password,
+                                        kycPhotoBase64 = photoBase64
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    enabled = !state.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                    } else {
+                        Text(
+                            text = if (isMr) "पडताळणीसाठी पाठवा (Submit KYC)" else "Submit for Verification",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Post-registration screen: "We are verifying your details. You will get a call shortly!"
+ */
+@Composable
+fun PartnerKycPendingScreen(
+    state: PartnerUiState,
+    onBackToLogin: () -> Unit,
+    onBackToHome: () -> Unit
+) {
+    val isMr = state.isMarathi
+    val info = state.regSubmittedInfo
+    val scale = remember { Animatable(0.5f) }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFFDCFCE7),
+                modifier = Modifier.size(104.dp).scale(scale.value)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = PartnerGreen,
+                        modifier = Modifier.size(56.dp)
+                    )
+                }
+            }
+            Text(
+                text = if (isMr) "आम्ही तुमच्या माहितीची पडताळणी करत आहोत!" else "We are verifying your details!",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = PartnerTextPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = if (isMr) {
+                    "आमची हिंगोली कनेक्ट टीम तुमच्या कागदपत्रांची पडताळणी करून तुम्हाला लवकरच कॉल करेल."
+                } else {
+                    "Our Hingoli Connect team is reviewing your documents. You will get a call shortly!"
+                },
+                fontSize = 14.sp,
+                color = PartnerTextSecondary,
+                textAlign = TextAlign.Center
+            )
+
+            info?.let {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${if (isMr) "नाव" else "Name"}: ${it.name}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("${if (isMr) "मोबाईल" else "Phone"}: +91 ${it.phone}", fontSize = 13.sp, color = PartnerTextSecondary)
+                        Text("${if (isMr) "भूमिका" else "Role"}: ${PartnerRole.fromCode(it.role).let { r -> if (isMr) r.titleMr else r.titleEn }}", fontSize = 13.sp, color = PartnerTextSecondary)
+                        Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFEF3C7)) {
+                            Text(
+                                text = if (isMr) "स्थिती: पडताळणी सुरू (Pending)" else "Status: Verification Pending",
+                                color = Color(0xFF92400E),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onBackToLogin,
+                colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                Text(if (isMr) "लॉगिन स्क्रीनवर जा" else "Go to Login", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            TextButton(onClick = onBackToHome) {
+                Text(if (isMr) "मागे जा (Join As)" else "Back to Join As", color = PartnerTextSecondary)
+            }
+        }
+    }
+}
+
 @Composable
 fun PartnerLoginScreen(
     state: PartnerUiState,
     onPhoneChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onLogin: () -> Unit,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onReviewerLogin: () -> Unit = {}
 ) {
     val isMr = state.isMarathi
     var showPassword by remember { mutableStateOf(false) }
@@ -245,17 +1127,24 @@ fun PartnerLoginScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = "HINGOLI CONNECT",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (onBack != null) {
+                                IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "HINGOLI CONNECT",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
@@ -273,16 +1162,11 @@ fun PartnerLoginScreen(
                     }
                     Spacer(modifier = Modifier.height(18.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                HingoliPartnerLogoMark(size = 42.dp)
-                            }
-                        }
+                        PartnerReviewerHoldLogo(
+                            size = 42.dp,
+                            enabled = !state.isLoading,
+                            onReviewerLogin = onReviewerLogin
+                        )
                         Column {
                             Text(
                                 text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",

@@ -253,13 +253,35 @@ fun HingoliPartnerAppRoot(
     }
 
     if (!state.isLoggedIn) {
-        PartnerLoginScreen(
-            state = state,
-            onPhoneChange = viewModel::updatePhone,
-            onPasswordChange = viewModel::updatePassword,
-            onLogin = viewModel::loginWithPassword,
-            onToggleLanguage = viewModel::toggleLanguage
-        )
+        when (state.authMode) {
+            PartnerAuthMode.JOIN_AS -> PartnerJoinAsLandingScreen(
+                state = state,
+                onSelectRole = viewModel::selectJoinRole,
+                onRegisterClick = { viewModel.setAuthMode(PartnerAuthMode.REGISTER) },
+                onLoginClick = { viewModel.setAuthMode(PartnerAuthMode.LOGIN) },
+                onReviewerLogin = viewModel::loginAsReviewer,
+                onToggleLanguage = viewModel::toggleLanguage
+            )
+            PartnerAuthMode.REGISTER -> PartnerRegisterKycScreen(
+                state = state,
+                onBack = { viewModel.setAuthMode(PartnerAuthMode.JOIN_AS) },
+                onSubmit = viewModel::registerPartner
+            )
+            PartnerAuthMode.KYC_PENDING -> PartnerKycPendingScreen(
+                state = state,
+                onBackToLogin = { viewModel.setAuthMode(PartnerAuthMode.LOGIN) },
+                onBackToHome = { viewModel.setAuthMode(PartnerAuthMode.JOIN_AS) }
+            )
+            PartnerAuthMode.LOGIN -> PartnerLoginScreen(
+                state = state,
+                onPhoneChange = viewModel::updatePhone,
+                onPasswordChange = viewModel::updatePassword,
+                onLogin = viewModel::loginWithPassword,
+                onToggleLanguage = viewModel::toggleLanguage,
+                onBack = { viewModel.setAuthMode(PartnerAuthMode.JOIN_AS) },
+                onReviewerLogin = viewModel::loginAsReviewer
+            )
+        }
         return
     }
 

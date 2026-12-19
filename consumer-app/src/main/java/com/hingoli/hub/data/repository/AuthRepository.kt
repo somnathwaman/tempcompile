@@ -83,6 +83,26 @@ class AuthRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    suspend fun loginAsReviewer(): Result<SendOtpData> {
+        return try {
+            val response = apiService.reviewerLogin()
+            if (response.isSuccessful && response.body()?.success == true) {
+                val data = response.body()?.data ?: return Result.failure(Exception("Invalid response"))
+                if (!data.accessToken.isNullOrBlank() && !data.refreshToken.isNullOrBlank()) {
+                    tokenManager.saveTokens(data.accessToken, data.refreshToken)
+                    val user = data.user ?: User(userId = 0, username = "Play Reviewer", phone = "+919000000099")
+                    tokenManager.saveUser(user.userId, user.username, user.phone)
+                    runCatching { notificationRepository.registerFcmToken(user.userId) }
+                }
+                Result.success(data)
+            } else {
+                Result.failure(Exception(response.body()?.message ?: "Reviewer login failed"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     
     suspend fun verifyOtp(phone: String, otp: String): OtpResult {
         return try {

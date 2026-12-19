@@ -112,6 +112,29 @@ data class PartnerPasswordLoginRequest(
     val password: String
 )
 
+data class PartnerRegisterRequest(
+    val phone: String,
+    val name: String,
+    val role: String,
+    @SerializedName("business_name") val businessName: String = "",
+    val address: String = "",
+    @SerializedName("vehicle_type") val vehicleType: String = "",
+    @SerializedName("vehicle_number") val vehicleNumber: String = "",
+    @SerializedName("identity_type") val identityType: String = "aadhaar",
+    @SerializedName("identity_number") val identityNumber: String = "",
+    val password: String = "",
+    @SerializedName("kyc_photo_base64") val kycPhotoBase64: String = ""
+)
+
+data class PartnerRegisterResponse(
+    @SerializedName("partner_id") val partnerId: Long = 0,
+    val phone: String = "",
+    val name: String = "",
+    val role: String = "",
+    @SerializedName("kyc_status") val kycStatus: String = "pending",
+    @SerializedName("photo_uploaded") val photoUploaded: Boolean = false
+)
+
 data class PartnerSendOtpRequest(val phone: String)
 data class PartnerVerifyOtpRequest(
     val phone: String,

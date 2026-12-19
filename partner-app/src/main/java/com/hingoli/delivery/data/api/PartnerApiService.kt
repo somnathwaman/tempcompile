@@ -9,6 +9,12 @@ interface PartnerApiService {
     @POST("partner/auth/login")
     suspend fun loginWithPassword(@Body request: PartnerPasswordLoginRequest): Response<ApiResponse<PartnerAuthResponse>>
 
+    @POST("partner/auth/register")
+    suspend fun registerPartner(@Body request: PartnerRegisterRequest): Response<ApiResponse<PartnerRegisterResponse>>
+
+    @POST("partner/auth/reviewer-login")
+    suspend fun reviewerLogin(): Response<ApiResponse<PartnerAuthResponse>>
+
     @POST("partner/auth/send-otp")
     suspend fun sendOtp(@Body request: PartnerSendOtpRequest): Response<ApiResponse<PartnerSendOtpResponse>>
 

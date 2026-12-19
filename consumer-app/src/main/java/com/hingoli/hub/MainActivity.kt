@@ -122,8 +122,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // Request notification permission on Android 13+ (API 33+)
         requestNotificationPermission()
         
-        // TEMP: Bypass login screen and launch directly into main Home screen
-        val startDestination = Screen.Home.route
+        // Mandatory OTP Login: always open LoginScreen first until user signs in
+        val isUserLoggedIn = runBlocking { authRepository.isLoggedIn() }
+        val startDestination = if (isUserLoggedIn) Screen.Home.route else Screen.Login.route
         
         // Get user info for drawer
         val userName = runBlocking { authRepository.getCurrentUserName() }
