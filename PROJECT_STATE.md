@@ -9,7 +9,7 @@
 | Field | Current Verified Value |
 | :--- | :--- |
 | **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.9` (`versionCode = 9`, Play Console Production & Internal `9 (1.0.9)`) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.0.0` (`versionCode = 4`, superseding old offline guide `versionCode = 3` on Play Production; upload key reset active Dec 21, 2026 11:22 AM) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.0.0` (`versionCode = 4`, signed with `hellohingoli-keystore` matching Play Console SHA-1 `BF:AE:7F:...`) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |

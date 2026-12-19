@@ -13,9 +13,9 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("HINGOLIHUBKEY")
+            storeFile = file("hellohingoli-keystore")
             storePassword = "Som@1973"
-            keyAlias = "key0"
+            keyAlias = "hellohingoli-keystore"
             keyPassword = "Som@1973"
         }
     }
