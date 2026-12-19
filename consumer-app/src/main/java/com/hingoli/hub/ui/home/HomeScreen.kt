@@ -649,7 +649,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Handshake,
+                                imageVector = Icons.Default.Star,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp)
@@ -702,10 +702,10 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Shop,
+                            imageVector = Icons.Default.PlayArrow,
                             contentDescription = null,
                             tint = Color(0xFF0A3A6E),
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
