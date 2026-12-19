@@ -141,7 +141,7 @@ fun CompetitorBidBottomSheet(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSubscribed) Color(0xFFECFDF5) else Color(0xFFF8FAFC),
+                    color = if (isSubscribed) StatusSuccessBg else CanvasLight,
                     border = BorderStroke(1.dp, if (isSubscribed) AccentGreen else BorderLight)
                 ) {
                     Row(
@@ -225,7 +225,7 @@ fun CompetitorBidBottomSheet(
                                 Icon(
                                     imageVector = Icons.Filled.TrendingUp,
                                     contentDescription = null,
-                                    tint = Color(0xFFD97706),
+                                    tint = StatusWarning,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -240,7 +240,7 @@ fun CompetitorBidBottomSheet(
                                 text = "₹$stepFee / position up",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD97706)
+                                color = StatusWarning
                             )
                         }
 
@@ -257,7 +257,7 @@ fun CompetitorBidBottomSheet(
                                 Icon(
                                     imageVector = Icons.Filled.EmojiEvents,
                                     contentDescription = null,
-                                    tint = Color(0xFFD97706),
+                                    tint = StatusWarning,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -295,8 +295,8 @@ fun CompetitorBidBottomSheet(
                                 valueRange = 0f..maxSteps.toFloat(),
                                 steps = (maxSteps - 1).coerceAtLeast(0),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFFD97706),
-                                    activeTrackColor = Color(0xFFF59E0B)
+                                    thumbColor = StatusWarning,
+                                    activeTrackColor = WarningOrange
                                 )
                             )
 
@@ -307,7 +307,7 @@ fun CompetitorBidBottomSheet(
                                     .fillMaxWidth()
                                     .height(46.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706))
+                                colors = ButtonDefaults.buttonColors(containerColor = StatusWarning)
                             ) {
                                 if (isSubmitting) {
                                     CircularProgressIndicator(
@@ -354,14 +354,14 @@ fun CompetitorBidBottomSheet(
                             shape = RoundedCornerShape(10.dp),
                             color = when {
                                 item.isSelf -> PrimaryBlue.copy(alpha = 0.08f)
-                                isTargetPreview -> Color(0xFFFEF3C7)
-                                else -> Color(0xFFF8FAFC)
+                                isTargetPreview -> StatusWarningBg
+                                else -> CanvasLight
                             },
                             border = BorderStroke(
                                 1.dp,
                                 when {
                                     item.isSelf -> PrimaryBlue
-                                    isTargetPreview -> Color(0xFFF59E0B)
+                                    isTargetPreview -> WarningOrange
                                     else -> BorderLight
                                 }
                             )
@@ -376,7 +376,7 @@ fun CompetitorBidBottomSheet(
                                     modifier = Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(if (item.rank == 1) Color(0xFFD97706) else Color(0xFFE2E8F0)),
+                                        .background(if (item.rank == 1) StatusWarning else InputBorder),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -405,7 +405,7 @@ fun CompetitorBidBottomSheet(
                                 if (isTargetPreview) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFFD97706)
+                                        color = StatusWarning
                                     ) {
                                         Text(
                                             text = "TARGET",

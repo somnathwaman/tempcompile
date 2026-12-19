@@ -38,6 +38,7 @@ import com.hingoli.hub.ui.old.BazaarOrangeSoft
 import com.hingoli.hub.ui.old.bazaarDiscountPercent
 import com.hingoli.hub.ui.old.bazaarPrices
 import com.hingoli.hub.ui.theme.Primary
+import com.hingoli.hub.ui.theme.*
 import com.hingoli.hub.ui.theme.PrimaryDark
 import java.text.SimpleDateFormat
 import java.util.*
@@ -266,7 +267,7 @@ private fun ProductContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(screenHeight * 0.3f)
-                .background(Color(0xFFF5F5F5))
+                .background(LightGrayBackground)
         ) {
             AsyncImage(
                 model = product.imageUrl,
@@ -481,7 +482,7 @@ private fun ProductContent(
                                 text = label,
                                 fontWeight = if (selectedProductTab == idx) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 fontSize = 13.sp,
-                                color = if (selectedProductTab == idx) BazaarOrangeDark else Color(0xFF64748B)
+                                color = if (selectedProductTab == idx) BazaarOrangeDark else SlateGray
                             )
                         }
                     )
@@ -568,7 +569,7 @@ private fun ProductContent(
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF5F5F5),
+                        color = LightGrayBackground,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -623,13 +624,13 @@ private fun ProductContent(
                         text = "${product.productName} • फोटो गॅलरी",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = Color(0xFF0F172A)
+                        color = TextHeading
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        color = CanvasLight,
+                        border = BorderStroke(1.dp, InputBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(260.dp)
@@ -684,7 +685,7 @@ private fun BottomActionBar(
         ) {
             Column(modifier = Modifier.weight(0.75f)) {
                 Text("₹${String.format("%,.0f", price)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Primary)
-                Text("Direct Local Deal", fontSize = 11.sp, color = Color(0xFF6B7280))
+                Text("Direct Local Deal", fontSize = 11.sp, color = TextSecondary)
             }
             Button(
                 onClick = onBuyNow,
@@ -711,7 +712,7 @@ private fun NotForSaleBar() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shadowElevation = 8.dp,
-        color = Color(0xFFFEF3C7)  // Light amber/warning color
+        color = StatusWarningBg  // Light amber/warning color
     ) {
         Row(
             modifier = Modifier
@@ -811,7 +812,7 @@ private fun BuyNowBottomBar(
                     Text(
                         text = "ऑनलाइन खरेदी करा • ₹${String.format("%,.0f", totalPrice)}",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         color = Color.White,
                         maxLines = 1
                     )

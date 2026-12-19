@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -169,11 +170,11 @@ fun ListingFormScreen(
                 title = { Text(screenTitle, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PrimaryBlue,
+                    containerColor = PrimaryDark,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 )
@@ -187,9 +188,9 @@ fun ListingFormScreen(
                 .background(
                     brush = androidx.compose.ui.graphics.Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFFF8FAFC), // Very light grayish white
+                            CanvasLight, // Very light grayish white
                             Color.White,
-                            Color(0xFFF1F5F9)  // Light gray at bottom
+                            SurfaceMuted  // Light gray at bottom
                         )
                     )
                 )
@@ -238,10 +239,10 @@ fun ListingFormScreen(
                                     else -> "Type: ${uiState.listingType.replaceFirstChar { it.uppercase() }}"
                                 }
                                 val badgeColor = when {
-                                    uiState.listingType == "services" -> Color(0xFFE0E7FF)
-                                    uiState.listingType == "selling" -> Color(0xFFFEF3C7)
+                                    uiState.listingType == "services" -> StatusIndigoBg
+                                    uiState.listingType == "selling" -> StatusWarningBg
                                     uiState.listingType == "business" -> Color(0xFFCCFBF1)
-                                    uiState.listingType == "jobs" -> Color(0xFFFEF3C7)
+                                    uiState.listingType == "jobs" -> StatusWarningBg
                                     else -> Color.LightGray
                                 }
                                 
@@ -291,7 +292,7 @@ fun ListingFormScreen(
                                                 color = if (isPicked) Color(0xFFDBEAFE) else Color.White,
                                                 border = androidx.compose.foundation.BorderStroke(
                                                     1.5.dp,
-                                                    if (isPicked) PrimaryBlue else Color(0xFFE2E8F0)
+                                                    if (isPicked) PrimaryBlue else InputBorder
                                                 )
                                             ) {
                                                 Column(
@@ -472,7 +473,7 @@ fun ListingFormScreen(
                                             Icon(
                                                 Icons.Default.Warning,
                                                 contentDescription = null,
-                                                tint = Color(0xFFDC2626),
+                                                tint = StatusError,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
@@ -481,7 +482,7 @@ fun ListingFormScreen(
                                                     "Location required",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     fontWeight = FontWeight.Medium,
-                                                    color = Color(0xFFDC2626)
+                                                    color = StatusError
                                                 )
                                                 Text(
                                                     uiState.locationError!!,
@@ -685,7 +686,7 @@ fun ListingFormScreen(
                             // Show read-only condition badge
                             item {
                                 Card(
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
+                                    colors = CardDefaults.cardColors(containerColor = StatusWarningBg),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
@@ -813,7 +814,7 @@ fun ListingFormScreen(
                                 ) {
                                     Text(
                                         text = uiState.error!!,
-                                        color = Color(0xFFDC2626),
+                                        color = StatusError,
                                         modifier = Modifier.padding(12.dp)
                                     )
                                 }
@@ -831,7 +832,7 @@ fun ListingFormScreen(
                                 shape = RoundedCornerShape(4.dp), // Rectangle shape
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = PrimaryBlue,
-                                    disabledContainerColor = Color(0xFFCBD5E1)
+                                    disabledContainerColor = DisabledButton
                                 )
                             ) {
                                 if (uiState.isSubmitting) {
@@ -890,7 +891,7 @@ private fun FormImagePicker(
                 .background(Color.White)
                 .border(
                     width = 1.dp,
-                    color = Color(0xFFE2E8F0),
+                    color = InputBorder,
                     shape = RoundedCornerShape(4.dp)
                 )
                 .clickable { onPickImage() },

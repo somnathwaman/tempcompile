@@ -90,346 +90,6 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NearMeScreen(
-    onBackClick: () -> Unit,
-    onListingClick: (Long) -> Unit,
-    viewModel: SuperAppViewModel = hiltViewModel(),
-    settingsManager: SettingsManager? = null
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-    val sharedGps by HingoliLiveLocationStore.currentLocation.collectAsState()
-    val nearMeTracker = rememberHingoliLocationTracker(autoStartIfGranted = true)
-    val exactNearLabel = (sharedGps ?: nearMeTracker.currentLocation)?.label ?: "Hingoli City"
-    var filter by remember { mutableStateOf("all") }
-    var search by remember { mutableStateOf("") }
-
-    LaunchedEffect(filter) {
-        viewModel.loadNearby(filter)
-    }
-
-    val filteredList = remember(uiState.nearbyListings, search) {
-        if (search.isBlank()) uiState.nearbyListings
-        else uiState.nearbyListings.filter {
-            it.title.contains(search, true) || (it.location ?: "").contains(search, true) || (it.categoryName ?: "").contains(search, true)
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PrimaryDark)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Column {
-                        Text("Hingoli Connect | Near Me", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("$exactNearLabel • Live Hyperlocal Radar", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                    TextField(
-                        value = search,
-                        onValueChange = { search = it },
-                        placeholder = { Text("Find shops, ATMs, mechanics, or doctors near me...", fontSize = 12.5.sp, color = TextSecondary) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        },
-        containerColor = Color(0xFFF8FAFC)
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Mockup 4 Phone 1: Interactive Hingoli City Map Preview Canvas
-            item(key = "nearme_map_canvas") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFF1F5F9),
-                    border = BorderStroke(1.dp, BorderLight),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(164.dp)
-                                .background(Color(0xFFEAF2F8))
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val w = size.width
-                                val h = size.height
-                                // Stylized Hingoli road grid: Station Rd, Akola Rd, Nanded Rd
-                                val roadColor = Color.White
-                                drawLine(roadColor, Offset(0f, h * 0.48f), Offset(w, h * 0.45f), strokeWidth = 14f)
-                                drawLine(roadColor, Offset(w * 0.46f, 0f), Offset(w * 0.52f, h), strokeWidth = 14f)
-                                drawLine(roadColor, Offset(w * 0.15f, h), Offset(w * 0.85f, h * 0.15f), strokeWidth = 10f)
-                                drawCircle(Primary.copy(alpha = 0.12f), radius = 110f, center = Offset(w * 0.5f, h * 0.48f))
-                                drawCircle(Primary.copy(alpha = 0.35f), radius = 110f, center = Offset(w * 0.5f, h * 0.48f), style = Stroke(width = 3f))
-                            }
-                            // Landmark Pins matching Mockup 4 Phone 1
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .clickable { filter = "all" },
-                                shape = RoundedCornerShape(10.dp),
-                                color = PrimaryDark
-                            ) {
-                                Text("📍 Gandhi Chowk", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(14.dp)
-                                    .clickable { filter = "all" },
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.White
-                            ) {
-                                Text("🛍️ Shopping", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(14.dp)
-                                    .clickable { filter = "services" },
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.White
-                            ) {
-                                Text("🔧 Mechanics", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(14.dp)
-                                    .clickable { filter = "food" },
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.White
-                            ) {
-                                Text("🍽️ Food", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(14.dp)
-                                    .clickable { filter = "health" },
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.White
-                            ) {
-                                Text("🏥 Medical", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color.White)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = Primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Your Location: $exactNearLabel", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryDark, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        "all" to "All",
-                        "verified" to "Verified",
-                        "top_rated" to "Top Rated 4.0+",
-                        "services" to "Services",
-                        "food" to "Food",
-                        "health" to "Doctors",
-                        "b2b" to "Wholesale"
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = filter == key,
-                            onClick = { filter = key },
-                            label = { Text(label, fontSize = 11.5.sp) }
-                        )
-                    }
-                }
-            }
-
-            items(filteredList, key = { it.listingId }) { item ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onListingClick(item.listingId) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, BorderLight)
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SmoothThumbImage(
-                            url = item.mainImageUrl,
-                            contentDescription = item.title,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                            targetWidthPx = 180,
-                            targetHeightPx = 180
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("#${item.rankPosition} ${item.title}", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                if (item.isVerified) Icon(Icons.Default.Verified, contentDescription = null, tint = VerifiedGreen, modifier = Modifier.size(16.dp))
-                            }
-                            Text("${item.location ?: "Hingoli"} • ${item.distanceKm} km away", fontSize = 12.sp, color = Primary, fontWeight = FontWeight.Medium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("★ ${item.avgRating}", fontSize = 11.sp, color = TextSecondary)
-                                Text("•", color = TextSecondary, fontSize = 11.sp)
-                                Text("Open", fontSize = 11.sp, color = SuccessGreen, fontWeight = FontWeight.Bold)
-                                Text("•", color = TextSecondary, fontSize = 11.sp)
-                                Text("Navigate", fontSize = 11.sp, color = Color(0xFFEA580C), fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                                    val q = Uri.encode("${item.latitude},${item.longitude}(${item.title})")
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${item.latitude},${item.longitude}?q=$q")))
-                                })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FoodDeliveryScreen(
-    onBackClick: () -> Unit,
-    onListingClick: (Long) -> Unit,
-    viewModel: SuperAppViewModel = hiltViewModel(),
-    settingsManager: SettingsManager? = null
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var filterTag by remember { mutableStateOf("All") }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadFoodListings()
-    }
-
-    val filtered = remember(uiState.foodListings, query, filterTag) {
-        uiState.foodListings.filter { l ->
-            val qOk = query.isBlank() || l.title.contains(query, ignoreCase = true) || (l.description ?: "").contains(query, ignoreCase = true)
-            val tOk = filterTag == "All" || l.title.contains(filterTag, ignoreCase = true) || (l.description ?: "").contains(filterTag, ignoreCase = true)
-            qOk && tOk
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PrimaryDark)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Text("Hingoli Connect | Food & Dining 🍽️", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color.White) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text("Search dishes, restaurants, dhabas...", fontSize = 13.sp, color = TextSecondary) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        },
-        containerColor = Color(0xFFF8FAFC)
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFFFF7ED),
-                    border = BorderStroke(1.dp, Color(0xFFFED7AA)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IllustratedIconBadge(Icons.Default.Restaurant, Color(0xFFEA580C), containerSize = 46.dp, iconSize = 24.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Hingoli's Favorite Food & Hotels", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF9A3412))
-                            Text("Verified Local Restaurants, Dhabas & Sweets", fontSize = 11.sp, color = Color(0xFFC2410C))
-                        }
-                    }
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Categories", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextPrimary)
-                    listOf("All", "Thali", "Misal", "Biryani", "Dhaba", "Sweet").chunked(3).forEach { rowTags ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowTags.forEach { tag ->
-                                FilterChip(
-                                    selected = filterTag == tag,
-                                    onClick = { filterTag = tag },
-                                    label = { Text(tag, fontSize = 11.sp, maxLines = 1) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            items(filtered, key = { it.listingId }) { listing ->
-                ListingCard(listing = listing, onClick = { onListingClick(listing.listingId) })
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun HealthEmergencyScreen(
     onBackClick: () -> Unit,
     onListingClick: (Long) -> Unit,
@@ -521,7 +181,7 @@ fun HealthEmergencyScreen(
                 }
             }
         },
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = CanvasLight
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -536,7 +196,7 @@ fun HealthEmergencyScreen(
                     EmergencyQuickTile("Ambulance", "24x7 • 108", Icons.Default.LocalHospital, ErrorRed, Modifier.weight(1f)) {
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108")))
                     }
-                    EmergencyQuickTile("Blood Bank", "Helpline • 104", Icons.Default.Bloodtype, Color(0xFFDC2626), Modifier.weight(1f)) {
+                    EmergencyQuickTile("Blood Bank", "Helpline • 104", Icons.Default.Bloodtype, StatusError, Modifier.weight(1f)) {
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:104")))
                     }
                     EmergencyQuickTile("Civil Hospital", "Hingoli OPD", Icons.Default.MedicalServices, Primary, Modifier.weight(1f)) {
@@ -565,7 +225,7 @@ fun HealthEmergencyScreen(
 
             uiState.statusMessage?.let { msg ->
                 item {
-                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = StatusSuccessBg, modifier = Modifier.fillMaxWidth()) {
                         Text(msg, modifier = Modifier.padding(10.dp), color = Color(0xFF065F46), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -606,7 +266,7 @@ private fun EmergencyQuickTile(
             Icon(icon, contentDescription = title, tint = tint, modifier = Modifier.size(22.dp))
             Spacer(modifier = Modifier.height(4.dp))
             Text(title, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TextPrimary, maxLines = 1)
-            Text(subtitle, fontSize = 9.5.sp, color = tint, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, fontSize = 10.sp, color = tint, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -886,7 +546,7 @@ fun CityTransportScreen(
                     )
                     Column {
                         Text(if (isMarathi) itemOpt.titleMr else itemOpt.titleEn, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = DarkSlate)
-                        Text("${if (isMarathi) itemOpt.subtitleMr else itemOpt.subtitleEn} • ${itemOpt.priceTag}", fontSize = 11.5.sp, color = PravasThemeColor, fontWeight = FontWeight.SemiBold)
+                        Text("${if (isMarathi) itemOpt.subtitleMr else itemOpt.subtitleEn} • ${itemOpt.priceTag}", fontSize = 11.sp, color = PravasThemeColor, fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -902,7 +562,7 @@ fun CityTransportScreen(
                     OutlinedTextField(
                         value = dropNote,
                         onValueChange = { dropNote = it },
-                        placeholder = { Text(if (isMarathi) "कोठे पाठवायचे / जायचे आहे?" else "Destination / details", fontSize = 12.5.sp) },
+                        placeholder = { Text(if (isMarathi) "कोठे पाठवायचे / जायचे आहे?" else "Destination / details", fontSize = 12.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -974,7 +634,7 @@ fun CityTransportScreen(
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
             shadowElevation = 8.dp,
-            border = BorderStroke(0.5.dp, Color(0xFFE5E7EB)),
+            border = BorderStroke(0.5.dp, BorderLight),
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { coords -> cardWidthPx = coords.size.width }
@@ -989,7 +649,7 @@ fun CityTransportScreen(
                             .height(34.dp)
                     ) {
                         drawLine(
-                            color = Color(0xFFCBD5E1),
+                            color = DisabledButton,
                             start = Offset(size.width / 2f, 0f),
                             end = Offset(size.width / 2f, size.height),
                             strokeWidth = 3f,
@@ -1068,7 +728,7 @@ fun CityTransportScreen(
                     )
 
                     HorizontalDivider(
-                        color = Color(0xFFE5E7EB),
+                        color = BorderLight,
                         thickness = 0.8.dp,
                         modifier = Modifier.padding(start = 42.dp, end = 12.dp)
                     )
@@ -1168,7 +828,7 @@ fun CityTransportScreen(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
-            .background(Color(0xFFF8FAFC)),
+            .background(CanvasLight),
         contentPadding = PaddingValues(bottom = 128.dp)
     ) {
         // TOP MOCKUP HERO: Full-bleed Map + Floating Pill + Floating Timeline Card + Overlapping White Sheet
@@ -1307,7 +967,7 @@ fun CityTransportScreen(
                                                 text = headerGpsLabel,
                                                 color = PravasThemeColor,
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 10.sp,
                                                 lineHeight = 12.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1380,7 +1040,7 @@ fun CityTransportScreen(
                         .fillMaxWidth()
                         .padding(top = 370.dp),
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    color = Color(0xFFF8FAFC),
+                    color = CanvasLight,
                     shadowElevation = 0.dp
                 ) {
                     Column(
@@ -1407,8 +1067,8 @@ fun CityTransportScreen(
                                 it.contains("Searching for", ignoreCase = true) || it.contains("drivers alerted", ignoreCase = true)
                             }
                             (cleanStatus ?: validationTip)?.let { msg ->
-                                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
-                                    Text(msg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                                Surface(shape = RoundedCornerShape(10.dp), color = StatusSuccessBg, modifier = Modifier.fillMaxWidth()) {
+                                    Text(msg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -1436,7 +1096,7 @@ fun CityTransportScreen(
                                             color = if (active) Color(0xFFEEF0FF) else Color.White,
                                             border = BorderStroke(
                                                 width = if (active) 1.5.dp else 1.dp,
-                                                color = if (active) PravasThemeColor else Color(0xFFE5E7EB)
+                                                color = if (active) PravasThemeColor else BorderLight
                                             )
                                         ) {
                                             Row(
@@ -1457,7 +1117,7 @@ fun CityTransportScreen(
                                                     Text(
                                                         text = title,
                                                         fontWeight = FontWeight.Bold,
-                                                        fontSize = 14.5.sp,
+                                                        fontSize = 14.sp,
                                                         color = DarkSlate,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -1465,12 +1125,12 @@ fun CityTransportScreen(
                                                     if (showRates) {
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
-                                                            color = if (active) Color(0xFFE0E7FF) else Color(0xFFF3F4F6)
+                                                            color = if (active) StatusIndigoBg else DividerColor
                                                         ) {
                                                             Text(
                                                                 text = "$badgeText • ${String.format(java.util.Locale.US, "%.1f km", distanceKm)}",
                                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                                fontSize = 10.5.sp,
+                                                                fontSize = 10.sp,
                                                                 fontWeight = FontWeight.SemiBold,
                                                                 color = if (active) PravasThemeColor else TextSecondary
                                                             )
@@ -1481,8 +1141,8 @@ fun CityTransportScreen(
                                                 val maxPersons = if (key == "Cab") 4 else 3
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = if (active) Color(0xFFE0E7FF) else Color(0xFFF1F5F9),
-                                                    border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else Color(0xFFE2E8F0))
+                                                    color = if (active) StatusIndigoBg else SurfaceMuted,
+                                                    border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else InputBorder)
                                                 ) {
                                                     Row(
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1568,7 +1228,7 @@ fun CityTransportScreen(
                                             },
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
-                                            fontSize = 14.5.sp
+                                            fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(
@@ -1706,7 +1366,7 @@ private fun InlineRideBookingStatusView(
                                 Icon(
                                     imageVector = Icons.Default.Cancel,
                                     contentDescription = null,
-                                    tint = Color(0xFFDC2626),
+                                    tint = StatusError,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -1716,12 +1376,12 @@ private fun InlineRideBookingStatusView(
                                 text = if (isMarathi) "राईड रद्द करायची का?" else "Cancel this trip?",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 17.sp,
-                                color = Color(0xFF0F172A)
+                                color = TextHeading
                             )
                             Text(
                                 text = if (isMarathi) "तुमचे कारण निवडून रद्द करा" else "Pick a quick reason below",
                                 fontSize = 12.sp,
-                                color = Color(0xFF64748B)
+                                color = SlateGray
                             )
                         }
                         IconButton(
@@ -1731,7 +1391,7 @@ private fun InlineRideBookingStatusView(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = Color(0xFF64748B),
+                                tint = SlateGray,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1749,14 +1409,14 @@ private fun InlineRideBookingStatusView(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = StatusWarning, modifier = Modifier.size(18.dp))
                                 Text(
                                     text = if (isMarathi) {
                                         "ही राईड सुरू आहे — रद्द केल्यास ड्रायव्हरला लगेच सूचना जाईल."
                                     } else {
                                         "Trip is in progress — driver will be notified instantly."
                                     },
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color(0xFF92400E)
                                 )
@@ -1770,10 +1430,10 @@ private fun InlineRideBookingStatusView(
                             val active = selectedReason == en
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (active) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                                color = if (active) Color(0xFFFEF2F2) else CanvasLight,
                                 border = BorderStroke(
                                     width = if (active) 1.5.dp else 1.dp,
-                                    color = if (active) Color(0xFFDC2626) else Color(0xFFE2E8F0)
+                                    color = if (active) StatusError else InputBorder
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1786,14 +1446,14 @@ private fun InlineRideBookingStatusView(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (active) Color(0xFFFEE2E2) else Color(0xFFE2E8F0).copy(alpha = 0.65f),
+                                        color = if (active) Color(0xFFFEE2E2) else InputBorder.copy(alpha = 0.65f),
                                         modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = icon,
                                                 contentDescription = null,
-                                                tint = if (active) Color(0xFFDC2626) else Color(0xFF475569),
+                                                tint = if (active) StatusError else Color(0xFF475569),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1802,17 +1462,17 @@ private fun InlineRideBookingStatusView(
                                         text = if (isMarathi) mr else en,
                                         fontSize = 13.sp,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) Color(0xFF991B1B) else Color(0xFF1E293B),
+                                        color = if (active) Color(0xFF991B1B) else DarkSlate,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Box(
                                         modifier = Modifier
                                             .size(18.dp)
                                             .clip(CircleShape)
-                                            .background(if (active) Color(0xFFDC2626) else Color.Transparent)
+                                            .background(if (active) StatusError else Color.Transparent)
                                             .border(
                                                 width = if (active) 0.dp else 1.5.dp,
-                                                color = if (active) Color.Transparent else Color(0xFFCBD5E1),
+                                                color = if (active) Color.Transparent else DisabledButton,
                                                 shape = CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
@@ -1838,7 +1498,7 @@ private fun InlineRideBookingStatusView(
                             placeholder = {
                                 Text(
                                     text = if (isMarathi) "तुमचे कारण लिहा (ऐच्छिक)" else "Write reason (optional)",
-                                    fontSize = 12.5.sp
+                                    fontSize = 12.sp
                                 )
                             },
                             singleLine = true,
@@ -1855,14 +1515,14 @@ private fun InlineRideBookingStatusView(
                         OutlinedButton(
                             onClick = { showCancelDialog = false },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.2.dp, Color(0xFFCBD5E1)),
+                            border = BorderStroke(1.2.dp, DisabledButton),
                             modifier = Modifier.weight(1f).height(46.dp)
                         ) {
                             Text(
                                 text = if (isMarathi) "सुरू ठेवा" else "Keep Trip",
-                                color = Color(0xFF0F172A),
+                                color = TextHeading,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1
                             )
                         }
@@ -1874,7 +1534,7 @@ private fun InlineRideBookingStatusView(
                                 showCancelDialog = false
                                 onCancelWithReason(finalReason)
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            colors = ButtonDefaults.buttonColors(containerColor = StatusError),
                             shape = RoundedCornerShape(12.dp),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                             modifier = Modifier.weight(1f).height(46.dp)
@@ -1883,7 +1543,7 @@ private fun InlineRideBookingStatusView(
                                 text = if (isMarathi) "रद्द करा" else "Cancel Ride",
                                 color = Color.White,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1
                             )
                         }
@@ -1922,7 +1582,7 @@ private fun InlineRideBookingStatusView(
             )
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color.White,
                 border = BorderStroke(1.5.dp, PravasThemeColor.copy(alpha = 0.35f)),
                 shadowElevation = 2.dp,
@@ -1973,27 +1633,27 @@ private fun InlineRideBookingStatusView(
                     Text(
                         text = if (isMarathi) "जवळील ड्रायव्हर शोधत आहोत..." else "Searching for nearby drivers...",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.5.sp,
+                        fontSize = 15.sp,
                         color = DarkSlate,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = if (isMarathi) "ड्रायव्हर स्वीकारताच नाव, गाडी नंबर व PIN येथे दिसेल" else "Driver name, vehicle number & PIN will appear right here",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         color = TextSecondary,
                         textAlign = TextAlign.Center
                     )
 
                     LinearProgressIndicator(
                         color = PravasThemeColor,
-                        trackColor = Color(0xFFE0E7FF),
+                        trackColor = StatusIndigoBg,
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50))
                     )
 
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        color = CanvasLight,
+                        border = BorderStroke(1.dp, InputBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -2003,7 +1663,7 @@ private fun InlineRideBookingStatusView(
                         ) {
                             Text(
                                 text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = DarkSlate,
                                 maxLines = 1,
@@ -2013,7 +1673,7 @@ private fun InlineRideBookingStatusView(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "₹${ride.estimatedAmount.toInt()}",
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PravasThemeColor
                             )
@@ -2023,9 +1683,9 @@ private fun InlineRideBookingStatusView(
                     TextButton(onClick = { showCancelDialog = true }) {
                         Text(
                             text = if (isMarathi) "राईड रद्द करा" else "Cancel Trip",
-                            color = Color(0xFFDC2626),
+                            color = StatusError,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -2050,9 +1710,9 @@ private fun InlineRideBookingStatusView(
             )
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                border = BorderStroke(1.dp, InputBorder),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2068,7 +1728,7 @@ private fun InlineRideBookingStatusView(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color(0xFFDCFCE7)
+                            color = StatusSuccessSoft
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -2077,7 +1737,7 @@ private fun InlineRideBookingStatusView(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFF16A34A),
+                                    color = StatusSuccess,
                                     modifier = Modifier.size(18.dp).scale(bounceScale.value)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -2100,11 +1760,11 @@ private fun InlineRideBookingStatusView(
                             text = "₹${ride.estimatedAmount.toInt()}",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 19.sp,
-                            color = Color(0xFF0F172A)
+                            color = TextHeading
                         )
                     }
 
-                    HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFF1F5F9))
+                    HorizontalDivider(thickness = 0.8.dp, color = SurfaceMuted)
 
                     // Driver Info + Indian Number Plate Badge + Call Button
                     Row(
@@ -2113,7 +1773,7 @@ private fun InlineRideBookingStatusView(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFFEFF6FF),
+                            color = StatusInfoBg,
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -2126,7 +1786,7 @@ private fun InlineRideBookingStatusView(
                                 text = ride.driverName?.takeIf { it.isNotBlank() } ?: (if (isMarathi) "हिंगोली कनेक्ट ड्रायव्हर" else "Hingoli Connect Driver"),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
-                                color = Color(0xFF0F172A),
+                                color = TextHeading,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -2141,8 +1801,8 @@ private fun InlineRideBookingStatusView(
                                         ?: ride.vehicleType
                                         ?: "MH-38"),
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.5.sp,
-                                    color = Color(0xFF1E293B),
+                                    fontSize = 11.sp,
+                                    color = DarkSlate,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
@@ -2150,7 +1810,7 @@ private fun InlineRideBookingStatusView(
                         ride.driverPhone?.takeIf { it.isNotBlank() }?.let { phone ->
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF16A34A),
+                                color = StatusSuccess,
                                 modifier = Modifier.size(42.dp).clickable { onCallDriver(phone) }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -2164,8 +1824,8 @@ private fun InlineRideBookingStatusView(
                     if (!isStarted && !ride.ridePin.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            color = CanvasLight,
+                            border = BorderStroke(1.dp, InputBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -2176,14 +1836,14 @@ private fun InlineRideBookingStatusView(
                                 Column {
                                     Text(
                                         text = if (isMarathi) "राईड PIN" else "Start PIN",
-                                        color = Color(0xFF0F172A),
+                                        color = TextHeading,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 12.5.sp
+                                        fontSize = 12.sp
                                     )
                                     Text(
                                         text = if (isMarathi) "ड्रायव्हरला सांगा" else "Share with driver",
-                                        color = Color(0xFF64748B),
-                                        fontSize = 10.5.sp
+                                        color = SlateGray,
+                                        fontSize = 10.sp
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2191,7 +1851,7 @@ private fun InlineRideBookingStatusView(
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = Color.White,
-                                            border = BorderStroke(1.2.dp, Color(0xFF16A34A)),
+                                            border = BorderStroke(1.2.dp, StatusSuccess),
                                             modifier = Modifier.size(32.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -2217,7 +1877,7 @@ private fun InlineRideBookingStatusView(
                     ) {
                         Text(
                             text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             color = Color(0xFF475569),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -2231,9 +1891,9 @@ private fun InlineRideBookingStatusView(
                         ) {
                             Text(
                                 text = if (isMarathi) "रद्द करा" else "Cancel",
-                                color = Color(0xFFDC2626),
+                                color = StatusError,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -2248,9 +1908,9 @@ private fun InlineRideBookingStatusView(
                 scalePop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
             }
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFFECFDF5),
-                border = BorderStroke(1.5.dp, Color(0xFF16A34A)),
+                shape = RoundedCornerShape(16.dp),
+                color = StatusSuccessBg,
+                border = BorderStroke(1.5.dp, StatusSuccess),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -2260,7 +1920,7 @@ private fun InlineRideBookingStatusView(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF16A34A),
+                        color = StatusSuccess,
                         modifier = Modifier.size(54.dp).scale(scalePop.value)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -2299,7 +1959,7 @@ private fun InlineRideBookingStatusView(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFFFEF2F2),
-                border = BorderStroke(1.5.dp, Color(0xFFDC2626)),
+                border = BorderStroke(1.5.dp, StatusError),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -2310,7 +1970,7 @@ private fun InlineRideBookingStatusView(
                     Text(
                         text = if (isMarathi) "सध्या ड्रायव्हर उपलब्ध नाही" else "No Driver Accepted",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.5.sp,
+                        fontSize = 14.sp,
                         color = Color(0xFF991B1B)
                     )
                     Text(
@@ -2375,7 +2035,7 @@ private fun TransportServiceCarousel(
                         .clickable { onOptionClick(opt) },
                     shape = RoundedCornerShape(16.dp),
                     color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    border = BorderStroke(1.dp, BorderLight),
                     shadowElevation = 2.dp
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -2407,7 +2067,7 @@ private fun TransportServiceCarousel(
                         )
                         Text(
                             text = if (isMarathi) opt.subtitleMr else opt.subtitleEn,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             color = TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -2473,7 +2133,7 @@ private fun FloatingTimelineInputRow(
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2484,7 +2144,7 @@ private fun FloatingTimelineInputRow(
                     onValueChange = onValueChange,
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = TextPrimary
                     ),
@@ -2521,7 +2181,7 @@ private fun FloatingTimelineInputRow(
                     .fillMaxWidth()
                     .background(Color(0xFFFAFAFF))
             ) {
-                HorizontalDivider(color = Color(0xFFE5E7EB), thickness = 0.7.dp)
+                HorizontalDivider(color = BorderLight, thickness = 0.7.dp)
                 suggestions.take(3).forEachIndexed { idx, spot ->
                     val title = if (isMarathi) spot.labelMr else spot.label
                     Row(
@@ -2540,7 +2200,7 @@ private fun FloatingTimelineInputRow(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = title,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary,
                             maxLines = 1,
@@ -2563,216 +2223,33 @@ private fun FloatingTimelineInputRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartnerDashboardScreen(
+fun MyBookingsScreen(
     onBackClick: () -> Unit,
-    onListingClick: (Long) -> Unit,
-    onPostClick: () -> Unit,
-    onSuperAppNavigate: (String) -> Unit = {},
     viewModel: SuperAppViewModel = hiltViewModel(),
     settingsManager: SettingsManager? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var bidTargetId by remember { mutableStateOf<Long?>(null) }
-    var onlineAccepting by remember { mutableStateOf(true) }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadPartnerSummary()
-    }
-
-    bidTargetId?.let { id ->
-        var steps by remember { mutableFloatStateOf(1f) }
-        AlertDialog(
-            onDismissRequest = { bidTargetId = null },
-            title = { Text("Competitor Rank Bid Slider", fontWeight = FontWeight.Bold, color = PrimaryDark) },
-            text = {
-                Column {
-                    Text("Slide up positions at ₹99 per position step:")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("${steps.toInt()} Position(s) Up = ₹${steps.toInt() * 99}", fontWeight = FontWeight.Bold, color = Primary, fontSize = 16.sp)
-                    Slider(value = steps, onValueChange = { steps = it }, valueRange = 1f..5f, steps = 3)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.bidListingFromPartner(id, steps.toInt())
-                        bidTargetId = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
-                ) { Text("Pay ₹${steps.toInt() * 99} & Boost") }
-            },
-            dismissButton = { TextButton(onClick = { bidTargetId = null }) { Text("Cancel") } }
-        )
-    }
-
-    Scaffold(
-        topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(PrimaryDark)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Text("Hingoli Connect | Business Partner", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text("Balaji Traders & City Partners", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(if (onlineAccepting) "Online / Accepting Enquiries" else "Offline", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Switch(checked = onlineAccepting, onCheckedChange = { onlineAccepting = it })
-                }
-            }
-        },
-        containerColor = Color(0xFFF8FAFC)
-    ) { padding ->
-        val summary = uiState.partnerSummary
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            uiState.statusMessage?.let { msg ->
-                item {
-                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
-                        Text(msg, modifier = Modifier.padding(12.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
-                }
-            }
-            item {
-                Text("Overview", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryDark)
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MetricBox("Tracked Revenue", "₹${summary?.platformRevenue?.toInt() ?: 0}", Modifier.weight(1f))
-                        MetricBox("Active ₹199 Plans", "${summary?.activePlans ?: 0}", Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        MetricBox("Enquiries & Views", "${summary?.totalViews ?: 0}", Modifier.weight(1f))
-                        MetricBox("Pending Bookings", "${summary?.totalBookings ?: 0}", Modifier.weight(1f))
-                    }
-                }
-            }
-            item {
-                Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryDark)
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        PartnerQuickActionButton("Add Listing", Icons.Default.AddBusiness, Primary, Modifier.weight(1f), onPostClick)
-                        PartnerQuickActionButton("My Listings", Icons.Default.Inventory2, PrimaryDark, Modifier.weight(1f)) {
-                            onSuperAppNavigate(Screen.MyListings.route)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        PartnerQuickActionButton("Bookings", Icons.Default.EventAvailable, SuccessGreen, Modifier.weight(1f)) {
-                            onSuperAppNavigate(Screen.MyBookings.route)
-                        }
-                        PartnerQuickActionButton("B2B Quotes", Icons.Default.LocalShipping, WarningOrange, Modifier.weight(1f)) {
-                            onSuperAppNavigate(Screen.B2bWholesale.route)
-                        }
-                    }
-                }
-            }
-            item { Text("Live Competitor Rankings (₹199/mo + ₹99/step Bid)", fontWeight = FontWeight.Bold, color = PrimaryDark, fontSize = 15.sp) }
-            items(summary?.listings ?: emptyList(), key = { it.listingId }) { item ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onListingClick(item.listingId) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, BorderLight)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("#${item.rankPosition} ${item.title}", fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text("Bid ₹${item.bidAmount.toInt()}", fontWeight = FontWeight.Bold, color = WarningOrange, fontSize = 12.sp)
-                        }
-                        Text("${item.location ?: "Hingoli"} • ${item.viewCount} views", fontSize = 11.sp, color = TextSecondary)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { viewModel.subscribeListingFromPartner(item.listingId) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text(if (item.subscriptionStatus == "active") "Plan Active" else "Activate ₹199/mo", fontSize = 11.sp) }
-                            Button(
-                                onClick = { bidTargetId = item.listingId },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
-                            ) { Text("Bid ₹99+ Up", fontSize = 11.sp) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PartnerQuickActionButton(
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BorderLight)
-    ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(label, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = TextPrimary)
-        }
-    }
-}
-
-@Composable
-private fun MetricBox(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight)) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, fontSize = 11.sp, color = TextSecondary)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PrimaryDark)
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MyBookingsScreen(
-    onBackClick: () -> Unit,
-    viewModel: SuperAppViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsState()
+    val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
+        ?: remember { mutableStateOf(AppLanguage.MARATHI) }
+    val isMarathi = selectedLanguage == AppLanguage.MARATHI
     LaunchedEffect(Unit) { viewModel.loadBookings() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Hingoli Bookings & Quotes", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                title = {
+                    Text(
+                        if (isMarathi) "माझे बुकिंग व कोट्स" else "My Bookings & Quotes",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                },
                 navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
             )
         },
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = CanvasLight
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -2791,16 +2268,20 @@ fun MyBookingsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(b.listingTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         b.selectedItems?.let { Text(it, fontSize = 12.sp, color = TextSecondary) }
-                        Text("${b.scheduledDate ?: "Today"} • ${b.timeSlot ?: ""} • Pay After Service", fontSize = 11.sp, color = PrimaryDark)
+                        Text(
+                            "${b.scheduledDate ?: if (isMarathi) "आज" else "Today"} • ${b.timeSlot ?: ""} • ${if (isMarathi) "सेवेनंतर पैसे द्या" else "Pay After Service"}",
+                            fontSize = 11.sp,
+                            color = PrimaryDark
+                        )
                         if (!b.ridePin.isNullOrBlank() && b.status in listOf("pending", "confirmed", "accepted")) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFEFF6FF),
+                                color = StatusInfoBg,
                                 border = BorderStroke(1.dp, Primary.copy(alpha = 0.35f))
                             ) {
                                 Text(
-                                    text = "Ride Start PIN: ${b.ridePin}  (Share with driver)",
+                                    text = if (isMarathi) "राइड स्टार्ट PIN: ${b.ridePin} (ड्रायव्हरला सांगा)" else "Ride Start PIN: ${b.ridePin} (Share with driver)",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = PrimaryDark,
@@ -2815,41 +2296,3 @@ fun MyBookingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SavedFavoritesScreen(
-    onBackClick: () -> Unit,
-    onListingClick: (Long) -> Unit,
-    viewModel: SuperAppViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    LaunchedEffect(Unit) { viewModel.loadFavorites() }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Saved Hingoli Businesses", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-                navigationIcon = { IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PrimaryDark)
-            )
-        },
-        containerColor = Color(0xFFF8FAFC)
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (uiState.favoriteListings.isEmpty()) {
-                item {
-                    Text("Tap Save on any business or clinic profile to bookmark it here.", color = TextSecondary, fontSize = 13.sp)
-                }
-            }
-            items(uiState.favoriteListings, key = { it.listingId }) { listing ->
-                ListingCard(listing = listing, onClick = { onListingClick(listing.listingId) })
-            }
-        }
-    }
-}

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.data.model.NotificationItem
 import com.hingoli.hub.ui.theme.PrimaryBlue
+import com.hingoli.hub.ui.theme.PrimaryDark
 import com.hingoli.hub.ui.theme.Strings
 import java.text.SimpleDateFormat
 import java.util.*
@@ -45,7 +46,7 @@ fun NotificationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(Strings.notifications(uiState.isMarathi)) },
+                title = { Text(Strings.notifications(uiState.isMarathi), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
@@ -57,10 +58,16 @@ fun NotificationsScreen(
                 actions = {
                     if (uiState.notifications.any { !it.isRead }) {
                         TextButton(onClick = { viewModel.markAllAsRead() }) {
-                            Text(Strings.markAllRead(uiState.isMarathi))
+                            Text(Strings.markAllRead(uiState.isMarathi), color = Color.White)
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = PrimaryDark,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                    actionIconContentColor = Color.White
+                )
             )
         }
     ) { padding ->

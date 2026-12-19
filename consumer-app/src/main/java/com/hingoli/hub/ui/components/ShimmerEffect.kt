@@ -1,5 +1,7 @@
 ﻿package com.hingoli.hub.ui.components
 
+import com.hingoli.hub.ui.theme.*
+
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,7 +23,7 @@ import androidx.compose.ui.unit.dp
  */
 private val ShimmerColorShades = listOf(
     Color(0xFFE0E0E0),
-    Color(0xFFF5F5F5),
+    LightGrayBackground,
     Color(0xFFE0E0E0)
 )
 

@@ -25,8 +25,8 @@ android {
         applicationId = "com.hingoli.hub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.0.32"
+        versionCode = 33
+        versionName = "1.0.33"
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -139,7 +139,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.appcompat)
     
     // Compose
     implementation(platform(libs.androidx.compose.bom))
@@ -188,7 +187,7 @@ dependencies {
     // Baseline Profiles - 30-40% faster cold start
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     
-    // Media3 ExoPlayer for video playback (Reels)
+    // Media3 ExoPlayer for video popup ads
     implementation("androidx.media3:media3-exoplayer:1.2.1")
     implementation("androidx.media3:media3-ui:1.2.1")
     implementation("androidx.media3:media3-common:1.2.1")

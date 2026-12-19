@@ -147,7 +147,7 @@ fun BazaarCartScreen(
                         paymentStatus?.let { stepMsg ->
                             Text(
                                 text = stepMsg,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = BazaarOrangeDark,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(bottom = 6.dp)
@@ -239,7 +239,7 @@ fun BazaarCartScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (isMarathi) "बाजारातून आवडत्या वस्तू निवडा आणि ऑर्डर करा." else "Add products from Hingoli Bazaar to place your order.",
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     color = TextSecondary
                 )
                 Spacer(modifier = Modifier.height(20.dp))
@@ -265,7 +265,7 @@ fun BazaarCartScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        border = BorderStroke(1.dp, InputBorder),
                         shadowElevation = 1.dp
                     ) {
                         Row(
@@ -278,14 +278,14 @@ fun BazaarCartScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFFF8FAFC)),
+                                    .background(CanvasLight),
                                 contentScale = ContentScale.Crop
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.product.productName,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     maxLines = 2,
@@ -294,7 +294,7 @@ fun BazaarCartScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "₹${String.format("%,.0f", selling * item.quantity)}",
-                                        fontSize = 14.5.sp,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = BazaarOrangeDark
                                     )
@@ -343,7 +343,7 @@ fun BazaarCartScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        border = BorderStroke(1.dp, InputBorder)
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
@@ -353,7 +353,7 @@ fun BazaarCartScreen(
                             ) {
                                 Text(
                                     text = if (isMarathi) "डिलिव्हरी पत्ता" else "Delivery Details",
-                                    fontSize = 14.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 )
@@ -380,7 +380,7 @@ fun BazaarCartScreen(
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = if (isMarathi) "GPS पत्ता" else "Use GPS",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = BazaarOrange
                                     )
@@ -435,21 +435,21 @@ fun BazaarCartScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (isMarathi) "वस्तूंची किंमत" else "Item Total", fontSize = 12.5.sp, color = TextSecondary)
-                                Text("₹${String.format("%,.0f", totalSelling)}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Text(if (isMarathi) "वस्तूंची किंमत" else "Item Total", fontSize = 12.sp, color = TextSecondary)
+                                Text("₹${String.format("%,.0f", totalSelling)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                             }
                             if (totalSavings > 0) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(if (isMarathi) "एकूण बचत" else "Total Savings", fontSize = 12.5.sp, color = BazaarDealGreen)
-                                    Text("- ₹${String.format("%,.0f", totalSavings)}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
+                                    Text(if (isMarathi) "एकूण बचत" else "Total Savings", fontSize = 12.sp, color = BazaarDealGreen)
+                                    Text("- ₹${String.format("%,.0f", totalSavings)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (isMarathi) "डिलिव्हरी शुल्क" else "Delivery Fee", fontSize = 12.5.sp, color = TextSecondary)
-                                Text(if (isMarathi) "मोफत (FREE)" else "FREE", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
+                                Text(if (isMarathi) "डिलिव्हरी शुल्क" else "Delivery Fee", fontSize = 12.sp, color = TextSecondary)
+                                Text(if (isMarathi) "मोफत (FREE)" else "FREE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BazaarDealGreen)
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(if (isMarathi) "पेमेंट पद्धत" else "Payment Mode", fontSize = 12.5.sp, color = TextSecondary)
+                                Text(if (isMarathi) "पेमेंट पद्धत" else "Payment Mode", fontSize = 12.sp, color = TextSecondary)
                                 Text(if (isMarathi) "ऑनलाइन पेमेंट (UPI / Card)" else "Online Payment (UPI / Card)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = BazaarOrangeDark)
                             }
                             HorizontalDivider(color = BazaarOrange.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 3.dp))
@@ -472,7 +472,7 @@ fun BazaarCartScreen(
                             Text(
                                 text = err,
                                 color = ErrorRed,
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(12.dp)
                             )
@@ -488,7 +488,7 @@ fun BazaarCartScreen(
             onDismissRequest = { confirmedOrderReceipt = null },
             icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = BazaarDealGreen, modifier = Modifier.size(44.dp)) },
             title = { Text(if (isMarathi) "ऑर्डर कन्फर्म झाली!" else "Order Confirmed!", fontWeight = FontWeight.ExtraBold, color = TextPrimary) },
-            text = { Text(receipt, fontSize = 13.5.sp, color = TextSecondary) },
+            text = { Text(receipt, fontSize = 13.sp, color = TextSecondary) },
             confirmButton = {
                 Button(
                     onClick = {

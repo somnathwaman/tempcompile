@@ -262,7 +262,7 @@ fun CategoryListingsScreen(
                         Surface(
                             modifier = Modifier.clickable { showCityPicker = true },
                             shape = RoundedCornerShape(16.dp),
-                            color = if (isServices) SevaEmeraldSoft else Color(0xFFF1F5F9),
+                            color = if (isServices) SevaEmeraldSoft else SurfaceMuted,
                             border = BorderStroke(1.dp, if (isServices) SevaEmerald.copy(alpha = 0.25f) else BorderLight)
                         ) {
                             Row(
@@ -271,7 +271,7 @@ fun CategoryListingsScreen(
                             ) {
                                 Icon(Icons.Default.LocationOn, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text(cityName, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Text(cityName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(15.dp))
                             }
                         }
@@ -299,7 +299,7 @@ fun CategoryListingsScreen(
                             .fillMaxWidth()
                             .padding(start = 6.dp)
                             .height(44.dp),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = Color.White,
                         border = BorderStroke(1.2.dp, accent)
                     ) {
@@ -316,7 +316,7 @@ fun CategoryListingsScreen(
                                     Text(
                                         text = if (uiState.isMarathi) "$headerTitle मध्ये शोधा..." else "Search $headerTitle...",
                                         color = TextSecondary,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -383,7 +383,7 @@ fun CategoryListingsScreen(
                                 color = if (isAll) SevaEmeraldSoft else Color.White,
                                 border = BorderStroke(
                                     width = if (isAll) 2.dp else 1.2.dp,
-                                    color = if (isAll) SevaEmerald else Color(0xFFCBD5E1)
+                                    color = if (isAll) SevaEmerald else DisabledButton
                                 ),
                                 shadowElevation = 1.dp
                             ) {
@@ -399,7 +399,7 @@ fun CategoryListingsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (uiState.isMarathi) "सर्व" else "All",
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SevaEmeraldDark,
                                 maxLines = 1
@@ -481,7 +481,7 @@ fun CategoryListingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFECFDF5)
+                    color = StatusSuccessBg
                 ) {
                     Text(
                         text = msg,

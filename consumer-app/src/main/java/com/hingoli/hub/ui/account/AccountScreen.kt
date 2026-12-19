@@ -219,7 +219,7 @@ fun AccountScreen(
                                 color = TextPrimary
                             )
                             if (!userPhone.isNullOrBlank()) {
-                                Text(userPhone, fontSize = 12.5.sp, color = TextSecondary)
+                                Text(userPhone, fontSize = 12.sp, color = TextSecondary)
                             }
                             Text(
                                 text = if (isMarathi) "प्रोफाइल संपादित करा" else "Edit Profile",
@@ -425,7 +425,7 @@ fun AccountScreen(
                         .padding(top = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Hingoli Connect - Super app • v$versionName", fontSize = 11.5.sp, color = TextSecondary)
+                    Text("Hingoli Connect - Super app • v$versionName", fontSize = 11.sp, color = TextSecondary)
                 }
             }
         }

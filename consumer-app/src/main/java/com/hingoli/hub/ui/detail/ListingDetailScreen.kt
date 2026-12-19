@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -255,7 +256,7 @@ fun ListingDetailScreen(
                                 StorefrontCircleAction(
                                     icon = Icons.Default.Directions,
                                     label = "Directions",
-                                    tint = Color(0xFFEA580C),
+                                    tint = BazaarThemeColor,
                                     onClick = {
                                         val query = Uri.encode("${listing.title}, ${listing.location ?: listing.city ?: "Hingoli"}")
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query")))
@@ -295,7 +296,7 @@ fun ListingDetailScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFECFDF5)
+                            color = StatusSuccessBg
                         ) {
                             Text(
                                 text = msg,
@@ -360,7 +361,7 @@ fun ListingDetailScreen(
                                     Icon(
                                         imageVector = Icons.Filled.TrendingUp,
                                         contentDescription = null,
-                                        tint = Color(0xFFD97706),
+                                        tint = StatusWarning,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -381,7 +382,7 @@ fun ListingDetailScreen(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFD97706)
+                                    color = StatusWarning
                                 ) {
                                     Text(
                                         text = if (isMarathi) "बूस्ट" else "Boost",
@@ -536,6 +537,7 @@ private fun MainImageSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(16.dp)
                 .align(Alignment.TopStart),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -548,7 +550,7 @@ private fun MainImageSection(
                     .background(Color.Black.copy(alpha = 0.5f), CircleShape)
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     tint = Color.White,
                     modifier = Modifier.size(24.dp)
@@ -1456,7 +1458,7 @@ private fun ShopProductGridCard(
         shape = RoundedCornerShape(4.dp), // Rectangle shape
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)) // Subtle border
+        border = BorderStroke(1.dp, InputBorder) // Subtle border
     ) {
         Column {
             // Product Image with delete button overlay for owner
@@ -2408,7 +2410,7 @@ private fun AddProductDialog(
             Text(
                 text = "Add $itemLabel",
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B)
+                color = DarkSlate
             ) 
         },
         text = {
@@ -2417,7 +2419,7 @@ private fun AddProductDialog(
                     .fillMaxWidth()
                     .background(
                         brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(Color.White, Color(0xFFF8FAFC))
+                            colors = listOf(Color.White, CanvasLight)
                         )
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2436,7 +2438,7 @@ private fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -2454,7 +2456,7 @@ private fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -2472,7 +2474,7 @@ private fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -2499,7 +2501,7 @@ private fun AddProductDialog(
                                     .menuAnchor(),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = PrimaryBlue,
-                                    unfocusedBorderColor = Color(0xFFE2E8F0),
+                                    unfocusedBorderColor = InputBorder,
                                     focusedContainerColor = Color.White,
                                     unfocusedContainerColor = Color.White
                                 )
@@ -2548,7 +2550,7 @@ private fun AddProductDialog(
                                         .menuAnchor(),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = PrimaryBlue,
-                                        unfocusedBorderColor = Color(0xFFE2E8F0),
+                                        unfocusedBorderColor = InputBorder,
                                         focusedContainerColor = Color.White,
                                         unfocusedContainerColor = Color.White
                                     )
@@ -2581,8 +2583,8 @@ private fun AddProductDialog(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(4.dp),
-                                color = Color(0xFFF8FAFC),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                color = CanvasLight,
+                                border = BorderStroke(1.dp, InputBorder)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -2622,7 +2624,7 @@ private fun AddProductDialog(
                             onClick = { launcher.launch("image/*") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(1.dp, if (selectedImageUri != null) AccentGreen else Color(0xFFE2E8F0))
+                            border = BorderStroke(1.dp, if (selectedImageUri != null) AccentGreen else InputBorder)
                         ) {
                             Icon(
                                 Icons.Default.PhotoCamera,
@@ -2660,7 +2662,7 @@ private fun AddProductDialog(
                 shape = RoundedCornerShape(4.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PrimaryBlue,
-                    disabledContainerColor = Color(0xFFCBD5E1)
+                    disabledContainerColor = DisabledButton
                 )
             ) {
                 Text("Add $itemLabel", fontWeight = FontWeight.SemiBold)

@@ -29,7 +29,6 @@ import com.hingoli.hub.ui.detail.ListingDetailScreen
 import com.hingoli.hub.ui.product.ProductDetailScreen
 import com.hingoli.hub.ui.home.HomeScreen
 import com.hingoli.hub.ui.listings.CategoryListingsScreen
-import com.hingoli.hub.ui.mylistings.MyListingsScreen
 import com.hingoli.hub.ui.superapp.*
 import com.hingoli.hub.data.settings.SettingsManager
 import java.net.URLDecoder
@@ -152,15 +151,6 @@ fun AppNavigation(
             )
         }
         
-        // Reels Screen - Instagram Reels in app
-        composable(Screen.Reels.route) {
-            com.hingoli.hub.ui.reels.ReelsScreen(
-                onMenuClick = onMenuClick,
-                onBackClick = { navController.popBackStack() },
-                settingsManager = settingsManager!!
-            )
-        }
-        
         // Old Screen - Used/Old items with category browsing from old_categories
         composable(Screen.Old.route) {
             com.hingoli.hub.ui.old.OldCategoryScreen(
@@ -250,36 +240,6 @@ fun AppNavigation(
             )
         }
 
-        // Selling Screen (Bazaar)
-        composable(Screen.Selling.route) {
-            com.hingoli.hub.ui.old.OldCategoryScreen(
-                onCategoryClick = { categoryId, categoryName ->
-                    navController.navigate(
-                        Screen.OldProducts.createRoute(categoryId, categoryName)
-                    )
-                },
-                onSubcategoryClick = { _, subcategoryId, subcategoryName ->
-                    navController.navigate(
-                        Screen.OldProducts.createRoute(subcategoryId, subcategoryName)
-                    )
-                },
-                onMenuClick = onMenuClick,
-                onPostClick = {
-                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "new"))
-                },
-                onSuperAppNavigate = { route ->
-                    navController.navigate(route)
-                },
-                onProductClick = { productId, condition ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId, condition))
-                },
-                onBannerClick = { banner ->
-                    handleBannerNavigation(banner, navController, context)
-                },
-                settingsManager = settingsManager
-            )
-        }
-        
         // Businesses / Shodh Screen (opened from Home Search)
         composable(Screen.Businesses.route) {
             CategoryScreen(
@@ -319,16 +279,6 @@ fun AppNavigation(
             )
         }
 
-        // Jobs route disabled — redirects safely to Home if opened via old link
-        composable(Screen.Jobs.route) {
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(Screen.Jobs.route) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
-        }
-        
         // Listings Screen
         composable(
             route = Screen.Listings.route,
@@ -448,31 +398,6 @@ fun AppNavigation(
         )
         }
         
-        // My Listings Screen
-        composable(Screen.MyListings.route) {
-            MyListingsScreen(
-                onBackClick = { navController.popBackStack() },
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
-                },
-                onShopProductClick = { productId ->
-                    navController.navigate(Screen.OldProductDetail.createRoute(productId, "auto"))
-                },
-                onEditClick = { listingId ->
-                    navController.navigate(Screen.EditListing.createRoute(listingId))
-                },
-                onEditProductClick = { productId ->
-                    navController.navigate(Screen.EditProduct.createRoute(productId))
-                },
-                onPostClick = { listingType ->
-                    navController.navigate(Screen.PostListing.createRoute(listingType))
-                },
-                onPostProductClick = { listingType, condition ->
-                    navController.navigate(Screen.PostProduct.createRoute(listingType, condition))
-                }
-            )
-        }
-        
         // Post Listing Screen (Unified Form - Create Mode)
         composable(
             route = "${Screen.PostListing.route}?condition={condition}",
@@ -497,68 +422,6 @@ fun AppNavigation(
                 onBackClick = { navController.popBackStack() },
                 onSuccess = { navController.popBackStack() },
                 settingsManager = settingsManager
-            )
-        }
-        
-        // Post Product Screen (with condition - for Sell Old / Sell New tabs)
-        composable(
-            route = Screen.PostProduct.route,
-            arguments = listOf(
-                navArgument("listingType") { 
-                    type = NavType.StringType
-                    defaultValue = "selling"
-                },
-                navArgument("condition") { 
-                    type = NavType.StringType
-                    defaultValue = "new"
-                }
-            )
-        ) { backStackEntry ->
-            val listingType = backStackEntry.arguments?.getString("listingType") ?: "selling"
-            val condition = backStackEntry.arguments?.getString("condition") ?: "new"
-            com.hingoli.hub.ui.listing.ListingFormScreen(
-                listingType = listingType,
-                listingId = null,
-                condition = condition,
-                onBackClick = { navController.popBackStack() },
-                onSuccess = { navController.popBackStack() },
-                settingsManager = settingsManager
-            )
-        }
-        
-        // Edit Listing Screen (Unified Form - Edit Mode)
-        composable(
-            route = Screen.EditListing.route,
-            arguments = listOf(
-                navArgument("listingId") { 
-                    type = NavType.LongType
-                }
-            )
-        ) { backStackEntry ->
-            val listingId = backStackEntry.arguments?.getLong("listingId") ?: 0L
-            com.hingoli.hub.ui.listing.ListingFormScreen(
-                listingType = null,
-                listingId = listingId,
-                onBackClick = { navController.popBackStack() },
-                onSuccess = { navController.popBackStack() },
-                settingsManager = settingsManager
-            )
-        }
-        
-        // Edit Product Screen
-        composable(
-            route = Screen.EditProduct.route,
-            arguments = listOf(
-                navArgument("productId") { 
-                    type = NavType.LongType
-                }
-            )
-        ) { backStackEntry ->
-            val productId = backStackEntry.arguments?.getLong("productId") ?: 0L
-            com.hingoli.hub.ui.product.ProductFormScreen(
-                productId = productId,
-                onBackClick = { navController.popBackStack() },
-                onSuccess = { navController.popBackStack() }
             )
         }
         
@@ -630,38 +493,8 @@ fun AppNavigation(
 
         // ==================== HINGOLI SUPER APP SCREENS ====================
 
-        // CityHub route removed — redirect safely to Home
-        composable(Screen.CityHub.route) {
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(Screen.CityHub.route) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
-        }
-
         composable(Screen.B2bWholesale.route) {
             B2bWholesaleScreen(
-                onBackClick = { navController.popBackStack() },
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
-                },
-                settingsManager = settingsManager
-            )
-        }
-
-        composable(Screen.NearMe.route) {
-            NearMeScreen(
-                onBackClick = { navController.popBackStack() },
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
-                },
-                settingsManager = settingsManager
-            )
-        }
-
-        composable(Screen.FoodDelivery.route) {
-            FoodDeliveryScreen(
                 onBackClick = { navController.popBackStack() },
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
@@ -693,29 +526,11 @@ fun AppNavigation(
             )
         }
 
-        composable(Screen.PartnerDashboard.route) {
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(Screen.PartnerDashboard.route) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
-        }
-
         composable(Screen.MyBookings.route) {
             MyBookingsScreen(
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                settingsManager = settingsManager
             )
-        }
-
-        // SavedFavorites route removed — redirect safely to Account
-        composable(Screen.SavedFavorites.route) {
-            LaunchedEffect(Unit) {
-                navController.navigate(Screen.Account.route) {
-                    popUpTo(Screen.SavedFavorites.route) { inclusive = true }
-                    launchSingleTop = true
-                }
-            }
         }
     }
 }

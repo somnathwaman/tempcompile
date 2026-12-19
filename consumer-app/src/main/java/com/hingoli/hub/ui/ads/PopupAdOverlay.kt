@@ -1,5 +1,7 @@
 package com.hingoli.hub.ui.ads
 
+import com.hingoli.hub.ui.theme.*
+
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.net.Uri
@@ -61,7 +63,7 @@ fun PopupAdOverlay(
     }
 
     val ctaColor = remember(ad.ctaColor) {
-        runCatching { Color(AndroidColor.parseColor(ad.ctaColor)) }.getOrDefault(Color(0xFF116DB6))
+        runCatching { Color(AndroidColor.parseColor(ad.ctaColor)) }.getOrDefault(Primary)
     }
 
     var isMuted by remember(ad.adId) { mutableStateOf(ad.muteVideoByDefault) }
@@ -238,7 +240,7 @@ fun PopupAdOverlay(
                         text = ad.ctaText,
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.5.sp,
+                        fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

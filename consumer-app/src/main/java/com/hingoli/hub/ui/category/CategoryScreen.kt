@@ -419,7 +419,7 @@ fun CategoryScreen(
                                             Text(
                                                 text = exactLocationTitle,
                                                 color = Color.White,
-                                                fontSize = 15.5.sp,
+                                                fontSize = 15.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -488,7 +488,7 @@ fun CategoryScreen(
                                         Text(
                                             text = if (isMarathi) "प्लंबर, इलेक्ट्रिशियन, डॉक्टर किंवा सेवा शोधा..." else "Search plumber, electrician, doctor or lab...",
                                             color = TextSecondary,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -497,7 +497,7 @@ fun CategoryScreen(
                                         value = sevaQuery,
                                         onValueChange = { sevaQuery = it },
                                         singleLine = true,
-                                        textStyle = TextStyle(color = TextPrimary, fontSize = 13.5.sp),
+                                        textStyle = TextStyle(color = TextPrimary, fontSize = 13.sp),
                                         cursorBrush = SolidColor(SevaEmerald),
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -571,7 +571,7 @@ fun CategoryScreen(
                                     Text(
                                         text = if (isMarathi) "हिंगोली नकाशा व व्यवसाय निर्देशिका" else "Hingoli Map & Directory",
                                         color = Color.White.copy(alpha = 0.85f),
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -620,7 +620,7 @@ fun CategoryScreen(
                             placeholder = {
                                 Text(
                                     text = if (isMarathi) "हिंगोलीत व्यवसाय, दुकान किंवा सेवा शोधा..." else "Search businesses, shops or services in Hingoli...",
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     color = TextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -714,11 +714,6 @@ fun CategoryScreen(
                             tabOk && qOk
                         }.take(10)
                     }
-                    val matchingJobs = remember(superState.jobListings, directoryQuery) {
-                        superState.jobListings.filter {
-                            directoryQuery.isBlank() || it.title.contains(directoryQuery, true) || (it.location ?: "").contains(directoryQuery, true)
-                        }
-                    }
                     val matchingNotices = remember(superState.notices, directoryQuery) {
                         superState.notices.filter {
                             directoryQuery.isBlank() ||
@@ -749,7 +744,7 @@ fun CategoryScreen(
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 4.dp),
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFECFDF5)
+                                    color = StatusSuccessBg
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
@@ -784,7 +779,7 @@ fun CategoryScreen(
                                     ) {
                                         Text(
                                             text = if (isMarathi) "शोध परिणाम (${filteredExperts.size})" else "Search Results (${filteredExperts.size})",
-                                            fontSize = 15.5.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = TextPrimary
                                         )
@@ -901,7 +896,7 @@ fun CategoryScreen(
                                                 Text(
                                                     text = if (isMarathi) "नवीन सेवा जोडा (Admin)" else "Add New Service (Admin)",
                                                     fontWeight = FontWeight.Bold,
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = 12.sp,
                                                     color = SevaEmeraldDark
                                                 )
                                                 Text(
@@ -983,7 +978,7 @@ fun CategoryScreen(
                                             label = {
                                                 Text(
                                                     text = label,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = if (isAct) FontWeight.Bold else FontWeight.Medium
                                                 )
                                             },
@@ -1052,7 +1047,7 @@ fun CategoryScreen(
                                                             Spacer(modifier = Modifier.height(6.dp))
                                                             Text(
                                                                 text = cat.title,
-                                                                fontSize = 10.5.sp,
+                                                                fontSize = 10.sp,
                                                                 fontWeight = FontWeight.SemiBold,
                                                                 color = TextPrimary,
                                                                 maxLines = 1,
@@ -1100,41 +1095,6 @@ fun CategoryScreen(
                                         )
                                     }
                                 }
-                            } else if (shodhSection == MiniAppFilters.SHODH_JOBS) {
-                                // Spec 3.5: Local Jobs Portal ("नोकरी व भरती")
-                                item(key = "jobs_portal_hdr") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (isMarathi) "हिंगोली अपडेट्स" else "Hingoli Updates",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            color = ShodhThemeDark
-                                        )
-                                    }
-                                }
-                                items(matchingJobs, key = { "shodh_job_${it.listingId}" }) { job ->
-                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                                        ListingCard(listing = job, onClick = { onListingClick(job.listingId) })
-                                    }
-                                }
-                                item(key = "post_job_btn") {
-                                    Button(
-                                        onClick = { onSuperAppNavigate(Screen.PostListing.createRoute("jobs")) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = ShodhThemeColor)
-                                    ) {
-                                        Text(if (isMarathi) "+ नोकरी जाहिरात पोस्ट करा" else "+ Post a Job Opening", fontWeight = FontWeight.Bold, color = Color.White)
-                                    }
-                                }
                             } else {
                                 // Spec 3.5: City Bulletin ("शहर सूचना")
                                 item(key = "bulletin_helplines") {
@@ -1167,7 +1127,7 @@ fun CategoryScreen(
                                                 Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                                     Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
                                                     Spacer(modifier = Modifier.height(4.dp))
-                                                    Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1)
+                                                    Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1)
                                                 }
                                             }
                                         }
@@ -1206,18 +1166,18 @@ fun CategoryScreen(
                                                     Text(
                                                         text = notice.category.uppercase(),
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                        fontSize = 9.5.sp,
+                                                        fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = ShodhThemeColor
                                                     )
                                                 }
-                                                Text(notice.badgeText ?: "", fontSize = 10.5.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
+                                                Text(notice.badgeText ?: "", fontSize = 10.sp, color = WarningOrange, fontWeight = FontWeight.Bold)
                                             }
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
                                                 text = if (isMarathi && !notice.titleMr.isNullOrBlank()) notice.titleMr else notice.title,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 13.5.sp,
+                                                fontSize = 13.sp,
                                                 color = TextPrimary
                                             )
                                             val descText = notice.body?.takeIf { it.isNotBlank() } ?: notice.subtitle.orEmpty()
@@ -1249,7 +1209,7 @@ fun CategoryScreen(
                         Text(
                             text = if (isMarathi) "मोफत व्यवसाय जोडा / ₹$planFee/महिना बूस्ट" else "Add Business Free / ₹$planFee/mo Top Boost",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.5.sp,
+                                                fontSize = 12.sp,
                                                 color = ShodhThemeDark
                                             )
                                             Text(
@@ -1396,7 +1356,7 @@ private fun DirectoryBusinessCard(
                     Text("•", color = TextSecondary, fontSize = 11.sp)
                     Text("WhatsApp", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D), modifier = Modifier.clickable(onClick = onWhatsAppClick))
                     Text("•", color = TextSecondary, fontSize = 11.sp)
-                    Text("Map", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEA580C), modifier = Modifier.clickable(onClick = onDirectionsClick))
+                    Text("Map", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BazaarThemeColor, modifier = Modifier.clickable(onClick = onDirectionsClick))
                 }
             }
         }
@@ -1432,7 +1392,7 @@ private fun ServiceCheckoutBottomSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 6.dp)
         ) {
-            Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(10.dp), color = StatusSuccessBg, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1461,8 +1421,8 @@ private fun ServiceCheckoutBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(name, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                            Text(unit, fontSize = 10.5.sp, color = TextSecondary)
+                            Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                            Text(unit, fontSize = 10.sp, color = TextSecondary)
                         }
                         Text("₹${price.toInt()}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PrimaryDark)
                     }
@@ -1487,10 +1447,10 @@ private fun ServiceCheckoutBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFF8FAFC), border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth()) {
+            Surface(shape = RoundedCornerShape(10.dp), color = CanvasLight, border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Service Total + Inspection - Promo", fontSize = 11.5.sp, color = TextSecondary)
+                        Text("Service Total + Inspection - Promo", fontSize = 11.sp, color = TextSecondary)
                         Text("₹${grandTotal.toInt()}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PrimaryDark)
                     }
                     Text("Payment Mode: Pay After Service (Cash / Direct UPI on visit)", fontSize = 11.sp, color = SuccessGreen, fontWeight = FontWeight.SemiBold)

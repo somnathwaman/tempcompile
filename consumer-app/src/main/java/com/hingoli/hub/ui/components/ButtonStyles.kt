@@ -148,7 +148,7 @@ fun DangerButton(
         enabled = enabled && !loading,
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFFEF4444),
+            containerColor = ErrorRed,
             contentColor = Color.White
         )
     ) {

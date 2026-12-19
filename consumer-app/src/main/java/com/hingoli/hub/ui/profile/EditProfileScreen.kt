@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
@@ -45,6 +45,7 @@ import coil.compose.AsyncImage
 import com.hingoli.hub.ui.components.ErrorView
 import com.hingoli.hub.ui.components.LoadingView
 import com.hingoli.hub.ui.theme.PrimaryBlue
+import com.hingoli.hub.ui.theme.*
 import com.hingoli.hub.ui.theme.Strings
 import java.util.Calendar
 
@@ -129,13 +130,13 @@ fun EditProfileScreen(
                 title = { Text(Strings.editProfile(uiState.isMarathi), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.Default.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface
+                    containerColor = PrimaryDark,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
                 )
             )
         }
@@ -203,7 +204,7 @@ fun EditProfileScreen(
                                     modifier = Modifier
                                         .size(100.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFE0E7FF)),
+                                        .background(StatusIndigoBg),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(

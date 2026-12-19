@@ -45,6 +45,7 @@ fun CitySelectionBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp)
         ) {

@@ -80,7 +80,7 @@ fun ListingCard(
                             .padding(6.dp)
                             .align(Alignment.TopStart),
                         shape = RoundedCornerShape(8.dp),
-                        color = if (rankNumber == 1) Color(0xFFD97706) else Color(0xCC0F172A)
+                        color = if (rankNumber == 1) StatusWarning else Color(0xCC0F172A)
                     ) {
                         Text(
                             text = "#$rankNumber",
@@ -99,7 +99,7 @@ fun ListingCard(
                             .padding(6.dp)
                             .align(Alignment.BottomStart),
                         shape = RoundedCornerShape(6.dp),
-                        color = if (listing.bidAmount > 0) Color(0xFFD97706) else FeaturedBadge
+                        color = if (listing.bidAmount > 0) StatusWarning else FeaturedBadge
                     ) {
                         Text(
                             text = if (listing.bidAmount > 0) "TOP BID" else "FEATURED",
@@ -457,7 +457,7 @@ fun ListingCard(
                             modifier = Modifier.clickable { onBoostClick() },
                             shape = RoundedCornerShape(8.dp),
                             color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                            border = BorderStroke(1.dp, WarningOrange)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -466,7 +466,7 @@ fun ListingCard(
                                 Icon(
                                     imageVector = Icons.Filled.TrendingUp,
                                     contentDescription = "Boost Rank",
-                                    tint = Color(0xFFD97706),
+                                    tint = StatusWarning,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))

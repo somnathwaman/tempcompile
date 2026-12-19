@@ -37,10 +37,7 @@ sealed class Screen(val route: String) {
             return "old_product/$productId?condition=$condition"
         }
     }
-    object Selling : Screen("selling")     // Legacy - redirects based on condition
     object Businesses : Screen("businesses")
-    object Jobs : Screen("jobs")           // Now in drawer menu
-    object Reels : Screen("reels")         // Instagram Reels - center of bottom nav
     object Listings : Screen("listings/{listingType}/{categoryId}/{categoryName}") {
         fun createRoute(listingType: String, categoryId: Int, categoryName: String): String {
             val encodedName = java.net.URLEncoder.encode(categoryName, "UTF-8")
@@ -70,22 +67,6 @@ sealed class Screen(val route: String) {
             return "post_listing/$listingType?condition=$condition"
         }
     }
-    object PostProduct : Screen("post_product/{listingType}/{condition}") {
-        fun createRoute(listingType: String = "selling", condition: String = "old"): String {
-            return "post_product/$listingType/$condition"
-        }
-    }
-    object EditListing : Screen("edit_listing/{listingId}") {
-        fun createRoute(listingId: Long): String {
-            return "edit_listing/$listingId"
-        }
-    }
-    object EditProduct : Screen("edit_product/{productId}") {
-        fun createRoute(productId: Long): String {
-            return "edit_product/$productId"
-        }
-    }
-    object MyListings : Screen("my_listings")
     object EditProfile : Screen("edit_profile")
     object EditProfileForAction : Screen("edit_profile_for_action/{pendingAction}/{listingId}") {
         fun createRoute(pendingAction: String, listingId: Long): String {
@@ -98,16 +79,11 @@ sealed class Screen(val route: String) {
             return "webpage/${java.net.URLEncoder.encode(title, "UTF-8")}/${java.net.URLEncoder.encode(url, "UTF-8")}"
         }
     }
-    object CityHub : Screen("city_hub")
     object B2bWholesale : Screen("b2b_wholesale")
-    object NearMe : Screen("near_me")
-    object FoodDelivery : Screen("food_delivery")
     object HealthEmergency : Screen("health_emergency")
     object Transport : Screen("transport")
     object Account : Screen("account")
-    object PartnerDashboard : Screen("partner_dashboard")
     object MyBookings : Screen("my_bookings")
-    object SavedFavorites : Screen("saved_favorites")
     object Cart : Screen("bazaar_cart")
 }
 
@@ -130,7 +106,6 @@ object MiniAppFilters {
     const val BAZAAR_B2B = "bazaar_b2b"
     const val BAZAAR_OLD = "bazaar_old"
     const val SHODH_DIRECTORY = "shodh_directory"
-    const val SHODH_JOBS = "shodh_jobs"
     const val SHODH_BULLETIN = "shodh_bulletin"
 }
 
@@ -182,13 +157,3 @@ val bottomNavItems = listOf(
         accentColor = ShodhThemeColor
     )
 )
-
-// Drawer menu items (Jobs moved here)
-data class DrawerMenuItem(
-    val title: String,
-    val titleMr: String,
-    val screen: Screen,
-    val icon: ImageVector
-)
-
-val drawerMenuItems = emptyList<DrawerMenuItem>()

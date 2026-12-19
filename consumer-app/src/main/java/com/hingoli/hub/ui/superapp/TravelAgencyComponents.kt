@@ -69,7 +69,7 @@ private fun CarIconFallbackImage(
     imageModifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
     iconSize: androidx.compose.ui.unit.Dp = 24.dp,
-    bgColor: Color = Color(0xFFF8FAFC),
+    bgColor: Color = CanvasLight,
     iconTint: Color = Color(0xFF94A3B8)
 ) {
     var loaded by remember(model) { mutableStateOf(false) }
@@ -100,10 +100,10 @@ private fun CarIconFallbackImage(
 
 private val TravelNavy = Color(0xFF0F294D)
 private val TravelNavyDark = Color(0xFF091B34)
-private val TravelGold = Color(0xFFD97706)
-private val TravelGoldBright = Color(0xFFF59E0B)
-private val TravelGoldSoft = Color(0xFFFEF3C7)
-private val TravelCanvas = Color(0xFFF8FAFC)
+private val TravelGold = StatusWarning
+private val TravelGoldBright = WarningOrange
+private val TravelGoldSoft = StatusWarningBg
+private val TravelCanvas = CanvasLight
 private const val R2_TRAVEL_BASE = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
 private const val R2_TRAVEL_BANNER = "${R2_TRAVEL_BASE}travel_agency_banner.png"
 
@@ -568,7 +568,7 @@ private fun VehicleFirstCatalogSection(
                             } else {
                                 RoundedCornerShape(12.dp)
                             }
-                            val tabStrokeColor = if (isSelected) accentColor.copy(alpha = 0.55f) else Color(0xFFE2E8F0)
+                            val tabStrokeColor = if (isSelected) accentColor.copy(alpha = 0.55f) else InputBorder
 
                             Box(
                                 modifier = Modifier
@@ -978,7 +978,7 @@ private fun AgencyProviderOfferCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        border = BorderStroke(1.dp, InputBorder),
         shadowElevation = 1.dp
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -992,8 +992,8 @@ private fun AgencyProviderOfferCard(
                     modifier = Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)),
                     contentScale = ContentScale.Crop,
                     iconSize = 22.dp,
-                    bgColor = Color(0xFFF1F5F9),
-                    iconTint = Color(0xFF64748B)
+                    bgColor = SurfaceMuted,
+                    iconTint = SlateGray
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -1009,14 +1009,14 @@ private fun AgencyProviderOfferCard(
                             Text(
                                 text = if (isMarathi) agency.nameMr else agency.nameEn,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 color = DarkSlate,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
-                            Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(15.dp))
+                            Icon(Icons.Default.Verified, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(15.dp))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(shape = RoundedCornerShape(6.dp), color = SuccessGreen) {
@@ -1024,7 +1024,7 @@ private fun AgencyProviderOfferCard(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(String.format(Locale.US, "%.1f", agency.rating), color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(String.format(Locale.US, "%.1f", agency.rating), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                                 Spacer(modifier = Modifier.width(2.dp))
                                 Icon(Icons.Default.Star, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
                             }
@@ -1043,7 +1043,7 @@ private fun AgencyProviderOfferCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+            HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -1069,7 +1069,7 @@ private fun AgencyProviderOfferCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = fareText,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = TravelNavy,
                             maxLines = 1,
@@ -1159,7 +1159,7 @@ fun TravelVehicleCatalogCard(
         color = Color.White,
         border = BorderStroke(
             width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) TravelNavy else Color(0xFFE2E8F0)
+            color = if (isSelected) TravelNavy else InputBorder
         ),
         shadowElevation = 1.dp
     ) {
@@ -1181,7 +1181,7 @@ fun TravelVehicleCatalogCard(
                 )
             }
 
-            HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+            HorizontalDivider(color = SurfaceMuted, thickness = 1.dp)
 
             Column(
                 modifier = Modifier
@@ -1200,7 +1200,7 @@ fun TravelVehicleCatalogCard(
                 Text(
                     text = vehicle.seatsLabel,
                     color = TextSecondary,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1217,7 +1217,7 @@ fun TravelVehicleCatalogCard(
                         Text("Non-AC", fontSize = 9.sp, color = TextSecondary)
                         Text("₹${vehicle.nonAcRatePerKm}/km", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = TravelNavy)
                     }
-                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color(0xFFE2E8F0)))
+                    Box(modifier = Modifier.width(1.dp).height(24.dp).background(InputBorder))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("AC", fontSize = 9.sp, color = TextSecondary)
@@ -1234,7 +1234,7 @@ fun TravelVehicleCatalogCard(
             ) {
                 Text(
                     text = if (isMarathi) "किमान ${vehicle.minKmPerDay} KM/दिवस" else "Min ${vehicle.minKmPerDay} KM/Day",
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = TravelNavyDark,
                     textAlign = TextAlign.Center,
@@ -1289,8 +1289,8 @@ fun TravelAgencyDetailSubScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,
                             iconSize = 44.dp,
-                            bgColor = Color(0xFFE2E8F0),
-                            iconTint = Color(0xFF64748B)
+                            bgColor = InputBorder,
+                            iconTint = SlateGray
                         )
                         Box(
                             modifier = Modifier
@@ -1359,7 +1359,7 @@ fun TravelAgencyDetailSubScreen(
                                 Text(
                                     text = if (isMarathi) agency.addressMr else agency.addressEn,
                                     color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1447,7 +1447,7 @@ fun TravelAgencyDetailSubScreen(
                                 text = if (isMarathi) "बुक करा" else "Book Now",
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
-                                fontSize = 14.5.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
@@ -1484,7 +1484,7 @@ fun TravelAgencyDetailSubScreen(
                                         } else {
                                             "Pick a vehicle and tap Book Now to chat directly with the agency owner inside the app."
                                         },
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TravelNavyDark
                                     )
@@ -1538,7 +1538,7 @@ fun TravelAgencyDetailSubScreen(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                border = BorderStroke(1.dp, InputBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1553,7 +1553,7 @@ fun TravelAgencyDetailSubScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = SuccessGreen, modifier = Modifier.size(15.dp))
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text(route, fontSize = 12.5.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
+                                            Text(route, fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
@@ -1576,7 +1576,7 @@ fun TravelAgencyDetailSubScreen(
                                     Text(
                                         text = if (isMarathi) "गूगल बिझनेस फोटो" else "Google Business Photos",
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.5.sp,
+                                        fontSize = 14.sp,
                                         color = TravelNavy
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
@@ -1595,7 +1595,7 @@ fun TravelAgencyDetailSubScreen(
                                                     },
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = Color.White,
-                                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                                border = BorderStroke(1.dp, InputBorder),
                                                 shadowElevation = 1.dp
                                             ) {
                                                 CarIconFallbackImage(
@@ -1604,8 +1604,8 @@ fun TravelAgencyDetailSubScreen(
                                                     modifier = Modifier.fillMaxSize(),
                                                     contentScale = ContentScale.Crop,
                                                     iconSize = 24.dp,
-                                                    bgColor = Color(0xFFF1F5F9),
-                                                    iconTint = Color(0xFF64748B)
+                                                    bgColor = SurfaceMuted,
+                                                    iconTint = SlateGray
                                                 )
                                             }
                                         }
@@ -1619,7 +1619,7 @@ fun TravelAgencyDetailSubScreen(
                                 Text(
                                     text = "${v.number}. ${v.name} (${v.seatsLabel})",
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 14.sp,
                                     color = TravelNavy
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -1641,7 +1641,7 @@ fun TravelAgencyDetailSubScreen(
                                                 },
                                             shape = RoundedCornerShape(12.dp),
                                             color = Color.White,
-                                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                            border = BorderStroke(1.dp, InputBorder),
                                             shadowElevation = 1.dp
                                         ) {
                                             Column {
@@ -1655,7 +1655,7 @@ fun TravelAgencyDetailSubScreen(
                                                 )
                                                 Text(
                                                     text = caption,
-                                                    fontSize = 10.5.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = TextSecondary,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1682,7 +1682,7 @@ fun TravelAgencyDetailSubScreen(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                border = BorderStroke(1.dp, InputBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1751,7 +1751,7 @@ fun TravelAgencyDetailSubScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                border = BorderStroke(1.dp, InputBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1761,7 +1761,7 @@ fun TravelAgencyDetailSubScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(rev.author, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TextPrimary)
-                                        Text(rev.dateLabel, fontSize = 10.5.sp, color = TextSecondary)
+                                        Text(rev.dateLabel, fontSize = 10.sp, color = TextSecondary)
                                     }
                                     Row {
                                         repeat(rev.rating) {
@@ -1800,7 +1800,7 @@ fun TravelAgencyDetailSubScreen(
                     modifier = Modifier.fillMaxWidth().height(200.dp),
                     contentScale = ContentScale.Fit,
                     iconSize = 36.dp,
-                    iconTint = Color(0xFF64748B)
+                    iconTint = SlateGray
                 )
             },
             confirmButton = {

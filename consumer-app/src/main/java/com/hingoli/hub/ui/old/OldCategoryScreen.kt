@@ -276,7 +276,7 @@ fun OldCategoryScreen(
                                         Text(
                                             text = exactBazaarLocationText,
                                             color = Color.White.copy(alpha = 0.96f),
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -338,7 +338,7 @@ fun OldCategoryScreen(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
                                     singleLine = true,
-                                    textStyle = TextStyle(color = TextPrimary, fontSize = 13.5.sp),
+                                    textStyle = TextStyle(color = TextPrimary, fontSize = 13.sp),
                                     cursorBrush = SolidColor(BazaarOrange),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -398,7 +398,7 @@ fun OldCategoryScreen(
                         ) {
                             Text(
                                 text = if (isMarathi) "शॉपिंग श्रेण्या" else "Shop by Category",
-                                fontSize = 15.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             )
@@ -413,7 +413,7 @@ fun OldCategoryScreen(
                             ) {
                                 Text(
                                     text = if (isMarathi) "सर्व पहा" else "View All",
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = BazaarOrange
                                 )
@@ -469,7 +469,7 @@ fun OldCategoryScreen(
                             ) {
                                 Text(
                                     text = if (isMarathi) "हॉट डील्स • ५०% पर्यंत सूट" else "Hot Deals • Up to 50% OFF",
-                                    fontSize = 15.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary
                                 )
@@ -484,7 +484,7 @@ fun OldCategoryScreen(
                                 ) {
                                     Text(
                                         text = if (isMarathi) "सर्व पहा" else "See all",
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = BazaarOrange
                                     )
@@ -533,7 +533,7 @@ fun OldCategoryScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = if (isMarathi) cat.titleMr else cat.titleEn,
-                                        fontSize = 15.5.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = TextPrimary
                                     )
@@ -552,7 +552,7 @@ fun OldCategoryScreen(
                                 ) {
                                     Text(
                                         text = if (isMarathi) "सर्व पहा" else "See all",
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = BazaarOrange
                                     )
@@ -629,7 +629,7 @@ fun OldCategoryScreen(
                             ) {
                                 Text(
                                     text = if (isMarathi) "सर्व पहा" else "See all",
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = BazaarOrange
                                 )
@@ -719,7 +719,7 @@ fun OldCategoryScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (isMarathi) "तुमची नवीन उत्पादने जोडा (Admin) →" else "Add New Shop Products (Admin) →",
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = BazaarOrangeDark
                                     )
@@ -772,7 +772,7 @@ private fun SuperSaverFestivalBanner(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .clickable(onClick = onShopNow),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = 4.dp
     ) {
         Box(
@@ -780,7 +780,7 @@ private fun SuperSaverFestivalBanner(
                 .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(Color(0xFFC2410C), Color(0xFFEA580C), Color(0xFFF59E0B))
+                        colors = listOf(BazaarThemeDark, BazaarThemeColor, WarningOrange)
                     )
                 )
                 .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -808,7 +808,7 @@ private fun SuperSaverFestivalBanner(
                     Text(
                         text = if (isMarathi) "किराणा, मोबाईल व सर्व शॉपिंगवर बंपर सूट" else "Bumper offers on grocery, electronics & more",
                         color = Color.White.copy(alpha = 0.90f),
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         lineHeight = 14.sp
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -824,7 +824,7 @@ private fun SuperSaverFestivalBanner(
                             Text(
                                 text = if (isMarathi) "आता खरेदी करा" else "Shop Now",
                                 color = BazaarOrangeDark,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -894,7 +894,7 @@ fun BazaarCategoryTile(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (isMarathi) category.titleMr else category.titleEn,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             color = if (isSelected) BazaarOrangeDark else TextPrimary,
             textAlign = TextAlign.Center,

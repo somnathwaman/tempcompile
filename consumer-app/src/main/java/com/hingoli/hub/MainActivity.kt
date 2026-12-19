@@ -55,7 +55,6 @@ import androidx.navigation.compose.rememberNavController
 import com.hingoli.hub.data.repository.AuthRepository
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
-import com.hingoli.hub.ui.components.FullScreenDrawerContent
 import com.hingoli.hub.ui.navigation.AppNavigation
 import com.hingoli.hub.ui.navigation.Screen
 import com.hingoli.hub.ui.navigation.bottomNavItems
@@ -193,9 +192,6 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             pendingDeepLinkUri.value = deepLink
         }
         
-        // Parse reel deep link from URL
-        val reelId = parseReelDeepLink(intent)
-
         // Extract incoming call action if launched from notification
         extractIncomingCallIntent(intent)
 
@@ -287,64 +283,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     initialDeepLink = deepLink,
                     liveDeepLinkUri = pendingDeepLinkUri.value,
                     onConsumeLiveDeepLink = { pendingDeepLinkUri.value = null },
-                    initialNotificationType = notificationType,
-                    initialReelId = reelId
+                    initialNotificationType = notificationType
                 )
             }
-        }
-    }
-    
-    /**
-     * Parse reel ID from deep link intent
-     * Handles: https://hingoliconnect.in/reel/{id}
-     *          https://hingoliconnect.in/apiv5/reel/{id}
-     *          hingoliconnect://reel/{id}
-     *          hingolihub://reel/{id} (legacy)
-     */
-    private fun parseReelDeepLink(intent: Intent?): Int? {
-        val data = intent?.data
-        Log.d("DeepLink", "=== Deep Link Debug ===")
-        Log.d("DeepLink", "Intent action: ${intent?.action}")
-        Log.d("DeepLink", "Intent data URI: $data")
-        Log.d("DeepLink", "Scheme: ${data?.scheme}")
-        Log.d("DeepLink", "Host: ${data?.host}")
-        Log.d("DeepLink", "Path: ${data?.path}")
-        Log.d("DeepLink", "PathSegments: ${data?.pathSegments}")
-        Log.d("DeepLink", "LastPathSegment: ${data?.lastPathSegment}")
-        
-        if (data == null) {
-            Log.d("DeepLink", "No data in intent")
-            return null
-        }
-        
-        return try {
-            val reelId = when {
-                // Custom scheme: hingoliconnect://reel/123 or legacy hingolihub://reel/123
-                (data.scheme?.equals("hingoliconnect", ignoreCase = true) == true ||
-                    data.scheme?.equals("hingolihub", ignoreCase = true) == true) && data.host == "reel" -> {
-                    Log.d("DeepLink", "Matched custom scheme ${data.scheme}://reel")
-                    val id = data.pathSegments?.firstOrNull()?.toIntOrNull()
-                        ?: data.lastPathSegment?.toIntOrNull()
-                    Log.d("DeepLink", "Extracted reel ID from custom scheme: $id")
-                    id
-                }
-                // HTTPS: https://hingoliconnect.in/reel/123 or https://hingoliconnect.in/apiv5/reel/123
-                data.host in listOf("hingoliconnect.in", "www.hingoliconnect.in") && data.path?.contains("/reel/") == true -> {
-                    Log.d("DeepLink", "Matched HTTPS hingoliconnect.in/reel")
-                    val id = data.lastPathSegment?.toIntOrNull()
-                    Log.d("DeepLink", "Extracted reel ID from HTTPS: $id")
-                    id
-                }
-                else -> {
-                    Log.d("DeepLink", "No match for deep link pattern")
-                    null
-                }
-            }
-            Log.d("DeepLink", "Final reel ID: $reelId")
-            reelId
-        } catch (e: Exception) {
-            Log.e("DeepLink", "Failed to parse reel deep link: ${e.message}")
-            null
         }
     }
     
@@ -392,8 +333,7 @@ fun MainScreen(
     initialDeepLink: String? = null,
     liveDeepLinkUri: String? = null,
     onConsumeLiveDeepLink: () -> Unit = {},
-    initialNotificationType: String? = null,
-    initialReelId: Int? = null
+    initialNotificationType: String? = null
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -402,6 +342,20 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val selectedLanguage by settingsManager.languageFlow.collectAsState(initial = AppLanguage.MARATHI)
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val currentRoute = currentDestination?.route
+    LaunchedEffect(currentRoute) {
+        if (!hostView.isInEditMode) {
+            val activity = hostView.context as? android.app.Activity ?: return@LaunchedEffect
+            val useDarkStatusIcons = currentRoute in setOf(
+                Screen.Listings.route,
+                Screen.AllServices.route,
+                Screen.Transport.route
+            )
+            androidx.core.view.WindowCompat.getInsetsController(activity.window, hostView)
+                .isAppearanceLightStatusBars = useDarkStatusIcons
+        }
+    }
     
     // Force update state
     var showForceUpdateDialog by remember { mutableStateOf(false) }
@@ -476,7 +430,7 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Jobs ->
                 navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Reel ->
-                navController.navigate(Screen.Reels.route) { launchSingleTop = true }
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ListingDetail ->
                 navController.navigate(Screen.ListingDetail.createRoute(target.listingId))
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ListingsByCategory ->
@@ -492,9 +446,9 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PostListing ->
                 navController.navigate(Screen.PostListing.createRoute(target.listingType))
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PostProduct ->
-                navController.navigate(Screen.PostProduct.createRoute(target.listingType, target.condition))
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.MyListings ->
-                navController.navigate(Screen.MyListings.route) { launchSingleTop = true }
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.EditProfile ->
                 navController.navigate(Screen.EditProfile.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Notifications ->
@@ -504,9 +458,9 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.B2bWholesale ->
                 navController.navigate(Screen.B2bWholesale.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.NearMe ->
-                navController.navigate(Screen.NearMe.route) { launchSingleTop = true }
+                navController.navigate(Screen.Services.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.FoodDelivery ->
-                navController.navigate(Screen.FoodDelivery.route) { launchSingleTop = true }
+                navController.navigate(Screen.Old.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.HealthEmergency ->
                 navController.navigate(Screen.HealthEmergency.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Account ->
@@ -538,10 +492,6 @@ fun MainScreen(
         }
         initialListingId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
         initialConversationId?.let { navController.navigate(Screen.Conversation.createRoute(it, initialChatTitle)) }
-        initialReelId?.let { reelId ->
-            Log.d("DeepLink", "Opening reel: $reelId")
-            navController.navigate(Screen.Reels.route)
-        }
     }
 
     LaunchedEffect(liveChatTarget) {
@@ -694,7 +644,7 @@ private fun MainScaffold(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
-                    shadowElevation = 8.dp
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -715,7 +665,7 @@ private fun MainScaffold(
                                     it.route == item.screen.route
                                 } == true
                                 val accent = item.accentColor
-                                val inactiveColor = Color(0xFF64748B)
+                                val inactiveColor = com.hingoli.hub.ui.theme.SlateGray
 
                                 Column(
                                     modifier = Modifier

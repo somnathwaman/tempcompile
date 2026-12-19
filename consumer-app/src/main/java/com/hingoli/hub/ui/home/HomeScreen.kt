@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
@@ -282,7 +281,7 @@ fun HomeScreen(
                                     )
                                     Text(
                                         text = if (isMarathi) "तुमचे शहर • सर्व सेवा एकाच अ‍ॅपमध्ये" else "Your City • All Services in One App",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         lineHeight = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = Color.White.copy(alpha = 0.86f),
@@ -312,7 +311,7 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "$cityDisplayName, MH",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White,
                                         modifier = Modifier.weight(1f, fill = false),
@@ -359,7 +358,7 @@ fun HomeScreen(
                                 Text(
                                     text = if (isMarathi) "सेवा, दुकान, B2B, डॉक्टर किंवा वस्तू शोधा..." else "Search services, shops, B2B, doctors...",
                                     color = TextSecondary,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -462,8 +461,6 @@ fun HomeScreen(
                     onBazaarClick = { onSwitchMiniAppTab(Screen.Old.route, null) },
                     onDirectoryClick = { onSuperAppNavigate(Screen.Businesses.route) },
                     onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
-                    onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
-                    onJobsClick = { onSuperAppNavigate(Screen.Home.route) },
                     onSuperAppNavigate = onSuperAppNavigate
                 )
             }
@@ -515,7 +512,7 @@ fun HomeScreen(
                                         .clickable { onOldProductClick(product.productId) },
                                     shape = RoundedCornerShape(14.dp),
                                     color = Color.White,
-                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    border = BorderStroke(1.dp, InputBorder),
                                     shadowElevation = 1.dp
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
@@ -524,7 +521,7 @@ fun HomeScreen(
                                                 .fillMaxWidth()
                                                 .height(82.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(Color(0xFFF8FAFC))
+                                                .background(CanvasLight)
                                         ) {
                                             AsyncImage(
                                                 model = product.imageUrl,
@@ -551,7 +548,7 @@ fun HomeScreen(
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Text(
                                             text = product.productName,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary,
                                             maxLines = 1,
@@ -559,7 +556,7 @@ fun HomeScreen(
                                         )
                                         Text(
                                             text = "₹${String.format("%,.0f", sellPrice)}",
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = BazaarOrangeDark
                                         )
@@ -633,7 +630,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                 .fillMaxWidth()
                 .background(
                     androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(Color(0xFF0A3A6E), Color(0xFF116DB6), Color(0xFF0D9488))
+                        listOf(Color(0xFF0A3A6E), Primary, SevaThemeColor)
                     )
                 )
                 .padding(16.dp)
@@ -657,7 +654,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF22C55E).copy(alpha = 0.24f)) {
+                        Surface(shape = RoundedCornerShape(50), color = SuccessGreen.copy(alpha = 0.24f)) {
                             Text(
                                 text = if (isMarathi) "हिंगोली कनेक्ट पार्टनर" else "HINGOLI CONNECT PARTNER",
                                 color = Color(0xFFBBF7D0),
@@ -673,7 +670,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                                 "Want to work & earn with Hingoli Connect?"
                             },
                             color = Color.White,
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
                             lineHeight = 20.sp
                         )
@@ -684,7 +681,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                                 "Auto • Cab • Services • Shop • Delivery — Join free!"
                             },
                             color = Color.White.copy(alpha = 0.86f),
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -715,7 +712,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                             },
                             color = Color(0xFF0A3A6E),
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -724,7 +721,7 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = Color(0xFFEA580C),
+                            tint = BazaarThemeColor,
                             modifier = Modifier.size(17.dp)
                         )
                     }
@@ -847,7 +844,7 @@ private fun DefaultPromotionalBanner(
                     Text(
                         text = if (isMarathi) "स्थानिक खरेदी-विक्री" else "Shop Local in Hingoli",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF78350F)
                     )
@@ -859,7 +856,7 @@ private fun DefaultPromotionalBanner(
                     Text(
                         text = if (isMarathi) "हिंगोली हब" else "Hingoli Hub",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFFB45309)
                     )
@@ -884,14 +881,14 @@ private fun DefaultPromotionalBanner(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFCBD5E1))
+                    .background(DisabledButton)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFCBD5E1))
+                    .background(DisabledButton)
             )
         }
     }
@@ -1419,13 +1416,13 @@ private fun SocialMediaFooter(
         ) {
             Text(
                 text = if (isMarathi) "हिंगोली कनेक्टशी जोडा" else "Connect With Hingoli",
-                fontSize = 15.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = TextPrimary
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = Color(0xFFE0F2FE)
+                color = StatusSkyBg
             ) {
                 Text(
                     text = if (isMarathi) "लाइव्ह समुदाय" else "Community",
@@ -1516,7 +1513,7 @@ private fun SocialHeroCard(
         modifier = modifier
             .height(106.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         shadowElevation = 5.dp,
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
     ) {
@@ -1564,7 +1561,7 @@ private fun SocialHeroCard(
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = Color.White.copy(alpha = 0.94f),
                         shadowElevation = 2.dp
                     ) {
@@ -1587,7 +1584,7 @@ private fun SocialHeroCard(
                 Text(
                     text = subtitle,
                     color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 10.5.sp,
+                    fontSize = 10.sp,
                     lineHeight = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1696,7 +1693,7 @@ private fun BusinessShowcaseSection(
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (isBoosted) Color(0xFFF59E0B) else BorderLight
+                    if (isBoosted) WarningOrange else BorderLight
                 )
             ) {
                 Column {
@@ -1719,7 +1716,7 @@ private fun BusinessShowcaseSection(
                                 .padding(8.dp)
                                 .align(Alignment.TopStart),
                             shape = RoundedCornerShape(8.dp),
-                            color = if (rank == 1) Color(0xFFD97706) else Color(0xCC0F172A)
+                            color = if (rank == 1) StatusWarning else Color(0xCC0F172A)
                         ) {
                             Text(
                                 text = "#$rank",
@@ -1824,8 +1821,6 @@ private fun SuperAppServiceGrid(
     onBazaarClick: () -> Unit,
     onDirectoryClick: () -> Unit,
     onHealthClick: () -> Unit,
-    onFoodClick: () -> Unit,
-    onJobsClick: () -> Unit,
     onSuperAppNavigate: (String) -> Unit
 ) {
     val shoppingCategoryColumns = remember { BAZAAR_SHOPPING_CATEGORIES.chunked(2) }
@@ -1895,7 +1890,7 @@ private fun SuperAppServiceGrid(
                 borderColor = Color(0xFFFAD3B0),
                 pillBg = Color(0xFFFFEDD5),
                 pillBorder = Color(0xFFFDBA74),
-                pillTextColor = Color(0xFFC2410C),
+                pillTextColor = BazaarThemeDark,
                 onClick = onBazaarClick,
                 modifier = Modifier.weight(1f)
             )
@@ -1916,7 +1911,7 @@ private fun SuperAppServiceGrid(
                 text = if (isMarathi) "घरगुती सेवा" else "Home Services",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0F172A)
+                color = TextHeading
             )
             Icon(
                 imageVector = Icons.Default.ChevronRight,
@@ -1947,7 +1942,7 @@ private fun SuperAppServiceGrid(
                         contentDescription = singleLineTitle,
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFFE2E8F0)),
+                            .background(InputBorder),
                         contentScale = ContentScale.Crop
                     )
                     Box(
@@ -1966,7 +1961,7 @@ private fun SuperAppServiceGrid(
                     Text(
                         text = label,
                         color = Color.White,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         lineHeight = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 2,
@@ -1991,7 +1986,7 @@ private fun SuperAppServiceGrid(
         ) {
             Text(
                 text = if (isMarathi) "शॉपिंग श्रेण्या" else "Shop by Category",
-                fontSize = 15.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = TextPrimary
             )
@@ -2011,7 +2006,7 @@ private fun SuperAppServiceGrid(
             ) {
                 Text(
                     text = if (isMarathi) "सर्व पहा" else "View All",
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = BazaarOrange
                 )
@@ -2103,7 +2098,7 @@ private fun HomeHeroSplitCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 10.5.sp,
+                    fontSize = 10.sp,
                     lineHeight = 13.sp,
                     color = TextSecondary,
                     maxLines = 1,
@@ -2118,7 +2113,7 @@ private fun HomeHeroSplitCard(
                 Text(
                     text = pillLabel,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = pillTextColor,
                     maxLines = 1,

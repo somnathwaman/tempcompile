@@ -782,7 +782,7 @@ fun HingoliMapView(
     height: Dp? = 190.dp,
     cornerRadius: Dp = 16.dp,
     mapContentPadding: PaddingValues = PaddingValues(0.dp),
-    centerPinColor: Color = Color(0xFFEF4444),
+    centerPinColor: Color = ErrorRed,
     pickModeHint: String? = null,
     mapTypeSatellite: Boolean = false,
     enableCenterPinSelection: Boolean = false,
@@ -1144,8 +1144,8 @@ fun HingoliMapView(
                         val station = project(HINGOLI_LANDMARKS[2], w, h)
                         val busStand = project(HINGOLI_LANDMARKS[1], w, h)
 
-                        val mainHighwayColor = if (mapTypeSatellite) Color(0xFFF59E0B).copy(alpha = 0.85f) else Color(0xFFFDE68A)
-                        val secRoadColor = if (mapTypeSatellite) Color(0xFFCBD5E1).copy(alpha = 0.65f) else Color.White
+                        val mainHighwayColor = if (mapTypeSatellite) WarningOrange.copy(alpha = 0.85f) else Color(0xFFFDE68A)
+                        val secRoadColor = if (mapTypeSatellite) DisabledButton.copy(alpha = 0.65f) else Color.White
                         drawLine(mainHighwayColor, akola, chowk, strokeWidth = 10f)
                         drawLine(mainHighwayColor, chowk, nanded, strokeWidth = 10f)
                         drawLine(secRoadColor, risod, busStand, strokeWidth = 7f)
@@ -1166,7 +1166,7 @@ fun HingoliMapView(
                             }
                             drawPath(
                                 path = routePath,
-                                color = Color(0xFF0F172A),
+                                color = TextHeading,
                                 style = Stroke(width = 10f)
                             )
                             drawPath(
@@ -1318,7 +1318,7 @@ fun HingoliMapView(
                     ) {
                         Icon(Icons.Default.TouchApp, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(hint, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(hint, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1348,7 +1348,7 @@ fun HingoliMapView(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (liveUserLocation != null) "GPS Live" else "GPS",
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -1665,7 +1665,7 @@ fun HingoliLocationPickerSheet(
                     .fillMaxWidth()
                     .padding(bottom = 6.dp)
                     .clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = Color.White,
                 shadowElevation = 12.dp
             ) {
@@ -1703,7 +1703,7 @@ fun HingoliLocationPickerSheet(
                             )
                             Text(
                                 text = if (isMarathi) "सर्च करा किंवा नकाशावर अचूक पिन सेट करा" else "Search or pin exact spot on map",
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 color = TextSecondary
                             )
                         }
@@ -1753,7 +1753,7 @@ fun HingoliLocationPickerSheet(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (isMarathi) "GPS ऑटो" else "Auto GPS",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = accentColor
                                 )
@@ -1800,7 +1800,7 @@ fun HingoliLocationPickerSheet(
                                 placeholder = {
                                     Text(
                                         text = if (isMarathi) "हिंगोलीतील एरिया/गल्ली शोधा (उदा. गांधी चौक)..." else "Search Hingoli area (e.g. Gandhi Chowk)...",
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1812,7 +1812,7 @@ fun HingoliLocationPickerSheet(
                             )
 
                             if (isSearchFocused || searchQuery.isNotBlank()) {
-                                HorizontalDivider(color = Color(0xFFE2E8F0))
+                                HorizontalDivider(color = InputBorder)
                                 if (suggestions.isEmpty() && searchQuery.isNotBlank()) {
                                     Text(
                                         text = if (isMarathi) "केवळ हिंगोली शहरातील लोकेशन उपलब्ध आहेत" else "Only Hingoli city locations are supported",
@@ -1850,7 +1850,7 @@ fun HingoliLocationPickerSheet(
                                             )
                                         }
                                         if (idx < suggestions.take(3).lastIndex) {
-                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                            HorizontalDivider(color = SurfaceMuted)
                                         }
                                     }
                                 }
@@ -1948,7 +1948,7 @@ fun HingoliLocationPickerSheet(
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = "Selected Pin",
-                                tint = Color(0xFFEF4444),
+                                tint = ErrorRed,
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .offset(y = (-16).dp)
@@ -1961,10 +1961,10 @@ fun HingoliLocationPickerSheet(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isPinOutsideHingoli) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                            color = if (isPinOutsideHingoli) Color(0xFFFEF2F2) else CanvasLight,
                             border = BorderStroke(
                                 1.dp,
-                                if (isPinOutsideHingoli) Color(0xFFFCA5A5) else Color(0xFFE2E8F0)
+                                if (isPinOutsideHingoli) Color(0xFFFCA5A5) else InputBorder
                             )
                         ) {
                             Row(
@@ -1974,7 +1974,7 @@ fun HingoliLocationPickerSheet(
                                 Icon(
                                     imageVector = Icons.Default.LocationOn,
                                     contentDescription = null,
-                                    tint = if (isPinOutsideHingoli) Color(0xFFDC2626) else accentColor,
+                                    tint = if (isPinOutsideHingoli) StatusError else accentColor,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))

@@ -22,6 +22,7 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.ui.theme.Primary
+import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 
@@ -100,7 +101,7 @@ fun BannerCarousel(
                         alpha = 0.86f + (1f - pageOffset.coerceIn(0f, 1f)) * 0.14f
                     }
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFE2E8F0))
+                    .background(InputBorder)
                     .clickable { onBannerClick(banner) }
             ) {
                 AsyncImage(
@@ -128,7 +129,7 @@ fun BannerCarousel(
                             .height(6.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isSelected) Primary else Color(0xFFCBD5E1)
+                                if (isSelected) Primary else DisabledButton
                             )
                     )
                 }

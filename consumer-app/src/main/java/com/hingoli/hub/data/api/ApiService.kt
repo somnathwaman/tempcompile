@@ -232,11 +232,6 @@ interface ApiService {
 
     // ==================== USER LISTINGS ====================
     
-    @GET("user/listings")
-    suspend fun getMyListings(
-        @Query("type") type: String? = null
-    ): Response<ApiResponse<List<Listing>>>
-    
     @DELETE("listings/{id}")
     suspend fun deleteListing(
         @Path("id") listingId: Long
@@ -432,15 +427,6 @@ interface ApiService {
         @Part image: okhttp3.MultipartBody.Part? = null
     ): Response<ApiResponse<ShopProduct>>
     
-    // Update product (PUT /products/{id}) - supports multipart image upload
-    @Multipart
-    @PUT("products/{id}")
-    suspend fun updateProduct(
-        @Path("id") productId: Long,
-        @PartMap fields: Map<String, @JvmSuppressWildcards okhttp3.RequestBody>,
-        @Part image: okhttp3.MultipartBody.Part? = null
-    ): Response<ApiResponse<ShopProduct>>
-    
     // Delete product from business listing
     @DELETE("products/{id}")
     suspend fun deleteBusinessProduct(
@@ -491,28 +477,6 @@ interface ApiService {
         @Path("id") productId: Long,
         @Body request: AddReviewRequest
     ): Response<ApiResponse<Review>>
-    
-    // Reels
-    @GET("reels")
-    suspend fun getReels(
-        @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 20
-    ): Response<ReelsResponse>
-    
-    @GET("reels/{id}")
-    suspend fun getReelById(
-        @Path("id") reelId: Int
-    ): Response<ApiResponse<Reel>>
-    
-    @POST("reels/like")
-    suspend fun likeReel(
-        @Body request: ReelActionRequest
-    ): Response<LikeResponse>
-    
-    @POST("reels/watched")
-    suspend fun markReelWatched(
-        @Body request: ReelActionRequest
-    ): Response<ApiResponse<Any>>
     
     // ==================== APP STATS ====================
     

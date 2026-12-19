@@ -291,8 +291,8 @@ fun handleBannerNavigation(
             val route = banner.linkUrl?.trim()?.lowercase()
             when (route) {
                 "b2b", "b2b_wholesale" -> navController.navigate(Screen.B2bWholesale.route)
-                "near_me", "nearby" -> navController.navigate(Screen.NearMe.route)
-                "food", "food_delivery" -> navController.navigate(Screen.FoodDelivery.route)
+                "near_me", "nearby" -> navController.navigate(Screen.Services.route) { launchSingleTop = true }
+                "food", "food_delivery" -> navController.navigate(Screen.Old.route) { launchSingleTop = true }
                 "health", "doctors" -> navController.navigate(Screen.HealthEmergency.route)
                 "transport", "autos" -> navController.navigate(Screen.Transport.route)
                 "partner", "partner_dashboard" -> {

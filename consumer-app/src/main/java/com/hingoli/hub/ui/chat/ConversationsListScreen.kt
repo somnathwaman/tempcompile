@@ -192,7 +192,7 @@ fun ConversationsListScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(if (thread.unreadUser > 0) Color(0xFFEFF6FF) else Color.White)
+                                        .background(if (thread.unreadUser > 0) StatusInfoBg else Color.White)
                                         .clickable { superAppViewModel.openCustomerChatThread(thread) }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -213,13 +213,13 @@ fun ConversationsListScreen(
                                                 text = thread.partnerBusinessName?.ifBlank { thread.partnerName ?: "Business" }
                                                     ?: thread.listingTitle ?: "Hingoli Business",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 14.5.sp,
+                                                fontSize = 14.sp,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f)
                                             )
                                             if (thread.unreadUser > 0) {
-                                                Surface(shape = CircleShape, color = Color(0xFFEA580C)) {
+                                                Surface(shape = CircleShape, color = BazaarThemeColor) {
                                                     Text(
                                                         "${thread.unreadUser}",
                                                         color = Color.White,
@@ -231,11 +231,11 @@ fun ConversationsListScreen(
                                             }
                                         }
                                         thread.listingTitle?.takeIf { it.isNotBlank() }?.let {
-                                            Text(it, fontSize = 11.5.sp, color = Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(it, fontSize = 11.sp, color = Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Text(
                                             text = thread.lastMessage ?: "Tap to open chat",
-                                            fontSize = 12.5.sp,
+                                            fontSize = 12.sp,
                                             color = TextSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -276,7 +276,7 @@ fun ConversationsListScreen(
                 overlayListState.animateScrollToItem(superState.activeCustomerMessages.size - 1)
             }
         }
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = SurfaceMuted) {
             Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Surface(color = PrimaryDark, modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -320,7 +320,7 @@ fun ConversationsListScreen(
                                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                     Text(
                                         text = msg.messageText,
-                                        color = if (isMe) Color.White else Color(0xFF0F172A),
+                                        color = if (isMe) Color.White else TextHeading,
                                         fontSize = 14.sp
                                     )
                                 }

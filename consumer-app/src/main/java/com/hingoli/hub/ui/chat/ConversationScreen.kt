@@ -54,17 +54,16 @@ fun ConversationScreen(
         }
     }
     
-    // Use Column with imePadding to keep TopBar fixed when keyboard opens
+    // Use Column with imePadding on messages box; TopAppBar extends cleanly under status bar
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding() // Handle status bar
     ) {
         // Fixed Top Bar - won't move when keyboard opens
         TopAppBar(
             title = {
                 Text(
-                    text = listingTitle.ifEmpty { "Chat" },
+                    text = listingTitle.ifEmpty { "चॅट (Chat)" },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
@@ -75,13 +74,14 @@ fun ConversationScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface
+                        tint = Color.White
                     )
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                titleContentColor = MaterialTheme.colorScheme.onSurface
+                containerColor = PrimaryDark,
+                titleContentColor = Color.White,
+                navigationIconContentColor = Color.White
             )
         )
         

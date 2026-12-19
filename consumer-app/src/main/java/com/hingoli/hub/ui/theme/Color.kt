@@ -73,8 +73,21 @@ val CardBorder = BorderLight
 // Background shades
 val LightGrayBackground = Color(0xFFF5F5F5)   // Image placeholders
 val VeryLightBlue = Color(0xFFF8FAFC)         // Dialog gradient end
+val SurfaceMuted = Color(0xFFF1F5F9)          // Subtle chip/container bg
+val TextHeading = Color(0xFF0F172A)           // High-contrast dark heading
 val SlateGray = Color(0xFF64748B)             // Labels, hints
 val DarkSlate = Color(0xFF1E293B)             // Dark text
+
+// Semantic status tint tokens
+val StatusSuccess = Color(0xFF16A34A)
+val StatusSuccessBg = Color(0xFFECFDF5)
+val StatusSuccessSoft = Color(0xFFDCFCE7)
+val StatusWarning = Color(0xFFD97706)
+val StatusWarningBg = Color(0xFFFEF3C7)
+val StatusError = Color(0xFFDC2626)
+val StatusInfoBg = Color(0xFFEFF6FF)
+val StatusSkyBg = Color(0xFFE0F2FE)
+val StatusIndigoBg = Color(0xFFE0E7FF)
 
 // Input field colors  
 val InputBorder = Color(0xFFE2E8F0)           // TextField borders
@@ -90,8 +103,8 @@ val OverlayLight = Color(0x33000000)          // 20% black overlay
 
 // ============ SUPER-APP MINI-APP COLOR SYSTEM ============
 val CanvasLight = Color(0xFFF8FAFC)           // Neutral high-contrast canvas
-val HomeThemeColor = Color(0xFF0B63B8)        // Tab 1: होम (Brand Blue)
-val HomeThemeDark = Color(0xFF084B8C)
+val HomeThemeColor = Primary                  // Tab 1: होम (Unified Brand Blue)
+val HomeThemeDark = PrimaryDark
 val SevaThemeColor = Color(0xFF0D9488)        // Tab 2: सेवा (Emerald Teal)
 val SevaThemeDark = Color(0xFF0F766E)
 val BazaarThemeColor = Color(0xFFEA580C)      // Tab 3: बाजार (Vibrant Orange)

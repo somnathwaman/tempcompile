@@ -281,7 +281,7 @@ fun AddProductReviewDialog(
                     onClick = { multipleImageLauncher.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, if (selectedImages.isNotEmpty()) AccentGreen else Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, if (selectedImages.isNotEmpty()) AccentGreen else InputBorder)
                 ) {
                     Icon(
                         Icons.Default.PhotoCamera,
@@ -390,7 +390,7 @@ fun AddProductDialog(
             Text(
                 text = "${Strings.add(isMarathi)} $itemLabel",
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B)
+                color = DarkSlate
             ) 
         },
         text = {
@@ -399,7 +399,7 @@ fun AddProductDialog(
                     .fillMaxWidth()
                     .background(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.White, Color(0xFFF8FAFC))
+                            colors = listOf(Color.White, CanvasLight)
                         )
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -418,7 +418,7 @@ fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -436,7 +436,7 @@ fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -454,7 +454,7 @@ fun AddProductDialog(
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = PrimaryBlue,
-                                unfocusedBorderColor = Color(0xFFE2E8F0),
+                                unfocusedBorderColor = InputBorder,
                                 focusedContainerColor = Color.White,
                                 unfocusedContainerColor = Color.White
                             )
@@ -467,7 +467,7 @@ fun AddProductDialog(
                             Text(
                                 text = Strings.get("Condition", "स्थिती", isMarathi),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF64748B)
+                                color = SlateGray
                             )
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -549,7 +549,7 @@ fun AddProductDialog(
                                     shape = RoundedCornerShape(4.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = PrimaryBlue,
-                                        unfocusedBorderColor = Color(0xFFE2E8F0),
+                                        unfocusedBorderColor = InputBorder,
                                         focusedContainerColor = Color.White,
                                         unfocusedContainerColor = Color.White
                                     )
@@ -593,7 +593,7 @@ fun AddProductDialog(
                                     shape = RoundedCornerShape(4.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = PrimaryBlue,
-                                        unfocusedBorderColor = Color(0xFFE2E8F0),
+                                        unfocusedBorderColor = InputBorder,
                                         focusedContainerColor = Color.White,
                                         unfocusedContainerColor = Color.White
                                     )
@@ -624,7 +624,7 @@ fun AddProductDialog(
                             onClick = { launcher.launch("image/*") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(1.dp, if (selectedImageUri != null) AccentGreen else Color(0xFFE2E8F0))
+                            border = BorderStroke(1.dp, if (selectedImageUri != null) AccentGreen else InputBorder)
                         ) {
                             Icon(
                                 Icons.Default.PhotoCamera,
@@ -665,7 +665,7 @@ fun AddProductDialog(
                 shape = RoundedCornerShape(4.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PrimaryBlue,
-                    disabledContainerColor = Color(0xFFCBD5E1)
+                    disabledContainerColor = DisabledButton
                 )
             ) {
                 Text("${Strings.add(isMarathi)} $itemLabel", fontWeight = FontWeight.SemiBold)

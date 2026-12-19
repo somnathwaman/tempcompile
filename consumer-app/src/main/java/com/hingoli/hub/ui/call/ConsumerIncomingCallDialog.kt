@@ -1,5 +1,7 @@
 package com.hingoli.hub.ui.call
 
+import com.hingoli.hub.ui.theme.*
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -205,7 +207,7 @@ fun ConsumerIncomingCallOverlay(
                 contentAlignment = Alignment.TopCenter
             ) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = Color(0xFF0F2942),
                     shadowElevation = 14.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -216,13 +218,13 @@ fun ConsumerIncomingCallOverlay(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(
-                                modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF22C55E).copy(alpha = 0.22f)),
+                                modifier = Modifier.size(46.dp).clip(CircleShape).background(SuccessGreen.copy(alpha = 0.22f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(24.dp))
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(statusText, color = Color(0xFF86EFAC), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text(statusText, color = Color(0xFF86EFAC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(call.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, maxLines = 1)
                                 Text(call.contextTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1)
                             }
@@ -234,7 +236,7 @@ fun ConsumerIncomingCallOverlay(
                                     scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "rejected")) } }
                                     onDismiss()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
+                                colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f).height(46.dp)
                             ) {
@@ -242,7 +244,7 @@ fun ConsumerIncomingCallOverlay(
                             }
                             Button(
                                 onClick = { startAnswer() },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
+                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1.25f).height(46.dp)
                             ) {
@@ -272,7 +274,7 @@ fun ConsumerIncomingCallOverlay(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(call.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(call.contextTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.5.sp)
+                        Text(call.contextTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 48.dp)) {
                         FloatingActionButton(
@@ -280,7 +282,7 @@ fun ConsumerIncomingCallOverlay(
                                 isMuted = !isMuted
                                 mgr.value?.setMuted(isMuted)
                             },
-                            containerColor = if (isMuted) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.2f)
+                            containerColor = if (isMuted) WarningOrange else Color.White.copy(alpha = 0.2f)
                         ) {
                             Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
                         }
@@ -289,7 +291,7 @@ fun ConsumerIncomingCallOverlay(
                                 isSpeaker = !isSpeaker
                                 mgr.value?.setSpeaker(isSpeaker)
                             },
-                            containerColor = if (isSpeaker) Color(0xFF116DB6) else Color.White.copy(alpha = 0.2f)
+                            containerColor = if (isSpeaker) Primary else Color.White.copy(alpha = 0.2f)
                         ) {
                             Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
                         }
@@ -300,7 +302,7 @@ fun ConsumerIncomingCallOverlay(
                                 mgr.value?.release()
                                 onDismiss()
                             },
-                            containerColor = Color(0xFFEF4444)
+                            containerColor = ErrorRed
                         ) {
                             Icon(Icons.Default.CallEnd, contentDescription = "End", tint = Color.White)
                         }

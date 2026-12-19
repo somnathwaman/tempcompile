@@ -1,5 +1,7 @@
 package com.hingoli.hub.ui.call
 
+import com.hingoli.hub.ui.theme.*
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -508,7 +510,7 @@ fun WebRtcOutgoingCallDialog(
                     Spacer(modifier = Modifier.height(18.dp))
                     Text(calleeName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(listingTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.5.sp)
+                    Text(listingTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp)
                 }
 
                 Row(
@@ -520,7 +522,7 @@ fun WebRtcOutgoingCallDialog(
                             isMuted = !isMuted
                             mgr.value?.setMuted(isMuted)
                         },
-                        containerColor = if (isMuted) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.2f)
+                        containerColor = if (isMuted) WarningOrange else Color.White.copy(alpha = 0.2f)
                     ) {
                         Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
                     }
@@ -529,7 +531,7 @@ fun WebRtcOutgoingCallDialog(
                             isSpeaker = !isSpeaker
                             mgr.value?.setSpeaker(isSpeaker)
                         },
-                        containerColor = if (isSpeaker) Color(0xFF116DB6) else Color.White.copy(alpha = 0.2f)
+                        containerColor = if (isSpeaker) Primary else Color.White.copy(alpha = 0.2f)
                     ) {
                         Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
                     }
@@ -539,7 +541,7 @@ fun WebRtcOutgoingCallDialog(
                             mgr.value?.release()
                             onDismiss()
                         },
-                        containerColor = Color(0xFFEF4444)
+                        containerColor = ErrorRed
                     ) {
                         Icon(Icons.Default.CallEnd, contentDescription = "End Call", tint = Color.White)
                     }

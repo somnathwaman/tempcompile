@@ -62,17 +62,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.core.config.HingoliConfig
 import com.hingoli.hub.ui.components.HingoliConnectLogoMark
 import com.hingoli.hub.ui.theme.AccentRed
+import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val LoginDeepBlue = Color(0xFF0A3D91)
-private val LoginBrandBlue = Color(0xFF0B63B8)
+private val LoginBrandBlue = HomeThemeColor
 private val LoginSkyBlue = Color(0xFF0EA5E9)
-private val LoginAmber = Color(0xFFF59E0B)
+private val LoginAmber = WarningOrange
 private val LoginAmberBright = Color(0xFFFBBF24)
 private val LoginGreen = Color(0xFF10B981)
-private val LoginSlate = Color(0xFF0F172A)
-private val LoginMuted = Color(0xFF64748B)
+private val LoginSlate = TextHeading
+private val LoginMuted = SlateGray
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,7 +172,7 @@ fun LoginScreen(
                         Text(
                             text = "हिंगोलीचे आपले सुपर अ‍ॅप",
                             color = Color.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -352,7 +353,7 @@ private fun HeroFeatureChip(
             Text(
                 text = label,
                 color = Color.White,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
@@ -486,7 +487,7 @@ private fun PhoneInputStep(
                 placeholder = {
                     Text(
                         "सिम नंबर निवडण्यासाठी टॅप करा",
-                        color = Color(0xFF64748B),
+                        color = SlateGray,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -509,7 +510,7 @@ private fun PhoneInputStep(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(24.dp)
-                                .background(Color(0xFFCBD5E1))
+                                .background(DisabledButton)
                         )
                     }
                 },
@@ -532,9 +533,9 @@ private fun PhoneInputStep(
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = if (isSimLocked) LoginGreen else LoginBrandBlue,
-                    unfocusedBorderColor = if (isSimLocked) LoginGreen else Color(0xFFCBD5E1),
-                    focusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color(0xFFF0F9FF),
-                    unfocusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color(0xFFF8FAFC)
+                    unfocusedBorderColor = if (isSimLocked) LoginGreen else DisabledButton,
+                    focusedContainerColor = if (isSimLocked) StatusSuccessBg else Color(0xFFF0F9FF),
+                    unfocusedContainerColor = if (isSimLocked) StatusSuccessBg else CanvasLight
                 )
             )
             // Intercept taps: open SIM picker when not yet locked; ignore all taps once locked!
@@ -549,7 +550,7 @@ private fun PhoneInputStep(
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFFECFDF5),
+                color = StatusSuccessBg,
                 border = BorderStroke(1.dp, Color(0xFF6EE7B7))
             ) {
                 Row(
@@ -565,7 +566,7 @@ private fun PhoneInputStep(
                     )
                     Text(
                         text = "सिम नंबर निवडले • SIM Verified",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF065F46)
                     )
@@ -646,7 +647,7 @@ private fun PhoneInputStep(
         // Trust Pill
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFFECFDF5),
+            color = StatusSuccessBg,
             border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -663,7 +664,7 @@ private fun PhoneInputStep(
                 )
                 Text(
                     text = "100% सुरक्षित OTP लॉगिन • पासवर्डची गरज नाही",
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF065F46)
                 )
@@ -693,7 +694,7 @@ private fun OtpInputStep(
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFFF1F5F9),
+                color = SurfaceMuted,
                 modifier = Modifier
                     .size(40.dp)
                     .clickable(onClick = onBack)
@@ -717,7 +718,7 @@ private fun OtpInputStep(
                 )
                 Text(
                     text = "+91 ${uiState.phone}",
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = LoginBrandBlue
                 )
@@ -728,7 +729,7 @@ private fun OtpInputStep(
 
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = Color(0xFFEFF6FF),
+            color = StatusInfoBg,
             border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -745,7 +746,7 @@ private fun OtpInputStep(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = LoginSlate
                 )
@@ -776,9 +777,9 @@ private fun OtpInputStep(
             ),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = LoginBrandBlue,
-                unfocusedBorderColor = Color(0xFFCBD5E1),
+                unfocusedBorderColor = DisabledButton,
                 focusedContainerColor = Color(0xFFF0F9FF),
-                unfocusedContainerColor = Color(0xFFF8FAFC)
+                unfocusedContainerColor = CanvasLight
             )
         )
 
@@ -790,12 +791,12 @@ private fun OtpInputStep(
         ) {
             Text(
                 text = "OTP मिळाला नाही? ",
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 color = LoginMuted
             )
             Text(
                 text = "पुन्हा पाठवा",
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 color = LoginBrandBlue,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.clickable(enabled = !uiState.isLoading) { onResend() }
@@ -854,7 +855,7 @@ private fun LoginFooterLinks() {
     ) {
         Text(
             text = "पुढे जाताना तुम्ही आमच्या नियम व अटी मान्य करता:",
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             color = LoginMuted,
             textAlign = TextAlign.Center
         )
@@ -870,7 +871,7 @@ private fun LoginFooterLinks() {
                 color = LoginBrandBlue,
                 modifier = Modifier.clickable { openUrl(HingoliConfig.TERMS_OF_SERVICE_URL) }
             )
-            Text("•", fontSize = 11.sp, color = Color(0xFFCBD5E1))
+            Text("•", fontSize = 11.sp, color = DisabledButton)
             Text(
                 text = "Privacy Policy",
                 fontSize = 11.sp,

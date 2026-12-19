@@ -50,12 +50,12 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-val BazaarOrange = Color(0xFFEA580C)
+val BazaarOrange = BazaarThemeColor
 val BazaarOrangeBright = Color(0xFFF97316)
-val BazaarOrangeDark = Color(0xFFC2410C)
+val BazaarOrangeDark = BazaarThemeDark
 val BazaarOrangeSoft = Color(0xFFFFF7ED)
-val BazaarDealGreen = Color(0xFF16A34A)
-val BazaarCanvas = Color(0xFFF8FAFC)
+val BazaarDealGreen = StatusSuccess
+val BazaarCanvas = CanvasLight
 
 /**
  * Normalizes unit selling price and optional MRP for any ShopProduct regardless of
@@ -105,7 +105,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         titleMr = "मोबाईल",
         titleEn = "Mobiles",
         iconRes = R.drawable.img_bz_cat_mobile,
-        gradientTop = Color(0xFFE0F2FE),
+        gradientTop = StatusSkyBg,
         gradientBottom = Color(0xFFBAE6FD),
         keywords = listOf("mobile", "smartphone", "phone", "5g", "iphone", "samsung", "redmi", "realme", "vivo", "oppo", "charger", "power bank", "earbud", "neckband", "मोबाईल")
     ),
@@ -132,7 +132,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         titleMr = "फर्निचर",
         titleEn = "Furniture",
         iconRes = R.drawable.img_bz_cat_furniture,
-        gradientTop = Color(0xFFFEF3C7),
+        gradientTop = StatusWarningBg,
         gradientBottom = Color(0xFFFDE68A),
         keywords = listOf("furniture", "chair", "sofa", "study table", "laptop table", "table", "bed", "wardrobe", "cupboard", "shoe rack", "rack", "lamp", "decor", "फर्निचर")
     ),
@@ -177,7 +177,7 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         titleMr = "पुस्तके व स्टेशनरी",
         titleEn = "Books",
         iconRes = R.drawable.img_bz_cat_books,
-        gradientTop = Color(0xFFDCFCE7),
+        gradientTop = StatusSuccessSoft,
         gradientBottom = Color(0xFFBBF7D0),
         keywords = listOf("book", "stationery", "notebook", "long book", "diary", "pen", "pencil", "geometry box", "backpack", "school bag", "exam", "पुस्तक")
     )
@@ -621,7 +621,7 @@ fun BazaarProductQuickCard(
         modifier = modifier.clickable(onClick = onCardClick),
         shape = RoundedCornerShape(if (compactThreeGrid) 11.dp else 14.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+        border = BorderStroke(1.dp, BorderLight),
         shadowElevation = 1.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -629,7 +629,7 @@ fun BazaarProductQuickCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (compactThreeGrid) 82.dp else 106.dp)
-                    .background(Color(0xFFF8FAFC))
+                    .background(CanvasLight)
             ) {
                 AsyncImage(
                     model = product.imageUrl,
@@ -682,7 +682,7 @@ fun BazaarProductQuickCard(
                     Spacer(modifier = Modifier.height(5.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFDCFCE7)
+                        color = StatusSuccessSoft
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),

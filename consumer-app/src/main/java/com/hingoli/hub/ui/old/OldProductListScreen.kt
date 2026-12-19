@@ -134,7 +134,7 @@ fun OldProductListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp))
+                    .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(BazaarOrangeDark, BazaarOrange, BazaarOrangeBright)
@@ -183,7 +183,7 @@ fun OldProductListScreen(
                                             "⚡ ${deliveryCfg.displayLabel(false)} • ${uiState.filteredProducts.size} items"
                                         },
                                         color = Color.White.copy(alpha = 0.92f),
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -223,7 +223,7 @@ fun OldProductListScreen(
                                     Text(
                                         text = if (isMarathi) "$activeCategoryTitle मध्ये शोधा..." else "Search in $activeCategoryTitle...",
                                         color = TextSecondary,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -286,7 +286,7 @@ fun OldProductListScreen(
                         color = if (isAllSelected) BazaarOrangeSoft else Color.White,
                         border = BorderStroke(
                             width = if (isAllSelected) 1.5.dp else 1.dp,
-                            color = if (isAllSelected) BazaarOrange else Color(0xFFE5E7EB)
+                            color = if (isAllSelected) BazaarOrange else BorderLight
                         )
                     ) {
                         Row(
@@ -331,7 +331,7 @@ fun OldProductListScreen(
                         color = if (selected) BazaarOrangeSoft else Color.White,
                         border = BorderStroke(
                             width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) BazaarOrange else Color(0xFFE5E7EB)
+                            color = if (selected) BazaarOrange else BorderLight
                         )
                     ) {
                         Row(
@@ -356,7 +356,7 @@ fun OldProductListScreen(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isMarathi) cat.titleMr else cat.titleEn,
-                                fontSize = 11.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 color = if (selected) BazaarOrangeDark else TextPrimary
                             )

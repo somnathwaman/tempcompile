@@ -153,7 +153,7 @@ fun B2bWholesaleScreen(
                 }
             }
         },
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = CanvasLight
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -164,7 +164,7 @@ fun B2bWholesaleScreen(
         ) {
             uiState.statusMessage?.let { msg ->
                 item {
-                    Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = StatusSuccessBg, modifier = Modifier.fillMaxWidth()) {
                         Text(msg, modifier = Modifier.padding(12.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }

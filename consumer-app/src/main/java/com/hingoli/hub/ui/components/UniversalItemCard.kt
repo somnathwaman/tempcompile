@@ -60,7 +60,7 @@ fun UniversalItemCard(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                        .background(Color(0xFFF5F5F5)),
+                        .background(LightGrayBackground),
                     contentScale = ContentScale.Crop
                 )
                 
@@ -160,7 +160,7 @@ fun UniversalItemCardHorizontal(
                 modifier = Modifier
                     .size(imageSize)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFF5F5F5)),
+                    .background(LightGrayBackground),
                 contentScale = ContentScale.Crop
             )
             
