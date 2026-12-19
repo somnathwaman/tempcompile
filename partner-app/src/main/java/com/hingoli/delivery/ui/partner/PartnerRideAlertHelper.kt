@@ -188,6 +188,8 @@ object PartnerRideAlertHelper {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setAutoCancel(true)
+            .setOngoing(true)
+            .setFullScreenIntent(pi, true)
             .setContentIntent(pi)
             .build()
         try {

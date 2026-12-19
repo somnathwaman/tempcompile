@@ -272,11 +272,20 @@ fun WebRtcOutgoingCallDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0F2942)) {
             Column(
-                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -296,7 +305,10 @@ fun WebRtcOutgoingCallDialog(
                     Text(listingTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 13.5.sp)
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.navigationBarsPadding().padding(bottom = 52.dp)
+                ) {
                     FloatingActionButton(
                         onClick = {
                             isMuted = !isMuted

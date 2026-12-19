@@ -130,7 +130,15 @@ function sendFcmNotification(string $fcmToken, string $title, string $body, arra
     if ($code >= 200 && $code < 300) {
         return true;
     }
-    error_log("FCM v1 send failed HTTP $code: " . substr((string)$raw, 0, 200));
+    $errStr = (string)$raw;
+    error_log("FCM v1 send failed HTTP $code: " . substr($errStr, 0, 200));
+    if ($code === 404 || str_contains($errStr, 'UNREGISTERED') || str_contains($errStr, 'NotRegistered')) {
+        try {
+            $db = getDB();
+            $db->prepare("UPDATE partner_profiles SET fcm_token = NULL WHERE fcm_token = ?")->execute([$fcmToken]);
+            $db->prepare("DELETE FROM user_fcm_tokens WHERE fcm_token = ?")->execute([$fcmToken]);
+        } catch (Throwable $ignore) {}
+    }
     return false;
 }
 

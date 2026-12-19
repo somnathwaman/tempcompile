@@ -124,18 +124,34 @@ fun HingoliPartnerAppRoot(
         onDispose { rtcManager.value?.release() }
     }
 
+    // One-shot incoming-call & FCM refresh whenever Partner app returns to foreground (zero idle polling!)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, state.isLoggedIn) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && state.isLoggedIn) {
+                viewModel.pollIncomingCalls {}
+                runCatching {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                        .addOnSuccessListener { tok -> if (!tok.isNullOrBlank()) viewModel.registerFcmToken(tok) }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Event-driven FCM Push listener (ZERO idle 5s polling!)
     LaunchedEffect(state.isLoggedIn, state.profile?.role) {
         val role = state.profile?.roleEnum ?: return@LaunchedEffect
         if (!state.isLoggedIn) return@LaunchedEffect
-        // One-shot initial fetch on login/role load
+        // One-shot initial fetch on login/role load (ALL roles including Riders & Delivery Boys receive in-app calls!)
+        viewModel.pollIncomingCalls {}
         if (!role.isRider && !role.isDeliveryBoy) {
             viewModel.pollChatThreads {}
-            viewModel.pollIncomingCalls {}
         }
         PartnerPushBus.events.collect { ev ->
             when (ev.type) {
-                "incoming_call" -> if (!role.isRider && !role.isDeliveryBoy) viewModel.pollIncomingCalls {}
+                "incoming_call" -> viewModel.pollIncomingCalls {}
                 "call_ended" -> {
                     val endedId = ev.data["call_id"]?.toLongOrNull()
                     if (endedId == null || state.activeCall?.callId == endedId || state.incomingCall?.callId == endedId) {
@@ -729,7 +745,7 @@ fun HingoliPartnerAppRoot(
                 }
 
                 if (isRinging) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.navigationBarsPadding().padding(bottom = 56.dp)) {
                         FloatingActionButton(
                             onClick = { viewModel.endCallRemote(displayCall.callId, "rejected") },
                             containerColor = PartnerRed
@@ -775,7 +791,7 @@ fun HingoliPartnerAppRoot(
                         }
                     }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.navigationBarsPadding().padding(bottom = 56.dp)) {
                         FloatingActionButton(
                             onClick = {
                                 val next = !state.isCallMuted
