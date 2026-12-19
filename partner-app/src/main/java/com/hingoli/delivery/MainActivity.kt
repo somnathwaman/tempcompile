@@ -15,8 +15,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -292,37 +295,109 @@ fun HingoliPartnerAppRoot(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            Surface(
+                color = Color.White,
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDest = navBackStackEntry?.destination
-                tabs.forEach { tab ->
-                    val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
-                    val label = when {
-                        tab == PartnerTab.Requests && role.isRider -> if (state.isMarathi) "राईड्स" else "Rides"
-                        tab == PartnerTab.Requests && role.isDeliveryBoy -> if (state.isMarathi) "डिलिव्हरी" else "Deliveries"
-                        tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "ऑर्डर्स" else "Orders"
-                        tab == PartnerTab.Requests -> if (state.isMarathi) "बुकिंग्ज" else "Bookings"
-                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> if (state.isMarathi) "गाड्या" else "Fleet"
-                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SERVICE_PROVIDER -> if (state.isMarathi) "दर पत्रक" else "Rates"
-                        tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "उत्पादने" else "Products"
-                        tab == PartnerTab.Manage -> if (state.isMarathi) "व्यवसाय" else "Business"
-                        else -> if (state.isMarathi) tab.labelMr else tab.labelEn
-                    }
-                    NavigationBarItem(
-                        icon = { Icon(tab.icon, contentDescription = label) },
-                        label = { Text(label, maxLines = 1) },
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .height(66.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
+                        val accent = when {
+                            tab == PartnerTab.Home -> PartnerBlue
+                            tab == PartnerTab.Requests && role.isRider -> PartnerIndigo
+                            tab == PartnerTab.Requests && role.isDeliveryBoy -> PartnerOrange
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
+                            tab == PartnerTab.Requests -> PartnerTeal
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> PartnerIndigo
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
+                            tab == PartnerTab.Manage -> PartnerTeal
+                            tab == PartnerTab.Inbox -> Color(0xFF1E293B)
+                            else -> PartnerBlueDark
                         }
-                    )
+                        val drawableRes = when {
+                            tab == PartnerTab.Home -> R.drawable.ic_color_home
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.AUTO_RIDER -> R.drawable.ic_rapido_auto
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> R.drawable.ic_rapido_cab
+                            tab == PartnerTab.Requests && (role == com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER || role.isDeliveryBoy) -> R.drawable.ic_rapido_parcel
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
+                            tab == PartnerTab.Requests -> R.drawable.ic_color_mechanic
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> R.drawable.ic_rapido_cab
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
+                            tab == PartnerTab.Manage -> R.drawable.ic_color_mechanic
+                            tab == PartnerTab.Inbox -> R.drawable.ic_color_shodh
+                            else -> R.drawable.ic_color_account
+                        }
+                        val label = when {
+                            tab == PartnerTab.Requests && role.isRider -> if (state.isMarathi) "राईड्स" else "Rides"
+                            tab == PartnerTab.Requests && role.isDeliveryBoy -> if (state.isMarathi) "डिलिव्हरी" else "Deliveries"
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "ऑर्डर्स" else "Orders"
+                            tab == PartnerTab.Requests -> if (state.isMarathi) "बुकिंग्ज" else "Bookings"
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> if (state.isMarathi) "गाड्या" else "Fleet"
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SERVICE_PROVIDER -> if (state.isMarathi) "दर पत्रक" else "Rates"
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "उत्पादने" else "Products"
+                            tab == PartnerTab.Manage -> if (state.isMarathi) "व्यवसाय" else "Business"
+                            else -> if (state.isMarathi) tab.labelMr else tab.labelEn
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Top
+                        ) {
+                            // Top accent indicator bar matching main Connect app
+                            Box(
+                                modifier = Modifier
+                                    .width(34.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                                    .background(if (selected) accent else Color.Transparent)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .width(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = drawableRes),
+                                    contentDescription = label,
+                                    modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_rapido_parcel) 28.dp else 24.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (selected) accent else Color(0xFF64748B),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -445,6 +520,7 @@ fun HingoliPartnerAppRoot(
     }
 
     // Full-screen 2-way Real-time Chat Overlay
+    } // end root Box for Scaffold + top-50% offer overlay
     state.activeChatThread?.let { thread ->
         var draft by remember(thread.threadId) { mutableStateOf("") }
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {

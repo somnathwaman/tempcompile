@@ -1,10 +1,12 @@
 package com.hingoli.delivery.ui.partner
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,17 +17,64 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hingoli.delivery.data.model.PartnerRole
+
+/**
+ * Unified Hingoli Connect Partner brand mark:
+ * Interlocking saffron-orange + cyan-blue Connect rings + verified green Pro dot.
+ */
+@Composable
+fun HingoliPartnerLogoMark(modifier: Modifier = Modifier, size: Dp = 44.dp) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val stroke = w * 0.135f
+            drawCircle(
+                color = Color(0xFFF97316),
+                radius = w * 0.25f,
+                center = Offset(w * 0.35f, h * 0.56f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            drawCircle(
+                color = Color(0xFF38BDF8),
+                radius = w * 0.25f,
+                center = Offset(w * 0.63f, h * 0.42f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+        // Subtle green Verified Pro partner badge at top-right
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(size * 0.34f)
+                .clip(CircleShape)
+                .background(Color(0xFF22C55E)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(size * 0.22f)
+            )
+        }
+    }
+}
 
 fun roleIcon(role: PartnerRole): ImageVector = when (role) {
     PartnerRole.AUTO_RIDER -> Icons.Default.ElectricRickshaw
@@ -110,19 +159,33 @@ fun PartnerLoginScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(18.dp))
-                    Text(
-                        text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",
-                        color = Color.White,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (isMr) "चालक, सेवा तज्ञ, दुकानदार व ट्रॅव्हल एजन्सीसाठी एकच अ‍ॅप"
-                        else "One unified app for Captains, Service Pros, Sellers & Agencies",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 13.5.sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                HingoliPartnerLogoMark(size = 42.dp)
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",
+                                color = Color.White,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = if (isMr) "चालक • सेवा • बाजार • ट्रॅव्हल्स"
+                                else "Riders • Services • Bazaar • Travels",
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
         }

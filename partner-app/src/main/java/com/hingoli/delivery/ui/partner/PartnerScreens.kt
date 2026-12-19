@@ -72,27 +72,38 @@ fun PartnerHomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = profile?.businessName?.ifBlank { profile.name } ?: "Hingoli Partner",
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (profile?.kycStatus == "verified") {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(Icons.Default.Verified, contentDescription = "Verified", tint = Color(0xFF4ADE80), modifier = Modifier.size(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White.copy(alpha = 0.16f),
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    HingoliPartnerLogoMark(size = 28.dp)
                                 }
                             }
-                            Text(
-                                text = if (isMr) role.titleMr else role.titleEn,
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = profile?.businessName?.ifBlank { profile.name } ?: "Hingoli Partner",
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (profile?.kycStatus == "verified") {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(Icons.Default.Verified, contentDescription = "Verified", tint = Color(0xFF4ADE80), modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                                Text(
+                                    text = if (isMr) role.titleMr else role.titleEn,
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IconButton(onClick = onRefresh) {
