@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Hingoli Connect Partner API v1 (com.hellohingoli.app)
+ * Hingoli Connect Partner API v1 (com.hellohingoli.info)
  * Unified backend for Captains (Auto/Cab/Tempo/Delivery),
  * Service Providers, Bazaar Shop Sellers, and Business / Travel Agencies.
  */

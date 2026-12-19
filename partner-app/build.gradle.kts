@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -22,10 +21,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hellohingoli.app"
+        applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
+        versionCode = 4
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -122,10 +121,8 @@ dependencies {
     // DataStore
     implementation(libs.datastore.preferences)
     
-    // Firebase
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.messaging)
-    implementation(libs.firebase.database)
+    // Note: Firebase/google-services removed for com.hellohingoli.info (unused in partner-app/src/)
+    // Re-add after registering com.hellohingoli.info in Firebase Console project hellohingoliapp
     
     // Coil for images
     implementation(libs.coil.compose)

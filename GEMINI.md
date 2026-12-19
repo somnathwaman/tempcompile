@@ -23,8 +23,8 @@ Root Gradle project: `HingoliConnect` (`settings.gradle.kts`, `build.gradle.kts`
    - **Toolchain:** Gradle `8.9`, AGP `8.7.2`, Kotlin `2.0.21`, JDK `17`, `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`
    - **Stack:** Jetpack Compose (BOM `2024.11.00`), Material 3, Hilt `2.52`, Navigation Compose `2.8.4`, Retrofit `2.11.0`, OkHttp `4.12.0`, Coil `2.7.0`, DataStore `1.1.1`, Firebase RTDB & Messaging, Google Maps Compose, Razorpay Checkout, Media3 ExoPlayer, `:core`.
 3. **Partner Companion App (`:partner-app` -> `partner-app/`):**
-   - **App Name / Package:** `Hingoli Connect Partner` (`com.hellohingoli.app`) | **Version:** `2.0.0` (`versionCode = 2`)
-   - **Stack:** Jetpack Compose (BOM `2024.11.00`), Material 3, Hilt `2.52`, Retrofit `2.11.0`, DataStore `1.1.1`, Firebase RTDB/FCM, Coil `2.7.0`, `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, 16 KB page-size aligned).
+   - **App Name / Package:** `Hingoli Connect Partner` (`com.hellohingoli.info`) | **Version:** `2.0.0` (`versionCode = 4`, superseding old offline guide `versionCode = 3` on Play Production)
+   - **Stack:** Jetpack Compose (BOM `2024.11.00`), Material 3, Hilt `2.61`, Retrofit `2.11.0`, DataStore `1.1.1`, Coil `2.7.0`, `:core` (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, 16 KB page-size aligned).
 4. **SMS Gateway Utility App (`sms-gateway/`, standalone legacy Gradle project):**
    - **App Name / Package:** `SMS Gateway` (`com.hellohingoli.smsgateway`) | **Version:** `1.0` (`versionCode = 1`, `minSdk = 24`, `compileSdk = 35`)
    - **Stack:** Legacy XML/ViewBinding (`AppCompatActivity`, `RecyclerView`), Room `2.6.1`, Firebase RTDB/FCM.
