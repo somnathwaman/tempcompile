@@ -21,21 +21,16 @@ class PartnerRepository @Inject constructor(
     suspend fun getSavedRole(): String = tokenManager.getRole()
     suspend fun logout() = tokenManager.clearTokens()
 
-    private fun extractErrorMessage(res: Response<*>, fallback: String): String {
+    private fun extractErrorMessage(res: Response<*>, bodyMessage: String?, fallback: String): String {
         return try {
             val raw = res.errorBody()?.string()
             if (!raw.isNullOrBlank()) {
                 val msg = JSONObject(raw).optString("message")
                 if (msg.isNotBlank()) return msg
             }
-            res.body()?.let { body ->
-                if (body is com.hingoli.delivery.data.model.PartnerApiResponse<*> && !body.message.isNullOrBlank()) {
-                    return body.message
-                }
-            }
-            fallback
+            if (!bodyMessage.isNullOrBlank()) bodyMessage else fallback
         } catch (_: Exception) {
-            fallback
+            if (!bodyMessage.isNullOrBlank()) bodyMessage else fallback
         }
     }
 
@@ -45,7 +40,7 @@ class PartnerRepository @Inject constructor(
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
                 Result.Success(res.body()!!.data!!)
             } else {
-                Result.Error(extractErrorMessage(res, "Failed to send OTP"))
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to send OTP"))
             }
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")
@@ -75,7 +70,7 @@ class PartnerRepository @Inject constructor(
                 tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
                 Result.Success(auth)
             } else {
-                Result.Error(extractErrorMessage(res, "Invalid OTP"))
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Invalid OTP"))
             }
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")

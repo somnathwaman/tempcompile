@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.8` (`versionCode = 8`, Play Console Production `8 (1.0.8)`) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.9` (`versionCode = 9`, Play Console Production & Internal `9 (1.0.9)`) |
 | **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.app`) • `v2.0.0` (`versionCode = 2`, unified Captains, Service Providers, Bazaar Sellers & Business/Travel Agencies) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50443973460` (`Hingoli Connect Android CI`, commit `39b42fd`, `success` in 5m09s — JDK 25, Gradle `9.9.4`, AGP `9.5.3`, built-in Kotlin `2.2.10`, KSP `2.3.16`, Hilt `2.61`, Firebase BoM `35.3.0`, Razorpay `1.6.41`; latest Play Store release: `Run #50282848069` / `connect-v1.0.8` -> `8 (1.0.8)`) |
+| **Latest Green Android CI Run** | `Run #50446684673` (`Hingoli Connect Android CI`, commit `3b5f39d`, `success` — Release `connect-v1.0.9` -> Play Production & Internal `9 (1.0.9)`, JDK 25, Gradle `9.9.4`, AGP `9.5.3`, built-in Kotlin `2.2.10`, KSP `2.3.16`, Hilt `2.61`, Firebase BoM `35.3.0`, Razorpay `1.6.41`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
