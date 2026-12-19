@@ -34,6 +34,9 @@ data class PartnerUiState(
     val rateCard: List<PartnerRateItem> = emptyList(),
     val earnings: PartnerEarningsData? = null,
     val inbox: PartnerInboxData? = null,
+    val listings: List<PartnerListingItem> = emptyList(),
+    val jobs: List<PartnerJobItem> = emptyList(),
+    val reviews: List<PartnerReviewItem> = emptyList(),
     val error: String? = null,
     val message: String? = null
 )
@@ -186,6 +189,24 @@ class PartnerViewModel @Inject constructor(
             launch {
                 when (val ib = repo.getInbox()) {
                     is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val ls = repo.getListings()) {
+                    is Result.Success -> _uiState.update { it.copy(listings = ls.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val jb = repo.getJobs()) {
+                    is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val rv = repo.getReviews()) {
+                    is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }
                     is Result.Error -> Unit
                 }
             }
@@ -350,6 +371,56 @@ class PartnerViewModel @Inject constructor(
                 is Result.Success -> {
                     _uiState.update { s -> s.copy(profile = s.profile?.copy(kycStatus = "pending", kycDocRef = docRef), message = r.data) }
                 }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun createListing(title: String, type: String, description: String, location: String, phone: String) {
+        viewModelScope.launch {
+            when (val r = repo.createListing(title, type, description, location, phone)) {
+                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun toggleListingStatus(listingId: Long, active: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.toggleListingStatus(listingId, active)) {
+                is Result.Success -> _uiState.update { s ->
+                    s.copy(
+                        listings = s.listings.map { if (it.listingId == listingId) it.copy(status = if (active) "active" else "paused") else it },
+                        message = if (active) "Listing Live on Hingoli Connect" else "Listing Paused"
+                    )
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun postJob(title: String, location: String, salMin: Double, salMax: Double, vacancies: Int) {
+        viewModelScope.launch {
+            when (val r = repo.postJob(title, location, salMin, salMax, vacancies)) {
+                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun closeJob(listingId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.closeJob(listingId)) {
+                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun replyReview(reviewId: Long, reply: String) {
+        viewModelScope.launch {
+            when (val r = repo.replyReview(reviewId, reply)) {
+                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }

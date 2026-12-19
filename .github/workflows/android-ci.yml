@@ -84,7 +84,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Compile Delivery App Debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.app_target == 'delivery-app' || inputs.app_target == 'all') }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'delivery-app' || inputs.app_target == 'all' }}
         working-directory: delivery-app
         run: |
           ./gradlew :app:compileDebugKotlin :app:assembleDebug \

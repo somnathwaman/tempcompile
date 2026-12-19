@@ -103,8 +103,11 @@ android {
         buildConfig = true
     }
     
-    // Packaging options to exclude duplicate files
+    // Packaging options to exclude duplicate files & support 16 KB page sizes (Android 15/16)
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/DEPENDENCIES"

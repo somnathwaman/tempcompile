@@ -219,6 +219,7 @@ data class PartnerEnquiryItem(
     @SerializedName("listing_id") val listingId: Long? = null,
     val title: String = "",
     @SerializedName("customer_name") val customerName: String = "",
+    val phone: String = "",
     val message: String = "",
     @SerializedName("created_at") val createdAt: String? = null
 )
@@ -235,4 +236,48 @@ data class PartnerInboxBooking(
 data class PartnerInboxData(
     val enquiries: List<PartnerEnquiryItem> = emptyList(),
     val bookings: List<PartnerInboxBooking> = emptyList()
+)
+
+data class PartnerListingItem(
+    @SerializedName("listing_id") val listingId: Long,
+    @SerializedName("listing_type") val listingType: String = "services",
+    val title: String = "",
+    val description: String = "",
+    @SerializedName("category_name") val categoryName: String = "",
+    val location: String = "",
+    val city: String = "Hingoli",
+    val phone: String = "",
+    val availability: String = "9 AM - 9 PM",
+    @SerializedName("hourly_rate") val hourlyRate: Double = 0.0,
+    @SerializedName("main_image_url") val mainImageUrl: String? = null,
+    val status: String = "active",
+    @SerializedName("is_verified") val isVerified: Boolean = false,
+    @SerializedName("view_count") val viewCount: Int = 0,
+    @SerializedName("review_count") val reviewCount: Int = 0,
+    @SerializedName("avg_rating") val avgRating: Double = 0.0
+)
+
+data class PartnerJobItem(
+    @SerializedName("listing_id") val listingId: Long,
+    val title: String = "",
+    val description: String = "",
+    val location: String = "Hingoli",
+    @SerializedName("employment_type") val employmentType: String = "full_time",
+    @SerializedName("salary_min") val salaryMin: Double = 0.0,
+    @SerializedName("salary_max") val salaryMax: Double = 0.0,
+    val vacancies: Int = 1,
+    @SerializedName("education_required") val educationRequired: String = "",
+    val status: String = "active",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerReviewItem(
+    @SerializedName("review_id") val reviewId: Long,
+    @SerializedName("listing_id") val listingId: Long = 0,
+    @SerializedName("listing_title") val listingTitle: String = "",
+    @SerializedName("reviewer_name") val reviewerName: String = "Hingoli User",
+    val rating: Int = 5,
+    val content: String = "",
+    @SerializedName("seller_response") val sellerResponse: String = "",
+    @SerializedName("created_at") val createdAt: String? = null
 )

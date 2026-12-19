@@ -149,18 +149,23 @@ fun HingoliPartnerAppRoot(
             composable(PartnerTab.Manage.route) {
                 PartnerManageScreen(
                     state = state,
+                    onCreateListing = viewModel::createListing,
+                    onToggleListingStatus = viewModel::toggleListingStatus,
                     onToggleProductStock = viewModel::toggleProductStock,
                     onAddProduct = viewModel::addProduct,
                     onToggleFleet = viewModel::toggleFleetAvailability,
                     onUpdateFleetRate = viewModel::updateFleetRate,
                     onAddFleet = viewModel::addFleetVehicle,
                     onAddRateItem = viewModel::addRateItem,
-                    onDeleteRateItem = viewModel::deleteRateItem
+                    onDeleteRateItem = viewModel::deleteRateItem,
+                    onPostJob = viewModel::postJob,
+                    onCloseJob = viewModel::closeJob
                 )
             }
             composable(PartnerTab.Inbox.route) {
                 PartnerInboxScreen(
                     state = state,
+                    onReplyReview = viewModel::replyReview,
                     onRefresh = viewModel::refreshAll
                 )
             }

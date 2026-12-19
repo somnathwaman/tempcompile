@@ -339,4 +339,75 @@ class PartnerRepository @Inject constructor(
             Result.Error(e.message ?: "Network error")
         }
     }
+
+    suspend fun getListings(): Result<List<PartnerListingItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getListings()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(res.body()?.message ?: "Failed to load listings")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun createListing(title: String, type: String, description: String, location: String, phone: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.createListing(
+                    mapOf("title" to title, "listing_type" to type, "description" to description, "location" to location, "phone" to phone)
+                )
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Listing live")
+                else Result.Error(res.body()?.message ?: "Failed to create listing")
+            } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+        }
+
+    suspend fun toggleListingStatus(listingId: Long, active: Boolean): Result<Boolean> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.updateListing(listingId, mapOf("status" to if (active) "active" else "paused"))
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(active)
+                else Result.Error(res.body()?.message ?: "Failed to update listing")
+            } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+        }
+
+    suspend fun getJobs(): Result<List<PartnerJobItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getJobs()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(res.body()?.message ?: "Failed to load jobs")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun postJob(title: String, location: String, salMin: Double, salMax: Double, vacancies: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.postJob(
+                    mapOf("title" to title, "location" to location, "salary_min" to salMin, "salary_max" to salMax, "vacancies" to vacancies)
+                )
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Job posted")
+                else Result.Error(res.body()?.message ?: "Failed to post job")
+            } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+        }
+
+    suspend fun closeJob(listingId: Long): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.closeJob(listingId)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success("Job closed")
+            else Result.Error(res.body()?.message ?: "Failed to close job")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getReviews(): Result<List<PartnerReviewItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getReviews()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(res.body()?.message ?: "Failed to load reviews")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun replyReview(reviewId: Long, reply: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.replyReview(reviewId, mapOf("reply" to reply))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success("Reply posted")
+            else Result.Error(res.body()?.message ?: "Failed to post reply")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
 }

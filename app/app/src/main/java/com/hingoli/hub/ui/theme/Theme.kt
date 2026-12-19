@@ -50,8 +50,6 @@ fun HingoliConnectTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            // Use a clean, light status bar for minimalist look
-            window.statusBarColor = SurfaceLight.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
         }
     }

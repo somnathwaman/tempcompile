@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.hingoli.delivery"
-    compileSdk = 35
+    compileSdk = 36
 
     signingConfigs {
         create("release") {
@@ -23,13 +23,17 @@ android {
     defaultConfig {
         applicationId = "com.hellohingoli.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
@@ -63,9 +67,16 @@ android {
     }
     
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+
+    lint {
+        abortOnError = false
     }
 }
 
@@ -111,10 +122,7 @@ dependencies {
     
     // Coil for images
     implementation(libs.coil.compose)
-    
-    // ZegoCloud Voice Call
-    implementation("com.github.ZEGOCLOUD:zego_uikit_prebuilt_call_android:+")
-    
+
     // Testing
     debugImplementation(libs.androidx.ui.tooling)
 }

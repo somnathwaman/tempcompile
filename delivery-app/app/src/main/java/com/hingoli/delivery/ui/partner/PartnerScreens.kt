@@ -5,9 +5,11 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -512,41 +514,50 @@ fun PartnerRequestsScreen(
 @Composable
 fun PartnerManageScreen(
     state: PartnerUiState,
+    onCreateListing: (String, String, String, String, String) -> Unit,
+    onToggleListingStatus: (Long, Boolean) -> Unit,
     onToggleProductStock: (Long, Boolean) -> Unit,
     onAddProduct: (String, Double, Double?, Int) -> Unit,
     onToggleFleet: (Long, Boolean) -> Unit,
     onUpdateFleetRate: (Long, Int, Int?) -> Unit,
     onAddFleet: (String, String, Boolean, Int) -> Unit,
     onAddRateItem: (String, Double) -> Unit,
-    onDeleteRateItem: (Long) -> Unit
+    onDeleteRateItem: (Long) -> Unit,
+    onPostJob: (String, String, Double, Double, Int) -> Unit,
+    onCloseJob: (Long) -> Unit
 ) {
     val isMr = state.isMarathi
     val initialTab = when (state.profile?.roleEnum) {
-        PartnerRole.SHOP -> 0
-        PartnerRole.BUSINESS, PartnerRole.CAPTAIN_CAB, PartnerRole.CAPTAIN_TEMPO -> 1
-        else -> 2
+        PartnerRole.SHOP -> 1
+        PartnerRole.BUSINESS -> 0
+        PartnerRole.CAPTAIN_CAB, PartnerRole.CAPTAIN_TEMPO -> 2
+        else -> 3
     }
     var manageTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var showAddListing by remember { mutableStateOf(false) }
     var showAddProduct by remember { mutableStateOf(false) }
     var showAddVehicle by remember { mutableStateOf(false) }
     var showAddRate by remember { mutableStateOf(false) }
+    var showAddJob by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
         Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (isMr) "कॅटलॉग, गाड्या व दर" else "Manage Catalog & Fleet",
+                        text = if (isMr) "व्यवसाय, सेवा, गाड्या व जॉब्स" else "Manage Business & Services",
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Button(
                         onClick = {
                             when (manageTab) {
-                                0 -> showAddProduct = true
-                                1 -> showAddVehicle = true
-                                else -> showAddRate = true
+                                0 -> showAddListing = true
+                                1 -> showAddProduct = true
+                                2 -> showAddVehicle = true
+                                3 -> showAddRate = true
+                                else -> showAddJob = true
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
@@ -556,10 +567,15 @@ fun PartnerManageScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = manageTab == 0, onClick = { manageTab = 0 }, label = { Text(if (isMr) "बाजार वस्तू" else "Products") })
-                    FilterChip(selected = manageTab == 1, onClick = { manageTab = 1 }, label = { Text(if (isMr) "गाड्या / टेम्पो" else "Fleet") })
-                    FilterChip(selected = manageTab == 2, onClick = { manageTab = 2 }, label = { Text(if (isMr) "रेट कार्ड" else "Rate Card") })
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(selected = manageTab == 0, onClick = { manageTab = 0 }, label = { Text(if (isMr) "लिस्टिंग (${state.listings.size})" else "Listings (${state.listings.size})") })
+                    FilterChip(selected = manageTab == 1, onClick = { manageTab = 1 }, label = { Text(if (isMr) "बाजार वस्तू" else "Products") })
+                    FilterChip(selected = manageTab == 2, onClick = { manageTab = 2 }, label = { Text(if (isMr) "गाड्या / टेम्पो" else "Fleet") })
+                    FilterChip(selected = manageTab == 3, onClick = { manageTab = 3 }, label = { Text(if (isMr) "रेट कार्ड" else "Rate Card") })
+                    FilterChip(selected = manageTab == 4, onClick = { manageTab = 4 }, label = { Text(if (isMr) "नोकऱ्या (${state.jobs.size})" else "Jobs (${state.jobs.size})") })
                 }
             }
         }
@@ -571,6 +587,41 @@ fun PartnerManageScreen(
         ) {
             when (manageTab) {
                 0 -> {
+                    if (state.listings.isEmpty()) {
+                        item { EmptyPartnerCard(if (isMr) "तुमची पहिली व्यवसाय/सेवा लिस्टिंग जोडण्यासाठी + Add दाबा." else "Tap + Add to create your Business or Service listing.") }
+                    } else {
+                        items(state.listings, key = { "lst_${it.listingId}" }) { lst ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, PartnerBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(lst.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (lst.isVerified) {
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                        Text("${lst.listingType.uppercase()} • ${lst.location.ifBlank { lst.city }}", fontSize = 11.5.sp, color = PartnerTextSecondary)
+                                        Text("Views ${lst.viewCount} • ★ ${String.format(Locale.US, "%.1f", lst.avgRating)} (${lst.reviewCount})", fontSize = 11.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Switch(
+                                        checked = lst.status == "active",
+                                        onCheckedChange = { onToggleListingStatus(lst.listingId, it) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                1 -> {
                     items(state.products, key = { "prod_${it.productId}" }) { p ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -599,7 +650,7 @@ fun PartnerManageScreen(
                         }
                     }
                 }
-                1 -> {
+                2 -> {
                     items(state.fleet, key = { "veh_${it.vehicleId}" }) { v ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -634,7 +685,7 @@ fun PartnerManageScreen(
                         }
                     }
                 }
-                else -> {
+                3 -> {
                     items(state.rateCard, key = { "rc_${it.id}" }) { rc ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -658,8 +709,94 @@ fun PartnerManageScreen(
                         }
                     }
                 }
+                else -> {
+                    if (state.jobs.isEmpty()) {
+                        item { EmptyPartnerCard(if (isMr) "सध्या कोणतीही नोकरी जाहिरात नाही." else "No job posts yet. Tap + Add to hire in Hingoli.") }
+                    } else {
+                        items(state.jobs, key = { "job_${it.listingId}" }) { j ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, PartnerBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(j.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                        Text("₹${j.salaryMin.toInt()} - ₹${j.salaryMax.toInt()}/mo • ${j.vacancies} Vacancies", fontSize = 12.sp, color = PartnerGreen, fontWeight = FontWeight.SemiBold)
+                                        Text("${j.location} • ${j.status.uppercase()}", fontSize = 11.sp, color = PartnerTextSecondary)
+                                    }
+                                    if (j.status == "active") {
+                                        TextButton(onClick = { onCloseJob(j.listingId) }) {
+                                            Text(if (isMr) "बंद करा" else "Close", color = PartnerRed, fontSize = 11.5.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showAddListing) {
+        var title by remember { mutableStateOf("") }
+        var type by remember { mutableStateOf(if (state.profile?.roleEnum == PartnerRole.BUSINESS) "business" else "services") }
+        var desc by remember { mutableStateOf("") }
+        var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
+        AlertDialog(
+            onDismissRequest = { showAddListing = false },
+            title = { Text(if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Listing Title") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = type == "services", onClick = { type = "services" }, label = { Text("Service") })
+                        FilterChip(selected = type == "business", onClick = { type = "business" }, label = { Text("Business") })
+                    }
+                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Hingoli Area / Address") })
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (title.isNotBlank()) {
+                        onCreateListing(title.trim(), type, desc.trim(), loc.trim(), state.profile?.phone ?: "")
+                        showAddListing = false
+                    }
+                }) { Text("Publish Live") }
+            },
+            dismissButton = { TextButton(onClick = { showAddListing = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showAddJob) {
+        var title by remember { mutableStateOf("") }
+        var loc by remember { mutableStateOf("Hingoli") }
+        var salMin by remember { mutableStateOf("10000") }
+        var salMax by remember { mutableStateOf("18000") }
+        AlertDialog(
+            onDismissRequest = { showAddJob = false },
+            title = { Text(if (isMr) "नवीन नोकरी जाहिरात" else "Post Job in Hingoli") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Job Role (e.g. Sales Staff)") })
+                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Location") })
+                    OutlinedTextField(value = salMin, onValueChange = { salMin = it }, label = { Text("Min Salary ₹/mo") })
+                    OutlinedTextField(value = salMax, onValueChange = { salMax = it }, label = { Text("Max Salary ₹/mo") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (title.isNotBlank()) {
+                        onPostJob(title.trim(), loc.trim(), salMin.toDoubleOrNull() ?: 10000.0, salMax.toDoubleOrNull() ?: 18000.0, 1)
+                        showAddJob = false
+                    }
+                }) { Text("Post Job") }
+            },
+            dismissButton = { TextButton(onClick = { showAddJob = false }) { Text("Cancel") } }
+        )
     }
 
     if (showAddProduct) {
@@ -747,26 +884,40 @@ fun PartnerManageScreen(
 }
 
 @Composable
-fun PartnerInboxScreen(state: PartnerUiState, onRefresh: () -> Unit) {
+fun PartnerInboxScreen(
+    state: PartnerUiState,
+    onReplyReview: (Long, String) -> Unit,
+    onRefresh: () -> Unit
+) {
     val isMr = state.isMarathi
+    val context = LocalContext.current
     val enquiries = state.inbox?.enquiries.orEmpty()
     val bookings = state.inbox?.bookings.orEmpty()
+    var inboxTab by remember { mutableIntStateOf(0) }
+    var replyingReview by remember { mutableStateOf<PartnerReviewItem?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
         Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (isMr) "ग्राहक चॅट व चौकशी" else "Unified Customer Inbox",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
+            Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isMr) "चॅट, चौकशी व रिव्ह्यूज" else "Inbox & Reviews",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = inboxTab == 0, onClick = { inboxTab = 0 }, label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads") })
+                    FilterChip(selected = inboxTab == 1, onClick = { inboxTab = 1 }, label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})") })
                 }
             }
         }
@@ -775,34 +926,89 @@ fun PartnerInboxScreen(state: PartnerUiState, onRefresh: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                Text(if (isMr) "अलीकडील बुकिंग संदेश" else "Recent Booking Threads", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-            }
-            items(bookings, key = { "ib_${it.bookingId}" }) { b ->
-                Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(b.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
-                            StatusPill(b.status)
+            if (inboxTab == 0) {
+                item {
+                    Text(if (isMr) "अलीकडील बुकिंग संदेश" else "Recent Booking Threads", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+                items(bookings, key = { "ib_${it.bookingId}" }) { b ->
+                    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(b.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                                StatusPill(b.status)
+                            }
+                            Text(b.summary, fontSize = 12.sp, color = PartnerTextSecondary)
                         }
-                        Text(b.summary, fontSize = 12.sp, color = PartnerTextSecondary)
                     }
                 }
-            }
-            item {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(if (isMr) "ग्राहक चौकशी (Enquiries)" else "Customer Enquiries", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-            }
-            items(enquiries, key = { "enq_${it.id}" }) { e ->
-                Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(e.customerName.ifBlank { "Hingoli Customer" }, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text(e.title, fontSize = 12.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold)
-                        Text(e.message, fontSize = 12.sp, color = PartnerTextSecondary)
+                item {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(if (isMr) "ग्राहक चौकशी (Enquiries)" else "Customer Enquiries", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                }
+                items(enquiries, key = { "enq_${it.id}" }) { e ->
+                    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(e.customerName.ifBlank { "Hingoli Customer" }, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                Text(e.title, fontSize = 12.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold)
+                                Text(e.message, fontSize = 12.sp, color = PartnerTextSecondary)
+                            }
+                            if (e.phone.isNotBlank()) {
+                                IconButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91${e.phone}"))) }
+                                }) {
+                                    Icon(Icons.Default.Call, contentDescription = "Call", tint = PartnerGreen)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (state.reviews.isEmpty()) {
+                    item { EmptyPartnerCard(if (isMr) "सध्या ग्राहक रिव्ह्यू नाहीत." else "No customer reviews yet.") }
+                } else {
+                    items(state.reviews, key = { "rev_${it.reviewId}" }) { r ->
+                        Surface(shape = RoundedCornerShape(14.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${r.reviewerName} • ★ ${r.rating}", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                                    TextButton(onClick = { replyingReview = r }) {
+                                        Text(if (r.sellerResponse.isBlank()) (if (isMr) "उत्तर द्या" else "Reply") else (if (isMr) "बदला" else "Edit"))
+                                    }
+                                }
+                                if (r.listingTitle.isNotBlank()) Text(r.listingTitle, fontSize = 11.5.sp, color = PartnerBlue)
+                                Text(r.content, fontSize = 12.5.sp, color = PartnerTextPrimary)
+                                if (r.sellerResponse.isNotBlank()) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = PartnerCanvas, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Owner Reply: ${r.sellerResponse}", fontSize = 12.sp, color = PartnerTeal, modifier = Modifier.padding(8.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    replyingReview?.let { target ->
+        var replyText by remember(target.reviewId) { mutableStateOf(target.sellerResponse) }
+        AlertDialog(
+            onDismissRequest = { replyingReview = null },
+            title = { Text(if (isMr) "ग्राहकाला उत्तर द्या" else "Reply to ${target.reviewerName}") },
+            text = {
+                OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("Your Response") }, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (replyText.isNotBlank()) {
+                        onReplyReview(target.reviewId, replyText.trim())
+                        replyingReview = null
+                    }
+                }) { Text("Post Reply") }
+            },
+            dismissButton = { TextButton(onClick = { replyingReview = null }) { Text("Cancel") } }
+        )
     }
 }
 

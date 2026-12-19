@@ -203,6 +203,14 @@ function routeRequest(string $method, array $segments): void {
             handlePartnerApi($method, array_slice($segments, 1));
             break;
 
+        case 'travel':
+            if (($segments[1] ?? '') === 'agencies') {
+                handleTravelAgenciesPublic($method);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
+            break;
+
         case 'account-deletion':
             handleAccountDeletionRequest($method);
             break;

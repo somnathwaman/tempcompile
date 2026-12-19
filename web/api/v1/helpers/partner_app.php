@@ -157,6 +157,18 @@ function handlePartnerApi(string $method, array $segments): void {
             hc_partner_get_inbox(hc_partner_auth());
             return;
 
+        case 'listings':
+            hc_partner_listings($method, hc_partner_auth(), $sub);
+            return;
+
+        case 'jobs':
+            hc_partner_jobs($method, hc_partner_auth(), $sub);
+            return;
+
+        case 'reviews':
+            hc_partner_reviews($method, hc_partner_auth(), $sub, $sub2);
+            return;
+
         default:
             errorResponse('Partner endpoint not found', 404);
     }
@@ -570,16 +582,16 @@ function hc_partner_catalog_rate_card(string $method, array $partner, string $id
     $listingId = $partner['linked_listing_id'] ? (int)$partner['linked_listing_id'] : 0;
     if ($method === 'GET') {
         if ($listingId > 0) {
-            $stmt = $db->prepare("SELECT * FROM listing_price_list WHERE listing_id = ? ORDER BY sort_order ASC, id ASC");
+            $stmt = $db->prepare("SELECT item_id, listing_id, item_name, price, discounted_price, is_active FROM listing_price_list WHERE listing_id = ? AND is_active = 1 ORDER BY sort_order ASC, item_id ASC");
             $stmt->execute([$listingId]);
             $rows = $stmt->fetchAll();
         } else {
-            $rows = $db->query("SELECT * FROM listing_price_list ORDER BY id DESC LIMIT 20")->fetchAll();
+            $rows = $db->query("SELECT item_id, listing_id, item_name, price, discounted_price, is_active FROM listing_price_list WHERE is_active = 1 ORDER BY item_id DESC LIMIT 30")->fetchAll();
         }
         successResponse(array_map(fn($r) => [
-            'id' => (int)$r['id'],
+            'id' => (int)$r['item_id'],
             'listing_id' => (int)$r['listing_id'],
-            'name' => $r['item_name'] ?? $r['name'] ?? 'Service',
+            'name' => (string)$r['item_name'],
             'price' => (float)($r['price'] ?? 0),
         ], $rows));
     } elseif ($method === 'POST') {
@@ -587,13 +599,13 @@ function hc_partner_catalog_rate_card(string $method, array $partner, string $id
         $name = trim((string)($body['name'] ?? ''));
         $price = (float)($body['price'] ?? 0);
         if ($name === '' || $price <= 0) errorResponse('Service name and price required', 400);
-        $targetListing = $listingId > 0 ? $listingId : (int)($body['listing_id'] ?? $db->query("SELECT listing_id FROM listings WHERE listing_type='services' LIMIT 1")->fetchColumn());
-        $cols = $db->query("SHOW COLUMNS FROM listing_price_list")->fetchAll(PDO::FETCH_COLUMN);
-        $nameCol = in_array('item_name', $cols, true) ? 'item_name' : 'name';
-        $db->prepare("INSERT INTO listing_price_list (listing_id, `$nameCol`, price) VALUES (?, ?, ?)")->execute([$targetListing, $name, $price]);
-        successResponse(['id' => (int)$db->lastInsertId(), 'name' => $name, 'price' => $price], 'Rate added', 201);
+        $targetListing = $listingId > 0 ? $listingId : (int)($body['listing_id'] ?? $db->query("SELECT listing_id FROM listings WHERE listing_type='services' AND status='active' LIMIT 1")->fetchColumn());
+        if ($targetListing <= 0) errorResponse('Create a service listing first before adding rates', 400);
+        $db->prepare("INSERT INTO listing_price_list (listing_id, item_name, price, currency, is_active) VALUES (?, ?, ?, 'INR', 1)")
+            ->execute([$targetListing, $name, $price]);
+        successResponse(['id' => (int)$db->lastInsertId(), 'listing_id' => $targetListing, 'name' => $name, 'price' => $price], 'Rate added', 201);
     } elseif ($method === 'DELETE' && ctype_digit($idStr)) {
-        $db->prepare("DELETE FROM listing_price_list WHERE id = ?")->execute([(int)$idStr]);
+        $db->prepare("DELETE FROM listing_price_list WHERE item_id = ?")->execute([(int)$idStr]);
         successResponse(['id' => (int)$idStr], 'Rate removed');
     } else {
         errorResponse('Method not allowed', 405);
@@ -695,7 +707,7 @@ function hc_partner_submit_kyc(array $partner): void {
 function hc_partner_get_inbox(array $partner): void {
     $db = getDB();
     $enquiries = $db->query("
-        SELECT e.enquiry_id, e.listing_id, e.enquiry_type, e.message, e.created_at,
+        SELECT e.enquiry_id, e.listing_id, e.enquiry_type, e.name, e.phone, e.message, e.created_at,
                l.title AS listing_title, u.username AS customer_name
         FROM enquiries e
         LEFT JOIN listings l ON e.listing_id = l.listing_id
@@ -716,7 +728,8 @@ function hc_partner_get_inbox(array $partner): void {
             'id' => (int)$r['enquiry_id'],
             'listing_id' => $r['listing_id'] ? (int)$r['listing_id'] : null,
             'title' => $r['listing_title'] ?? 'Customer Enquiry',
-            'customer_name' => $r['customer_name'] ?? 'Hingoli Customer',
+            'customer_name' => trim((string)($r['name'] ?: $r['customer_name'] ?: 'Hingoli Customer')),
+            'phone' => (string)($r['phone'] ?? ''),
             'message' => $r['message'] ?: ('New ' . ($r['enquiry_type'] ?? 'chat') . ' inquiry'),
             'created_at' => $r['created_at'],
         ], $enquiries),
@@ -729,4 +742,290 @@ function hc_partner_get_inbox(array $partner): void {
             'created_at' => $b['created_at'],
         ], $bookings),
     ]);
+}
+
+function hc_partner_listings(string $method, array $partner, string $idStr): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $userId = $partner['user_id'] ? (int)$partner['user_id'] : 0;
+    $linkedId = $partner['linked_listing_id'] ? (int)$partner['linked_listing_id'] : 0;
+
+    if ($method === 'GET' && $idStr === '') {
+        $conds = [];
+        $params = [];
+        if ($linkedId > 0) { $conds[] = 'l.listing_id = ?'; $params[] = $linkedId; }
+        if ($userId > 0) { $conds[] = 'l.user_id = ?'; $params[] = $userId; }
+
+        $sql = "SELECT l.listing_id, l.listing_type, l.title, l.description, l.location, l.city,
+                       l.main_image_url, l.status, l.is_verified, l.view_count, l.review_count, l.avg_rating,
+                       c.name AS category_name,
+                       bl.business_phone, bl.website_url,
+                       sl.availability, sl.hourly_rate
+                FROM listings l
+                LEFT JOIN categories c ON l.category_id = c.category_id
+                LEFT JOIN business_listings bl ON l.listing_id = bl.listing_id
+                LEFT JOIN services_listings sl ON l.listing_id = sl.listing_id";
+        if ($conds) {
+            $sql .= " WHERE (" . implode(' OR ', $conds) . ") AND l.listing_type IN ('business', 'services')";
+        } else {
+            $sql .= " WHERE l.listing_type IN ('business', 'services')";
+        }
+        $sql .= " ORDER BY l.updated_at DESC, l.listing_id DESC LIMIT 20";
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll();
+
+        successResponse(array_map(fn($l) => [
+            'listing_id' => (int)$l['listing_id'],
+            'listing_type' => (string)$l['listing_type'],
+            'title' => (string)$l['title'],
+            'description' => (string)($l['description'] ?? ''),
+            'category_name' => (string)($l['category_name'] ?? ''),
+            'location' => (string)($l['location'] ?? ''),
+            'city' => (string)($l['city'] ?? 'Hingoli'),
+            'phone' => (string)($l['business_phone'] ?? $partner['phone']),
+            'availability' => (string)($l['availability'] ?? '9 AM - 9 PM'),
+            'hourly_rate' => $l['hourly_rate'] !== null ? (float)$l['hourly_rate'] : 0.0,
+            'main_image_url' => $l['main_image_url'],
+            'status' => (string)$l['status'],
+            'is_verified' => (bool)$l['is_verified'],
+            'view_count' => (int)($l['view_count'] ?? 0),
+            'review_count' => (int)($l['review_count'] ?? 0),
+            'avg_rating' => (float)($l['avg_rating'] ?? 0),
+        ], $rows));
+    } elseif ($method === 'POST' && $idStr === '') {
+        $body = getJsonBody();
+        $title = trim((string)($body['title'] ?? ''));
+        $type = in_array(($body['listing_type'] ?? 'services'), ['business', 'services'], true) ? $body['listing_type'] : 'services';
+        if ($title === '') errorResponse('Business or service title is required', 400);
+
+        $desc = trim((string)($body['description'] ?? ''));
+        $location = trim((string)($body['location'] ?? ($partner['address'] ?: 'Hingoli')));
+        $city = trim((string)($body['city'] ?? 'Hingoli'));
+        $phone = trim((string)($body['phone'] ?? $partner['phone']));
+        $availability = trim((string)($body['availability'] ?? '9 AM - 9 PM'));
+        $catId = (int)($body['category_id'] ?? ($type === 'business' ? 150088 : 150001));
+        $ownerUid = $userId > 0 ? $userId : 1;
+
+        $db->beginTransaction();
+        try {
+            $nextId = (int)$db->query("SELECT COALESCE(MAX(listing_id), 2150800) + 1 FROM listings")->fetchColumn();
+            $db->prepare("
+                INSERT INTO listings (listing_id, listing_type, title, description, category_id, location, city, state, country, user_id, status, is_verified, subscription_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'Maharashtra', 'India', ?, 'active', ?, 'active')
+            ")->execute([$nextId, $type, $title, $desc, $catId, $location, $city, $ownerUid, $partner['kyc_status'] === 'verified' ? 1 : 0]);
+
+            if ($type === 'business') {
+                $db->prepare("INSERT INTO business_listings (listing_id, business_name, business_phone, business_type) VALUES (?, ?, ?, 'local')")
+                    ->execute([$nextId, $title, $phone]);
+            } else {
+                $rate = isset($body['hourly_rate']) ? (float)$body['hourly_rate'] : null;
+                $db->prepare("INSERT INTO services_listings (listing_id, service_type, availability, hourly_rate) VALUES (?, ?, ?, ?)")
+                    ->execute([$nextId, $title, $availability, $rate]);
+            }
+
+            if ($linkedId === 0) {
+                $db->prepare("UPDATE partner_profiles SET linked_listing_id = ?, business_name = ? WHERE partner_id = ?")
+                    ->execute([$nextId, $title, $pid]);
+            }
+            $db->commit();
+            successResponse(['listing_id' => $nextId, 'title' => $title, 'listing_type' => $type, 'status' => 'active'], 'Listing created and live on Hingoli Connect', 201);
+        } catch (Throwable $e) {
+            $db->rollBack();
+            errorResponse('Could not create listing: ' . $e->getMessage(), 500);
+        }
+    } elseif (($method === 'PUT' || $method === 'POST') && ctype_digit($idStr)) {
+        $lid = (int)$idStr;
+        $body = getJsonBody();
+        $fields = [];
+        $params = [];
+        if (isset($body['title'])) { $fields[] = 'title = ?'; $params[] = trim((string)$body['title']); }
+        if (isset($body['description'])) { $fields[] = 'description = ?'; $params[] = trim((string)$body['description']); }
+        if (isset($body['location'])) { $fields[] = 'location = ?'; $params[] = trim((string)$body['location']); }
+        if (isset($body['status']) && in_array($body['status'], ['active', 'paused', 'inactive'], true)) {
+            $fields[] = 'status = ?';
+            $params[] = $body['status'];
+        }
+        if ($fields) {
+            $params[] = $lid;
+            $db->prepare("UPDATE listings SET " . implode(', ', $fields) . " WHERE listing_id = ?")->execute($params);
+        }
+        if (isset($body['phone'])) {
+            $db->prepare("UPDATE business_listings SET business_phone = ? WHERE listing_id = ?")
+                ->execute([trim((string)$body['phone']), $lid]);
+        }
+        if (isset($body['availability'])) {
+            $db->prepare("UPDATE services_listings SET availability = ? WHERE listing_id = ?")
+                ->execute([trim((string)$body['availability']), $lid]);
+        }
+        if (!empty($body['title']) && $lid === $linkedId) {
+            $db->prepare("UPDATE partner_profiles SET business_name = ? WHERE partner_id = ?")
+                ->execute([trim((string)$body['title']), $pid]);
+        }
+        successResponse(['listing_id' => $lid], 'Listing updated live across both apps');
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function hc_partner_jobs(string $method, array $partner, string $idStr): void {
+    $db = getDB();
+    $userId = $partner['user_id'] ? (int)$partner['user_id'] : 1;
+
+    if ($method === 'GET' && $idStr === '') {
+        $rows = $db->query("
+            SELECT l.listing_id, l.title, l.description, l.location, l.city, l.status, l.created_at,
+                   j.job_title, j.employment_type, j.salary_min, j.salary_max, j.vacancies, j.education_required
+            FROM listings l
+            LEFT JOIN job_listings j ON l.listing_id = j.listing_id
+            WHERE l.listing_type = 'jobs'
+            ORDER BY l.listing_id DESC
+            LIMIT 25
+        ")->fetchAll();
+        successResponse(array_map(fn($r) => [
+            'listing_id' => (int)$r['listing_id'],
+            'title' => (string)($r['job_title'] ?: $r['title']),
+            'description' => (string)($r['description'] ?? ''),
+            'location' => (string)($r['location'] ?? 'Hingoli'),
+            'employment_type' => (string)($r['employment_type'] ?? 'full_time'),
+            'salary_min' => $r['salary_min'] !== null ? (float)$r['salary_min'] : 0.0,
+            'salary_max' => $r['salary_max'] !== null ? (float)$r['salary_max'] : 0.0,
+            'vacancies' => (int)($r['vacancies'] ?? 1),
+            'education_required' => (string)($r['education_required'] ?? ''),
+            'status' => (string)$r['status'],
+            'created_at' => $r['created_at'],
+        ], $rows));
+    } elseif ($method === 'POST' && $idStr === '') {
+        $body = getJsonBody();
+        $title = trim((string)($body['title'] ?? ''));
+        if ($title === '') errorResponse('Job title is required', 400);
+        $desc = trim((string)($body['description'] ?? ''));
+        $location = trim((string)($body['location'] ?? ($partner['address'] ?: 'Hingoli')));
+        $empType = trim((string)($body['employment_type'] ?? 'full_time'));
+        $salMin = isset($body['salary_min']) ? (float)$body['salary_min'] : 10000.0;
+        $salMax = isset($body['salary_max']) ? (float)$body['salary_max'] : 18000.0;
+        $vacancies = max(1, (int)($body['vacancies'] ?? 1));
+        $edu = trim((string)($body['education_required'] ?? 'Any Graduate / 12th'));
+
+        $db->beginTransaction();
+        try {
+            $nextId = (int)$db->query("SELECT COALESCE(MAX(listing_id), 2150900) + 1 FROM listings")->fetchColumn();
+            $db->prepare("
+                INSERT INTO listings (listing_id, listing_type, title, description, category_id, location, city, state, country, user_id, status)
+                VALUES (?, 'jobs', ?, ?, 150090, ?, 'Hingoli', 'Maharashtra', 'India', ?, 'active')
+            ")->execute([$nextId, $title, $desc, $location, $userId]);
+            $db->prepare("
+                INSERT INTO job_listings (listing_id, job_title, employment_type, salary_min, salary_max, salary_period, vacancies, education_required)
+                VALUES (?, ?, ?, ?, ?, 'month', ?, ?)
+            ")->execute([$nextId, $title, $empType, $salMin, $salMax, $vacancies, $edu]);
+            $db->commit();
+            successResponse(['listing_id' => $nextId, 'title' => $title, 'status' => 'active'], 'Job posted to Hingoli Jobs', 201);
+        } catch (Throwable $e) {
+            $db->rollBack();
+            errorResponse('Could not post job: ' . $e->getMessage(), 500);
+        }
+    } elseif ($method === 'DELETE' && ctype_digit($idStr)) {
+        $db->prepare("UPDATE listings SET status = 'inactive' WHERE listing_id = ? AND listing_type = 'jobs'")->execute([(int)$idStr]);
+        successResponse(['listing_id' => (int)$idStr], 'Job closed');
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function hc_partner_reviews(string $method, array $partner, string $idStr, string $action): void {
+    $db = getDB();
+    $linkedId = $partner['linked_listing_id'] ? (int)$partner['linked_listing_id'] : 0;
+
+    if ($method === 'GET') {
+        if ($linkedId > 0) {
+            $stmt = $db->prepare("
+                SELECT r.review_id, r.listing_id, r.rating, r.content, r.seller_response, r.created_at,
+                       u.username AS reviewer_name, l.title AS listing_title
+                FROM reviews r
+                LEFT JOIN users u ON r.reviewer_id = u.user_id
+                LEFT JOIN listings l ON r.listing_id = l.listing_id
+                WHERE r.listing_id = ?
+                ORDER BY r.review_id DESC LIMIT 30
+            ");
+            $stmt->execute([$linkedId]);
+            $rows = $stmt->fetchAll();
+        } else {
+            $rows = $db->query("
+                SELECT r.review_id, r.listing_id, r.rating, r.content, r.seller_response, r.created_at,
+                       u.username AS reviewer_name, l.title AS listing_title
+                FROM reviews r
+                LEFT JOIN users u ON r.reviewer_id = u.user_id
+                LEFT JOIN listings l ON r.listing_id = l.listing_id
+                ORDER BY r.review_id DESC LIMIT 20
+            ")->fetchAll();
+        }
+        successResponse(array_map(fn($r) => [
+            'review_id' => (int)$r['review_id'],
+            'listing_id' => (int)($r['listing_id'] ?? 0),
+            'listing_title' => (string)($r['listing_title'] ?? ''),
+            'reviewer_name' => (string)($r['reviewer_name'] ?? 'Hingoli User'),
+            'rating' => (int)($r['rating'] ?? 5),
+            'content' => (string)($r['content'] ?? ''),
+            'seller_response' => (string)($r['seller_response'] ?? ''),
+            'created_at' => $r['created_at'],
+        ], $rows));
+    } elseif ($method === 'POST' && ctype_digit($idStr) && $action === 'reply') {
+        $body = getJsonBody();
+        $reply = trim((string)($body['reply'] ?? ''));
+        if ($reply === '') errorResponse('Reply text is required', 400);
+        $db->prepare("UPDATE reviews SET seller_response = ?, seller_response_at = NOW() WHERE review_id = ?")
+            ->execute([$reply, (int)$idStr]);
+        successResponse(['review_id' => (int)$idStr, 'seller_response' => $reply], 'Reply posted');
+    } else {
+        errorResponse('Method not allowed', 405);
+    }
+}
+
+function handleTravelAgenciesPublic(string $method): void {
+    if ($method !== 'GET') errorResponse('Method not allowed', 405);
+    $db = getDB();
+    $isTempo = getQueryParam('type') === 'tempo';
+
+    $agencies = $db->query("
+        SELECT p.partner_id, p.business_name, p.name, p.address, p.rating, p.total_jobs, p.linked_listing_id, p.is_online
+        FROM partner_profiles p
+        WHERE p.role IN ('business', 'captain_cab', 'captain_tempo')
+          AND " . ($isTempo ? "p.role = 'captain_tempo'" : "p.role IN ('business', 'captain_cab')") . "
+        ORDER BY p.rating DESC, p.total_jobs DESC
+        LIMIT 25
+    ")->fetchAll();
+
+    $fleetRows = $db->query("
+        SELECT vehicle_id, partner_id, listing_id, vehicle_name, seats_or_capacity, is_tempo,
+               non_ac_rate_per_km, ac_rate_per_km, min_km_per_day, flat_price_label, image_url
+        FROM partner_fleet_vehicles
+        WHERE is_available = 1
+        ORDER BY is_tempo ASC, vehicle_id ASC
+    ")->fetchAll();
+
+    $byPartner = [];
+    foreach ($fleetRows as $fv) {
+        $byPartner[(int)$fv['partner_id']][] = [
+            'vehicle_id' => (int)$fv['vehicle_id'],
+            'name' => $fv['vehicle_name'],
+            'seats_or_capacity' => $fv['seats_or_capacity'],
+            'is_tempo' => (bool)$fv['is_tempo'],
+            'non_ac_rate_per_km' => $fv['non_ac_rate_per_km'] !== null ? (int)$fv['non_ac_rate_per_km'] : null,
+            'ac_rate_per_km' => (int)$fv['ac_rate_per_km'],
+            'min_km_per_day' => (int)$fv['min_km_per_day'],
+            'flat_price_label' => $fv['flat_price_label'],
+            'image_url' => $fv['image_url'],
+        ];
+    }
+
+    successResponse(array_map(fn($a) => [
+        'partner_id' => (int)$a['partner_id'],
+        'listing_id' => $a['linked_listing_id'] ? (int)$a['linked_listing_id'] : null,
+        'name' => $a['business_name'] ?: $a['name'],
+        'address' => $a['address'] ?: 'Hingoli, Maharashtra',
+        'rating' => (float)$a['rating'],
+        'trips_completed' => (int)$a['total_jobs'],
+        'is_online' => (bool)$a['is_online'],
+        'vehicles' => $byPartner[(int)$a['partner_id']] ?? [],
+    ], $agencies));
 }

@@ -83,4 +83,34 @@ interface PartnerApiService {
 
     @GET("partner/inbox")
     suspend fun getInbox(): Response<ApiResponse<PartnerInboxData>>
+
+    @GET("partner/listings")
+    suspend fun getListings(): Response<ApiResponse<List<PartnerListingItem>>>
+
+    @POST("partner/listings")
+    suspend fun createListing(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/listings/{id}")
+    suspend fun updateListing(
+        @Path("id") listingId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/jobs")
+    suspend fun getJobs(): Response<ApiResponse<List<PartnerJobItem>>>
+
+    @POST("partner/jobs")
+    suspend fun postJob(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @DELETE("partner/jobs/{id}")
+    suspend fun closeJob(@Path("id") listingId: Long): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/reviews")
+    suspend fun getReviews(): Response<ApiResponse<List<PartnerReviewItem>>>
+
+    @POST("partner/reviews/{id}/reply")
+    suspend fun replyReview(
+        @Path("id") reviewId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
 }
