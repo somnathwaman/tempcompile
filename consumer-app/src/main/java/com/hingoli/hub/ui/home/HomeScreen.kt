@@ -596,6 +596,140 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(14.dp))
                 SocialMediaFooter(isMarathi = isMarathi)
             }
+
+            item(key = "home_partner_app_promo_card") {
+                Spacer(modifier = Modifier.height(14.dp))
+                PartnerAppPromoBannerCard(isMarathi = isMarathi)
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
+    val context = LocalContext.current
+    val openPartnerPlayStore: () -> Unit = {
+        val pkg = "com.hellohingoli.info"
+        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+        val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))
+        runCatching { context.startActivity(marketIntent) }
+            .onFailure { runCatching { context.startActivity(webIntent) } }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clickable(onClick = openPartnerPlayStore)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFF0A3A6E), Color(0xFF116DB6), Color(0xFF0D9488))
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFF97316),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Handshake,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFF22C55E).copy(alpha = 0.24f)) {
+                            Text(
+                                text = if (isMarathi) "हिंगोली कनेक्ट पार्टनर" else "HINGOLI CONNECT PARTNER",
+                                color = Color(0xFFBBF7D0),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isMarathi) {
+                                "तुम्हाला पण हिंगोली कनेक्ट मध्ये काम करायचे आहे का?"
+                            } else {
+                                "Want to work & earn with Hingoli Connect?"
+                            },
+                            color = Color.White,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 20.sp
+                        )
+                        Text(
+                            text = if (isMarathi) {
+                                "ऑटो • कॅब • सेवा • दुकान • डिलिव्हरी — आजच मोफत जोडा!"
+                            } else {
+                                "Auto • Cab • Services • Shop • Delivery — Join free!"
+                            },
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shop,
+                            contentDescription = null,
+                            tint = Color(0xFF0A3A6E),
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMarathi) {
+                                "Play Store वरून Hingoli Partner डाउनलोड करा"
+                            } else {
+                                "Download Hingoli Partner on Play Store"
+                            },
+                            color = Color(0xFF0A3A6E),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFFEA580C),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
