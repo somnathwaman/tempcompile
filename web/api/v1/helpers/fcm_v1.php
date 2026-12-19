@@ -1,0 +1,171 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Hingoli Connect FCM HTTP v1 Push Helper
+ * Sends high-priority data/notification pushes via Google Firebase Cloud Messaging v1
+ * so both apps operate with near-zero background polling.
+ *
+ * Service Account path: /var/www/hingoliconnect/firebase-service-account.json (OUTSIDE web root, 0640).
+ */
+
+function hc_fcm_access_token(): ?array {
+    $saPath = '/var/www/hingoliconnect/firebase-service-account.json';
+    if (!is_readable($saPath)) {
+        error_log("FCM v1: service account unreadable at $saPath");
+        return null;
+    }
+    $sa = json_decode((string)file_get_contents($saPath), true);
+    if (!$sa || empty($sa['project_id']) || empty($sa['client_email']) || empty($sa['private_key'])) {
+        error_log('FCM v1: invalid service account JSON');
+        return null;
+    }
+
+    // Reuse cached OAuth2 token across PHP-FPM requests (~55 min TTL)
+    $cacheFile = sys_get_temp_dir() . '/hc_fcm_v1_tok.json';
+    if (is_readable($cacheFile)) {
+        $cached = json_decode((string)file_get_contents($cacheFile), true);
+        if ($cached && !empty($cached['access_token']) && ($cached['expires_at'] ?? 0) > time() + 180) {
+            return ['project_id' => $sa['project_id'], 'token' => $cached['access_token']];
+        }
+    }
+
+    $now = time();
+    $b64url = fn(string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+    $header = $b64url(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+    $claims = $b64url(json_encode([
+        'iss' => $sa['client_email'],
+        'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+        'aud' => 'https://oauth2.googleapis.com/token',
+        'iat' => $now,
+        'exp' => $now + 3600,
+    ]));
+    $input = $header . '.' . $claims;
+    $privKey = openssl_pkey_get_private($sa['private_key']);
+    if (!$privKey) {
+        error_log('FCM v1: failed to parse private key');
+        return null;
+    }
+    openssl_sign($input, $sig, $privKey, OPENSSL_ALGO_SHA256);
+    $assertion = $input . '.' . $b64url($sig);
+
+    $ch = curl_init('https://oauth2.googleapis.com/token');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
+        CURLOPT_POSTFIELDS => http_build_query([
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion' => $assertion,
+        ]),
+    ]);
+    $raw = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($code !== 200 || !$raw) {
+        error_log("FCM v1 token exchange failed: HTTP $code");
+        return null;
+    }
+    $tok = json_decode((string)$raw, true);
+    if (empty($tok['access_token'])) return null;
+
+    $expiresAt = $now + (int)($tok['expires_in'] ?? 3600);
+    @file_put_contents($cacheFile, json_encode(['access_token' => $tok['access_token'], 'expires_at' => $expiresAt]), LOCK_EX);
+    @chmod($cacheFile, 0600);
+
+    return ['project_id' => $sa['project_id'], 'token' => $tok['access_token']];
+}
+
+/**
+ * Send a high-priority FCM HTTP v1 message.
+ * All $data values are cast to strings as required by FCM v1.
+ */
+function sendFcmNotification(string $fcmToken, string $title, string $body, array $data = [], bool $dataOnly = true): bool {
+    $fcmToken = trim($fcmToken);
+    if ($fcmToken === '') return false;
+
+    $auth = hc_fcm_access_token();
+    if (!$auth) return false;
+
+    $strData = [
+        'title' => $title,
+        'body' => $body,
+    ];
+    foreach ($data as $k => $v) {
+        if ($v === null) continue;
+        $strData[(string)$k] = is_bool($v) ? ($v ? 'true' : 'false') : (string)$v;
+    }
+
+    $message = [
+        'token' => $fcmToken,
+        'data' => $strData,
+        'android' => [
+            'priority' => 'HIGH',
+            'ttl' => '60s',
+        ],
+    ];
+    if (!$dataOnly) {
+        $message['notification'] = ['title' => $title, 'body' => $body];
+        $message['android']['notification'] = ['sound' => 'default', 'channel_id' => 'hc_partner_ride_alerts'];
+    }
+
+    $url = 'https://fcm.googleapis.com/v1/projects/' . $auth['project_id'] . '/messages:send';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 5,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $auth['token'],
+            'Content-Type: application/json',
+        ],
+        CURLOPT_POSTFIELDS => json_encode(['message' => $message]),
+    ]);
+    $raw = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($code >= 200 && $code < 300) {
+        return true;
+    }
+    error_log("FCM v1 send failed HTTP $code: " . substr((string)$raw, 0, 200));
+    return false;
+}
+
+/**
+ * Push to all registered FCM tokens belonging to a consumer user_id.
+ */
+function hc_push_to_user(PDO $db, int $userId, string $title, string $body, array $data = [], bool $dataOnly = false): int {
+    if ($userId <= 0) return 0;
+    try {
+        $stmt = $db->prepare("SELECT fcm_token FROM user_fcm_tokens WHERE user_id = ? AND fcm_token IS NOT NULL AND fcm_token != '' ORDER BY updated_at DESC LIMIT 3");
+        $stmt->execute([$userId]);
+        $sent = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $tok) {
+            if (sendFcmNotification((string)$tok, $title, $body, $data, $dataOnly)) $sent++;
+        }
+        return $sent;
+    } catch (Throwable $e) {
+        error_log('hc_push_to_user err: ' . $e->getMessage());
+        return 0;
+    }
+}
+
+/**
+ * Push to a specific partner's device token.
+ */
+function hc_push_to_partner(PDO $db, int $partnerId, string $title, string $body, array $data = [], bool $dataOnly = true): bool {
+    if ($partnerId <= 0) return false;
+    try {
+        $stmt = $db->prepare("SELECT fcm_token FROM partner_profiles WHERE partner_id = ? LIMIT 1");
+        $stmt->execute([$partnerId]);
+        $tok = (string)($stmt->fetchColumn() ?: '');
+        if ($tok === '') return false;
+        return sendFcmNotification($tok, $title, $body, $data, $dataOnly);
+    } catch (Throwable $e) {
+        error_log('hc_push_to_partner err: ' . $e->getMessage());
+        return false;
+    }
+}

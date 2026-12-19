@@ -91,39 +91,15 @@ fun HingoliPartnerAppRoot(
         permLauncher.launch(perms.toTypedArray())
     }
 
-    // Real-time chat threads & incoming WebRTC call polling (Business/Agency/Service/Shop roles ONLY — never Riders/Delivery!)
-    LaunchedEffect(state.isLoggedIn, state.profile?.role) {
-        val role = state.profile?.roleEnum ?: return@LaunchedEffect
-        if (!state.isLoggedIn || role.isRider || role.isDeliveryBoy) return@LaunchedEffect
+    // Register FCM token on login & listen for token refreshes (enables ZERO idle call/chat polling!)
+    LaunchedEffect(state.isLoggedIn) {
+        if (!state.isLoggedIn) return@LaunchedEffect
         PartnerRideAlertHelper.ensureChannel(context)
-        while (true) {
-            viewModel.pollChatThreads { t ->
-                PartnerRideAlertHelper.showNewChatNotification(
-                    context = context,
-                    threadId = t.threadId,
-                    customerName = t.customerName,
-                    listingTitle = t.listingTitle,
-                    messageText = t.lastMessage ?: "New message"
-                )
-            }
-            viewModel.pollIncomingCalls { call ->
-                PartnerRideAlertHelper.showIncomingCallNotification(
-                    context = context,
-                    callId = call.callId,
-                    callerName = call.callerName,
-                    listingTitle = call.listingTitle
-                )
-            }
-            delay(5_000L)
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { tok -> if (!tok.isNullOrBlank()) viewModel.registerFcmToken(tok) }
         }
-    }
-
-    LaunchedEffect(state.activeChatThread?.threadId) {
-        if (state.activeChatThread == null) return@LaunchedEffect
-        while (true) {
-            viewModel.refreshActiveChatMessages()
-            delay(3_000L)
-        }
+        PartnerPushBus.tokenUpdates.collect { tok -> viewModel.registerFcmToken(tok) }
     }
 
     val scope = rememberCoroutineScope()
@@ -135,11 +111,57 @@ fun HingoliPartnerAppRoot(
         onDispose { rtcManager.value?.release() }
     }
 
-    // Active WebRTC call ICE/status polling
+    // Event-driven FCM Push listener (ZERO idle 5s polling!)
+    LaunchedEffect(state.isLoggedIn, state.profile?.role) {
+        val role = state.profile?.roleEnum ?: return@LaunchedEffect
+        if (!state.isLoggedIn) return@LaunchedEffect
+        // One-shot initial fetch on login/role load
+        if (!role.isRider && !role.isDeliveryBoy) {
+            viewModel.pollChatThreads {}
+            viewModel.pollIncomingCalls {}
+        }
+        PartnerPushBus.events.collect { ev ->
+            when (ev.type) {
+                "incoming_call" -> if (!role.isRider && !role.isDeliveryBoy) viewModel.pollIncomingCalls {}
+                "call_ended" -> {
+                    val endedId = ev.data["call_id"]?.toLongOrNull()
+                    if (endedId == null || state.activeCall?.callId == endedId || state.incomingCall?.callId == endedId) {
+                        rtcManager.value?.release()
+                        rtcManager.value = null
+                        viewModel.setActiveCall(null)
+                    }
+                }
+                "new_chat" -> if (!role.isRider && !role.isDeliveryBoy) {
+                    viewModel.pollChatThreads {}
+                    viewModel.refreshActiveChatMessages()
+                }
+                "new_ride" -> if (role.isRider) viewModel.pollNearbyRides {}
+                "new_delivery" -> if (role.isDeliveryBoy) viewModel.pollNearbyDeliveries {}
+            }
+        }
+    }
+
+    // Gentle fallback ONLY while visibly inside an open chat thread (15s instead of 3s; FCM refreshes instantly!)
+    LaunchedEffect(state.activeChatThread?.threadId) {
+        if (state.activeChatThread == null) return@LaunchedEffect
+        while (true) {
+            delay(15_000L)
+            viewModel.refreshActiveChatMessages()
+        }
+    }
+
+    // Active WebRTC call ICE/status polling — STOPS polling once P2P audio connects!
     LaunchedEffect(state.activeCall?.callId) {
         val active = state.activeCall ?: return@LaunchedEffect
         var lastIceId = 0L
-        while (true) {
+        var attempts = 0
+        while (attempts < 45) {
+            attempts++
+            // Stop polling completely once WebRTC audio is connected (pure P2P + FCM hangup push!)
+            if (state.callStatusText.contains("Connected", ignoreCase = true)) {
+                delay(15_000L)
+                continue
+            }
             when (val st = viewModel.fetchCallState(active.callId, lastIceId)) {
                 is Result.Success -> {
                     val d = st.data
@@ -156,31 +178,34 @@ fun HingoliPartnerAppRoot(
                 }
                 is Result.Error -> Unit
             }
-            delay(1_500L)
+            delay(2_000L)
         }
     }
 
-    // Live GPS heartbeat + 1 km matching ride/delivery alert polling (Riders & Delivery Boy ONLY!)
+    // Movement-based GPS heartbeat (only uploads if moved >= 50m or 30s idle / 10s active trip) + gentle 30s safety fallback
     @SuppressLint("MissingPermission")
-    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role) {
+    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role, state.activeRides.isNotEmpty(), state.activeDeliveries.isNotEmpty()) {
         val role = state.profile?.roleEnum ?: return@LaunchedEffect
         if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true) return@LaunchedEffect
         PartnerRideAlertHelper.ensureChannel(context)
         val fused = LocationServices.getFusedLocationProviderClient(context)
+        val onActiveTrip = state.activeRides.isNotEmpty() || state.activeDeliveries.isNotEmpty()
+        val intervalMs = if (onActiveTrip) 10_000L else 30_000L
         while (true) {
             val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (hasLoc) {
-                fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
                     .addOnSuccessListener { loc ->
-                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude)
+                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude, intervalMs)
                     }
             }
-            if (role.isRider) {
+            // Safety fallback fetch (primary delivery is instant FCM push!)
+            if (role.isRider && !onActiveTrip) {
                 viewModel.pollNearbyRides { ride ->
                     PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
                 }
-            } else if (role.isDeliveryBoy) {
+            } else if (role.isDeliveryBoy && !onActiveTrip) {
                 viewModel.pollNearbyDeliveries { order ->
                     PartnerRideAlertHelper.showNearbyDeliveryNotification(
                         context = context,
@@ -192,7 +217,7 @@ fun HingoliPartnerAppRoot(
                     )
                 }
             }
-            delay(8_000L)
+            delay(intervalMs)
         }
     }
 

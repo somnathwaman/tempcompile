@@ -27,6 +27,9 @@ interface PartnerApiService {
     @POST("partner/location")
     suspend fun updateLocation(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
 
+    @POST("partner/fcm-token")
+    suspend fun registerFcmToken(@Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
     @GET("partner/config")
     suspend fun getConfig(): Response<ApiResponse<PartnerConfigData>>
 

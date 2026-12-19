@@ -22,6 +22,7 @@ require_once __DIR__ . '/helpers/query_builder.php';
 require_once __DIR__ . '/helpers/categories.php';
 require_once __DIR__ . '/helpers/otp.php';
 require_once __DIR__ . '/helpers/reviews.php';
+require_once __DIR__ . '/helpers/fcm_v1.php';
 require_once __DIR__ . '/helpers/super_app.php';
 require_once __DIR__ . '/helpers/partner_app.php';
 require_once __DIR__ . '/helpers/rtc_chat.php';

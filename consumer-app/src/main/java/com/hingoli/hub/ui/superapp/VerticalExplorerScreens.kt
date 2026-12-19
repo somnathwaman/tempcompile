@@ -1058,7 +1058,7 @@ fun CityTransportScreen(
     LaunchedEffect(Unit) {
         while (true) {
             viewModel.loadOnlineCaptains()
-            kotlinx.coroutines.delay(12_000L)
+            kotlinx.coroutines.delay(30_000L)
         }
     }
 

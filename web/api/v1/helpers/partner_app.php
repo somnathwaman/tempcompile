@@ -138,6 +138,17 @@ function handlePartnerApi(string $method, array $segments): void {
             hc_partner_update_location(hc_partner_auth());
             return;
 
+        case 'fcm-token':
+            if ($method !== 'POST') errorResponse('Method not allowed', 405);
+            $partner = hc_partner_auth();
+            $body = getJsonBody();
+            $tok = trim((string)($body['fcm_token'] ?? ''));
+            if ($tok === '') errorResponse('fcm_token required', 400);
+            getDB()->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
+                ->execute([$tok, (int)$partner['partner_id']]);
+            successResponse(['saved' => true], 'FCM token registered');
+            return;
+
         case 'config':
             if ($method !== 'GET') errorResponse('Method not allowed', 405);
             hc_partner_get_config(hc_partner_auth());
@@ -1372,6 +1383,21 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
     if ($status === 'packed') {
         $db->prepare("UPDATE orders SET order_status = 'packed', delivery_offer_expires_at = DATE_ADD(NOW(), INTERVAL 90 SECOND) WHERE order_id = ?")
             ->execute([$orderId]);
+        // Push instant FCM delivery offer to all online delivery_boy devices (zero polling!)
+        if (function_exists('sendFcmNotification')) {
+            $ord = $db->query("SELECT order_number, delivery_earnings FROM orders WHERE order_id = $orderId LIMIT 1")->fetch();
+            $boys = $db->query("SELECT fcm_token FROM partner_profiles WHERE role = 'delivery_boy' AND is_online = 1 AND fcm_token IS NOT NULL AND fcm_token != '' LIMIT 30")->fetchAll(PDO::FETCH_COLUMN);
+            $fee = (int)round((float)($ord['delivery_earnings'] ?? 40));
+            $onum = (string)($ord['order_number'] ?? $orderId);
+            foreach ($boys as $tok) {
+                sendFcmNotification((string)$tok, "New Delivery #$onum • ₹$fee", "Ready for pickup at Hingoli Bazaar shop", [
+                    'type' => 'new_delivery',
+                    'order_id' => $orderId,
+                    'order_number' => $onum,
+                    'delivery_fee' => $fee,
+                ], true);
+            }
+        }
     } else {
         $db->prepare("UPDATE orders SET order_status = ? WHERE order_id = ?")->execute([$status, $orderId]);
     }

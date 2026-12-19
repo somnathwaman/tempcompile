@@ -200,12 +200,45 @@ function handleRtcChatApi(string $method, array $segments): void {
                     SET last_message = ?, last_sender = 'customer', customer_name = ?, unread_partner = unread_partner + 1, updated_at = NOW()
                     WHERE thread_id = ?
                 ")->execute([mb_substr($text, 0, 480), $senderName, $threadId]);
+                if (function_exists('hc_push_to_partner')) {
+                    $targetPid = (int)($thread['partner_id'] ?? 0);
+                    $lt = (string)($thread['listing_title'] ?? '');
+                    hc_push_to_partner(
+                        $db,
+                        $targetPid,
+                        $lt !== '' ? "$senderName • $lt" : "Message from $senderName",
+                        mb_substr($text, 0, 140),
+                        [
+                            'type' => 'new_chat',
+                            'thread_id' => $threadId,
+                            'sender_name' => $senderName,
+                            'listing_title' => $lt,
+                            'message_text' => mb_substr($text, 0, 200),
+                        ],
+                        true
+                    );
+                }
             } else {
                 $db->prepare("
                     UPDATE partner_chat_threads
                     SET last_message = ?, last_sender = 'partner', unread_user = unread_user + 1, updated_at = NOW()
                     WHERE thread_id = ?
                 ")->execute([mb_substr($text, 0, 480), $threadId]);
+                if (function_exists('hc_push_to_user')) {
+                    $targetUid = (int)($thread['user_id'] ?? 0);
+                    hc_push_to_user(
+                        $db,
+                        $targetUid,
+                        "Reply from $senderName",
+                        mb_substr($text, 0, 140),
+                        [
+                            'type' => 'new_chat',
+                            'thread_id' => $threadId,
+                            'sender_name' => $senderName,
+                        ],
+                        false
+                    );
+                }
             }
 
             successResponse([
@@ -273,8 +306,11 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         if (!$calleePartner) {
             $calleePartner = hc_resolve_partner_for_listing($db, $listingId, !empty($body['owner_user_id']) ? (int)$body['owner_user_id'] : null);
         }
-        $calleeId = $calleePartner ? (int)$calleePartner['partner_id'] : 1;
-        $calleeName = $calleePartner ? (string)($calleePartner['business_name'] ?: $calleePartner['name']) : 'Business Owner';
+        if (!$calleePartner) {
+            errorResponse('Owner is not registered for in-app calls yet. Use direct phone call.', 404);
+        }
+        $calleeId = (int)$calleePartner['partner_id'];
+        $calleeName = (string)($calleePartner['business_name'] ?: $calleePartner['name']);
 
         $ins = $db->prepare("
             INSERT INTO webrtc_calls
@@ -284,11 +320,30 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         $ins->execute([$callerType, $callerId, $callerName, $calleeId, $calleeName, $listingId, $listingTitle, $sdpOffer ?: null]);
         $callId = (int)$db->lastInsertId();
 
+        // Instant high-priority FCM push wakes Partner phone immediately (0 idle polling!)
+        $pushed = false;
+        if (function_exists('hc_push_to_partner')) {
+            $pushed = hc_push_to_partner(
+                $db,
+                $calleeId,
+                "Incoming Call: $callerName",
+                $listingTitle,
+                [
+                    'type' => 'incoming_call',
+                    'call_id' => $callId,
+                    'caller_name' => $callerName,
+                    'listing_title' => $listingTitle,
+                ],
+                true
+            );
+        }
+
         successResponse([
             'call_id' => $callId,
             'status' => 'ringing',
             'callee_id' => $calleeId,
             'callee_name' => $calleeName,
+            'fcm_pushed' => $pushed,
         ], 'Calling owner in-app...', 201);
         return;
     }
@@ -377,7 +432,14 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         if ($sub === 'end' && $method === 'POST') {
             $body = getJsonBody();
             $endStatus = in_array(($body['status'] ?? 'ended'), ['ended', 'rejected', 'missed'], true) ? $body['status'] : 'ended';
+            $cRow = $db->query("SELECT caller_id, callee_id, caller_name FROM webrtc_calls WHERE call_id = $callId LIMIT 1")->fetch();
             $db->prepare("UPDATE webrtc_calls SET status = ?, ended_at = NOW() WHERE call_id = ?")->execute([$endStatus, $callId]);
+            if ($cRow && function_exists('hc_push_to_partner')) {
+                hc_push_to_partner($db, (int)$cRow['callee_id'], 'Call ended', '', ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus], true);
+            }
+            if ($cRow && function_exists('hc_push_to_user')) {
+                hc_push_to_user($db, (int)$cRow['caller_id'], 'Call ended', '', ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus], true);
+            }
             successResponse(['call_id' => $callId, 'status' => $endStatus], 'Call ended');
             return;
         }

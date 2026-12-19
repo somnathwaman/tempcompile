@@ -228,7 +228,15 @@ fun WebRtcOutgoingCallDialog(
 
     LaunchedEffect(callId) {
         val cid = callId ?: return@LaunchedEffect
-        while (true) {
+        var attempts = 0
+        while (attempts < 60) {
+            attempts++
+            // Once SDP answer applied & P2P audio is flowing, relax polling 10x (pure P2P audio!)
+            val pollIntervalMs = if (remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)) {
+                15_000L
+            } else {
+                2_000L
+            }
             val st = superAppViewModel.pollWebRtcCallState(cid, lastIceId)
             if (st != null) {
                 if (!remoteAnswerApplied && !st.sdpAnswer.isNullOrBlank()) {
@@ -248,7 +256,7 @@ fun WebRtcOutgoingCallDialog(
                     break
                 }
             }
-            delay(1_500L)
+            delay(pollIntervalMs)
         }
     }
 

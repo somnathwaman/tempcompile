@@ -27,6 +27,25 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:219583842082:android:a6aebf46df16bbe4ddc77b",
+        "android_client_info": {
+          "package_name": "com.hellohingoli.info"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHZn6FWg-LBvTPkv11iiGoka0CNaxsEy8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:219583842082:android:1901ac96de51a8aaddc77b",
         "android_client_info": {
           "package_name": "com.hellohingoli.smsgateway"

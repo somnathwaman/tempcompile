@@ -588,10 +588,33 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun pushLiveLocation(lat: Double, lng: Double) {
+    private var lastUploadedLat: Double? = null
+    private var lastUploadedLng: Double? = null
+    private var lastUploadAtMs: Long = 0L
+
+    fun registerFcmToken(token: String) {
+        if (!_uiState.value.isLoggedIn || token.isBlank()) return
+        viewModelScope.launch { repo.registerFcmToken(token) }
+    }
+
+    fun pushLiveLocation(lat: Double, lng: Double, forceIntervalMs: Long = 30_000L) {
         _uiState.update { it.copy(lastLat = lat, lastLng = lng, isGpsSharing = true) }
-        viewModelScope.launch {
-            repo.updateLocation(lat, lng)
+        val now = System.currentTimeMillis()
+        val prevLat = lastUploadedLat
+        val prevLng = lastUploadedLng
+        val movedMeters = if (prevLat != null && prevLng != null) {
+            val results = FloatArray(1)
+            android.location.Location.distanceBetween(prevLat, prevLng, lat, lng, results)
+            results[0]
+        } else 999f
+        // Only hit server when moved >= 50m OR heartbeat interval elapsed (cuts GPS writes ~80%!)
+        if (movedMeters >= 50f || now - lastUploadAtMs >= forceIntervalMs) {
+            lastUploadedLat = lat
+            lastUploadedLng = lng
+            lastUploadAtMs = now
+            viewModelScope.launch {
+                repo.updateLocation(lat, lng)
+            }
         }
     }
 

@@ -529,6 +529,13 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun registerFcmToken(token: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.registerFcmToken(mapOf("fcm_token" to token))
+            Result.Success(res.isSuccessful)
+        } catch (e: Exception) { Result.Error(e.message ?: "Token sync failed") }
+    }
+
     suspend fun getNearbyRides(lat: Double?, lng: Double?): Result<PartnerNearbyRidesData> = withContext(Dispatchers.IO) {
         try {
             val res = api.getNearbyRides(lat, lng)

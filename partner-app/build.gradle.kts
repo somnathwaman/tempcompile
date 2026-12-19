@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -24,8 +25,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "2.3.0"
+        versionCode = 9
+        versionName = "2.4.0"
 
         val localPropsFile = rootProject.file("local.properties")
         val localMapsApiKey = if (localPropsFile.exists()) {
@@ -134,6 +135,10 @@ dependencies {
     // Google Maps (live Rider & Delivery Boy pickup/drop screens)
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.google.maps.android:maps-compose:6.1.2")
+
+    // Firebase Cloud Messaging (zero-polling instant call, ride, delivery & chat pushes)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     
     // DataStore
     implementation(libs.datastore.preferences)

@@ -1,0 +1,87 @@
+package com.hingoli.delivery.ui.partner
+
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+
+data class PartnerPushEvent(
+    val type: String,
+    val data: Map<String, String>
+)
+
+/**
+ * In-process event bus linking FirebaseMessagingService to active Compose UI.
+ * Lets Partner app run with ZERO idle call/chat polling and minimal ride fallback polling.
+ */
+object PartnerPushBus {
+    private val _events = MutableSharedFlow<PartnerPushEvent>(extraBufferCapacity = 16)
+    val events = _events.asSharedFlow()
+
+    private val _tokenUpdates = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val tokenUpdates = _tokenUpdates.asSharedFlow()
+
+    fun emit(type: String, data: Map<String, String>) {
+        _events.tryEmit(PartnerPushEvent(type, data))
+    }
+
+    fun emitToken(token: String) {
+        _tokenUpdates.tryEmit(token)
+    }
+}
+
+class PartnerFirebaseMessagingService : FirebaseMessagingService() {
+
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        PartnerPushBus.emitToken(token)
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        val data = message.data
+        val type = data["type"] ?: return
+
+        when (type) {
+            "incoming_call" -> {
+                val callId = data["call_id"]?.toLongOrNull() ?: 0L
+                val caller = data["caller_name"] ?: "Hingoli Customer"
+                val title = data["listing_title"]
+                PartnerRideAlertHelper.showIncomingCallNotification(this, callId, caller, title)
+            }
+            "new_chat" -> {
+                val threadId = data["thread_id"]?.toLongOrNull() ?: 0L
+                val sender = data["sender_name"] ?: "Hingoli Customer"
+                val listing = data["listing_title"]
+                val text = data["message_text"] ?: data["body"] ?: "New message"
+                PartnerRideAlertHelper.showNewChatNotification(this, threadId, sender, listing, text)
+            }
+            "new_delivery" -> {
+                val orderId = data["order_id"]?.toLongOrNull() ?: 0L
+                val orderNum = data["order_number"] ?: orderId.toString()
+                val fee = data["delivery_fee"]?.toDoubleOrNull() ?: 40.0
+                PartnerRideAlertHelper.showNearbyDeliveryNotification(
+                    context = this,
+                    orderId = orderId,
+                    orderNumber = orderNum,
+                    shopName = data["shop_name"] ?: "Hingoli Bazaar Shop",
+                    dropAddress = data["body"] ?: "Hingoli",
+                    deliveryFee = fee
+                )
+            }
+            "new_ride" -> {
+                val bid = data["booking_id"]?.toLongOrNull() ?: 0L
+                val item = com.hingoli.delivery.data.model.PartnerRequestItem(
+                    bookingId = bid,
+                    pickupLocation = data["pickup"],
+                    dropLocation = data["drop"],
+                    distanceKm = data["distance_km"]?.toDoubleOrNull(),
+                    estimatedAmount = data["fare"]?.toDoubleOrNull() ?: 0.0
+                )
+                PartnerRideAlertHelper.showNearbyRideNotification(this, item)
+            }
+        }
+        // Always notify foreground UI so it fetches the fresh event immediately
+        PartnerPushBus.emit(type, data)
+    }
+}
