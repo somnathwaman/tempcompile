@@ -1,0 +1,86 @@
+package com.hingoli.delivery.data.api
+
+import com.hingoli.delivery.data.model.*
+import retrofit2.Response
+import retrofit2.http.*
+
+interface PartnerApiService {
+
+    @POST("partner/auth/send-otp")
+    suspend fun sendOtp(@Body request: PartnerSendOtpRequest): Response<ApiResponse<PartnerSendOtpResponse>>
+
+    @POST("partner/auth/verify-otp")
+    suspend fun verifyOtp(@Body request: PartnerVerifyOtpRequest): Response<ApiResponse<PartnerAuthResponse>>
+
+    @GET("partner/profile")
+    suspend fun getProfile(): Response<ApiResponse<PartnerProfile>>
+
+    @PUT("partner/profile")
+    suspend fun updateProfile(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<PartnerProfile>>
+
+    @POST("partner/duty")
+    suspend fun updateDuty(@Body request: PartnerDutyRequest): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/dashboard")
+    suspend fun getDashboard(): Response<ApiResponse<PartnerDashboardData>>
+
+    @GET("partner/requests")
+    suspend fun getRequests(@Query("status") status: String = "all"): Response<ApiResponse<List<PartnerRequestItem>>>
+
+    @POST("partner/requests/{id}/status")
+    suspend fun updateRequestStatus(
+        @Path("id") bookingId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<PartnerRequestItem>>
+
+    @GET("partner/orders")
+    suspend fun getOrders(): Response<ApiResponse<List<PartnerOrderItem>>>
+
+    @POST("partner/orders/{id}/status")
+    suspend fun updateOrderStatus(
+        @Path("id") orderId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/catalog/products")
+    suspend fun getProducts(@Query("search") search: String? = null): Response<ApiResponse<List<PartnerProductItem>>>
+
+    @POST("partner/catalog/products")
+    suspend fun addProduct(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/catalog/products/{id}")
+    suspend fun updateProduct(
+        @Path("id") productId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/catalog/fleet")
+    suspend fun getFleet(): Response<ApiResponse<List<PartnerFleetVehicle>>>
+
+    @POST("partner/catalog/fleet")
+    suspend fun addFleetVehicle(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @PUT("partner/catalog/fleet/{id}")
+    suspend fun updateFleetVehicle(
+        @Path("id") vehicleId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/catalog/rate-card")
+    suspend fun getRateCard(): Response<ApiResponse<List<PartnerRateItem>>>
+
+    @POST("partner/catalog/rate-card")
+    suspend fun addRateItem(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @DELETE("partner/catalog/rate-card/{id}")
+    suspend fun deleteRateItem(@Path("id") id: Long): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/earnings")
+    suspend fun getEarnings(): Response<ApiResponse<PartnerEarningsData>>
+
+    @POST("partner/kyc")
+    suspend fun submitKyc(@Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/inbox")
+    suspend fun getInbox(): Response<ApiResponse<PartnerInboxData>>
+}

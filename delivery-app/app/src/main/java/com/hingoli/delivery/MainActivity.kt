@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -19,13 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.hingoli.delivery.ui.auth.AuthViewModel
-import com.hingoli.delivery.ui.auth.LoginScreen
-import com.hingoli.delivery.ui.earnings.EarningsScreen
-import com.hingoli.delivery.ui.orders.AvailableOrdersScreen
-import com.hingoli.delivery.ui.orders.MyDeliveriesScreen
-import com.hingoli.delivery.ui.profile.ProfileScreen
-import com.hingoli.delivery.ui.theme.DeliveryAppTheme
+import com.hingoli.delivery.ui.partner.*
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -34,94 +29,149 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DeliveryAppTheme {
-                DeliveryAppNavigation()
+            HingoliPartnerTheme {
+                HingoliPartnerAppRoot()
             }
         }
     }
 }
 
-sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
-    object AvailableOrders : Screen("available", "Orders", Icons.Default.ListAlt)
-    object MyDeliveries : Screen("deliveries", "Deliveries", Icons.Default.DeliveryDining)
-    object Earnings : Screen("earnings", "Earnings", Icons.Default.Wallet)
-    object Profile : Screen("profile", "Profile", Icons.Default.Person)
+sealed class PartnerTab(val route: String, val labelEn: String, val labelMr: String, val icon: ImageVector) {
+    data object Home : PartnerTab("home", "Home", "होम", Icons.Default.Dashboard)
+    data object Requests : PartnerTab("requests", "Orders", "ऑर्डर्स", Icons.Default.Assignment)
+    data object Manage : PartnerTab("manage", "Manage", "व्यवस्थापन", Icons.Default.Storefront)
+    data object Inbox : PartnerTab("inbox", "Inbox", "चॅट", Icons.Default.Chat)
+    data object Account : PartnerTab("account", "Account", "खाते", Icons.Default.Person)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeliveryAppNavigation() {
-    val navController = rememberNavController()
-    val authViewModel: AuthViewModel = hiltViewModel()
-    val authState by authViewModel.uiState.collectAsState()
-    
-    val bottomNavItems = listOf(
-        Screen.AvailableOrders,
-        Screen.MyDeliveries,
-        Screen.Earnings,
-        Screen.Profile
-    )
-    
-    // Show loading while checking saved auth status
-    if (authState.isCheckingAuth) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
+fun HingoliPartnerAppRoot(
+    viewModel: PartnerViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.message, state.error) {
+        state.message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearToast()
         }
-    } else if (!authState.isLoggedIn) {
-        LoginScreen(
-            viewModel = authViewModel,
-            onLoginSuccess = { /* Navigation handled by state */ }
+        state.error?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearToast()
+        }
+    }
+
+    if (state.isCheckingAuth) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = PartnerBlue)
+        }
+        return
+    }
+
+    if (!state.isLoggedIn) {
+        PartnerLoginScreen(
+            state = state,
+            onPhoneChange = viewModel::updatePhone,
+            onOtpChange = viewModel::updateOtp,
+            onNameChange = viewModel::updateRegName,
+            onBusinessChange = viewModel::updateRegBusinessName,
+            onSelectRole = viewModel::selectRole,
+            onSendOtp = viewModel::sendOtp,
+            onVerifyOtp = viewModel::verifyOtp,
+            onResetOtp = viewModel::resetOtp,
+            onToggleLanguage = viewModel::toggleLanguage
         )
-    } else {
-        Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    val navBackStackEntry by navController.currentBackStackEntryAsState()
-                    val currentDestination = navBackStackEntry?.destination
-                    
-                    bottomNavItems.forEach { screen ->
-                        NavigationBarItem(
-                            icon = { Icon(screen.icon, contentDescription = screen.title) },
-                            label = { Text(screen.title) },
-                            selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
-                            onClick = {
-                                navController.navigate(screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+        return
+    }
+
+    val navController = rememberNavController()
+    val tabs = listOf(
+        PartnerTab.Home,
+        PartnerTab.Requests,
+        PartnerTab.Manage,
+        PartnerTab.Inbox,
+        PartnerTab.Account
+    )
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentDest = navBackStackEntry?.destination
+                tabs.forEach { tab ->
+                    val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
+                    NavigationBarItem(
+                        icon = { Icon(tab.icon, contentDescription = tab.labelEn) },
+                        label = { Text(if (state.isMarathi) tab.labelMr else tab.labelEn) },
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = Screen.AvailableOrders.route,
-                modifier = Modifier.padding(innerPadding)
-            ) {
-                composable(Screen.AvailableOrders.route) {
-                    AvailableOrdersScreen()
-                }
-                composable(Screen.MyDeliveries.route) {
-                    MyDeliveriesScreen()
-                }
-                composable(Screen.Earnings.route) {
-                    EarningsScreen()
-                }
-                composable(Screen.Profile.route) {
-                    ProfileScreen(
-                        onLogout = {
-                            authViewModel.logout()
                         }
                     )
                 }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = PartnerTab.Home.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(PartnerTab.Home.route) {
+                PartnerHomeScreen(
+                    state = state,
+                    onToggleDuty = viewModel::toggleDuty,
+                    onRefresh = viewModel::refreshAll,
+                    onOpenTab = { target ->
+                        navController.navigate(target) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onToggleLanguage = viewModel::toggleLanguage
+                )
+            }
+            composable(PartnerTab.Requests.route) {
+                PartnerRequestsScreen(
+                    state = state,
+                    onUpdateRequestStatus = viewModel::updateRequestStatus,
+                    onUpdateOrderStatus = viewModel::updateOrderStatus,
+                    onRefresh = viewModel::refreshAll
+                )
+            }
+            composable(PartnerTab.Manage.route) {
+                PartnerManageScreen(
+                    state = state,
+                    onToggleProductStock = viewModel::toggleProductStock,
+                    onAddProduct = viewModel::addProduct,
+                    onToggleFleet = viewModel::toggleFleetAvailability,
+                    onUpdateFleetRate = viewModel::updateFleetRate,
+                    onAddFleet = viewModel::addFleetVehicle,
+                    onAddRateItem = viewModel::addRateItem,
+                    onDeleteRateItem = viewModel::deleteRateItem
+                )
+            }
+            composable(PartnerTab.Inbox.route) {
+                PartnerInboxScreen(
+                    state = state,
+                    onRefresh = viewModel::refreshAll
+                )
+            }
+            composable(PartnerTab.Account.route) {
+                PartnerAccountScreen(
+                    state = state,
+                    onSaveProfile = viewModel::saveProfile,
+                    onSubmitKyc = viewModel::submitKyc,
+                    onToggleLanguage = viewModel::toggleLanguage,
+                    onLogout = viewModel::logout
+                )
             }
         }
     }

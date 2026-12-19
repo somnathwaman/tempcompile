@@ -23,6 +23,7 @@ require_once __DIR__ . '/helpers/categories.php';
 require_once __DIR__ . '/helpers/otp.php';
 require_once __DIR__ . '/helpers/reviews.php';
 require_once __DIR__ . '/helpers/super_app.php';
+require_once __DIR__ . '/helpers/partner_app.php';
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
@@ -199,11 +200,7 @@ function routeRequest(string $method, array $segments): void {
             break;
 
         case 'partner':
-            if (($segments[1] ?? '') === 'summary') {
-                handlePartnerDashboard($method);
-            } else {
-                errorResponse('Endpoint not found', 404);
-            }
+            handlePartnerApi($method, array_slice($segments, 1));
             break;
 
         case 'account-deletion':

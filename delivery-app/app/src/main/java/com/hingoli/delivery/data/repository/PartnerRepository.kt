@@ -1,0 +1,342 @@
+package com.hingoli.delivery.data.repository
+
+import com.hingoli.delivery.data.api.PartnerApiService
+import com.hingoli.delivery.data.model.*
+import com.hingoli.delivery.di.TokenManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class PartnerRepository @Inject constructor(
+    private val api: PartnerApiService,
+    private val tokenManager: TokenManager
+) {
+    suspend fun isLoggedIn(): Boolean = tokenManager.isLoggedIn()
+    suspend fun getSavedLanguage(): String = tokenManager.getLanguage()
+    suspend fun saveLanguage(lang: String) = tokenManager.saveLanguage(lang)
+    suspend fun getSavedRole(): String = tokenManager.getRole()
+    suspend fun logout() = tokenManager.clearTokens()
+
+    suspend fun sendOtp(phone: String): Result<PartnerSendOtpResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.sendOtp(PartnerSendOtpRequest(phone))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to send OTP")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun verifyOtp(
+        phone: String,
+        otp: String,
+        name: String,
+        role: PartnerRole,
+        businessName: String
+    ): Result<PartnerAuthResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.verifyOtp(
+                PartnerVerifyOtpRequest(
+                    phone = phone,
+                    otp = otp,
+                    name = name.ifBlank { null },
+                    role = role.code,
+                    businessName = businessName.ifBlank { null }
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                val auth = res.body()!!.data!!
+                tokenManager.saveTokens(auth.accessToken, auth.refreshToken)
+                tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
+                Result.Success(auth)
+            } else {
+                Result.Error(res.body()?.message ?: "Invalid OTP")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun getDashboard(): Result<PartnerDashboardData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getDashboard()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                val data = res.body()!!.data!!
+                tokenManager.saveRole(data.profile.role)
+                Result.Success(data)
+            } else {
+                Result.Error(res.body()?.message ?: "Could not load dashboard")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun updateDuty(isOnline: Boolean, lat: Double = 19.7157, lng: Double = 77.1494): Result<Boolean> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.updateDuty(PartnerDutyRequest(isOnline = isOnline, lat = lat, lng = lng))
+                if (res.isSuccessful && res.body()?.success == true) {
+                    Result.Success(isOnline)
+                } else {
+                    Result.Error(res.body()?.message ?: "Failed to update duty status")
+                }
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Network error")
+            }
+        }
+
+    suspend fun updateProfile(
+        name: String,
+        role: PartnerRole,
+        businessName: String,
+        address: String,
+        vehicleType: String,
+        vehicleNumber: String,
+        upiId: String
+    ): Result<PartnerProfile> = withContext(Dispatchers.IO) {
+        try {
+            val body = mapOf<String, Any?>(
+                "name" to name,
+                "role" to role.code,
+                "business_name" to businessName,
+                "address" to address,
+                "vehicle_type" to vehicleType,
+                "vehicle_number" to vehicleNumber,
+                "upi_id" to upiId
+            )
+            val res = api.updateProfile(body)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                tokenManager.saveRole(role.code)
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(res.body()?.message ?: "Could not update profile")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun getRequests(status: String = "all"): Result<List<PartnerRequestItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getRequests(status)
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to fetch requests")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun updateRequestStatus(bookingId: Long, status: String, finalAmount: Double? = null): Result<PartnerRequestItem> =
+        withContext(Dispatchers.IO) {
+            try {
+                val payload = mutableMapOf<String, Any?>("status" to status)
+                if (finalAmount != null) payload["final_amount"] = finalAmount
+                val res = api.updateRequestStatus(bookingId, payload)
+                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                    Result.Success(res.body()!!.data!!)
+                } else {
+                    Result.Error(res.body()?.message ?: "Failed to update request")
+                }
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Network error")
+            }
+        }
+
+    suspend fun getOrders(): Result<List<PartnerOrderItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getOrders()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to fetch orders")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun updateOrderStatus(orderId: Long, status: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateOrderStatus(orderId, mapOf("status" to status))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "Order updated")
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to update order")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun getProducts(): Result<List<PartnerProductItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getProducts()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to load products")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun toggleProductStock(productId: Long, inStock: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateProduct(productId, mapOf("is_active" to inStock))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(inStock)
+            else Result.Error(res.body()?.message ?: "Update failed")
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun addProduct(name: String, price: Double, discounted: Double?, stockQty: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.addProduct(
+                    mapOf(
+                        "product_name" to name,
+                        "price" to price,
+                        "discounted_price" to discounted,
+                        "stock_qty" to stockQty
+                    )
+                )
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Product added")
+                else Result.Error(res.body()?.message ?: "Failed to add product")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Network error")
+            }
+        }
+
+    suspend fun getFleet(): Result<List<PartnerFleetVehicle>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getFleet()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to load fleet")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun updateFleetVehicle(
+        vehicleId: Long,
+        isAvailable: Boolean? = null,
+        acRate: Int? = null,
+        nonAcRate: Int? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val map = mutableMapOf<String, Any?>()
+            if (isAvailable != null) map["is_available"] = isAvailable
+            if (acRate != null) map["ac_rate_per_km"] = acRate
+            if (nonAcRate != null) map["non_ac_rate_per_km"] = nonAcRate
+            val res = api.updateFleetVehicle(vehicleId, map)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success("Updated")
+            else Result.Error(res.body()?.message ?: "Update failed")
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun addFleetVehicle(name: String, seats: String, isTempo: Boolean, acRate: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val res = api.addFleetVehicle(
+                    mapOf(
+                        "vehicle_name" to name,
+                        "seats_or_capacity" to seats,
+                        "is_tempo" to isTempo,
+                        "ac_rate_per_km" to acRate
+                    )
+                )
+                if (res.isSuccessful && res.body()?.success == true) Result.Success("Vehicle saved")
+                else Result.Error(res.body()?.message ?: "Failed to add vehicle")
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Network error")
+            }
+        }
+
+    suspend fun getRateCard(): Result<List<PartnerRateItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getRateCard()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to load rate card")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun addRateItem(name: String, price: Double): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.addRateItem(mapOf("name" to name, "price" to price))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success("Rate added")
+            else Result.Error(res.body()?.message ?: "Failed to add rate")
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun deleteRateItem(id: Long): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.deleteRateItem(id)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success("Removed")
+            else Result.Error(res.body()?.message ?: "Failed to remove rate")
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun getEarnings(): Result<PartnerEarningsData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getEarnings()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to load earnings")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun submitKyc(docRef: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.submitKyc(mapOf("doc_ref" to docRef))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "KYC submitted")
+            } else {
+                Result.Error(res.body()?.message ?: "KYC failed")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun getInbox(): Result<PartnerInboxData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getInbox()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(res.body()?.message ?: "Failed to load inbox")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+}

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hingoli.delivery.BuildConfig
 import com.hingoli.delivery.data.api.DeliveryApiService
+import com.hingoli.delivery.data.api.PartnerApiService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -84,6 +85,12 @@ object NetworkModule {
     fun provideDeliveryApiService(retrofit: Retrofit): DeliveryApiService {
         return retrofit.create(DeliveryApiService::class.java)
     }
+
+    @Provides
+    @Singleton
+    fun providePartnerApiService(retrofit: Retrofit): PartnerApiService {
+        return retrofit.create(PartnerApiService::class.java)
+    }
 }
 
 @Singleton
@@ -96,6 +103,8 @@ class TokenManager @Inject constructor(
         private val USER_ID_KEY = stringPreferencesKey("user_id")
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val USER_PHONE_KEY = stringPreferencesKey("user_phone")
+        private val PARTNER_ROLE_KEY = stringPreferencesKey("partner_role")
+        private val LANGUAGE_KEY = stringPreferencesKey("partner_lang")
     }
     
     fun getAccessToken(): String? {
@@ -111,12 +120,29 @@ class TokenManager @Inject constructor(
         }
     }
     
-    suspend fun saveUser(userId: Long, name: String, phone: String) {
+    suspend fun saveUser(userId: Long, name: String, phone: String, role: String = "service") {
         dataStore.edit { prefs ->
             prefs[USER_ID_KEY] = userId.toString()
             prefs[USER_NAME_KEY] = name
             prefs[USER_PHONE_KEY] = phone
+            prefs[PARTNER_ROLE_KEY] = role
         }
+    }
+
+    suspend fun saveRole(role: String) {
+        dataStore.edit { prefs -> prefs[PARTNER_ROLE_KEY] = role }
+    }
+
+    suspend fun getRole(): String {
+        return dataStore.data.map { it[PARTNER_ROLE_KEY] ?: "service" }.first()
+    }
+
+    suspend fun saveLanguage(lang: String) {
+        dataStore.edit { prefs -> prefs[LANGUAGE_KEY] = lang }
+    }
+
+    suspend fun getLanguage(): String {
+        return dataStore.data.map { it[LANGUAGE_KEY] ?: "mr" }.first()
     }
     
     suspend fun clearTokens() {

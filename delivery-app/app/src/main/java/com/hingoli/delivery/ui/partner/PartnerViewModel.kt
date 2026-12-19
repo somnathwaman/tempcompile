@@ -1,0 +1,364 @@
+package com.hingoli.delivery.ui.partner
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.hingoli.delivery.data.model.*
+import com.hingoli.delivery.data.repository.PartnerRepository
+import com.hingoli.delivery.data.repository.Result
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class PartnerUiState(
+    val isCheckingAuth: Boolean = true,
+    val isLoggedIn: Boolean = false,
+    val isMarathi: Boolean = true,
+    val isLoading: Boolean = false,
+    val phone: String = "",
+    val otp: String = "",
+    val regName: String = "",
+    val regBusinessName: String = "",
+    val selectedRole: PartnerRole = PartnerRole.SERVICE,
+    val isOtpSent: Boolean = false,
+    val isNewPartner: Boolean = false,
+    val profile: PartnerProfile? = null,
+    val dashboard: PartnerDashboardData? = null,
+    val requests: List<PartnerRequestItem> = emptyList(),
+    val orders: List<PartnerOrderItem> = emptyList(),
+    val products: List<PartnerProductItem> = emptyList(),
+    val fleet: List<PartnerFleetVehicle> = emptyList(),
+    val rateCard: List<PartnerRateItem> = emptyList(),
+    val earnings: PartnerEarningsData? = null,
+    val inbox: PartnerInboxData? = null,
+    val error: String? = null,
+    val message: String? = null
+)
+
+@HiltViewModel
+class PartnerViewModel @Inject constructor(
+    private val repo: PartnerRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(PartnerUiState())
+    val uiState: StateFlow<PartnerUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val loggedIn = repo.isLoggedIn()
+            val lang = repo.getSavedLanguage()
+            val savedRole = PartnerRole.fromCode(repo.getSavedRole())
+            _uiState.update {
+                it.copy(
+                    isCheckingAuth = false,
+                    isLoggedIn = loggedIn,
+                    isMarathi = lang == "mr",
+                    selectedRole = savedRole
+                )
+            }
+            if (loggedIn) {
+                refreshAll()
+            }
+        }
+    }
+
+    fun toggleLanguage() {
+        val next = !_uiState.value.isMarathi
+        _uiState.update { it.copy(isMarathi = next) }
+        viewModelScope.launch { repo.saveLanguage(if (next) "mr" else "en") }
+    }
+
+    fun updatePhone(v: String) {
+        if (v.length <= 10 && v.all { it.isDigit() }) _uiState.update { it.copy(phone = v, error = null) }
+    }
+
+    fun updateOtp(v: String) {
+        if (v.length <= 6 && v.all { it.isDigit() }) _uiState.update { it.copy(otp = v, error = null) }
+    }
+
+    fun updateRegName(v: String) = _uiState.update { it.copy(regName = v) }
+    fun updateRegBusinessName(v: String) = _uiState.update { it.copy(regBusinessName = v) }
+    fun selectRole(role: PartnerRole) = _uiState.update { it.copy(selectedRole = role) }
+    fun resetOtp() = _uiState.update { it.copy(isOtpSent = false, otp = "", error = null) }
+    fun clearToast() = _uiState.update { it.copy(error = null, message = null) }
+
+    fun sendOtp() {
+        val phone = _uiState.value.phone
+        if (phone.length != 10) {
+            _uiState.update { it.copy(error = "Enter a valid 10-digit mobile number") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (val r = repo.sendOtp(phone)) {
+                is Result.Success -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isOtpSent = true,
+                        isNewPartner = r.data.isNewPartner,
+                        selectedRole = r.data.existingRole?.let { code -> PartnerRole.fromCode(code) } ?: it.selectedRole,
+                        message = "OTP sent to +91 $phone"
+                    )
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
+    }
+
+    fun verifyOtp() {
+        val s = _uiState.value
+        if (s.otp.length != 6) {
+            _uiState.update { it.copy(error = "Enter 6-digit OTP") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (val r = repo.verifyOtp(s.phone, s.otp, s.regName, s.selectedRole, s.regBusinessName)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            profile = r.data.partner,
+                            selectedRole = r.data.partner.roleEnum,
+                            message = "Welcome to Hingoli Connect Partner!"
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
+    }
+
+    fun refreshAll() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (val d = repo.getDashboard()) {
+                is Result.Success -> _uiState.update {
+                    it.copy(
+                        dashboard = d.data,
+                        profile = d.data.profile,
+                        selectedRole = d.data.profile.roleEnum
+                    )
+                }
+                is Result.Error -> _uiState.update { it.copy(error = d.message) }
+            }
+            launch {
+                when (val r = repo.getRequests()) {
+                    is Result.Success -> _uiState.update { it.copy(requests = r.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val o = repo.getOrders()) {
+                    is Result.Success -> _uiState.update { it.copy(orders = o.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val p = repo.getProducts()) {
+                    is Result.Success -> _uiState.update { it.copy(products = p.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val f = repo.getFleet()) {
+                    is Result.Success -> _uiState.update { it.copy(fleet = f.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val rc = repo.getRateCard()) {
+                    is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val e = repo.getEarnings()) {
+                    is Result.Success -> _uiState.update { it.copy(earnings = e.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val ib = repo.getInbox()) {
+                    is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            _uiState.update { it.copy(isLoading = false) }
+        }
+    }
+
+    fun toggleDuty(online: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.updateDuty(online)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            profile = s.profile?.copy(isOnline = r.data),
+                            message = if (r.data) "Duty ONLINE — visible to Hingoli customers" else "Duty OFFLINE"
+                        )
+                    }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun updateRequestStatus(bookingId: Long, status: String) {
+        viewModelScope.launch {
+            when (val r = repo.updateRequestStatus(bookingId, status)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = "Updated to ${status.replace('_', ' ')}") }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun updateOrderStatus(orderId: Long, status: String) {
+        viewModelScope.launch {
+            when (val r = repo.updateOrderStatus(orderId, status)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun toggleProductStock(productId: Long, inStock: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.toggleProductStock(productId, inStock)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            products = s.products.map { if (it.productId == productId) it.copy(isActive = r.data) else it },
+                            message = if (r.data) "Marked In Stock" else "Marked Out of Stock"
+                        )
+                    }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun addProduct(name: String, price: Double, discounted: Double?, stockQty: Int) {
+        viewModelScope.launch {
+            when (val r = repo.addProduct(name, price, discounted, stockQty)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun toggleFleetAvailability(vehicleId: Long, available: Boolean) {
+        viewModelScope.launch {
+            when (val r = repo.updateFleetVehicle(vehicleId, isAvailable = available)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            fleet = s.fleet.map { if (it.vehicleId == vehicleId) it.copy(isAvailable = available) else it },
+                            message = if (available) "Vehicle active" else "Vehicle paused"
+                        )
+                    }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun updateFleetRate(vehicleId: Long, acRate: Int, nonAcRate: Int?) {
+        viewModelScope.launch {
+            when (val r = repo.updateFleetVehicle(vehicleId, acRate = acRate, nonAcRate = nonAcRate)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = "Rate updated") }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun addFleetVehicle(name: String, seats: String, isTempo: Boolean, acRate: Int) {
+        viewModelScope.launch {
+            when (val r = repo.addFleetVehicle(name, seats, isTempo, acRate)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun addRateItem(name: String, price: Double) {
+        viewModelScope.launch {
+            when (val r = repo.addRateItem(name, price)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun deleteRateItem(id: Long) {
+        viewModelScope.launch {
+            when (val r = repo.deleteRateItem(id)) {
+                is Result.Success -> {
+                    _uiState.update { s -> s.copy(rateCard = s.rateCard.filterNot { it.id == id }, message = r.data) }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun saveProfile(
+        name: String,
+        role: PartnerRole,
+        businessName: String,
+        address: String,
+        vehicleType: String,
+        vehicleNumber: String,
+        upiId: String
+    ) {
+        viewModelScope.launch {
+            when (val r = repo.updateProfile(name, role, businessName, address, vehicleType, vehicleNumber, upiId)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(profile = r.data, selectedRole = role, message = "Partner profile saved") }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun submitKyc(docRef: String) {
+        viewModelScope.launch {
+            when (val r = repo.submitKyc(docRef)) {
+                is Result.Success -> {
+                    _uiState.update { s -> s.copy(profile = s.profile?.copy(kycStatus = "pending", kycDocRef = docRef), message = r.data) }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            repo.logout()
+            _uiState.update { PartnerUiState(isCheckingAuth = false, isMarathi = it.isMarathi) }
+        }
+    }
+}

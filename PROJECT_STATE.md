@@ -9,7 +9,7 @@
 | Field | Current Verified Value |
 | :--- | :--- |
 | **Main App (`app/`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.8` (`versionCode = 8`, Play Console Production `8 (1.0.8)`) |
-| **Delivery App (`delivery-app/`)** | **Hingoli Connect Delivery** (`com.hingoli.delivery`) • `v1.0` (`versionCode = 1`) |
+| **Partner App (`delivery-app/`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.app`) • `v2.0.0` (`versionCode = 2`, unified Captains, Service Providers, Bazaar Sellers & Business/Travel Agencies) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
 | **Latest Green Android CI Run** | `Run #50282848069` (`Hingoli Connect Android CI`, commit `9119b2c`, GitHub Release `connect-v1.0.8`, signed `HingoliConnect-v1.0.8-release.aab` committed to Google Play Production `8 (1.0.8)`) |
@@ -18,7 +18,7 @@
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Delivery / Web API Base** | `https://hingoliconnect.in/api/v1/` (`delivery-app/`, `website/js/api.js`, `website/*.html`) |
-| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **46 tables** active (`listing_boost_orders`, `city_notices`, `civic_complaints`, `b2b_requirements`, `service_bookings`, `account_deletion_requests` added) |
+| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **49 tables** active (`partner_profiles`, `partner_fleet_vehicles`, `partner_payouts` added for Partner app) |
 | **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
 ---
@@ -47,6 +47,11 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 11: Hingoli Connect Partner (`com.hellohingoli.app` v2.0.0) Unified Backend & Android Companion App (2026-12-19)
+- **Database Migration (`db/migrations/006_partner_app_schema.sql`):** Added `partner_profiles`, `partner_fleet_vehicles`, and `partner_payouts` to `hingoliconnect_v1` (now **49 tables**) with seeded Hingoli role profiles (`captain_auto`, `captain_cab`, `captain_tempo`, `service`, `shop`, `business`) and 11 Travel/Tempo fleet vehicles linked to real Google-verified agencies (`Tuljai`, `Balaji`).
+- **Partner API v1 (`web/api/v1/helpers/partner_app.php`, `web/api/v1/index.php`):** Added JWT-protected endpoints for OTP login (`/partner/auth/send-otp`, `/partner/auth/verify-otp`), profile & role switching (`/partner/profile`), live Duty/GPS toggle (`/partner/duty`), role-aware dashboard (`/partner/dashboard`), public live captains bridge for the main app map (`/partner/captains/online`), incoming rides/bookings queue (`/partner/requests`, `/requests/{id}/status`), Bazaar orders (`/partner/orders`, `/orders/{id}/status`), catalog managers (`/partner/catalog/products`, `/fleet`, `/rate-card`), earnings ledger (`/partner/earnings`), KYC submission (`/partner/kyc`), and customer inbox (`/partner/inbox`). Deployed to `/var/www/hingoliconnect/api/v1/`.
+- **Partner Android App (`delivery-app/` -> `com.hellohingoli.app`, `v2.0.0`, `versionCode = 2`):** Redesigned into **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर`) in Jetpack Compose Material 3 + Hilt + Retrofit + DataStore with bilingual Marathi/English UI: `PartnerLoginScreen` (role picker + OTP), `PartnerHomeScreen` (live Duty toggle, KPI cards, KYC banner), `PartnerRequestsScreen` (Rides/Bookings & Bazaar Orders lifecycle), `PartnerManageScreen` (Products stock toggle, Travel Fleet ₹/km editor, Service Rate Card), `PartnerInboxScreen`, and `PartnerAccountScreen` (earnings summary, profile/role switcher, KYC submission).
 
 ### Milestone 10: Hingoli Connect - Super app v1.0.8 Play Console Production Release (`8 (1.0.8)`), Fast GPS Picker, Bazaar 100-Item Pagination & Legal Compliance (2026-12-18)
 - **Fast Location & Map Picker (`HingoliMapComponents.kt`):** Added `navigationBarsPadding()` + `imePadding()` inside `HingoliLocationPickerSheet` so the `"हे लोकेशन निवडा"` action clears system navigation bars and keyboard; enabled fast fused/cached fixes (`setWaitForAccurateLocation(false)` + balanced/landmark fallbacks) so `"लोकेशन शोधत आहे..."` resolves quickly; added `100ms` debounce, local landmark pre-match, `ImeAction.Search`, and 1-tap auto-select confirmation.

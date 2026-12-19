@@ -1,0 +1,238 @@
+package com.hingoli.delivery.data.model
+
+import com.google.gson.annotations.SerializedName
+
+enum class PartnerRole(
+    val code: String,
+    val titleEn: String,
+    val titleMr: String,
+    val subtitleEn: String,
+    val subtitleMr: String
+) {
+    CAPTAIN_AUTO(
+        code = "captain_auto",
+        titleEn = "Auto Captain",
+        titleMr = "ऑटो चालक",
+        subtitleEn = "City rickshaw rides",
+        subtitleMr = "शहरातील ऑटो राईड"
+    ),
+    CAPTAIN_CAB(
+        code = "captain_cab",
+        titleEn = "Cab Captain",
+        titleMr = "कॅब चालक",
+        subtitleEn = "Local & outstation cab",
+        subtitleMr = "लोकल व आउटस्टेशन कॅब"
+    ),
+    CAPTAIN_TEMPO(
+        code = "captain_tempo",
+        titleEn = "Tempo / Delivery",
+        titleMr = "टेम्पो / डिलिव्हरी",
+        subtitleEn = "Shifting & Bazaar orders",
+        subtitleMr = "शिफ्टिंग व बाजार ऑर्डर्स"
+    ),
+    SERVICE(
+        code = "service",
+        titleEn = "Service Provider",
+        titleMr = "सेवा तज्ञ",
+        subtitleEn = "Electrician, Plumber, AC",
+        subtitleMr = "इलेक्ट्रिशियन, प्लंबर, AC"
+    ),
+    SHOP(
+        code = "shop",
+        titleEn = "Bazaar Seller",
+        titleMr = "बाजार विक्रेता",
+        subtitleEn = "Products & online orders",
+        subtitleMr = "उत्पादने व ऑनलाइन ऑर्डर्स"
+    ),
+    BUSINESS(
+        code = "business",
+        titleEn = "Business / Travels",
+        titleMr = "व्यवसाय / ट्रॅव्हल्स",
+        subtitleEn = "Fleet, rates & directory",
+        subtitleMr = "गाड्या, दर व व्यवसाय"
+    );
+
+    val isCaptain: Boolean
+        get() = this == CAPTAIN_AUTO || this == CAPTAIN_CAB || this == CAPTAIN_TEMPO
+
+    companion object {
+        fun fromCode(code: String?): PartnerRole {
+            return entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: SERVICE
+        }
+    }
+}
+
+data class PartnerSendOtpRequest(val phone: String)
+data class PartnerVerifyOtpRequest(
+    val phone: String,
+    val otp: String,
+    val name: String? = null,
+    val role: String = "service",
+    @SerializedName("business_name") val businessName: String? = null
+)
+
+data class PartnerSendOtpResponse(
+    val phone: String,
+    @SerializedName("is_new_partner") val isNewPartner: Boolean = false,
+    @SerializedName("existing_role") val existingRole: String? = null,
+    @SerializedName("sms_dispatched") val smsDispatched: Boolean = false
+)
+
+data class PartnerAuthResponse(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String,
+    @SerializedName("is_new_partner") val isNewPartner: Boolean = false,
+    val partner: PartnerProfile
+)
+
+data class PartnerProfile(
+    @SerializedName("partner_id") val partnerId: Long = 0,
+    @SerializedName("user_id") val userId: Long? = null,
+    val phone: String = "",
+    val name: String = "Hingoli Partner",
+    val role: String = "service",
+    @SerializedName("secondary_roles") val secondaryRoles: List<String> = emptyList(),
+    @SerializedName("business_name") val businessName: String = "",
+    val address: String = "",
+    val city: String = "Hingoli",
+    @SerializedName("vehicle_type") val vehicleType: String = "",
+    @SerializedName("vehicle_number") val vehicleNumber: String = "",
+    @SerializedName("upi_id") val upiId: String = "",
+    @SerializedName("linked_listing_id") val linkedListingId: Long? = null,
+    @SerializedName("is_online") val isOnline: Boolean = true,
+    @SerializedName("last_lat") val lastLat: Double = 19.7157,
+    @SerializedName("last_lng") val lastLng: Double = 77.1494,
+    @SerializedName("kyc_status") val kycStatus: String = "pending",
+    @SerializedName("kyc_doc_ref") val kycDocRef: String = "",
+    val rating: Double = 4.8,
+    @SerializedName("total_jobs") val totalJobs: Int = 0,
+    @SerializedName("total_earnings") val totalEarnings: Double = 0.0
+) {
+    val roleEnum: PartnerRole get() = PartnerRole.fromCode(role)
+}
+
+data class PartnerDutyRequest(
+    @SerializedName("is_online") val isOnline: Boolean,
+    val lat: Double? = null,
+    val lng: Double? = null
+)
+
+data class PartnerDashboardData(
+    val profile: PartnerProfile,
+    @SerializedName("today_earnings") val todayEarnings: Double = 0.0,
+    @SerializedName("week_earnings") val weekEarnings: Double = 0.0,
+    @SerializedName("total_earnings") val totalEarnings: Double = 0.0,
+    @SerializedName("total_jobs") val totalJobs: Int = 0,
+    @SerializedName("pending_requests") val pendingRequests: Int = 0,
+    @SerializedName("pending_orders") val pendingOrders: Int = 0,
+    @SerializedName("active_products") val activeProducts: Int = 0,
+    @SerializedName("active_fleet") val activeFleet: Int = 0,
+    @SerializedName("total_enquiries") val totalEnquiries: Int = 0
+)
+
+data class PartnerRequestItem(
+    @SerializedName("booking_id") val bookingId: Long,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String = "",
+    @SerializedName("booking_type") val bookingType: String = "service",
+    @SerializedName("selected_items") val selectedItems: String? = null,
+    @SerializedName("scheduled_date") val scheduledDate: String? = null,
+    @SerializedName("time_slot") val timeSlot: String? = null,
+    @SerializedName("pickup_location") val pickupLocation: String? = null,
+    @SerializedName("drop_location") val dropLocation: String? = null,
+    @SerializedName("vehicle_type") val vehicleType: String? = null,
+    @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
+    @SerializedName("payment_mode") val paymentMode: String? = null,
+    val status: String = "confirmed",
+    val notes: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerProductItem(
+    @SerializedName("product_id") val productId: Long,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("product_name") val productName: String = "",
+    @SerializedName("shop_category_id") val shopCategoryId: Int? = null,
+    val price: Double = 0.0,
+    @SerializedName("discounted_price") val discountedPrice: Double? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
+    @SerializedName("stock_qty") val stockQty: Int = 10,
+    @SerializedName("is_active") val isActive: Boolean = true
+)
+
+data class PartnerFleetVehicle(
+    @SerializedName("vehicle_id") val vehicleId: Long,
+    @SerializedName("partner_id") val partnerId: Long = 0,
+    @SerializedName("vehicle_name") val vehicleName: String = "",
+    @SerializedName("seats_or_capacity") val seatsOrCapacity: String = "5 Seater",
+    @SerializedName("is_tempo") val isTempo: Boolean = false,
+    @SerializedName("non_ac_rate_per_km") val nonAcRatePerKm: Int? = null,
+    @SerializedName("ac_rate_per_km") val acRatePerKm: Int = 12,
+    @SerializedName("min_km_per_day") val minKmPerDay: Int = 300,
+    @SerializedName("flat_price_label") val flatPriceLabel: String? = null,
+    @SerializedName("is_available") val isAvailable: Boolean = true,
+    @SerializedName("image_url") val imageUrl: String? = null
+)
+
+data class PartnerRateItem(
+    val id: Long,
+    @SerializedName("listing_id") val listingId: Long = 0,
+    val name: String = "",
+    val price: Double = 0.0
+)
+
+data class PartnerOrderItem(
+    @SerializedName("order_id") val orderId: Long,
+    @SerializedName("order_number") val orderNumber: String = "",
+    @SerializedName("total_amount") val totalAmount: Double = 0.0,
+    @SerializedName("payment_method") val paymentMethod: String = "razorpay",
+    @SerializedName("payment_status") val paymentStatus: String = "pending",
+    @SerializedName("order_status") val orderStatus: String = "pending",
+    @SerializedName("delivery_earnings") val deliveryEarnings: Double = 40.0,
+    @SerializedName("customer_name") val customerName: String = "Hingoli Customer",
+    @SerializedName("customer_phone") val customerPhone: String = "",
+    @SerializedName("delivery_address") val deliveryAddress: String = "Hingoli",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerPayoutItem(
+    @SerializedName("payout_id") val payoutId: Long,
+    @SerializedName("reference_type") val referenceType: String = "booking",
+    val title: String = "",
+    val amount: Double = 0.0,
+    val status: String = "completed",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerEarningsData(
+    val today: Double = 0.0,
+    @SerializedName("this_week") val thisWeek: Double = 0.0,
+    @SerializedName("this_month") val thisMonth: Double = 0.0,
+    val total: Double = 0.0,
+    @SerializedName("total_jobs") val totalJobs: Int = 0,
+    @SerializedName("upi_id") val upiId: String = "",
+    val payouts: List<PartnerPayoutItem> = emptyList()
+)
+
+data class PartnerEnquiryItem(
+    val id: Long,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    val title: String = "",
+    @SerializedName("customer_name") val customerName: String = "",
+    val message: String = "",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerInboxBooking(
+    @SerializedName("booking_id") val bookingId: Long,
+    val title: String = "",
+    val type: String = "service",
+    val summary: String = "",
+    val status: String = "confirmed",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerInboxData(
+    val enquiries: List<PartnerEnquiryItem> = emptyList(),
+    val bookings: List<PartnerInboxBooking> = emptyList()
+)
