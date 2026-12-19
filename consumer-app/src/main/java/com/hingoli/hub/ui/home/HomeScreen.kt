@@ -593,14 +593,14 @@ fun HomeScreen(
             }
 
             item(key = "home_social_footer_compact") {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 SocialMediaFooter(isMarathi = isMarathi)
             }
 
             item(key = "home_partner_app_promo_card") {
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 PartnerAppPromoBannerCard(isMarathi = isMarathi)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(84.dp))
             }
         }
     }
@@ -643,18 +643,16 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFF97316),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.size(54.dp)
+                        color = Color.White,
+                        shadowElevation = 5.dp,
+                        modifier = Modifier.size(56.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.img_partner_app_logo),
+                            contentDescription = "Hingoli Connect Partner",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
+                        )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Surface(shape = RoundedCornerShape(50), color = Color(0xFF22C55E).copy(alpha = 0.24f)) {
@@ -701,11 +699,10 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color(0xFF0A3A6E),
-                            modifier = Modifier.size(21.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_google_play_store),
+                            contentDescription = "Google Play",
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -1492,8 +1489,6 @@ private fun SocialMediaFooter(
                 }
             )
         }
-
-        Spacer(modifier = Modifier.height(74.dp))
     }
 }
 

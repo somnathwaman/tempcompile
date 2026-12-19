@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Left Blue Triangle -->
+    <path
+        android:fillColor="#00D2FF"
+        android:pathData="M48,32 C42,38 38,48 38,60 L38,452 C38,464 42,474 48,480 L54,484 L286,256 L286,252 L54,28 Z" />
+    <!-- Top Green Triangle -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M366,336 L286,256 L286,252 L366,172 L370,174 L464,228 C491,243 491,269 464,284 L370,338 Z" />
+    <!-- Right Yellow/Orange Tip -->
+    <path
+        android:fillColor="#FFCA28"
+        android:pathData="M370,338 L286,256 L48,480 C57,489 72,490 90,480 L370,338 Z" />
+    <!-- Bottom/Top Red Triangle -->
+    <path
+        android:fillColor="#FF3D00"
+        android:pathData="M370,174 L90,32 C72,22 57,23 48,32 L286,256 L370,174 Z" />
+</vector>
