@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,8 +19,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hingoli.delivery.data.model.PartnerRole
@@ -46,20 +49,18 @@ fun roleColor(role: PartnerRole): Color = when (role) {
 fun PartnerLoginScreen(
     state: PartnerUiState,
     onPhoneChange: (String) -> Unit,
-    onOtpChange: (String) -> Unit,
-    onNameChange: (String) -> Unit,
-    onBusinessChange: (String) -> Unit,
-    onSelectRole: (PartnerRole) -> Unit,
-    onSendOtp: () -> Unit,
-    onVerifyOtp: () -> Unit,
-    onResetOtp: () -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onLogin: () -> Unit,
     onToggleLanguage: () -> Unit
 ) {
     val isMr = state.isMarathi
+    var showPassword by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(PartnerCanvas)
+            .imePadding()
             .navigationBarsPadding(),
         contentPadding = PaddingValues(bottom = 32.dp)
     ) {
@@ -104,14 +105,14 @@ fun PartnerLoginScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
                     Text(
                         text = if (isMr) "हिंगोली कनेक्ट पार्टनर" else "Hingoli Connect Partner",
                         color = Color.White,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (isMr) "चालक, सेवा तज्ञ, दुकानदार व ट्रॅव्हल एजन्सीसाठी एकच अ‍ॅप"
                         else "One unified app for Captains, Service Pros, Sellers & Agencies",
@@ -126,71 +127,9 @@ fun PartnerLoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = if (isMr) "तुमची भूमिका निवडा" else "Choose Your Partner Role",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = PartnerTextPrimary
-                )
-
-                PartnerRole.entries.chunked(2).forEach { rowRoles ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        rowRoles.forEach { role ->
-                            val selected = state.selectedRole == role
-                            val accent = roleColor(role)
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onSelectRole(role) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) accent.copy(alpha = 0.1f) else Color.White,
-                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) accent else PartnerBorder)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(accent.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(roleIcon(role), contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (isMr) role.titleMr else role.titleEn,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = PartnerTextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = if (isMr) role.subtitleMr else role.subtitleEn,
-                                            fontSize = 10.sp,
-                                            color = PartnerTextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = Color.White,
@@ -199,42 +138,63 @@ fun PartnerLoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = if (state.isOtpSent) {
-                                if (isMr) "OTP पडताळणी" else "Verify OTP"
-                            } else {
-                                if (isMr) "मोबाईल नंबरने लॉगिन करा" else "Login with Mobile Number"
-                            },
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PartnerTextPrimary
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (isMr) "पार्टनर लॉगिन" else "Partner Login",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PartnerTextPrimary
+                            )
+                            Text(
+                                text = if (isMr) "तुमचा युझर आयडी (मोबाईल नंबर) व पासवर्ड टाका"
+                                else "Sign in with your User ID (mobile number) & password",
+                                fontSize = 12.5.sp,
+                                color = PartnerTextSecondary
+                            )
+                        }
 
                         OutlinedTextField(
                             value = state.phone,
                             onValueChange = onPhoneChange,
-                            enabled = !state.isOtpSent,
-                            label = { Text(if (isMr) "मोबाईल नंबर (+91)" else "Mobile Number (+91)") },
+                            label = {
+                                Text(if (isMr) "युझर आयडी / मोबाईल नंबर" else "User ID (Mobile Number)")
+                            },
                             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next
+                            ),
                             singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        if (state.isOtpSent) {
-                            OutlinedTextField(
-                                value = state.otp,
-                                onValueChange = onOtpChange,
-                                label = { Text(if (isMr) "6 अंकी OTP" else "6-digit OTP") },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                        OutlinedTextField(
+                            value = state.password,
+                            onValueChange = onPasswordChange,
+                            label = { Text(if (isMr) "पासवर्ड" else "Password") },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(
+                                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (showPassword) "Hide password" else "Show password"
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { onLogin() }),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         if (state.showUnregisteredWarning) {
                             Surface(
@@ -280,33 +240,57 @@ fun PartnerLoginScreen(
                         }
 
                         Button(
-                            onClick = { if (state.isOtpSent) onVerifyOtp() else onSendOtp() },
+                            onClick = onLogin,
                             enabled = !state.isLoading,
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(50.dp)
                         ) {
                             if (state.isLoading) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
                             } else {
                                 Text(
-                                    text = if (state.isOtpSent) {
-                                        if (isMr) "OTP पडताळा व पुढे जा" else "Verify & Continue"
-                                    } else {
-                                        if (isMr) "OTP पाठवा" else "Send OTP"
-                                    },
+                                    text = if (isMr) "लॉगिन करा" else "Sign In",
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         }
+                    }
+                }
 
-                        if (state.isOtpSent) {
-                            TextButton(onClick = onResetOtp, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                Text(if (isMr) "मोबाईल नंबर बदला" else "Change Mobile Number")
-                            }
-                        }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = PartnerBlue.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, PartnerBlue.copy(alpha = 0.18f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            tint = PartnerBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = if (isMr) {
+                                "नवीन पार्टनर खात्यासाठी किंवा पासवर्ड मदतीसाठी संपर्क: ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
+                            } else {
+                                "Need a partner account or password help? Contact ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
+                            },
+                            fontSize = 12.sp,
+                            color = PartnerTextSecondary
+                        )
                     }
                 }
             }

@@ -34,6 +34,25 @@ class PartnerRepository @Inject constructor(
         }
     }
 
+    suspend fun loginWithPassword(
+        phone: String,
+        password: String
+    ): Result<PartnerAuthResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.loginWithPassword(PartnerPasswordLoginRequest(phone = phone, password = password))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                val auth = res.body()!!.data!!
+                tokenManager.saveTokens(auth.accessToken, auth.refreshToken)
+                tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
+                Result.Success(auth)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Invalid mobile number or password."))
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
     suspend fun sendOtp(phone: String): Result<PartnerSendOtpResponse> = withContext(Dispatchers.IO) {
         try {
             val res = api.sendOtp(PartnerSendOtpRequest(phone))

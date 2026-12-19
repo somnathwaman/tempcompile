@@ -73,13 +73,8 @@ fun HingoliPartnerAppRoot(
         PartnerLoginScreen(
             state = state,
             onPhoneChange = viewModel::updatePhone,
-            onOtpChange = viewModel::updateOtp,
-            onNameChange = viewModel::updateRegName,
-            onBusinessChange = viewModel::updateRegBusinessName,
-            onSelectRole = viewModel::selectRole,
-            onSendOtp = viewModel::sendOtp,
-            onVerifyOtp = viewModel::verifyOtp,
-            onResetOtp = viewModel::resetOtp,
+            onPasswordChange = viewModel::updatePassword,
+            onLogin = viewModel::loginWithPassword,
             onToggleLanguage = viewModel::toggleLanguage
         )
         return

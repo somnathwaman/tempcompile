@@ -62,6 +62,11 @@ enum class PartnerRole(
     }
 }
 
+data class PartnerPasswordLoginRequest(
+    val phone: String,
+    val password: String
+)
+
 data class PartnerSendOtpRequest(val phone: String)
 data class PartnerVerifyOtpRequest(
     val phone: String,

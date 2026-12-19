@@ -19,6 +19,7 @@ data class PartnerUiState(
     val isMarathi: Boolean = true,
     val isLoading: Boolean = false,
     val phone: String = "",
+    val password: String = "",
     val otp: String = "",
     val regName: String = "",
     val regBusinessName: String = "",
@@ -76,7 +77,66 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun updatePhone(v: String) {
-        if (v.length <= 10 && v.all { it.isDigit() }) _uiState.update { it.copy(phone = v, error = null) }
+        if (v.length <= 10 && v.all { it.isDigit() }) _uiState.update { it.copy(phone = v, error = null, showUnregisteredWarning = false) }
+    }
+
+    fun updatePassword(v: String) {
+        _uiState.update { it.copy(password = v, error = null, showUnregisteredWarning = false) }
+    }
+
+    fun loginWithPassword() {
+        val s = _uiState.value
+        val phone = s.phone.trim()
+        val password = s.password
+        if (phone.length != 10) {
+            _uiState.update {
+                it.copy(
+                    error = if (it.isMarathi) "कृपया वैध 10 अंकी मोबाईल नंबर टाका" else "Enter a valid 10-digit mobile number"
+                )
+            }
+            return
+        }
+        if (password.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    error = if (it.isMarathi) "कृपया पासवर्ड टाका" else "Please enter your password"
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
+            when (val r = repo.loginWithPassword(phone, password)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            password = "",
+                            profile = r.data.partner,
+                            selectedRole = r.data.partner.roleEnum,
+                            showUnregisteredWarning = false,
+                            message = if (it.isMarathi) "हिंगोली कनेक्ट पार्टनरमध्ये स्वागत आहे!" else "Welcome to Hingoli Connect Partner!"
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> {
+                    val notRegistered = r.message.contains("not registered", ignoreCase = true)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            showUnregisteredWarning = notRegistered,
+                            error = if (notRegistered && it.isMarathi) {
+                                "तुमची नोंदणी झालेली नाही. कृपया हिंगोली कनेक्ट टीमशी संपर्क साधा."
+                            } else {
+                                r.message
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun updateOtp(v: String) {

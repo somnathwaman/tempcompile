@@ -6,6 +6,9 @@ import retrofit2.http.*
 
 interface PartnerApiService {
 
+    @POST("partner/auth/login")
+    suspend fun loginWithPassword(@Body request: PartnerPasswordLoginRequest): Response<ApiResponse<PartnerAuthResponse>>
+
     @POST("partner/auth/send-otp")
     suspend fun sendOtp(@Body request: PartnerSendOtpRequest): Response<ApiResponse<PartnerSendOtpResponse>>
 

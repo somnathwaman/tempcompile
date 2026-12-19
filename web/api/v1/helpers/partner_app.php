@@ -12,7 +12,7 @@ const HC_PARTNER_ROLES = ['captain_auto', 'captain_cab', 'captain_tempo', 'servi
 function hc_partner_auth(): array {
     $payload = getAuthUser();
     if (!$payload) {
-        errorResponse('Unauthorized. Please log in with Partner OTP.', 401);
+        errorResponse('Unauthorized. Please log in with Mobile Number and Password.', 401);
     }
     $db = getDB();
     $partnerId = (int)($payload['partner_id'] ?? 0);
@@ -76,13 +76,12 @@ function handlePartnerApi(string $method, array $segments): void {
             errorResponse('Endpoint not found', 404);
 
         case 'auth':
-            if ($sub === 'send-otp' && $method === 'POST') {
-                hc_partner_send_otp();
+            if ($sub === 'login' && $method === 'POST') {
+                hc_partner_login();
                 return;
             }
-            if ($sub === 'verify-otp' && $method === 'POST') {
-                hc_partner_verify_otp();
-                return;
+            if (($sub === 'send-otp' || $sub === 'verify-otp') && $method === 'POST') {
+                errorResponse('OTP login is disabled. Please login with Mobile Number and Password.', 403);
             }
             errorResponse('Endpoint not found', 404);
 
@@ -177,6 +176,50 @@ function handlePartnerApi(string $method, array $segments): void {
 function hc_partner_normalize_phone(string $raw): string {
     $digits = preg_replace('/\D/', '', $raw);
     return strlen($digits) >= 10 ? substr($digits, -10) : '';
+}
+
+function hc_partner_login(): void {
+    $body = getJsonBody();
+    $phone = hc_partner_normalize_phone((string)($body['phone'] ?? ($body['user_id'] ?? '')));
+    $password = (string)($body['password'] ?? '');
+
+    if (strlen($phone) !== 10 || $password === '') {
+        errorResponse('Enter a valid 10-digit mobile number and password.', 400);
+    }
+
+    $db = getDB();
+    $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE phone = ? LIMIT 1");
+    $stmt->execute([$phone]);
+    $partner = $stmt->fetch();
+
+    if (!$partner) {
+        errorResponse('You are not registered. Please contact Hingoli Connect team.', 403);
+    }
+
+    $storedHash = (string)($partner['password_hash'] ?? '');
+    if ($storedHash === '' || !password_verify($password, $storedHash)) {
+        errorResponse('Invalid mobile number or password.', 401);
+    }
+
+    $accessToken = generateJWT([
+        'partner_id' => (int)$partner['partner_id'],
+        'user_id' => $partner['user_id'] ? (int)$partner['user_id'] : (int)$partner['partner_id'],
+        'phone' => $phone,
+        'role' => $partner['role'],
+        'scope' => 'partner',
+    ]);
+    $refreshToken = generateJWT([
+        'partner_id' => (int)$partner['partner_id'],
+        'type' => 'refresh',
+        'scope' => 'partner',
+    ], 86400 * 30);
+
+    successResponse([
+        'access_token' => $accessToken,
+        'refresh_token' => $refreshToken,
+        'is_new_partner' => false,
+        'partner' => hc_format_partner($partner),
+    ], 'Partner login successful');
 }
 
 function hc_partner_send_otp(): void {
