@@ -1,0 +1,161 @@
+<?php
+/**
+ * Remote Bootstrap Config, Map Landmarks, Transport Catalog & WebRTC ICE Servers
+ * Serves a single tiny gzipped payload so both Connect & Partner apps stay
+ * backend-driven with minimal API calls and graceful offline fallbacks.
+ */
+
+function hc_load_app_config_map(PDO $db): array {
+    $rows = $db->query("SELECT config_key, config_value FROM app_config")->fetchAll(PDO::FETCH_KEY_PAIR);
+    return is_array($rows) ? $rows : [];
+}
+
+function hc_decode_json_array(string $raw, array $fallback): array {
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : $fallback;
+}
+
+function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
+    $sql = "SELECT id, name_en, name_mr, landmark_type, latitude, longitude, is_popular, sort_order, is_active
+            FROM map_landmarks"
+        . ($activeOnly ? " WHERE is_active = 1" : "")
+        . " ORDER BY sort_order, id";
+    $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    return array_map(fn($r) => [
+        'id' => (int)$r['id'],
+        'name_en' => (string)$r['name_en'],
+        'name_mr' => (string)$r['name_mr'],
+        'landmark_type' => (string)$r['landmark_type'],
+        'latitude' => (float)$r['latitude'],
+        'longitude' => (float)$r['longitude'],
+        'is_popular' => (bool)$r['is_popular'],
+        'sort_order' => (int)$r['sort_order'],
+        'is_active' => (bool)$r['is_active'],
+    ], $rows);
+}
+
+function hc_get_transport_catalog(PDO $db, ?string $catalogType = null, bool $activeOnly = true): array {
+    $conds = [];
+    $params = [];
+    if ($activeOnly) {
+        $conds[] = "is_active = 1";
+    }
+    if ($catalogType !== null && in_array($catalogType, ['tempo', 'travel'], true)) {
+        $conds[] = "catalog_type = ?";
+        $params[] = $catalogType;
+    }
+    $sql = "SELECT id, code, catalog_type, name_mr, name_en, subtitle_mr, subtitle_en,
+                   flat_price_label, ac_rate_per_km, non_ac_rate_per_km, min_km,
+                   image_url, sort_order, is_active
+            FROM transport_catalog"
+        . (!empty($conds) ? " WHERE " . implode(' AND ', $conds) : "")
+        . " ORDER BY sort_order, id";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
+    return array_map(fn($r) => [
+        'id' => (int)$r['id'],
+        'code' => (string)$r['code'],
+        'catalog_type' => (string)$r['catalog_type'],
+        'name_mr' => (string)$r['name_mr'],
+        'name_en' => (string)$r['name_en'],
+        'subtitle_mr' => (string)($r['subtitle_mr'] ?? ''),
+        'subtitle_en' => (string)($r['subtitle_en'] ?? ''),
+        'flat_price_label' => (string)($r['flat_price_label'] ?? ''),
+        'ac_rate_per_km' => $r['ac_rate_per_km'] !== null ? (float)$r['ac_rate_per_km'] : null,
+        'non_ac_rate_per_km' => $r['non_ac_rate_per_km'] !== null ? (float)$r['non_ac_rate_per_km'] : null,
+        'min_km' => $r['min_km'] !== null ? (int)$r['min_km'] : null,
+        'image_url' => $r['image_url'],
+        'sort_order' => (int)$r['sort_order'],
+        'is_active' => (bool)$r['is_active'],
+    ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+}
+
+function handleRemoteConfigBootstrap(string $method): void {
+    if ($method !== 'GET') {
+        errorResponse('Method not allowed', 405);
+    }
+
+    $db = getDB();
+    $cfg = hc_load_app_config_map($db);
+
+    $defaultIce = [
+        ['urls' => 'stun:stun.l.google.com:19302'],
+        ['urls' => 'stun:stun1.l.google.com:19302'],
+        ['urls' => 'stun:stun.cloudflare.com:3478'],
+        ['urls' => 'turn:openrelay.metered.ca:80', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+        ['urls' => 'turn:openrelay.metered.ca:443', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+        ['urls' => 'turn:openrelay.metered.ca:443?transport=tcp', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+    ];
+
+    $defaultSocial = [
+        ['key' => 'instagram', 'title' => 'Instagram', 'url' => 'https://www.instagram.com/hingolihub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png'],
+        ['key' => 'facebook', 'title' => 'Facebook', 'url' => 'https://www.facebook.com/hingolihub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png'],
+        ['key' => 'playstore', 'title' => 'Play Store', 'url' => 'https://play.google.com/store/apps/details?id=com.hingoli.hub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png'],
+        ['key' => 'whatsapp', 'title' => 'WhatsApp', 'url' => 'https://wa.me/912456796460?text=Hingoli%20Connect', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png'],
+    ];
+
+    $defaultCancelReasons = [
+        ['en' => 'Customer not responding', 'mr' => 'ग्राहक प्रतिसाद देत नाही'],
+        ['en' => 'Customer asked to cancel', 'mr' => 'ग्राहकाने रद्द करण्यास सांगितले'],
+        ['en' => 'Wrong pickup location', 'mr' => 'चुकीचे पिकअप ठिकाण'],
+        ['en' => 'Vehicle / personal issue', 'mr' => 'वाहन किंवा वैयक्तिक अडचण'],
+    ];
+
+    $deliveryCfg = function_exists('hc_get_bazaar_delivery_config')
+        ? hc_get_bazaar_delivery_config()
+        : null;
+
+    successResponse([
+        'support' => [
+            'phone' => (string)($cfg['support_phone'] ?? '02456796460'),
+            'whatsapp' => (string)($cfg['support_whatsapp'] ?? '+912456796460'),
+            'email' => (string)($cfg['support_email'] ?? 'support@hingoliconnect.in'),
+            'partner_play_store_url' => (string)($cfg['partner_play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hellohingoli.info'),
+            'play_store_url' => (string)($cfg['play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hingoli.hub'),
+        ],
+        'monetization' => [
+            'plan_monthly_inr' => (int)($cfg['plan_monthly_inr'] ?? 199),
+            'bid_step_inr' => (int)($cfg['bid_step_inr'] ?? 99),
+            'old_listing_fee_inr' => (int)($cfg['old_listing_fee_inr'] ?? 99),
+            'captain_daily_pass_enabled' => strtolower((string)($cfg['captain_daily_pass_enabled'] ?? 'false')) === 'true',
+            'captain_daily_pass_amount_inr' => (int)($cfg['captain_daily_pass_amount_inr'] ?? 20),
+            'rider_reward_per_ride_inr' => (int)($cfg['rider_reward_per_ride_inr'] ?? 5),
+            'wallet_min_withdrawal_inr' => (int)($cfg['wallet_min_withdrawal_inr'] ?? 100),
+        ],
+        'assets' => [
+            'fallback_bazaar_hero_url' => (string)($cfg['fallback_bazaar_hero_url'] ?? 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png'),
+            'bazaar_festival_banner_url' => (string)($cfg['bazaar_festival_banner_url'] ?? 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/bazaar/img_bazaar_festival_banner.png'),
+        ],
+        'social_links' => hc_decode_json_array((string)($cfg['social_links_json'] ?? ''), $defaultSocial),
+        'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),
+        'ride_cancel_reasons' => hc_decode_json_array((string)($cfg['ride_cancel_reasons_json'] ?? ''), $defaultCancelReasons),
+        'bazaar_delivery' => $deliveryCfg,
+        'landmarks' => hc_get_landmarks($db, true),
+        'transport_catalog' => hc_get_transport_catalog($db, null, true),
+    ]);
+}
+
+function handleLandmarksEndpoint(string $method): void {
+    if ($method !== 'GET') errorResponse('Method not allowed', 405);
+    successResponse(hc_get_landmarks(getDB(), true));
+}
+
+function handleTransportCatalogEndpoint(string $method): void {
+    if ($method !== 'GET') errorResponse('Method not allowed', 405);
+    $type = getQueryParam('type');
+    successResponse(hc_get_transport_catalog(getDB(), $type ? (string)$type : null, true));
+}
+
+function handleIceServersEndpoint(string $method): void {
+    if ($method !== 'GET') errorResponse('Method not allowed', 405);
+    $cfg = hc_load_app_config_map(getDB());
+    $fallback = [
+        ['urls' => 'stun:stun.l.google.com:19302'],
+        ['urls' => 'stun:stun1.l.google.com:19302'],
+        ['urls' => 'stun:stun.cloudflare.com:3478'],
+        ['urls' => 'turn:openrelay.metered.ca:80', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+        ['urls' => 'turn:openrelay.metered.ca:443', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+        ['urls' => 'turn:openrelay.metered.ca:443?transport=tcp', 'username' => 'openrelayproject', 'credential' => 'openrelayproject'],
+    ];
+    successResponse(hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $fallback));
+}

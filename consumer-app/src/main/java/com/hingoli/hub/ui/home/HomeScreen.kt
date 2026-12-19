@@ -461,7 +461,7 @@ fun HomeScreen(
                     onDirectoryClick = { onSuperAppNavigate(Screen.Businesses.route) },
                     onHealthClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_HEALTH) },
                     onFoodClick = { onSuperAppNavigate(Screen.FoodDelivery.route) },
-                    onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) },
+                    onJobsClick = { onSuperAppNavigate(Screen.Home.route) },
                     onSuperAppNavigate = onSuperAppNavigate
                 )
             }
@@ -910,7 +910,7 @@ private fun HomeListingCard(
     ) {
         Column {
             AsyncImage(
-                model = listing.mainImageUrl ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png",
+                model = listing.mainImageUrl ?: com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.fallbackBazaarHeroUrl,
                 contentDescription = listing.title,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1020,7 +1020,7 @@ private fun HomeShopProductCard(
     ) {
         Column {
             AsyncImage(
-                model = product.imageUrl ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png",
+                model = product.imageUrl ?: com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.fallbackBazaarHeroUrl,
                 contentDescription = product.productName,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1393,10 +1393,16 @@ private fun SocialMediaFooter(
 ) {
     val context = LocalContext.current
 
-    val instagramUrl = "https://www.instagram.com/hingolihub"
-    val facebookUrl = "https://www.facebook.com/hingolihub"
-    val playStoreUrl = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
-    val whatsappUrl = "https://wa.me/912456796460?text=Hingoli%20Connect"
+    val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+    val socialMap = remember(remoteCfg.socialLinks) { remoteCfg.socialLinks.associateBy { it.key.lowercase() } }
+    val instagramUrl = socialMap["instagram"]?.url?.takeIf { it.isNotBlank() } ?: "https://www.instagram.com/hingolihub"
+    val facebookUrl = socialMap["facebook"]?.url?.takeIf { it.isNotBlank() } ?: "https://www.facebook.com/hingolihub"
+    val playStoreUrl = socialMap["playstore"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.playStoreUrl
+    val whatsappUrl = socialMap["whatsapp"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.whatsappUrl()
+    val instaIcon = socialMap["instagram"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png"
+    val fbIcon = socialMap["facebook"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png"
+    val psIcon = socialMap["playstore"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png"
+    val waIcon = socialMap["whatsapp"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png"
 
     Column(
         modifier = Modifier
@@ -1436,7 +1442,7 @@ private fun SocialMediaFooter(
         ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png",
+                iconUrl = instaIcon,
                 title = "Instagram",
                 subtitle = if (isMarathi) "रील्स, ऑफर्स व स्टोरीज" else "Reels, Deals & Stories",
                 ctaText = if (isMarathi) "फॉलो करा" else "Follow",
@@ -1448,7 +1454,7 @@ private fun SocialMediaFooter(
             )
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png",
+                iconUrl = fbIcon,
                 title = "Facebook",
                 subtitle = if (isMarathi) "हिंगोली समुदाय पेज" else "Hingoli Community",
                 ctaText = if (isMarathi) "जोडा" else "Join",
@@ -1467,7 +1473,7 @@ private fun SocialMediaFooter(
         ) {
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png",
+                iconUrl = psIcon,
                 title = "Play Store",
                 subtitle = if (isMarathi) "५★ रेटिंग व अभिप्राय द्या" else "Rate 5★ & Review",
                 ctaText = if (isMarathi) "रेट करा ★" else "Rate ★",
@@ -1479,7 +1485,7 @@ private fun SocialMediaFooter(
             )
             SocialHeroCard(
                 modifier = Modifier.weight(1f),
-                iconUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png",
+                iconUrl = waIcon,
                 title = "WhatsApp",
                 subtitle = if (isMarathi) "चॅनेल व थेट संपर्क" else "Updates & Support",
                 ctaText = if (isMarathi) "संदेश" else "Chat",

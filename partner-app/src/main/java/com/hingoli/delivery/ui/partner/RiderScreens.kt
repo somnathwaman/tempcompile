@@ -1192,12 +1192,17 @@ fun ActiveRideMapScreen(
 
         // Punchy Driver Cancel Ride Modal Card
         if (showCancelDialog) {
-            val reasons = listOf(
-                Triple("Customer not responding", "ग्राहक प्रतिसाद देत नाही", Icons.Default.PhoneMissed),
-                Triple("Customer asked to cancel", "ग्राहकाने रद्द करण्यास सांगितले", Icons.Default.PersonOff),
-                Triple("Wrong pickup location", "चुकीचे पिकअप ठिकाण", Icons.Default.WrongLocation),
-                Triple("Vehicle / personal issue", "वाहन किंवा वैयक्तिक अडचण", Icons.Default.Build)
-            )
+            val remoteReasons = com.hingoli.core.config.HingoliRemoteConfigStore.current.rideCancelReasons
+                .ifEmpty { com.hingoli.core.config.RemoteBootstrapData.defaultCancelReasons() }
+            val reasons = remoteReasons.mapIndexed { idx, r ->
+                val icon = when (idx % 4) {
+                    0 -> Icons.Default.PhoneMissed
+                    1 -> Icons.Default.PersonOff
+                    2 -> Icons.Default.WrongLocation
+                    else -> Icons.Default.Build
+                }
+                Triple(r.en, r.mr.ifBlank { r.en }, icon)
+            }
             var selectedReason by remember { mutableStateOf(reasons.first().first) }
 
             androidx.compose.ui.window.Dialog(

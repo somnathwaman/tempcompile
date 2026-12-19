@@ -841,7 +841,7 @@ private fun SuperSaverFestivalBanner(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 AsyncImage(
-                    model = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/bazaar/img_bazaar_festival_banner.png",
+                    model = com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.bazaarFestivalBannerUrl,
                     contentDescription = "Super Saver Festival",
                     modifier = Modifier
                         .weight(0.95f)

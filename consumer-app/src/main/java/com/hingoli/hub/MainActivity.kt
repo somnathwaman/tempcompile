@@ -64,7 +64,6 @@ import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -153,13 +152,13 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // Request notification permission on Android 13+ (API 33+)
         requestNotificationPermission()
         
-        // Mandatory OTP Login: always open LoginScreen first until user signs in
-        val isUserLoggedIn = runBlocking { authRepository.isLoggedIn() }
+        // Instant non-blocking auth read from SharedPreferences mirror (eliminates 3x main-thread runBlocking!)
+        val authPrefs = getSharedPreferences("auth_prefs", MODE_PRIVATE)
+        val cachedUserId = authPrefs.getLong("user_id", 0L)
+        val isUserLoggedIn = cachedUserId > 0L
         val startDestination = if (isUserLoggedIn) Screen.Home.route else Screen.Login.route
-        
-        // Get user info for drawer
-        val userName = runBlocking { authRepository.getCurrentUserName() }
-        val userPhone = runBlocking { authRepository.getCurrentUserPhone() }
+        val userName = authPrefs.getString("user_name", null)
+        val userPhone: String? = null
         
         // Get deep link extras from notification or VIEW intent
         val listingId = intent?.getStringExtra("listingId")?.toLongOrNull()
@@ -176,6 +175,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // Extract incoming call action if launched from notification
         extractIncomingCallIntent(intent)
 
+        // Instant non-blocking remote config hydrate from local prefs mirror
+        com.hingoli.core.config.HingoliRemoteConfigStore.hydrateFromPrefs(this)
+
         // Prefetch popup ads in background immediately on launch
         popupAdManager.fetchAndPrefetch()
         
@@ -185,6 +187,15 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                 val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
                 LaunchedEffect(Unit) {
                     launch { com.hingoli.hub.ui.old.BazaarDeliveryConfigStore.refresh(apiService) }
+                    launch {
+                        runCatching {
+                            val cfgRes = apiService.getRemoteConfigBootstrap()
+                            val cfgData = cfgRes.body()?.data
+                            if (cfgRes.isSuccessful && cfgData != null) {
+                                com.hingoli.core.config.HingoliRemoteConfigStore.updateAndPersist(applicationContext, cfgData)
+                            }
+                        }
+                    }
                     val uid = authRepository.getCurrentUserId()
                     if (uid != null && uid > 0L) {
                         runCatching { notificationRepository.registerFcmToken(uid) }
@@ -433,7 +444,7 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Businesses ->
                 navController.navigate(Screen.Businesses.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Jobs ->
-                navController.navigate(Screen.Jobs.route) { launchSingleTop = true }
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Reel ->
                 navController.navigate(Screen.Reels.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ListingDetail ->
@@ -459,7 +470,7 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Notifications ->
                 navController.navigate(Screen.Notifications.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.CityHub ->
-                navController.navigate(Screen.CityHub.route) { launchSingleTop = true }
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.B2bWholesale ->
                 navController.navigate(Screen.B2bWholesale.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.NearMe ->
@@ -473,7 +484,7 @@ fun MainScreen(
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.MyBookings ->
                 navController.navigate(Screen.MyBookings.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.SavedFavorites ->
-                navController.navigate(Screen.SavedFavorites.route) { launchSingleTop = true }
+                navController.navigate(Screen.Account.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Cart ->
                 navController.navigate(Screen.Cart.route) { launchSingleTop = true }
             is com.hingoli.core.deeplink.HingoliDeepLinkTarget.WebPage ->
@@ -516,7 +527,7 @@ fun MainScreen(
         if (currentDestination?.route in listOf(
                 Screen.Home.route, Screen.Services.route,
                 Screen.Old.route, Screen.Transport.route, Screen.Businesses.route,
-                Screen.CityHub.route, Screen.Jobs.route
+                Screen.Account.route
             )) {
             currentUserName = authRepository.getCurrentUserName()
             currentUserPhone = authRepository.getCurrentUserPhone()

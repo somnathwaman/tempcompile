@@ -25,8 +25,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "2.10.4"
+        versionCode = 24
+        versionName = "2.10.5"
 
         val localPropsFile = rootProject.file("local.properties")
         val localMapsApiKey = if (localPropsFile.exists()) {

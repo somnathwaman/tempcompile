@@ -48,10 +48,11 @@ class EditProfileViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val response = apiService.getProfile()
-                if (response.isSuccessful && response.body()?.data != null) {
+                val profileData = response.body()?.data
+                if (response.isSuccessful && profileData != null) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        profile = response.body()!!.data
+                        profile = profileData
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(
@@ -88,8 +89,8 @@ class EditProfileViewModel @Inject constructor(
                     avatarBase64 = avatarBase64?.takeIf { it.isNotBlank() }
                 )
                 val response = apiService.updateProfile(request)
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val updatedProfile = response.body()!!.data!!
+                val updatedProfile = response.body()?.data
+                if (response.isSuccessful && updatedProfile != null) {
                     // Update TokenManager with new username so isProfileComplete() returns true
                     tokenManager.updateUserName(updatedProfile.username)
                     _uiState.value = _uiState.value.copy(

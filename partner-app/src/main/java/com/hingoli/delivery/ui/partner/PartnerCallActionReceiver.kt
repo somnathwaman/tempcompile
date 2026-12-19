@@ -28,7 +28,8 @@ class PartnerCallActionReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        val url = URL("https://hingoliconnect.in/api/v1/calls/$callId/end")
+                        val base = com.hingoli.core.config.HingoliConfig.API_BASE_URL.trimEnd('/')
+                        val url = URL("$base/calls/$callId/end")
                         val conn = (url.openConnection() as HttpURLConnection).apply {
                             requestMethod = "POST"
                             connectTimeout = 5000

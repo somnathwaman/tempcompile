@@ -98,7 +98,9 @@ data class PopularServiceTileDef(
     @DrawableRes val iconRes: Int,
     @DrawableRes val photoRes: Int? = null,
     val imageUrl: String? = null,
-    val keywords: List<String>
+    val keywords: List<String>,
+    val dbCategoryId: Int? = null,
+    val dbParentCategoryId: Int? = null
 )
 
 data class ServiceCategoryGroupDef(
@@ -267,6 +269,61 @@ fun Listing.matchesServiceKeywords(keywords: List<String>): Boolean {
     val prof = inferServiceProfession(this)
     val hay = "$title ${categoryName.orEmpty()} ${subcategoryName.orEmpty()} $prof ${description.orEmpty()}".lowercase()
     return keywords.any { kw -> hay.contains(kw.lowercase()) }
+}
+
+fun Listing.matchesServiceTile(tile: PopularServiceTileDef): Boolean {
+    val targetCatId = tile.dbCategoryId
+    if (targetCatId != null) {
+        if (this.subcategoryId == targetCatId || this.categoryId == targetCatId) {
+            return true
+        }
+        // Only fall back to keywords when a listing has no subcategory assigned yet
+        if (this.subcategoryId == null && (tile.dbParentCategoryId == null || this.categoryId == tile.dbParentCategoryId)) {
+            return matchesServiceKeywords(tile.keywords)
+        }
+        return false
+    }
+    return matchesServiceKeywords(tile.keywords)
+}
+
+/**
+ * Builds Services tab groups & cards dynamically from backend DB categories (`categories` table).
+ * Falls back to curated local `SERVICE_CATEGORY_GROUPS` only while offline / before first sync.
+ */
+fun buildServiceCategoryGroupsFromDb(sections: List<CategorySection>): List<ServiceCategoryGroupDef> {
+    if (sections.isEmpty()) return SERVICE_CATEGORY_GROUPS
+
+    return sections.map { section ->
+        val parent = section.category
+        val sourceCats = if (section.subcategories.isNotEmpty()) section.subcategories else listOf(parent)
+        val cards = sourceCats.map { cat ->
+            val (svgRes, tintBg) = serviceCategorySvgRes(cat.name, cat.categoryId, parent.name)
+            val fallbackKws = listOfNotNull(
+                cat.name.trim().lowercase().takeIf { it.isNotBlank() },
+                cat.slug?.replace('-', ' ')?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+            ).distinct()
+            PopularServiceTileDef(
+                routeId = cat.categoryId,
+                filterKey = "cat_${cat.categoryId}",
+                titleMr = cat.nameMr?.takeIf { it.isNotBlank() } ?: cat.name,
+                titleEn = cat.name,
+                borderColor = tintBg,
+                iconTintBg = tintBg,
+                iconRes = svgRes,
+                photoRes = null,
+                imageUrl = cat.imageUrl?.takeIf { it.isNotBlank() },
+                keywords = fallbackKws,
+                dbCategoryId = cat.categoryId,
+                dbParentCategoryId = if (cat.parentId != null) parent.categoryId else null
+            )
+        }
+        ServiceCategoryGroupDef(
+            key = "db_${parent.categoryId}",
+            titleMr = parent.nameMr?.takeIf { it.isNotBlank() } ?: parent.name,
+            titleEn = parent.name,
+            cards = cards
+        )
+    }
 }
 
 @Composable
@@ -654,6 +711,8 @@ fun ServiceLiquidCategorySection(
                                                     AsyncImage(
                                                         model = tile.imageUrl,
                                                         contentDescription = label,
+                                                        placeholder = painterResource(id = tile.iconRes),
+                                                        error = painterResource(id = tile.iconRes),
                                                         modifier = Modifier
                                                             .fillMaxSize()
                                                             .graphicsLayer(scaleX = imgScale, scaleY = imgScale),
@@ -885,13 +944,12 @@ fun ServiceLiquidCategorySection(
                                     group.cards.firstOrNull { it.filterKey == targetKey }
                                 }
                                 val matchedExperts = remember(allExperts, tileDef, userLocation) {
-                                    val kws = tileDef?.keywords.orEmpty()
-                                    if (tileDef == null || kws.isEmpty()) {
+                                    if (tileDef == null) {
                                         emptyList()
                                     } else {
                                         val origin = userLocation ?: HINGOLI_FALLBACK_POINT
                                         allExperts
-                                            .filter { it.matchesServiceKeywords(kws) }
+                                            .filter { it.matchesServiceTile(tileDef) }
                                             .sortedWith(
                                                 compareByDescending<Listing> { it.bidAmount > 0 || it.isFeatured }
                                                     .thenBy {

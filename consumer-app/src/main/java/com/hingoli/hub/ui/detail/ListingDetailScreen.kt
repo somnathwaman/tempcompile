@@ -365,14 +365,15 @@ fun ListingDetailScreen(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
+                                        val monCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization
                                         Text(
-                                            text = if (isMarathi) "रँक बूस्ट • ₹199/महिना प्लॅन" else "Boost Rank • ₹199/mo Plan",
+                                            text = if (isMarathi) "रँक बूस्ट • ₹${monCfg.planMonthlyInr}/महिना प्लॅन" else "Boost Rank • ₹${monCfg.planMonthlyInr}/mo Plan",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF92400E)
                                         )
                                         Text(
-                                            text = if (isMarathi) "स्पर्धकांच्या वर जाण्यासाठी ₹99/स्थान बिड करा" else "Slide up competitors at ₹99 per position",
+                                            text = if (isMarathi) "स्पर्धकांच्या वर जाण्यासाठी ₹${monCfg.bidStepInr}/स्थान बिड करा" else "Slide up competitors at ₹${monCfg.bidStepInr} per position",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = Color(0xFF78350F)
                                         )

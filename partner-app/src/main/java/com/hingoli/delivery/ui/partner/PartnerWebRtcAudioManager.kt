@@ -96,23 +96,16 @@ class PartnerWebRtcAudioManager(
         }
         peerConnection?.let { return it }
 
-        val iceServers = listOf(
-            PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
-            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
-                .setUsername("openrelayproject")
-                .setPassword("openrelayproject")
-                .createIceServer(),
-            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443")
-                .setUsername("openrelayproject")
-                .setPassword("openrelayproject")
-                .createIceServer(),
-            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
-                .setUsername("openrelayproject")
-                .setPassword("openrelayproject")
-                .createIceServer()
-        )
+        val configuredIce = com.hingoli.core.config.HingoliRemoteConfigStore.current.webrtcIceServers
+            .ifEmpty { com.hingoli.core.config.RemoteBootstrapData.defaultIceServers() }
+        val iceServers = configuredIce.mapNotNull { srv ->
+            val u = srv.urls.trim()
+            if (u.isEmpty()) return@mapNotNull null
+            val b = PeerConnection.IceServer.builder(u)
+            if (!srv.username.isNullOrBlank()) b.setUsername(srv.username)
+            if (!srv.credential.isNullOrBlank()) b.setPassword(srv.credential)
+            b.createIceServer()
+        }
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
@@ -220,10 +213,16 @@ class PartnerWebRtcAudioManager(
     }
 
     fun createOffer(onOfferReady: (String) -> Unit, onError: (String) -> Unit) {
-        val pc = ensurePeerConnection() ?: return mainHandler.post { onError("WebRTC unavailable") }
+        val pc = ensurePeerConnection() ?: run {
+            mainHandler.post { onError("WebRTC unavailable") }
+            return
+        }
         pc.createOffer(object : SimpleSdpObserver() {
             override fun onCreateSuccess(desc: SessionDescription?) {
-                desc ?: return mainHandler.post { onError("Empty SDP offer") }
+                if (desc == null) {
+                    mainHandler.post { onError("Empty SDP offer") }
+                    return
+                }
                 pc.setLocalDescription(object : SimpleSdpObserver() {
                     override fun onSetSuccess() { mainHandler.post { if (!disposed) onOfferReady(desc.description) } }
                     override fun onSetFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Set local offer failed") } }
@@ -249,7 +248,10 @@ class PartnerWebRtcAudioManager(
     }
 
     fun answerOffer(remoteOfferSdp: String, onAnswerReady: (String) -> Unit, onError: (String) -> Unit) {
-        val pc = ensurePeerConnection() ?: return mainHandler.post { onError("WebRTC unavailable") }
+        val pc = ensurePeerConnection() ?: run {
+            mainHandler.post { onError("WebRTC unavailable") }
+            return
+        }
         val offer = SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp)
         pc.setRemoteDescription(object : SimpleSdpObserver() {
             override fun onSetSuccess() {
@@ -257,7 +259,10 @@ class PartnerWebRtcAudioManager(
                 flushPendingRemoteIce()
                 pc.createAnswer(object : SimpleSdpObserver() {
                     override fun onCreateSuccess(answerDesc: SessionDescription?) {
-                        answerDesc ?: return mainHandler.post { onError("Empty SDP answer") }
+                        if (answerDesc == null) {
+                            mainHandler.post { onError("Empty SDP answer") }
+                            return
+                        }
                         pc.setLocalDescription(object : SimpleSdpObserver() {
                             override fun onSetSuccess() { mainHandler.post { if (!disposed) onAnswerReady(answerDesc.description) } }
                             override fun onSetFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Set local answer failed") } }

@@ -27,6 +27,7 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
-    // Expose Gson annotations cleanly to both :consumer-app and :partner-app
+    // Expose Gson annotations & Coroutines Flow cleanly to both :consumer-app and :partner-app
     api(libs.retrofit.gson)
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }

@@ -368,22 +368,23 @@ fun AccountScreen(
                             }
                         )
                         HorizontalDivider(color = BorderLight)
+                        val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
                         AccountRow(
                             icon = Icons.Default.Call,
-                            title = if (isMarathi) "संपर्क: 02456796460" else "Call: 02456796460",
+                            title = if (isMarathi) "संपर्क: ${supportCfg.phone}" else "Call: ${supportCfg.phone}",
                             onClick = {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:02456796460")))
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${supportCfg.phone}")))
                                 }
                             }
                         )
                         HorizontalDivider(color = BorderLight)
                         AccountRow(
                             icon = Icons.Default.Chat,
-                            title = if (isMarathi) "WhatsApp: +912456796460" else "WhatsApp: +912456796460",
+                            title = "WhatsApp: ${supportCfg.whatsapp}",
                             onClick = {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/912456796460?text=Hingoli%20Connect")))
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(supportCfg.whatsappUrl())))
                                 }
                             }
                         )

@@ -39,6 +39,9 @@ interface PartnerApiService {
     @GET("partner/config")
     suspend fun getConfig(): Response<ApiResponse<PartnerConfigData>>
 
+    @GET("config/bootstrap")
+    suspend fun getRemoteConfigBootstrap(): Response<ApiResponse<com.hingoli.core.config.RemoteBootstrapData>>
+
     @GET("partner/wallet")
     suspend fun getWallet(): Response<ApiResponse<PartnerWalletData>>
 

@@ -158,15 +158,37 @@ object NetworkModule {
             maxSize = 10L * 1024 * 1024 // 10 MB
         )
         
+        // Low-internet / offline resilient GET cache fallback (serves stale cache up to 24h on network loss)
+        val offlineFallbackInterceptor = Interceptor { chain ->
+            val req = chain.request()
+            try {
+                chain.proceed(req)
+            } catch (io: java.io.IOException) {
+                if (req.method.equals("GET", ignoreCase = true)) {
+                    val staleReq = req.newBuilder()
+                        .header("Cache-Control", "public, only-if-cached, max-stale=86400")
+                        .build()
+                    val cached = runCatching { chain.proceed(staleReq) }.getOrNull()
+                    if (cached != null && cached.code != 504) {
+                        return@Interceptor cached
+                    }
+                    cached?.close()
+                }
+                throw io
+            }
+        }
+
         // SSL certificate pinning temporarily disabled while using server IP API endpoint
         return OkHttpClient.Builder()
             .cache(cache)
+            .addInterceptor(offlineFallbackInterceptor)
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .authenticator(tokenAuthenticator)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .build()
     }
     

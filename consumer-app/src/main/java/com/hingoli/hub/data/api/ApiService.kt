@@ -666,6 +666,9 @@ interface ApiService {
     @GET("bazaar/delivery-config")
     suspend fun getBazaarDeliveryConfig(): Response<ApiResponse<com.hingoli.hub.ui.old.BazaarDeliveryConfigDto>>
 
+    @GET("config/bootstrap")
+    suspend fun getRemoteConfigBootstrap(): Response<ApiResponse<com.hingoli.core.config.RemoteBootstrapData>>
+
     @POST("popup-ads/{id}/event")
     suspend fun logPopupAdEvent(
         @Path("id") adId: Long,

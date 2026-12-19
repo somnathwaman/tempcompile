@@ -107,7 +107,7 @@ fun AppNavigation(
                         "services" -> onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL)
                         "selling", "old" -> onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD)
                         "business" -> navController.navigate(Screen.Businesses.route)
-                        "jobs" -> navController.navigate(Screen.Jobs.route)
+                        "jobs" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                     }
                 },
                 onSwitchMiniAppTab = onSwitchMiniAppTab,
@@ -694,19 +694,12 @@ fun AppNavigation(
         }
 
         composable(Screen.PartnerDashboard.route) {
-            PartnerDashboardScreen(
-                onBackClick = { navController.popBackStack() },
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
-                },
-                onPostClick = {
-                    navController.navigate(Screen.PostListing.createRoute("business"))
-                },
-                onSuperAppNavigate = { route ->
-                    navController.navigate(route)
-                },
-                settingsManager = settingsManager
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.PartnerDashboard.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(Screen.MyBookings.route) {

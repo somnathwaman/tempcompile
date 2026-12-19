@@ -708,16 +708,10 @@ class SuperAppViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                val p1 = apiService.getShopProducts(search = search, page = 1, perPage = 50)
+                // Load only first 25 products initially for instant load & low-internet friendliness
+                val p1 = apiService.getShopProducts(search = search, page = 1, perPage = 25)
                 val body1 = p1.body()?.data
                 val combined = (body1?.products ?: emptyList()).toMutableList()
-                val totalPages = (body1?.pagination?.totalPages ?: 1).coerceAtMost(2)
-                for (page in 2..totalPages) {
-                    val pNext = apiService.getShopProducts(search = search, page = page, perPage = 50)
-                    val batch = pNext.body()?.data?.products.orEmpty()
-                    if (batch.isEmpty()) break
-                    combined.addAll(batch)
-                }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     marketNewProducts = combined.distinctBy { it.productId }

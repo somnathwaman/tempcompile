@@ -770,13 +770,37 @@ fun CityTransportScreen(
         Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_rapido_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
     )
 
-    val tempoOptions = remember {
-        listOf(
-            TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", R.drawable.img_tempo_ace),
-            TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", R.drawable.img_tempo_pickup),
-            TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", R.drawable.img_tempo_eicher),
-            TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", R.drawable.img_tempo_cargo_auto)
-        )
+    val remoteCfgForTempo by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+    val tempoOptions = remember(remoteCfgForTempo.transportCatalog) {
+        val remoteTempos = remoteCfgForTempo.transportCatalog.filter { it.catalogType == "tempo" }
+        if (remoteTempos.isNotEmpty()) {
+            remoteTempos.map { item ->
+                val fallbackDrawable = when (item.code) {
+                    "TataAce" -> R.drawable.img_tempo_ace
+                    "BoleroPickup" -> R.drawable.img_tempo_pickup
+                    "Eicher" -> R.drawable.img_tempo_eicher
+                    "CargoAuto" -> R.drawable.img_tempo_cargo_auto
+                    else -> R.drawable.img_tempo_ace
+                }
+                TransportCatalogOption(
+                    key = item.code,
+                    titleMr = item.nameMr,
+                    titleEn = item.nameEn,
+                    subtitleMr = item.subtitleMr,
+                    subtitleEn = item.subtitleEn,
+                    priceTag = item.flatPriceLabel.ifBlank { item.acRatePerKm?.let { "₹${it.toInt()}/km" } ?: "Call" },
+                    bookingType = item.catalogType,
+                    imageRes = fallbackDrawable
+                )
+            }
+        } else {
+            listOf(
+                TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", R.drawable.img_tempo_ace),
+                TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", R.drawable.img_tempo_pickup),
+                TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", R.drawable.img_tempo_eicher),
+                TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", R.drawable.img_tempo_cargo_auto)
+            )
+        }
     }
 
     var selectedCatalogBooking by remember { mutableStateOf<TransportCatalogOption?>(null) }

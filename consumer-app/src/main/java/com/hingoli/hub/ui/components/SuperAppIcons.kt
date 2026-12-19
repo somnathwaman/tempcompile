@@ -257,7 +257,7 @@ fun SmoothThumbImage(
     val context = LocalContext.current
     val request = remember(url, targetWidthPx, targetHeightPx) {
         ImageRequest.Builder(context)
-            .data(url ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png")
+            .data(url ?: com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.fallbackBazaarHeroUrl)
             .size(targetWidthPx, targetHeightPx)
             .precision(Precision.INEXACT)
             .crossfade(false)
@@ -295,8 +295,16 @@ fun handleBannerNavigation(
                 "food", "food_delivery" -> navController.navigate(Screen.FoodDelivery.route)
                 "health", "doctors" -> navController.navigate(Screen.HealthEmergency.route)
                 "transport", "autos" -> navController.navigate(Screen.Transport.route)
-                "partner", "partner_dashboard" -> navController.navigate(Screen.PartnerDashboard.route)
-                "city_hub", "notices" -> navController.navigate(Screen.CityHub.route)
+                "partner", "partner_dashboard" -> {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.hellohingoli.info")))
+                    }.onFailure {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.hellohingoli.info")))
+                        }
+                    }
+                }
+                "city_hub", "notices" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                 "services" -> navController.navigate(Screen.Services.route)
                 "market", "old" -> navController.navigate(Screen.Old.route)
                 else -> banner.linkId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
@@ -313,7 +321,7 @@ fun handleBannerNavigation(
             } else if (!banner.linkUrl.isNullOrBlank() && banner.linkUrl.startsWith("http")) {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(banner.linkUrl)))
             } else {
-                navController.navigate(Screen.PartnerDashboard.route)
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
             }
         }
     }

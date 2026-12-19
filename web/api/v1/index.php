@@ -28,12 +28,37 @@ require_once __DIR__ . '/helpers/partner_app.php';
 require_once __DIR__ . '/helpers/rtc_chat.php';
 require_once __DIR__ . '/helpers/popup_ads.php';
 require_once __DIR__ . '/helpers/bazaar_delivery.php';
+require_once __DIR__ . '/helpers/admin_catalog.php';
+require_once __DIR__ . '/helpers/remote_config.php';
+
+// Enable gzip compression for JSON APIs (cuts /prefetch ~161KB -> ~20KB on rural 3G/4G without touching shared nginx)
+if (!headers_sent()
+    && !in_array('ob_gzhandler', ob_list_handlers(), true)
+    && str_contains($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip')
+    && extension_loaded('zlib')
+) {
+    ob_start('ob_gzhandler');
+}
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: ' . CORS_ORIGIN);
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
+
+// Smart Cache-Control headers for public read APIs (lets OkHttp 10MB cache & CDNs absorb traffic spikes)
+$reqPathOnly = strtolower(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    if (preg_match('#/(banners|bazaar/delivery-config|popup-ads|rides/fare-config|app-config|config/bootstrap|landmarks|transport/catalog|calls/ice-servers)(/|$)#', $reqPathOnly)) {
+        header('Cache-Control: public, max-age=60, stale-while-revalidate=300');
+    } elseif (preg_match('#/(prefetch|products|categories|shop-categories|old-categories|travel/agencies)(/|$)#', $reqPathOnly)) {
+        header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
+    } else {
+        header('Cache-Control: no-store');
+    }
+} else {
+    header('Cache-Control: no-store');
+}
 
 // Handle preflight requests
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -207,6 +232,30 @@ function routeRequest(string $method, array $segments): void {
             handleRideFares($method, array_slice($segments, 1));
             break;
 
+        case 'admin':
+            handleAdminCatalog($method, array_slice($segments, 1));
+            break;
+
+        case 'config':
+            if (($segments[1] ?? '') === 'bootstrap') {
+                handleRemoteConfigBootstrap($method);
+            } else {
+                errorResponse('Config endpoint not found', 404);
+            }
+            break;
+
+        case 'landmarks':
+            handleLandmarksEndpoint($method);
+            break;
+
+        case 'transport':
+            if (($segments[1] ?? '') === 'catalog') {
+                handleTransportCatalogEndpoint($method);
+            } else {
+                errorResponse('Transport endpoint not found', 404);
+            }
+            break;
+
         case 'nearby':
             handleNearby($method);
             break;
@@ -224,7 +273,11 @@ function routeRequest(string $method, array $segments): void {
             break;
 
         case 'calls':
-            handleWebRtcCallsApi($method, array_slice($segments, 1));
+            if (($segments[1] ?? '') === 'ice-servers') {
+                handleIceServersEndpoint($method);
+            } else {
+                handleWebRtcCallsApi($method, array_slice($segments, 1));
+            }
             break;
 
         case 'call':
@@ -901,8 +954,31 @@ function getCategories(): void {
     $stmt->execute($params);
     $categories = $stmt->fetchAll();
     
+    $transformed = array_map('transformCategory', $categories);
+
+    if (getQueryParam('with_subcategories') === '1' && !empty($transformed)) {
+        $parentIds = array_column($transformed, 'category_id');
+        $ph = implode(',', array_fill(0, count($parentIds), '?'));
+        $subSql = "SELECT category_id, parent_id, name, name_mr, slug, listing_type, depth,
+                          icon_url, image_url, description, listing_count
+                   FROM categories
+                   WHERE is_active = 1 AND parent_id IN ($ph)
+                   ORDER BY sort_order, name";
+        $subStmt = $db->prepare($subSql);
+        $subStmt->execute($parentIds);
+        $subsByParent = [];
+        foreach ($subStmt->fetchAll() as $subRow) {
+            $subT = transformCategory($subRow);
+            $subsByParent[$subT['parent_id']][] = $subT;
+        }
+        foreach ($transformed as &$parentCat) {
+            $parentCat['subcategories'] = $subsByParent[$parentCat['category_id']] ?? [];
+        }
+        unset($parentCat);
+    }
+
     // Use transformer for consistent response format
-    successResponse(array_map('transformCategory', $categories));
+    successResponse($transformed);
 }
 
 /**
@@ -2052,9 +2128,9 @@ function handleListings(string $method, array $segments): void {
  * Note: 'selling' type items are now stored in shop_products table
  */
 function createListing(): void {
-    // Allow open-login fallback to Hingoli actor user while login is disabled
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    // Require authenticated user token for creating listings
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     
     // Get form data (supports both JSON and multipart/form-data)
     $contentType = $_SERVER['CONTENT_TYPE'] ?? '';

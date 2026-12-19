@@ -184,13 +184,27 @@ fun CategoryScreen(
     val isServices = listingType == "services"
     val themeAccent = if (isServices) SevaThemeColor else ShodhThemeColor
     val themeDark = if (isServices) SevaThemeDark else ShodhThemeDark
+    val serviceGroups = remember(uiState.categorySections) {
+        buildServiceCategoryGroupsFromDb(uiState.categorySections)
+    }
+    val allServiceTiles = remember(serviceGroups) {
+        serviceGroups.flatMap { it.cards }
+    }
 
-    LaunchedEffect(preselectedFilter, listingType) {
+    LaunchedEffect(preselectedFilter, listingType, allServiceTiles) {
         if (!preselectedFilter.isNullOrBlank()) {
             if (isServices) {
                 if (preselectedFilter.startsWith("svc_expand:")) {
                     val rid = preselectedFilter.removePrefix("svc_expand:").toIntOrNull()
-                    val matchedTile = rid?.let { id -> SERVICE_POPULAR_TILES.firstOrNull { it.routeId == id } }
+                    val matchedTile = rid?.let { id ->
+                        allServiceTiles.firstOrNull { it.routeId == id }
+                            ?: SERVICE_POPULAR_TILES.firstOrNull { it.routeId == id }?.let { legacy ->
+                                allServiceTiles.firstOrNull { dbTile ->
+                                    val hay = "${dbTile.titleEn} ${dbTile.keywords.joinToString(" ")}".lowercase()
+                                    legacy.keywords.any { kw -> hay.contains(kw.lowercase()) }
+                                } ?: legacy
+                            }
+                    }
                     showHealthMode = false
                     selectedServiceFilterKey = matchedTile?.filterKey
                 } else {
@@ -618,19 +632,16 @@ fun CategoryScreen(
                     } else {
                         superState.featuredServiceExperts
                     }
-                    val filteredExperts = remember(baseExperts, selectedServiceFilterKey, selectedExpertFilter, sevaQuery, liveUserLocation) {
-                        val kws = if (selectedServiceFilterKey.isNullOrBlank()) {
-                            emptyList()
+                    val filteredExperts = remember(baseExperts, selectedServiceFilterKey, allServiceTiles, selectedExpertFilter, sevaQuery, liveUserLocation) {
+                        val activeTile = if (selectedServiceFilterKey.isNullOrBlank()) {
+                            null
                         } else {
-                            SERVICE_POPULAR_TILES.firstOrNull { it.filterKey == selectedServiceFilterKey }?.keywords.orEmpty()
+                            allServiceTiles.firstOrNull { it.filterKey == selectedServiceFilterKey }
                         }
                         val origin = liveUserLocation ?: HingoliGeoPoint(19.7174, 77.1494, "Hingoli", "हिंगोली")
                         val filtered = baseExperts.filter { item ->
                             val prof = inferServiceProfession(item)
-                            val catOk = kws.isEmpty() || run {
-                                val hay = "${item.title} ${item.categoryName ?: ""} ${item.subcategoryName ?: ""} $prof ${item.description ?: ""}".lowercase()
-                                kws.any { hay.contains(it) }
-                            }
+                            val catOk = activeTile == null || item.matchesServiceTile(activeTile)
                             val filterOk = when (selectedExpertFilter) {
                                 "Verified" -> item.isVerified
                                 "Top Rated" -> item.avgRating >= 4.0
@@ -800,7 +811,7 @@ fun CategoryScreen(
                                     }
                                 }
                             } else {
-                                SERVICE_CATEGORY_GROUPS.forEach { group ->
+                                serviceGroups.forEach { group ->
                                     item(key = "seva_group_${group.key}") {
                                         ServiceLiquidCategorySection(
                                             group = group,
@@ -1067,14 +1078,11 @@ fun CategoryScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = if (isMarathi) "नोकरी व भरती • हिंगोली" else "Local Jobs & Recruitment",
+                                            text = if (isMarathi) "हिंगोली अपडेट्स" else "Hingoli Updates",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
                                             color = ShodhThemeDark
                                         )
-                                        TextButton(onClick = { onSuperAppNavigate(Screen.Jobs.route) }) {
-                                            Text(if (isMarathi) "सर्व नोकऱ्या →" else "Full Portal →", color = ShodhThemeColor, fontWeight = FontWeight.Bold)
-                                        }
                                     }
                                 }
                                 items(matchingJobs, key = { "shodh_job_${it.listingId}" }) { job ->
@@ -1204,8 +1212,9 @@ fun CategoryScreen(
                                         IllustratedIconBadge(Icons.Default.AddBusiness, ShodhThemeColor, containerSize = 40.dp, iconSize = 20.dp)
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (isMarathi) "मोफत व्यवसाय जोडा / ₹199/महिना बूस्ट" else "Add Business Free / ₹199/mo Top Boost",
+                                            val planFee = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.planMonthlyInr
+                        Text(
+                            text = if (isMarathi) "मोफत व्यवसाय जोडा / ₹$planFee/महिना बूस्ट" else "Add Business Free / ₹$planFee/mo Top Boost",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.5.sp,
                                                 color = ShodhThemeDark

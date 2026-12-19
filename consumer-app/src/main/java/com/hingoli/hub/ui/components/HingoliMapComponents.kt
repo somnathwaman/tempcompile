@@ -162,9 +162,18 @@ fun calculateParcelFare(distanceKm: Double): Double {
     return ((45.0 + extraKm * 18.0) / 5.0).roundToInt() * 5.0
 }
 
+fun activeHingoliLandmarks(): List<HingoliGeoPoint> {
+    val remote = com.hingoli.core.config.HingoliRemoteConfigStore.current.landmarks
+    return if (remote.isNotEmpty()) {
+        remote.map { HingoliGeoPoint(it.latitude, it.longitude, it.nameEn, it.nameMr) }
+    } else {
+        HINGOLI_LANDMARKS
+    }
+}
+
 fun resolveNearestLandmark(lat: Double, lng: Double, isMarathi: Boolean = true): HingoliGeoPoint {
     val target = HingoliGeoPoint(lat, lng, "")
-    val nearest = HINGOLI_LANDMARKS.minByOrNull { calculateDistanceKm(target, it) }
+    val nearest = activeHingoliLandmarks().minByOrNull { calculateDistanceKm(target, it) }
     return if (nearest != null && calculateDistanceKm(target, nearest) < 0.7) {
         HingoliGeoPoint(lat, lng, nearest.label, nearest.labelMr)
     } else {

@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -62,6 +63,9 @@ class MainActivity : ComponentActivity() {
     @javax.inject.Inject
     lateinit var popupAdManager: com.hingoli.delivery.ui.ads.PartnerPopupAdManager
 
+    @javax.inject.Inject
+    lateinit var partnerApi: com.hingoli.delivery.data.api.PartnerApiService
+
     private val pendingAcceptCallId = mutableStateOf<Long?>(null)
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
 
@@ -82,7 +86,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         extractCallAction(intent)
+        com.hingoli.core.config.HingoliRemoteConfigStore.hydrateFromPrefs(this)
         popupAdManager.fetchAndPrefetch()
+        lifecycleScope.launch {
+            runCatching {
+                val res = partnerApi.getRemoteConfigBootstrap()
+                val data = res.body()?.data
+                if (res.isSuccessful && data != null) {
+                    com.hingoli.core.config.HingoliRemoteConfigStore.updateAndPersist(applicationContext, data)
+                }
+            }
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -196,6 +210,13 @@ fun HingoliPartnerAppRoot(
         }
     }
 
+    val scope = rememberCoroutineScope()
+    val rtcManager = remember {
+        mutableStateOf<PartnerWebRtcAudioManager?>(null)
+    }
+    var isOutgoingWebRtcCall by remember { mutableStateOf(false) }
+    var outgoingAnswerApplied by remember { mutableStateOf(false) }
+
     val pendingAnswerCallRef = remember { mutableStateOf<com.hingoli.delivery.data.model.WebRtcCallInfo?>(null) }
     val micPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -266,10 +287,7 @@ fun HingoliPartnerAppRoot(
         PartnerPushBus.tokenUpdates.collect { tok -> viewModel.registerFcmToken(tok) }
     }
 
-    val scope = rememberCoroutineScope()
-    val rtcManager = remember {
-        mutableStateOf<PartnerWebRtcAudioManager?>(null)
-    }
+    // (scope & rtcManager declared above for micPermLauncher)
 
     DisposableEffect(Unit) {
         onDispose { rtcManager.value?.release() }
@@ -338,9 +356,6 @@ fun HingoliPartnerAppRoot(
     }
 
     // Active WebRTC call ICE/status polling — supports BOTH incoming ("callee") & outgoing ("caller")!
-    var isOutgoingWebRtcCall by remember { mutableStateOf(false) }
-    var outgoingAnswerApplied by remember { mutableStateOf(false) }
-
     LaunchedEffect(state.activeCall?.callId, isOutgoingWebRtcCall) {
         val active = state.activeCall ?: return@LaunchedEffect
         if (active.callId <= 0L) return@LaunchedEffect
