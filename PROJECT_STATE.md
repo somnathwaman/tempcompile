@@ -13,7 +13,7 @@
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50439284346` (`Hingoli Connect Android CI`, commit `fdc850a`, `success` in 7m15s — **both** `app/` and `delivery-app/` compiled on Android API 36; latest Play Store release: `Run #50282848069` / `connect-v1.0.8` -> `8 (1.0.8)`) |
+| **Latest Green Android CI Run** | `Run #50441239186` (`Hingoli Connect Android CI`, commit `dd77887`, `success` in 7m58s — single multi-module Gradle workspace `:core`, `:consumer-app`, `:partner-app` on Android API 36; latest Play Store release: `Run #50282848069` / `connect-v1.0.8` -> `8 (1.0.8)`) |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
