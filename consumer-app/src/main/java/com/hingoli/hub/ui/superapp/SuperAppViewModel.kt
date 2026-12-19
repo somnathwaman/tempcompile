@@ -70,13 +70,29 @@ class SuperAppViewModel @Inject constructor(
         listingId: Long,
         providerTitle: String,
         listingImage: String? = null,
+        initialMessage: String? = null,
         onReady: (conversationId: String, title: String) -> Unit
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true)
             try {
                 val myId = tokenManager.getOrCreateEffectiveUserId()
+                val myName = tokenManager.getEffectiveUserName()
                 val resolvedOwnerId = if (ownerUserId > 0L) ownerUserId else (90000L + listingId)
+                // Always mirror real chat message into shared backend Partner Chat Inbox with user's name
+                runCatching {
+                    apiService.sendPartnerChatMessage(
+                        mapOf(
+                            "sender_type" to "customer",
+                            "user_id" to myId,
+                            "owner_user_id" to ownerUserId,
+                            "listing_id" to listingId,
+                            "listing_title" to providerTitle,
+                            "customer_name" to myName,
+                            "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
+                        )
+                    )
+                }
                 val convId = chatRepository.getOrCreateConversation(
                     currentUserId = myId,
                     otherUserId = resolvedOwnerId,
@@ -93,6 +109,58 @@ class SuperAppViewModel @Inject constructor(
                     statusMessage = e.message ?: "चॅट सुरू होऊ शकली नाही"
                 )
             }
+        }
+    }
+
+    suspend fun resolveCallMode(listingId: Long, ownerUserId: Long): CallModeResponse {
+        return try {
+            val res = apiService.getCallMode(listingId = listingId, ownerUserId = ownerUserId)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                res.body()!!.data!!
+            } else CallModeResponse(callMode = "direct")
+        } catch (_: Exception) {
+            CallModeResponse(callMode = "direct")
+        }
+    }
+
+    suspend fun initiateWebRtcCall(partnerId: Long, listingId: Long, listingTitle: String, sdpOffer: String): Long? {
+        return try {
+            val myId = tokenManager.getOrCreateEffectiveUserId()
+            val myName = tokenManager.getEffectiveUserName()
+            val res = apiService.initiateWebRtcCall(
+                mapOf(
+                    "caller_type" to "customer",
+                    "caller_id" to myId,
+                    "caller_name" to myName,
+                    "callee_id" to partnerId,
+                    "listing_id" to listingId,
+                    "listing_title" to listingTitle,
+                    "sdp_offer" to sdpOffer
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true) res.body()?.data?.callId else null
+        } catch (_: Exception) { null }
+    }
+
+    suspend fun sendWebRtcIce(callId: Long, sdpMid: String?, mLineIndex: Int, candSdp: String) {
+        try {
+            apiService.sendWebRtcIce(
+                callId,
+                mapOf("sender_side" to "caller", "sdp_mid" to sdpMid, "sdp_mline_index" to mLineIndex, "candidate_sdp" to candSdp)
+            )
+        } catch (_: Exception) {}
+    }
+
+    suspend fun pollWebRtcCallState(callId: Long, afterIceId: Long): WebRtcCallStateResponse? {
+        return try {
+            val res = apiService.getWebRtcCallState(callId, "caller", afterIceId)
+            if (res.isSuccessful && res.body()?.success == true) res.body()?.data else null
+        } catch (_: Exception) { null }
+    }
+
+    fun endWebRtcCall(callId: Long) {
+        viewModelScope.launch {
+            try { apiService.endWebRtcCall(callId, mapOf("status" to "ended")) } catch (_: Exception) {}
         }
     }
 
@@ -266,6 +334,26 @@ class SuperAppViewModel @Inject constructor(
                 )
                 if (res.isSuccessful && res.body()?.success == true) {
                     val created = res.body()?.data
+                    // Notify Partner App live chat inbox with customer's real name on every Book Now / booking
+                    runCatching {
+                        val myId = tokenManager.getOrCreateEffectiveUserId()
+                        val myName = tokenManager.getEffectiveUserName()
+                        val summary = if (bookingType == "transport") {
+                            "Ride Booked: $listingTitle • ₹${estimatedAmount.toInt()} ($pickupLocation → $dropLocation)"
+                        } else {
+                            "Book Now: $listingTitle • $selectedItems"
+                        }
+                        apiService.sendPartnerChatMessage(
+                            mapOf(
+                                "sender_type" to "customer",
+                                "user_id" to myId,
+                                "listing_id" to listingId,
+                                "listing_title" to listingTitle,
+                                "customer_name" to myName,
+                                "message_text" to summary
+                            )
+                        )
+                    }
                     val updated = if (created != null) listOf(created) + _uiState.value.bookings else _uiState.value.bookings
                     val pinText = created?.ridePin?.let { " • PIN: $it (share with driver to start)" } ?: ""
                     _uiState.value = _uiState.value.copy(

@@ -107,9 +107,35 @@ fun ListingDetailScreen(
         uiState.listing != null -> {
             val listing = uiState.listing!!
             
+    val scope = rememberCoroutineScope()
+    var inAppCallTarget by remember { mutableStateOf<com.hingoli.hub.data.model.CallModeResponse?>(null) }
+
+    inAppCallTarget?.let { target ->
+        com.hingoli.hub.ui.call.WebRtcOutgoingCallDialog(
+            calleeName = target.ownerName,
+            listingId = listing.listingId,
+            listingTitle = listing.title,
+            partnerId = target.partnerId,
+            superAppViewModel = superAppViewModel,
+            onDismiss = { inAppCallTarget = null }
+        )
+    }
+
+    fun triggerSmartCall(fallbackPhone: String) {
+        viewModel.logEnquiry("call")
+        scope.launch {
+            val mode = superAppViewModel.resolveCallMode(listing.listingId, listing.user?.userId ?: 0L)
+            if (mode.callMode == "inapp") {
+                inAppCallTarget = mode
+            } else {
+                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$fallbackPhone")))
+            }
+        }
+    }
+
     Scaffold(
                 bottomBar = {
-                    // Bottom Call Bar - Show direct call button if phone available (owner chat removed)
+                    // Bottom Call Bar - Routes to WebRTC In-App Call or Phone Dialer per DB call_mode switch
                     val phone = listing.user?.phone
                     if (listing.listingType == "services") {
                         BottomActionBar(
@@ -120,15 +146,15 @@ fun ListingDetailScreen(
                             onChatClick = {
                                 val dial = phone?.filter { it.isDigit() }?.takeLast(10)
                                 val tel = if (!dial.isNullOrBlank()) dial else "02456221144"
-                                viewModel.logEnquiry("call")
-                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                triggerSmartCall(tel)
                             },
                             onBookClick = {
                                 superAppViewModel.startProviderChat(
                                     ownerUserId = listing.user?.userId ?: 0L,
                                     listingId = listing.listingId,
                                     providerTitle = listing.title,
-                                    listingImage = listing.mainImageUrl
+                                    listingImage = listing.mainImageUrl,
+                                    initialMessage = "Book Now: I want your service (${listing.title})"
                                 ) { convId, chatTitle ->
                                     onBookChatClick(convId, chatTitle, "I want your service")
                                 }
@@ -141,8 +167,7 @@ fun ListingDetailScreen(
                             isCreatingChat = false,
                             isMarathi = isMarathi,
                             onChatClick = {
-                                viewModel.logEnquiry("call")
-                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                                triggerSmartCall(phone)
                             }
                         )
                     }
@@ -213,8 +238,7 @@ fun ListingDetailScreen(
                                     tint = Primary,
                                     onClick = {
                                         val tel = if (!dialPhone.isNullOrBlank()) dialPhone else "02456221144"
-                                        viewModel.logEnquiry("call")
-                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                        triggerSmartCall(tel)
                                     }
                                 )
                                 StorefrontCircleAction(

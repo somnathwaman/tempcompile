@@ -15,15 +15,28 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import com.hingoli.delivery.data.repository.Result
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -76,6 +89,74 @@ fun HingoliPartnerAppRoot(
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         permLauncher.launch(perms.toTypedArray())
+    }
+
+    // Real-time chat threads & incoming WebRTC call polling while logged in
+    LaunchedEffect(state.isLoggedIn) {
+        if (!state.isLoggedIn) return@LaunchedEffect
+        PartnerRideAlertHelper.ensureChannel(context)
+        while (true) {
+            viewModel.pollChatThreads { t ->
+                PartnerRideAlertHelper.showNewChatNotification(
+                    context = context,
+                    threadId = t.threadId,
+                    customerName = t.customerName,
+                    listingTitle = t.listingTitle,
+                    messageText = t.lastMessage ?: "New message"
+                )
+            }
+            viewModel.pollIncomingCalls { call ->
+                PartnerRideAlertHelper.showIncomingCallNotification(
+                    context = context,
+                    callId = call.callId,
+                    callerName = call.callerName,
+                    listingTitle = call.listingTitle
+                )
+            }
+            delay(5_000L)
+        }
+    }
+
+    LaunchedEffect(state.activeChatThread?.threadId) {
+        if (state.activeChatThread == null) return@LaunchedEffect
+        while (true) {
+            viewModel.refreshActiveChatMessages()
+            delay(3_000L)
+        }
+    }
+
+    val scope = rememberCoroutineScope()
+    val rtcManager = remember {
+        mutableStateOf<PartnerWebRtcAudioManager?>(null)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { rtcManager.value?.release() }
+    }
+
+    // Active WebRTC call ICE/status polling
+    LaunchedEffect(state.activeCall?.callId) {
+        val active = state.activeCall ?: return@LaunchedEffect
+        var lastIceId = 0L
+        while (true) {
+            when (val st = viewModel.fetchCallState(active.callId, lastIceId)) {
+                is Result.Success -> {
+                    val d = st.data
+                    d.peerIce.forEach { ice ->
+                        rtcManager.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)
+                        if (ice.candidateId > lastIceId) lastIceId = ice.candidateId
+                    }
+                    if (d.status in listOf("ended", "rejected", "missed")) {
+                        rtcManager.value?.release()
+                        rtcManager.value = null
+                        viewModel.setActiveCall(null)
+                        break
+                    }
+                }
+                is Result.Error -> Unit
+            }
+            delay(1_500L)
+        }
     }
 
     // Live GPS heartbeat + 1 km nearby ride alert polling while logged in as Captain & online
@@ -221,7 +302,11 @@ fun HingoliPartnerAppRoot(
                 PartnerInboxScreen(
                     state = state,
                     onReplyReview = viewModel::replyReview,
-                    onRefresh = viewModel::refreshAll
+                    onRefresh = viewModel::refreshAll,
+                    onOpenThread = viewModel::openChatThread,
+                    onCloseThread = viewModel::closeChatThread,
+                    onSendChatReply = viewModel::sendPartnerChatReply,
+                    onRefreshChat = viewModel::refreshActiveChatMessages
                 )
             }
             composable(PartnerTab.Account.route) {
@@ -232,6 +317,200 @@ fun HingoliPartnerAppRoot(
                     onToggleLanguage = viewModel::toggleLanguage,
                     onLogout = viewModel::logout
                 )
+            }
+        }
+    }
+
+    // Full-screen 2-way Real-time Chat Overlay
+    state.activeChatThread?.let { thread ->
+        var draft by remember(thread.threadId) { mutableStateOf("") }
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
+            Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+                Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = viewModel::closeChatThread) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(thread.customerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            thread.listingTitle?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(state.activeChatMessages, key = { it.messageId }) { msg ->
+                        val isMe = msg.senderType == "partner"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isMe) PartnerBlue else Color.White,
+                                modifier = Modifier.widthIn(max = 280.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = msg.messageText,
+                                        color = if (isMe) Color.White else PartnerTextPrimary,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Surface(color = Color.White, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            placeholder = { Text(if (state.isMarathi) "उत्तर लिहा..." else "Type reply...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                if (draft.isNotBlank()) {
+                                    viewModel.sendPartnerChatReply(draft)
+                                    draft = ""
+                                }
+                            },
+                            modifier = Modifier.clip(CircleShape).background(PartnerBlue)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Full-screen Incoming / Active WebRTC Voice Call Overlay
+    val incoming = state.incomingCall
+    val activeCall = state.activeCall
+    if (incoming != null || activeCall != null) {
+        val displayCall = activeCall ?: incoming!!
+        val isRinging = activeCall == null
+        Surface(modifier = Modifier.fillMaxSize(), color = PartnerNavy) {
+            Column(
+                modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(modifier = Modifier.height(48.dp))
+                    Text(
+                        text = if (isRinging) "Incoming Voice Call" else state.callStatusText.ifBlank { "Connected" },
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier.size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(displayCall.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(displayCall.listingTitle ?: "Hingoli Connect Call", color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp)
+                }
+
+                if (isRinging) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                        FloatingActionButton(
+                            onClick = { viewModel.endCallRemote(displayCall.callId, "rejected") },
+                            containerColor = PartnerRed
+                        ) {
+                            Icon(Icons.Default.CallEnd, contentDescription = "Decline", tint = Color.White)
+                        }
+                        FloatingActionButton(
+                            onClick = {
+                                val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                if (!hasMic) {
+                                    permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                                }
+                                viewModel.setActiveCall(displayCall, "Connecting...")
+                                val mgr = PartnerWebRtcAudioManager(
+                                    context = context,
+                                    onLocalIceCandidate = { mid, idx, sdp ->
+                                        scope.launch { viewModel.sendIce(displayCall.callId, "callee", mid, idx, sdp) }
+                                    },
+                                    onConnected = { viewModel.updateCallStatus("Connected (In-App Audio)") },
+                                    onDisconnected = {
+                                        viewModel.updateCallStatus("Call ended")
+                                        viewModel.endCallRemote(displayCall.callId, "ended")
+                                    }
+                                )
+                                rtcManager.value = mgr
+                                val offer = displayCall.sdpOffer
+                                if (!offer.isNullOrBlank()) {
+                                    mgr.answerOffer(
+                                        remoteOfferSdp = offer,
+                                        onAnswerReady = { answerSdp ->
+                                            scope.launch {
+                                                viewModel.answerCallSdp(displayCall.callId, answerSdp)
+                                                viewModel.updateCallStatus("Connected (In-App Audio)")
+                                            }
+                                        },
+                                        onError = { err -> viewModel.updateCallStatus("Error: $err") }
+                                    )
+                                }
+                            },
+                            containerColor = PartnerGreen
+                        ) {
+                            Icon(Icons.Default.Call, contentDescription = "Answer", tint = Color.White)
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(bottom = 32.dp)) {
+                        FloatingActionButton(
+                            onClick = {
+                                val next = !state.isCallMuted
+                                viewModel.setCallMuted(next)
+                                rtcManager.value?.setMuted(next)
+                            },
+                            containerColor = if (state.isCallMuted) PartnerOrange else Color.White.copy(alpha = 0.2f)
+                        ) {
+                            Icon(if (state.isCallMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
+                        }
+                        FloatingActionButton(
+                            onClick = {
+                                val next = !state.isCallSpeaker
+                                viewModel.setCallSpeaker(next)
+                                rtcManager.value?.setSpeaker(next)
+                            },
+                            containerColor = if (state.isCallSpeaker) PartnerBlue else Color.White.copy(alpha = 0.2f)
+                        ) {
+                            Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
+                        }
+                        FloatingActionButton(
+                            onClick = {
+                                rtcManager.value?.release()
+                                rtcManager.value = null
+                                viewModel.endCallRemote(displayCall.callId, "ended")
+                            },
+                            containerColor = PartnerRed
+                        ) {
+                            Icon(Icons.Default.CallEnd, contentDescription = "End Call", tint = Color.White)
+                        }
+                    }
+                }
             }
         }
     }

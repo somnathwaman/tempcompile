@@ -1101,7 +1101,11 @@ fun PartnerManageScreen(
 fun PartnerInboxScreen(
     state: PartnerUiState,
     onReplyReview: (Long, String) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onOpenThread: (RtcChatThread) -> Unit = {},
+    onCloseThread: () -> Unit = {},
+    onSendChatReply: (String) -> Unit = {},
+    onRefreshChat: () -> Unit = {}
 ) {
     val isMr = state.isMarathi
     val context = LocalContext.current
@@ -1140,7 +1144,57 @@ fun PartnerInboxScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (inboxTab == 0) {
+                if (inboxTab == 0) {
+                if (state.chatThreads.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = if (isMr) "लाइव्ह ग्राहक चॅट्स (${state.chatThreads.size})" else "Live Customer Chats (${state.chatThreads.size})",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = PartnerBlue
+                        )
+                    }
+                    items(state.chatThreads, key = { "chat_${it.threadId}" }) { t ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (t.unreadPartner > 0) Color(0xFFEFF6FF) else Color.White,
+                            border = BorderStroke(1.dp, if (t.unreadPartner > 0) PartnerBlue else PartnerBorder),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenThread(t) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(40.dp).clip(CircleShape).background(PartnerBlue.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = t.customerName.take(1).uppercase(),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = PartnerBlue,
+                                        fontSize = 16.sp
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(t.customerName, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        if (t.unreadPartner > 0) {
+                                            Surface(shape = CircleShape, color = PartnerOrange) {
+                                                Text("${t.unreadPartner}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                            }
+                                        }
+                                    }
+                                    t.listingTitle?.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, fontSize = 11.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(t.lastMessage ?: "Tap to open chat", fontSize = 12.sp, color = PartnerTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
                 item {
                     Text(if (isMr) "अलीकडील बुकिंग संदेश" else "Recent Booking Threads", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                 }

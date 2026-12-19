@@ -110,6 +110,37 @@ data class LiveCaptainDto(
     val rating: Double = 4.8
 )
 
+data class CallModeResponse(
+    @SerializedName("call_mode") val callMode: String = "direct",
+    @SerializedName("partner_id") val partnerId: Long = 1,
+    @SerializedName("owner_name") val ownerName: String = "Business Owner"
+)
+
+data class WebRtcCallInitResponse(
+    @SerializedName("call_id") val callId: Long,
+    val status: String = "ringing",
+    @SerializedName("callee_id") val calleeId: Long = 1,
+    @SerializedName("callee_name") val calleeName: String = "Business Owner"
+)
+
+data class WebRtcIceCandidateDto(
+    @SerializedName("candidate_id") val candidateId: Long = 0,
+    @SerializedName("sdp_mid") val sdpMid: String? = null,
+    @SerializedName("sdp_mline_index") val sdpMLineIndex: Int = 0,
+    @SerializedName("candidate_sdp") val candidateSdp: String = ""
+)
+
+data class WebRtcCallStateResponse(
+    @SerializedName("call_id") val callId: Long,
+    val status: String = "ringing",
+    @SerializedName("sdp_offer") val sdpOffer: String? = null,
+    @SerializedName("sdp_answer") val sdpAnswer: String? = null,
+    @SerializedName("caller_name") val callerName: String? = null,
+    @SerializedName("callee_name") val calleeName: String? = null,
+    @SerializedName("listing_title") val listingTitle: String? = null,
+    @SerializedName("peer_ice") val peerIce: List<WebRtcIceCandidateDto> = emptyList()
+)
+
 data class NearbyListing(
     @SerializedName("listing_id") val listingId: Long,
     @SerializedName("listing_type") val listingType: String,

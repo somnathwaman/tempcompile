@@ -44,6 +44,14 @@ data class PartnerUiState(
     val nearbyRides: List<PartnerRequestItem> = emptyList(),
     val todayRides: PartnerTodayRidesData = PartnerTodayRidesData(),
     val pendingEdits: List<PartnerPendingEditItem> = emptyList(),
+    val chatThreads: List<RtcChatThread> = emptyList(),
+    val activeChatThread: RtcChatThread? = null,
+    val activeChatMessages: List<RtcChatMessage> = emptyList(),
+    val incomingCall: WebRtcCallInfo? = null,
+    val activeCall: WebRtcCallInfo? = null,
+    val callStatusText: String = "",
+    val isCallMuted: Boolean = false,
+    val isCallSpeaker: Boolean = false,
     val lastLat: Double? = null,
     val lastLng: Double? = null,
     val isGpsSharing: Boolean = false,
@@ -534,6 +542,104 @@ class PartnerViewModel @Inject constructor(
     }
 
     private val notifiedRideIds = mutableSetOf<Long>()
+    private val notifiedChatSnapshots = mutableMapOf<Long, String>()
+    private val notifiedCallIds = mutableSetOf<Long>()
+
+    fun pollChatThreads(onNewMessage: (RtcChatThread) -> Unit) {
+        if (!_uiState.value.isLoggedIn) return
+        viewModelScope.launch {
+            when (val r = repo.getChatThreads()) {
+                is Result.Success -> {
+                    r.data.forEach { t ->
+                        val snap = "${t.lastSender}:${t.lastMessage}:${t.unreadPartner}"
+                        val prev = notifiedChatSnapshots[t.threadId]
+                        if (prev != null && prev != snap && t.lastSender == "customer" && t.unreadPartner > 0) {
+                            onNewMessage(t)
+                        } else if (prev == null && t.lastSender == "customer" && t.unreadPartner > 0) {
+                            onNewMessage(t)
+                        }
+                        notifiedChatSnapshots[t.threadId] = snap
+                    }
+                    _uiState.update { it.copy(chatThreads = r.data) }
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun openChatThread(thread: RtcChatThread) {
+        _uiState.update { it.copy(activeChatThread = thread, activeChatMessages = emptyList()) }
+        refreshActiveChatMessages()
+    }
+
+    fun closeChatThread() {
+        _uiState.update { it.copy(activeChatThread = null, activeChatMessages = emptyList()) }
+    }
+
+    fun refreshActiveChatMessages() {
+        val thread = _uiState.value.activeChatThread ?: return
+        viewModelScope.launch {
+            when (val r = repo.getChatMessages(thread.threadId, 0)) {
+                is Result.Success -> _uiState.update { it.copy(activeChatMessages = r.data) }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun sendPartnerChatReply(text: String) {
+        val thread = _uiState.value.activeChatThread ?: return
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            when (val r = repo.sendPartnerReply(thread.threadId, clean)) {
+                is Result.Success -> {
+                    refreshActiveChatMessages()
+                    pollChatThreads {}
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun pollIncomingCalls(onIncoming: (WebRtcCallInfo) -> Unit) {
+        val s = _uiState.value
+        if (!s.isLoggedIn || s.activeCall != null) return
+        viewModelScope.launch {
+            when (val r = repo.getIncomingCalls()) {
+                is Result.Success -> {
+                    val call = r.data.firstOrNull()
+                    if (call != null) {
+                        if (notifiedCallIds.add(call.callId)) {
+                            onIncoming(call)
+                        }
+                        _uiState.update { it.copy(incomingCall = call) }
+                    } else {
+                        _uiState.update { it.copy(incomingCall = null) }
+                    }
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun setActiveCall(call: WebRtcCallInfo?, statusText: String = "") {
+        _uiState.update { it.copy(activeCall = call, incomingCall = null, callStatusText = statusText, isCallMuted = false, isCallSpeaker = false) }
+    }
+
+    fun updateCallStatus(statusText: String) {
+        _uiState.update { it.copy(callStatusText = statusText) }
+    }
+
+    fun setCallMuted(muted: Boolean) = _uiState.update { it.copy(isCallMuted = muted) }
+    fun setCallSpeaker(speaker: Boolean) = _uiState.update { it.copy(isCallSpeaker = speaker) }
+
+    suspend fun answerCallSdp(callId: Long, sdpAnswer: String) = repo.answerCall(callId, sdpAnswer)
+    suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) = repo.sendIce(callId, side, sdpMid, mLine, cand)
+    suspend fun fetchCallState(callId: Long, afterIceId: Long) = repo.getCallState(callId, "callee", afterIceId)
+    fun endCallRemote(callId: Long, status: String = "ended") {
+        viewModelScope.launch { repo.endCall(callId, status) }
+        _uiState.update { it.copy(incomingCall = null, activeCall = null, callStatusText = "") }
+    }
 
     fun pollNearbyRides(onNewRideAlert: (PartnerRequestItem) -> Unit) {
         val s = _uiState.value

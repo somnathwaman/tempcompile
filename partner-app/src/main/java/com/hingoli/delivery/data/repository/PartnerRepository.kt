@@ -516,4 +516,61 @@ class PartnerRepository @Inject constructor(
             else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load verification queue"))
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
+
+    suspend fun getChatThreads(): Result<List<RtcChatThread>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getChatThreads("partner")
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load chats"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getChatMessages(threadId: Long, afterId: Long = 0): Result<List<RtcChatMessage>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getChatMessages(threadId, "partner", afterId)
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load messages"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun sendPartnerReply(threadId: Long, text: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.sendChatMessage(mapOf("sender_type" to "partner", "thread_id" to threadId, "message_text" to text))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(true)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to send message"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getIncomingCalls(): Result<List<WebRtcCallInfo>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getIncomingCalls()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Success(emptyList())
+        } catch (_: Exception) { Result.Success(emptyList()) }
+    }
+
+    suspend fun answerCall(callId: Long, sdpAnswer: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.answerCall(callId, mapOf("sdp_answer" to sdpAnswer))
+            Result.Success(res.isSuccessful)
+        } catch (e: Exception) { Result.Error(e.message ?: "Answer failed") }
+    }
+
+    suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLineIndex: Int, candSdp: String) = withContext(Dispatchers.IO) {
+        try {
+            api.sendIceCandidate(callId, mapOf("sender_side" to side, "sdp_mid" to sdpMid, "sdp_mline_index" to mLineIndex, "candidate_sdp" to candSdp))
+        } catch (_: Exception) {}
+    }
+
+    suspend fun getCallState(callId: Long, forSide: String, afterIceId: Long): Result<WebRtcCallStateResponse> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getCallState(callId, forSide, afterIceId)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error("Call state unavailable")
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun endCall(callId: Long, status: String = "ended") = withContext(Dispatchers.IO) {
+        try { api.endCall(callId, mapOf("status" to status)) } catch (_: Exception) {}
+    }
 }

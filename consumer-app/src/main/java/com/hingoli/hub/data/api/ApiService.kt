@@ -576,6 +576,42 @@ interface ApiService {
         @Query("role") role: String? = null
     ): Response<ApiResponse<List<LiveCaptainDto>>>
 
+    @GET("call/mode")
+    suspend fun getCallMode(
+        @Query("listing_id") listingId: Long? = null,
+        @Query("owner_user_id") ownerUserId: Long? = null,
+        @Query("partner_id") partnerId: Long? = null
+    ): Response<ApiResponse<CallModeResponse>>
+
+    @POST("chat/threads/send")
+    suspend fun sendPartnerChatMessage(
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("calls/initiate")
+    suspend fun initiateWebRtcCall(
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<WebRtcCallInitResponse>>
+
+    @POST("calls/{id}/ice")
+    suspend fun sendWebRtcIce(
+        @Path("id") callId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("calls/{id}/state")
+    suspend fun getWebRtcCallState(
+        @Path("id") callId: Long,
+        @Query("for_side") forSide: String = "caller",
+        @Query("after_ice_id") afterIceId: Long = 0
+    ): Response<ApiResponse<WebRtcCallStateResponse>>
+
+    @POST("calls/{id}/end")
+    suspend fun endWebRtcCall(
+        @Path("id") callId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @POST("old-products/{id}/bid")
     suspend fun bidOldProductPosition(
         @Path("id") productId: Long,

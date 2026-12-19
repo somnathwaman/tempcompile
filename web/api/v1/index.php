@@ -24,6 +24,7 @@ require_once __DIR__ . '/helpers/otp.php';
 require_once __DIR__ . '/helpers/reviews.php';
 require_once __DIR__ . '/helpers/super_app.php';
 require_once __DIR__ . '/helpers/partner_app.php';
+require_once __DIR__ . '/helpers/rtc_chat.php';
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
@@ -201,6 +202,22 @@ function routeRequest(string $method, array $segments): void {
 
         case 'partner':
             handlePartnerApi($method, array_slice($segments, 1));
+            break;
+
+        case 'chat':
+            handleRtcChatApi($method, array_slice($segments, 1));
+            break;
+
+        case 'calls':
+            handleWebRtcCallsApi($method, array_slice($segments, 1));
+            break;
+
+        case 'call':
+            if (($segments[1] ?? '') === 'mode') {
+                hc_resolve_call_mode($method);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
             break;
 
         case 'travel':

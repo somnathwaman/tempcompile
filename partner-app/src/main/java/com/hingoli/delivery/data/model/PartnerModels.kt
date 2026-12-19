@@ -327,3 +327,61 @@ data class PartnerPendingEditItem(
     @SerializedName("created_at") val createdAt: String? = null,
     val payload: Map<String, Any?> = emptyMap()
 )
+
+data class RtcChatThread(
+    @SerializedName("thread_id") val threadId: Long,
+    @SerializedName("partner_id") val partnerId: Long = 0,
+    @SerializedName("user_id") val userId: Long? = null,
+    @SerializedName("customer_name") val customerName: String = "Hingoli Customer",
+    @SerializedName("customer_phone") val customerPhone: String? = null,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String? = null,
+    @SerializedName("last_message") val lastMessage: String? = null,
+    @SerializedName("last_sender") val lastSender: String = "customer",
+    @SerializedName("unread_partner") val unreadPartner: Int = 0,
+    @SerializedName("unread_user") val unreadUser: Int = 0,
+    @SerializedName("updated_at") val updatedAt: String? = null
+)
+
+data class RtcChatMessage(
+    @SerializedName("message_id") val messageId: Long,
+    @SerializedName("thread_id") val threadId: Long = 0,
+    @SerializedName("sender_type") val senderType: String = "customer",
+    @SerializedName("sender_name") val senderName: String = "",
+    @SerializedName("message_text") val messageText: String = "",
+    @SerializedName("is_read") val isRead: Int = 0,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class WebRtcCallInfo(
+    @SerializedName("call_id") val callId: Long,
+    @SerializedName("caller_type") val callerType: String = "customer",
+    @SerializedName("caller_id") val callerId: Long = 0,
+    @SerializedName("caller_name") val callerName: String = "Hingoli Customer",
+    @SerializedName("callee_id") val calleeId: Long = 0,
+    @SerializedName("callee_name") val calleeName: String = "Business Owner",
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String? = null,
+    val status: String = "ringing",
+    @SerializedName("sdp_offer") val sdpOffer: String? = null,
+    @SerializedName("sdp_answer") val sdpAnswer: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class WebRtcIceCandidateDto(
+    @SerializedName("candidate_id") val candidateId: Long = 0,
+    @SerializedName("sdp_mid") val sdpMid: String? = null,
+    @SerializedName("sdp_mline_index") val sdpMLineIndex: Int = 0,
+    @SerializedName("candidate_sdp") val candidateSdp: String = ""
+)
+
+data class WebRtcCallStateResponse(
+    @SerializedName("call_id") val callId: Long,
+    val status: String = "ringing",
+    @SerializedName("sdp_offer") val sdpOffer: String? = null,
+    @SerializedName("sdp_answer") val sdpAnswer: String? = null,
+    @SerializedName("caller_name") val callerName: String? = null,
+    @SerializedName("callee_name") val calleeName: String? = null,
+    @SerializedName("listing_title") val listingTitle: String? = null,
+    @SerializedName("peer_ice") val peerIce: List<WebRtcIceCandidateDto> = emptyList()
+)

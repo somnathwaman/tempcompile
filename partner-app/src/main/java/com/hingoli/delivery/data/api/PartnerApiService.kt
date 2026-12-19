@@ -54,6 +54,38 @@ interface PartnerApiService {
     @GET("partner/pending-edits")
     suspend fun getPendingEdits(): Response<ApiResponse<List<PartnerPendingEditItem>>>
 
+    @GET("chat/threads")
+    suspend fun getChatThreads(@Query("role") role: String = "partner"): Response<ApiResponse<List<RtcChatThread>>>
+
+    @GET("chat/threads/{id}/messages")
+    suspend fun getChatMessages(
+        @Path("id") threadId: Long,
+        @Query("role") role: String = "partner",
+        @Query("after_id") afterId: Long = 0
+    ): Response<ApiResponse<List<RtcChatMessage>>>
+
+    @POST("chat/threads/send")
+    suspend fun sendChatMessage(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("calls/incoming")
+    suspend fun getIncomingCalls(): Response<ApiResponse<List<WebRtcCallInfo>>>
+
+    @POST("calls/{id}/answer")
+    suspend fun answerCall(@Path("id") callId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("calls/{id}/ice")
+    suspend fun sendIceCandidate(@Path("id") callId: Long, @Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("calls/{id}/state")
+    suspend fun getCallState(
+        @Path("id") callId: Long,
+        @Query("for_side") forSide: String = "callee",
+        @Query("after_ice_id") afterIceId: Long = 0
+    ): Response<ApiResponse<WebRtcCallStateResponse>>
+
+    @POST("calls/{id}/end")
+    suspend fun endCall(@Path("id") callId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
     @GET("partner/dashboard")
     suspend fun getDashboard(): Response<ApiResponse<PartnerDashboardData>>
 

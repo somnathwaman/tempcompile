@@ -8,8 +8,8 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.10` (`versionCode = 10`, live captains map + 4-digit Ride Start PIN; Play Console Production & Internal currently `9 (1.0.9)`) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.1.0` (`versionCode = 6`, live GPS, 1 km ride alerts, 4-digit PIN start, Today's Rides, toggleable ₹20/day pass OFF by default, `partner_pending_edits` verification queue) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.11` (`versionCode = 11`, top bar `Hingoli Connect`, real-time Book Now chat + WebRTC voice calling + per-user `call_mode` switch + live captains map + Ride PIN) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.2.0` (`versionCode = 7`, real-time 2-way chat with notifications, incoming WebRTC voice calls, live GPS, 1 km ride alerts, 4-digit PIN start, Today's Rides, toggleable ₹20/day pass OFF by default, `partner_pending_edits` verification queue) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |

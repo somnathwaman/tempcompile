@@ -25,8 +25,8 @@ android {
         applicationId = "com.hingoli.hub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.10"
+        versionCode = 11
+        versionName = "1.0.11"
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -195,4 +195,7 @@ dependencies {
 
     // Razorpay Android Checkout SDK (1.6.41 fixes AGP 9 duplicate com.razorpay namespace)
     implementation("com.razorpay:checkout:1.6.41")
+
+    // WebRTC real-time in-app voice calling (16 KB page-size aligned)
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
 }

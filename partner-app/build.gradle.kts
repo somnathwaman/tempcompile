@@ -24,8 +24,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.1.0"
+        versionCode = 7
+        versionName = "2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -129,6 +129,9 @@ dependencies {
 
     // Live GPS location for Auto/Cab/Tempo captains
     implementation("com.google.android.gms:play-services-location:21.1.0")
+
+    // WebRTC real-time in-app voice calling (16 KB page-size aligned)
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
 
     // Testing
     debugImplementation(libs.androidx.ui.tooling)
