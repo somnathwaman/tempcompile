@@ -32,6 +32,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,6 +71,7 @@ import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
@@ -617,27 +619,33 @@ fun ActiveRideMapScreen(
     riderLng: Double?,
     isMr: Boolean,
     onStartWithPin: (Long, String) -> Unit,
-    onComplete: (Long, Double) -> Unit
+    onComplete: (Long, Double) -> Unit,
+    onCancelRide: (Long, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pinInput by remember(ride.bookingId) { mutableStateOf("") }
-    var followGyro by remember(ride.bookingId) { mutableStateOf(true) }
+    // Start in route-overview mode so driver immediately sees the FULL route to customer;
+    // tapping the compass FAB enables 3D gyro follow navigation.
+    var followGyro by remember(ride.bookingId) { mutableStateOf(false) }
     var showAcceptedAnim by remember(ride.bookingId) { mutableStateOf(ride.status == "accepted") }
+    var showCancelDialog by remember(ride.bookingId) { mutableStateOf(false) }
+    var lastAnimBearing by remember(ride.bookingId) { mutableFloatStateOf(-999f) }
 
     val pickup = LatLng(ride.pickupLat ?: HINGOLI_CENTER.latitude, ride.pickupLng ?: HINGOLI_CENTER.longitude)
     val drop = LatLng(ride.dropLat ?: (pickup.latitude + 0.012), ride.dropLng ?: (pickup.longitude + 0.010))
-    val me = LatLng(riderLat ?: pickup.latitude, riderLng ?: pickup.longitude)
+    val hasDriverGps = riderLat != null && riderLng != null && riderLat != 0.0 && riderLng != 0.0
+    val me = if (hasDriverGps) LatLng(riderLat!!, riderLng!!) else HINGOLI_CENTER
     val isInProgress = ride.status == "in_progress"
     val target = if (isInProgress) drop else pickup
     val routeColor = if (isInProgress) PartnerGreen else PartnerBlue
     val routeOuterColor = if (isInProgress) Color(0xFF065F46) else Color(0xFF1E3A8A)
 
-    // Auto-dismiss Ride Accepted animation after 1.8s
+    // Auto-dismiss Ride Accepted animation after 1.6s
     LaunchedEffect(ride.bookingId) {
         if (ride.status == "accepted") {
             showAcceptedAnim = true
-            delay(1800L)
+            delay(1600L)
             showAcceptedAnim = false
         }
     }
@@ -645,55 +653,81 @@ fun ActiveRideMapScreen(
     // Gyro / Compass heading (degrees 0..360)
     val headingDeg = rememberDeviceHeadingDegrees()
 
-    // Fetch real road-following OSRM route (refetches only if moved >= 35m or stage switched)
+    // Fetch real road-following OSRM route (retries cleanly if driver moves >= 25m or stage switches)
     var routeInfo by remember(ride.bookingId, isInProgress) { mutableStateOf<OsrmRouteInfo?>(null) }
     var lastRouteOrigin by remember(ride.bookingId, isInProgress) { mutableStateOf<LatLng?>(null) }
-    LaunchedEffect(ride.bookingId, isInProgress, me.latitude, me.longitude, target.latitude, target.longitude) {
+    var routeRetryTick by remember(ride.bookingId, isInProgress) { mutableIntStateOf(0) }
+    LaunchedEffect(ride.bookingId, isInProgress, me.latitude, me.longitude, target.latitude, target.longitude, routeRetryTick) {
         val prev = lastRouteOrigin
         val movedMeters = if (prev != null) {
             val out = FloatArray(1)
             Location.distanceBetween(prev.latitude, prev.longitude, me.latitude, me.longitude, out)
             out[0]
         } else Float.MAX_VALUE
-        if (prev == null || movedMeters >= 35f) {
+        if (prev == null || movedMeters >= 25f || (routeInfo == null && routeRetryTick > 0)) {
             lastRouteOrigin = me
-            routeInfo = fetchOsrmDrivingRoute(me, target)
+            val fetched = fetchOsrmDrivingRoute(me, target)
+            if (fetched != null) {
+                routeInfo = fetched
+            } else if (routeRetryTick < 2) {
+                delay(2500L)
+                routeRetryTick += 1
+            }
         }
     }
 
-    val polylinePoints = routeInfo?.points?.takeIf { it.size >= 2 } ?: listOf(me, target)
-    val remainingKm = routeInfo?.let { it.distanceMeters / 1000.0 } ?: run {
+    // Always draw a crisp route polyline immediately (OSRM road points when loaded, straight line fallback otherwise)
+    val straightDistMeters = run {
         val out = FloatArray(1)
         Location.distanceBetween(me.latitude, me.longitude, target.latitude, target.longitude, out)
-        out[0] / 1000.0
+        out[0]
     }
+    val polylinePoints = routeInfo?.points?.takeIf { it.size >= 2 }
+        ?: if (straightDistMeters > 15f) listOf(me, target) else listOf(pickup, drop)
+    val remainingKm = routeInfo?.let { it.distanceMeters / 1000.0 } ?: (straightDistMeters / 1000.0)
     val remainingMins = routeInfo?.let { (it.durationSeconds / 60.0).roundToInt().coerceAtLeast(1) }
         ?: (remainingKm * 3.2).roundToInt().coerceAtLeast(1)
 
+    val midLat = (me.latitude + target.latitude) / 2.0
+    val midLng = (me.longitude + target.longitude) / 2.0
     val cam = rememberCameraPositionState {
-        position = CameraPosition.Builder()
-            .target(me)
-            .zoom(16.2f)
-            .bearing(headingDeg)
-            .tilt(48f)
-            .build()
+        position = CameraPosition.fromLatLngZoom(LatLng(midLat, midLng), 14.5f)
     }
 
-    // Smoothly turn camera along gyro heading while follow-mode is active
+    // Fit full route (me -> target) on screen when ride opens, stage switches, or OSRM route arrives!
+    LaunchedEffect(ride.bookingId, isInProgress, routeInfo?.points?.size, hasDriverGps) {
+        if (!followGyro && polylinePoints.size >= 2) {
+            runCatching {
+                val builder = LatLngBounds.builder()
+                polylinePoints.forEach { builder.include(it) }
+                builder.include(me)
+                builder.include(target)
+                cam.animate(CameraUpdateFactory.newLatLngBounds(builder.build(), 160), durationMs = 550)
+            }
+        }
+    }
+
+    // Smoothly turn camera along gyro heading ONLY while follow-mode is active (throttled >= 6° so it never jitters!)
     LaunchedEffect(me.latitude, me.longitude, headingDeg, followGyro, isInProgress) {
         if (followGyro) {
-            runCatching {
-                cam.animate(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder()
-                            .target(me)
-                            .zoom(16.5f)
-                            .bearing(headingDeg)
-                            .tilt(48f)
-                            .build()
-                    ),
-                    durationMs = 280
-                )
+            var delta = headingDeg - lastAnimBearing
+            while (delta > 180f) delta -= 360f
+            while (delta < -180f) delta += 360f
+            if (lastAnimBearing < -100f || kotlin.math.abs(delta) >= 6f) {
+                lastAnimBearing = headingDeg
+                runCatching {
+                    cam.animate(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition.Builder()
+                                .target(me)
+                                .zoom(16.5f)
+                                .bearing(headingDeg)
+                                .tilt(48f)
+                                .build()
+                        ),
+                        durationMs = 300
+                    )
+                }
             }
         }
     }
@@ -890,7 +924,7 @@ fun ActiveRideMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 14.dp, bottom = if (isInProgress) 182.dp else 235.dp)
+                .padding(end = 14.dp, bottom = if (isInProgress) 182.dp else 296.dp)
                 .size(48.dp)
         ) {
             Icon(Icons.Default.MyLocation, contentDescription = "Follow Compass", modifier = Modifier.size(22.dp))
@@ -935,6 +969,55 @@ fun ActiveRideMapScreen(
                 }
 
                 if (!isInProgress) {
+                    // Customer Contact + 1-Tap Call Row
+                    if (!ride.customerPhone.isNullOrBlank() || !ride.customerName.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF0F9FF),
+                            border = BorderStroke(1.dp, PartnerBlue.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = PartnerBlue, modifier = Modifier.size(20.dp))
+                                    Column {
+                                        Text(
+                                            text = ride.customerName?.takeIf { it.isNotBlank() } ?: (if (isMr) "ग्राहक" else "Customer"),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = PartnerTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!ride.customerPhone.isNullOrBlank()) {
+                                            Text(ride.customerPhone, fontSize = 11.sp, color = PartnerTextSecondary)
+                                        }
+                                    }
+                                }
+                                if (!ride.customerPhone.isNullOrBlank()) {
+                                    Button(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${ride.customerPhone}")))
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(Icons.Default.Call, contentDescription = "Call Customer", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(if (isMr) "कॉल" else "Call", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = pinInput,
                         onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pinInput = it },
@@ -943,14 +1026,26 @@ fun ActiveRideMapScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
-                        onClick = { onStartWithPin(ride.bookingId, pinInput) },
-                        enabled = pinInput.length == 4,
-                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(if (isMr) "PIN तपासा व राईड सुरू करा" else "VERIFY PIN & START RIDE", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = { showCancelDialog = true },
+                            border = BorderStroke(1.5.dp, PartnerRed.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(0.95f).height(52.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, tint = PartnerRed, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isMr) "रद्द करा" else "Cancel", color = PartnerRed, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                        }
+                        Button(
+                            onClick = { onStartWithPin(ride.bookingId, pinInput) },
+                            enabled = pinInput.length == 4,
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                            modifier = Modifier.weight(1.65f).height(52.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text(if (isMr) "PIN तपासा व सुरू करा" else "START WITH PIN", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                        }
                     }
                 } else {
                     SlideToCompleteRide(
@@ -960,6 +1055,60 @@ fun ActiveRideMapScreen(
                     )
                 }
             }
+        }
+
+        // Driver Cancel Ride Reason Dialog (if customer doesn't respond / wrong pickup / etc.)
+        if (showCancelDialog) {
+            val reasons = listOf(
+                "Customer not responding" to "ग्राहक प्रतिसाद देत नाही",
+                "Customer asked to cancel" to "ग्राहकाने रद्द करण्यास सांगितले",
+                "Wrong pickup location" to "चुकीचे पिकअप ठिकाण",
+                "Vehicle / personal issue" to "वाहन किंवा वैयक्तिक अडचण"
+            )
+            AlertDialog(
+                onDismissRequest = { showCancelDialog = false },
+                title = {
+                    Text(
+                        if (isMr) "राईड रद्द करायची का?" else "Cancel this ride?",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            if (isMr) "कृपया कारण निवडा:" else "Select a reason:",
+                            fontSize = 13.sp,
+                            color = PartnerTextSecondary
+                        )
+                        reasons.forEach { (en, mr) ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFEF2F2),
+                                border = BorderStroke(1.dp, PartnerRed.copy(alpha = 0.25f)),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    showCancelDialog = false
+                                    onCancelRide(ride.bookingId, en)
+                                }
+                            ) {
+                                Text(
+                                    text = if (isMr) mr else en,
+                                    color = Color(0xFF991B1B),
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showCancelDialog = false }) {
+                        Text(if (isMr) "मागे जा" else "Keep Ride")
+                    }
+                }
+            )
         }
 
         // Brief Ride Accepted Celebration Animation Overlay

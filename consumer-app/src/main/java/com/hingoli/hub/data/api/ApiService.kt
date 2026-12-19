@@ -589,6 +589,9 @@ interface ApiService {
     @GET("bookings/{id}")
     suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBooking>>
 
+    @POST("bookings/{id}/cancel")
+    suspend fun cancelBooking(@Path("id") bookingId: Long): Response<ApiResponse<Map<String, Any>>>
+
     @GET("chat/threads")
     suspend fun getCustomerChatThreads(
         @Query("role") role: String = "customer",

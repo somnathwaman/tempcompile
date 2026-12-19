@@ -66,6 +66,9 @@ interface PartnerApiService {
     @POST("partner/rides/{id}/complete")
     suspend fun completeRide(@Path("id") bookingId: Long, @Body body: Map<String, @JvmSuppressWildcards Any?> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
 
+    @POST("partner/rides/{id}/cancel")
+    suspend fun cancelRide(@Path("id") bookingId: Long, @Body body: Map<String, String>): Response<ApiResponse<PartnerRequestItem>>
+
     // Delivery Boy dispatch endpoints
     @GET("partner/deliveries/nearby")
     suspend fun getNearbyDeliveries(): Response<ApiResponse<PartnerNearbyDeliveriesData>>

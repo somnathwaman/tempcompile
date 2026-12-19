@@ -245,6 +245,22 @@ function handleB2bRequirements(string $method): void {
 function handleBookings(string $method, array $subSegments = []): void {
     $db = getDB();
     $subId = $subSegments[0] ?? '';
+    $subAction = $subSegments[1] ?? '';
+
+    if ($method === 'POST' && ctype_digit($subId) && $subAction === 'cancel') {
+        $bid = (int)$subId;
+        $stmt = $db->prepare("SELECT booking_id, status FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $stmt->execute([$bid]);
+        $row = $stmt->fetch();
+        if (!$row) errorResponse('Booking not found', 404);
+        if (!in_array((string)$row['status'], ['pending', 'confirmed', 'accepted'], true)) {
+            errorResponse('This booking cannot be cancelled now.', 400);
+        }
+        $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ' | Cancelled by customer') WHERE booking_id = ?")
+            ->execute([$bid]);
+        successResponse(['booking_id' => $bid, 'status' => 'cancelled'], 'Booking cancelled');
+        return;
+    }
 
     if ($method === 'GET' && ctype_digit($subId)) {
         // Auto-expire stale unassigned ride before returning detail

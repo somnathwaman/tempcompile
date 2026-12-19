@@ -1580,7 +1580,13 @@ fun CityTransportScreen(
                                             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
                                         }
                                     },
-                                    onDismissOrBookAgain = { viewModel.clearActiveRideBooking() }
+                                    onDismissOrBookAgain = {
+                                        if (currentRide.status == "pending" || currentRide.status == "confirmed") {
+                                            viewModel.cancelActiveRideBooking(currentRide.bookingId)
+                                        } else {
+                                            viewModel.clearActiveRideBooking()
+                                        }
+                                    }
                                 )
                             }
                         }

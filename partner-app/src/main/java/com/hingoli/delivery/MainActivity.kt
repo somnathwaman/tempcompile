@@ -203,14 +203,15 @@ fun HingoliPartnerAppRoot(
         PartnerRideAlertHelper.ensureChannel(context)
         val fused = LocationServices.getFusedLocationProviderClient(context)
         val onActiveTrip = state.activeRides.isNotEmpty() || state.activeDeliveries.isNotEmpty()
-        val intervalMs = if (onActiveTrip) 10_000L else 30_000L
+        val intervalMs = if (onActiveTrip) 5_000L else 30_000L
+        val locPriority = if (onActiveTrip) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
         while (true) {
             val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (hasLoc) {
-                fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                fused.getCurrentLocation(locPriority, null)
                     .addOnSuccessListener { loc ->
-                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude, intervalMs)
+                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude, if (onActiveTrip) 10_000L else 30_000L)
                     }
             }
             // Safety fallback fetch (primary delivery is instant FCM push!)
@@ -302,11 +303,12 @@ fun HingoliPartnerAppRoot(
         if (activeRide != null) {
             ActiveRideMapScreen(
                 ride = activeRide,
-                riderLat = state.lastLat,
-                riderLng = state.lastLng,
+                riderLat = state.lastLat ?: state.profile?.lastLat,
+                riderLng = state.lastLng ?: state.profile?.lastLng,
                 isMr = state.isMarathi,
                 onStartWithPin = viewModel::startRideWithPin,
-                onComplete = viewModel::completeRide
+                onComplete = viewModel::completeRide,
+                onCancelRide = viewModel::cancelRide
             )
             return
         }

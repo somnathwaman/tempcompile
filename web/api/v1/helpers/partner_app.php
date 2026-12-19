@@ -194,6 +194,8 @@ function handlePartnerApi(string $method, array $segments): void {
                 hc_partner_ride_start($partner, (int)$sub);
             } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'complete') {
                 hc_partner_ride_complete($partner, (int)$sub);
+            } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'cancel') {
+                hc_partner_ride_cancel($partner, (int)$sub);
             } else {
                 errorResponse('Endpoint not found', 404);
             }
@@ -585,6 +587,12 @@ function hc_format_partner_ride(array $b): array {
     $out['ride_completed_at'] = $b['ride_completed_at'] ?? null;
     $out['offer_expires_at'] = $b['offer_expires_at'] ?? null;
     $out['seconds_remaining'] = isset($b['seconds_remaining']) ? max(0, (int)$b['seconds_remaining']) : 30;
+    if (array_key_exists('customer_name', $b)) {
+        $out['customer_name'] = $b['customer_name'] ? (string)$b['customer_name'] : 'Hingoli Customer';
+    }
+    if (array_key_exists('customer_phone', $b)) {
+        $out['customer_phone'] = $b['customer_phone'] ? (string)$b['customer_phone'] : '';
+    }
     return $out;
 }
 
@@ -629,12 +637,14 @@ function hc_partner_rides_nearby(array $partner): void {
           AND offer_expires_at < NOW()
     ");
 
-    // 1. Active rides already assigned to this rider
+    // 1. Active rides already assigned to this rider (include customer contact for pickup calls)
     $mineStmt = $db->prepare("
-        SELECT *, 0 AS pickup_distance_km, 0 AS seconds_remaining
-        FROM service_bookings
-        WHERE assigned_partner_id = ? AND status IN ('accepted', 'in_progress')
-        ORDER BY booking_id DESC
+        SELECT sb.*, u.username AS customer_name, u.phone AS customer_phone,
+               0 AS pickup_distance_km, 0 AS seconds_remaining
+        FROM service_bookings sb
+        LEFT JOIN users u ON sb.user_id = u.user_id
+        WHERE sb.assigned_partner_id = ? AND sb.status IN ('accepted', 'in_progress')
+        ORDER BY sb.booking_id DESC
     ");
     $mineStmt->execute([$pid]);
     $mine = $mineStmt->fetchAll();
@@ -760,7 +770,12 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
     if ($upd->rowCount() === 0) {
         errorResponse('Ride expired, wrong vehicle type, or already accepted by another rider.', 409);
     }
-    $row = $db->query("SELECT * FROM service_bookings WHERE booking_id = " . $bookingId)->fetch();
+    $row = $db->query("
+        SELECT sb.*, u.username AS customer_name, u.phone AS customer_phone
+        FROM service_bookings sb
+        LEFT JOIN users u ON sb.user_id = u.user_id
+        WHERE sb.booking_id = " . $bookingId . " LIMIT 1
+    ")->fetch();
     successResponse(hc_format_partner_ride($row), 'Ride accepted! Head to pickup and ask for the 4-digit PIN.');
 }
 
@@ -829,6 +844,53 @@ function hc_partner_ride_complete(array $partner, int $bookingId): void {
 
     $stmt->execute([$bookingId]);
     successResponse(hc_format_partner_ride($stmt->fetch()), 'Ride completed! ₹' . (int)round($amount) . ' recorded.');
+}
+
+function hc_partner_ride_cancel(array $partner, int $bookingId): void {
+    $body = getJsonBody();
+    $reason = trim((string)($body['reason'] ?? 'Customer did not respond'));
+    if ($reason === '') $reason = 'Customer did not respond';
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $stmt = $db->prepare("SELECT * FROM service_bookings WHERE booking_id = ? LIMIT 1");
+    $stmt->execute([$bookingId]);
+    $row = $stmt->fetch();
+    if (!$row) errorResponse('Ride not found', 404);
+    if ((int)($row['assigned_partner_id'] ?? 0) !== $pid) {
+        errorResponse('This ride is not assigned to you.', 403);
+    }
+    if (!in_array((string)$row['status'], ['accepted', 'in_progress'], true)) {
+        errorResponse('Only active rides can be cancelled.', 400);
+    }
+    $noteSuffix = ' | Cancelled by driver: ' . substr($reason, 0, 140);
+    $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ?) WHERE booking_id = ?")
+        ->execute([$noteSuffix, $bookingId]);
+
+    // Dismiss permanently for this driver so it never reappears
+    $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
+        ->execute([$bookingId, $pid]);
+
+    // Notify customer via FCM push if available
+    $custUid = (int)($row['user_id'] ?? 0);
+    if ($custUid > 0 && function_exists('hc_fcm_send_to_token')) {
+        try {
+            $tStmt = $db->prepare("SELECT fcm_token FROM user_fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 3");
+            $tStmt->execute([$custUid]);
+            foreach ($tStmt->fetchAll(PDO::FETCH_COLUMN) as $tok) {
+                if (!empty($tok)) {
+                    hc_fcm_send_to_token((string)$tok, [
+                        'type' => 'ride_cancelled',
+                        'booking_id' => (string)$bookingId,
+                        'title' => 'Ride Cancelled',
+                        'body' => 'Driver cancelled the ride: ' . $reason,
+                    ]);
+                }
+            }
+        } catch (Throwable $e) { /* non-fatal */ }
+    }
+
+    $stmt->execute([$bookingId]);
+    successResponse(hc_format_partner_ride($stmt->fetch()), 'Ride cancelled.');
 }
 
 // ---------- DELIVERY BOY DISPATCH (delivery_boy ONLY) ----------

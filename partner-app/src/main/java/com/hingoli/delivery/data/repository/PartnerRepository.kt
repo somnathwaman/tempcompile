@@ -669,6 +669,14 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun cancelRide(bookingId: Long, reason: String): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.cancelRide(bookingId, mapOf("reason" to reason))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not cancel ride"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
     suspend fun getPendingEdits(): Result<List<PartnerPendingEditItem>> = withContext(Dispatchers.IO) {
         try {
             val res = api.getPendingEdits()

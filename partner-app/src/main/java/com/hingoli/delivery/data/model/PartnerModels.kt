@@ -230,6 +230,8 @@ data class PartnerRequestItem(
     val notes: String? = null,
     @SerializedName("ride_started_at") val rideStartedAt: String? = null,
     @SerializedName("ride_completed_at") val rideCompletedAt: String? = null,
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("customer_phone") val customerPhone: String? = null,
     @SerializedName("created_at") val createdAt: String? = null
 )
 

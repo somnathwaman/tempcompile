@@ -398,6 +398,16 @@ class SuperAppViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(activeRideBooking = null)
     }
 
+    fun cancelActiveRideBooking(bookingId: Long) {
+        viewModelScope.launch {
+            runCatching { apiService.cancelBooking(bookingId) }
+            _uiState.value = _uiState.value.copy(
+                activeRideBooking = null,
+                statusMessage = "Ride cancelled"
+            )
+        }
+    }
+
     fun loadCustomerChatThreads() {
         viewModelScope.launch {
             runCatching {

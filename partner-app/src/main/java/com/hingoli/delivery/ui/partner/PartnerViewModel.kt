@@ -967,6 +967,23 @@ class PartnerViewModel @Inject constructor(
         _uiState.update { it.copy(completedRideBanner = null) }
     }
 
+    fun cancelRide(bookingId: Long, reason: String) {
+        viewModelScope.launch {
+            when (val r = repo.cancelRide(bookingId, reason)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            activeRides = s.activeRides.filterNot { it.bookingId == bookingId },
+                            message = if (s.isMarathi) "राईड रद्द केली." else "Ride cancelled."
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
     fun createListing(title: String, type: String, description: String, location: String, phone: String) {
         viewModelScope.launch {
             when (val r = repo.createListing(title, type, description, location, phone)) {
