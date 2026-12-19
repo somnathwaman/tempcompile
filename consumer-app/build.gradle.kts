@@ -193,6 +193,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.2.1")
     implementation("androidx.media3:media3-common:1.2.1")
 
-    // Razorpay Android Checkout SDK
-    implementation("com.razorpay:checkout:1.6.40")
+    // Razorpay Android Checkout SDK (1.6.41 fixes AGP 9 duplicate com.razorpay namespace)
+    implementation("com.razorpay:checkout:1.6.41")
 }
