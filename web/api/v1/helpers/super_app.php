@@ -242,6 +242,129 @@ function handleB2bRequirements(string $method): void {
     }
 }
 
+function hc_haversine_km(float $lat1, float $lng1, float $lat2, float $lng2): float {
+    $earth = 6371.0;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    return $earth * 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+}
+
+function hc_calculate_dynamic_fare(
+    PDO $db,
+    string $vehicleType,
+    float $distanceKm,
+    ?float $pickupLat = null,
+    ?float $pickupLng = null,
+    ?float $dropLat = null,
+    ?float $dropLng = null
+): array {
+    $vt = strtolower(trim($vehicleType));
+    if (!in_array($vt, ['auto', 'cab', 'tempo'], true)) {
+        $vt = str_contains($vt, 'cab') || str_contains($vt, 'car') ? 'cab' : (str_contains($vt, 'tempo') ? 'tempo' : 'auto');
+    }
+
+    // 1. Check stop-to-stop fixed fare override first (bidirectional match!)
+    if ($pickupLat !== null && $pickupLng !== null && $dropLat !== null && $dropLng !== null) {
+        $ovStmt = $db->prepare("SELECT * FROM ride_stop_fares WHERE vehicle_type = ? AND is_active = 1");
+        $ovStmt->execute([$vt]);
+        foreach ($ovStmt->fetchAll() as $ov) {
+            $rad = max(0.2, (float)$ov['radius_km']);
+            $fwd = hc_haversine_km($pickupLat, $pickupLng, (float)$ov['from_lat'], (float)$ov['from_lng']) <= $rad
+                && hc_haversine_km($dropLat, $dropLng, (float)$ov['to_lat'], (float)$ov['to_lng']) <= $rad;
+            $rev = hc_haversine_km($pickupLat, $pickupLng, (float)$ov['to_lat'], (float)$ov['to_lng']) <= $rad
+                && hc_haversine_km($dropLat, $dropLng, (float)$ov['from_lat'], (float)$ov['from_lng']) <= $rad;
+            if ($fwd || $rev) {
+                return [
+                    'fare' => round((float)$ov['fixed_fare'], 0),
+                    'vehicle_type' => $vt,
+                    'source' => 'stop_override',
+                    'override_label' => $ov['from_label'] . ' ↔ ' . $ov['to_label'],
+                ];
+            }
+        }
+    }
+
+    // 2. Fallback to dynamic DB distance rule
+    $rStmt = $db->prepare("SELECT * FROM ride_fare_rules WHERE vehicle_type = ? AND is_active = 1 LIMIT 1");
+    $rStmt->execute([$vt]);
+    $rule = $rStmt->fetch();
+    $baseFare = $rule ? (float)$rule['base_fare'] : ($vt === 'cab' ? 60.0 : ($vt === 'tempo' ? 150.0 : 25.0));
+    $baseDist = $rule ? (float)$rule['base_distance_km'] : ($vt === 'auto' ? 1.5 : 2.0);
+    $perKm = $rule ? (float)$rule['per_km_rate'] : ($vt === 'cab' ? 18.0 : ($vt === 'tempo' ? 30.0 : 12.0));
+    $minFare = $rule ? (float)$rule['min_fare'] : $baseFare;
+    $nightMult = $rule ? (float)$rule['night_multiplier'] : 1.0;
+
+    $extraKm = max(0.0, $distanceKm - $baseDist);
+    $fare = $baseFare + ($extraKm * $perKm);
+    $hour = (int)date('G');
+    if ($nightMult > 1.0 && ($hour >= 23 || $hour < 5)) {
+        $fare *= $nightMult;
+    }
+    $fare = max($minFare, $fare);
+
+    return [
+        'fare' => round($fare, 0),
+        'vehicle_type' => $vt,
+        'source' => 'distance_rule',
+        'override_label' => null,
+    ];
+}
+
+function handleRideFares(string $method, array $subSegments = []): void {
+    $db = getDB();
+    $action = $subSegments[0] ?? 'fare-config';
+
+    if ($method === 'GET' && $action === 'fare-config') {
+        $rules = $db->query("SELECT vehicle_type, base_fare, base_distance_km, per_km_rate, per_min_rate, min_fare, night_multiplier FROM ride_fare_rules WHERE is_active = 1 ORDER BY rule_id")->fetchAll();
+        $stops = $db->query("SELECT override_id, vehicle_type, from_label, to_label, from_lat, from_lng, to_lat, to_lng, radius_km, fixed_fare FROM ride_stop_fares WHERE is_active = 1 ORDER BY override_id")->fetchAll();
+        successResponse([
+            'rules' => array_map(fn($r) => [
+                'vehicle_type' => (string)$r['vehicle_type'],
+                'base_fare' => (float)$r['base_fare'],
+                'base_distance_km' => (float)$r['base_distance_km'],
+                'per_km_rate' => (float)$r['per_km_rate'],
+                'per_min_rate' => (float)$r['per_min_rate'],
+                'min_fare' => (float)$r['min_fare'],
+                'night_multiplier' => (float)$r['night_multiplier'],
+            ], $rules),
+            'stop_fares' => array_map(fn($s) => [
+                'override_id' => (int)$s['override_id'],
+                'vehicle_type' => (string)$s['vehicle_type'],
+                'from_label' => (string)$s['from_label'],
+                'to_label' => (string)$s['to_label'],
+                'from_lat' => (float)$s['from_lat'],
+                'from_lng' => (float)$s['from_lng'],
+                'to_lat' => (float)$s['to_lat'],
+                'to_lng' => (float)$s['to_lng'],
+                'radius_km' => (float)$s['radius_km'],
+                'fixed_fare' => (float)$s['fixed_fare'],
+            ], $stops),
+        ]);
+        return;
+    }
+
+    if ($method === 'POST' && $action === 'estimate-fare') {
+        $b = getJsonBody();
+        $pLat = isset($b['pickup_lat']) ? (float)$b['pickup_lat'] : null;
+        $pLng = isset($b['pickup_lng']) ? (float)$b['pickup_lng'] : null;
+        $dLat = isset($b['drop_lat']) ? (float)$b['drop_lat'] : null;
+        $dLng = isset($b['drop_lng']) ? (float)$b['drop_lng'] : null;
+        $dist = isset($b['distance_km']) ? (float)$b['distance_km'] : (
+            ($pLat && $pLng && $dLat && $dLng) ? hc_haversine_km($pLat, $pLng, $dLat, $dLng) * 1.25 : 0.0
+        );
+        successResponse([
+            'distance_km' => round($dist, 2),
+            'auto' => hc_calculate_dynamic_fare($db, 'auto', $dist, $pLat, $pLng, $dLat, $dLng),
+            'cab' => hc_calculate_dynamic_fare($db, 'cab', $dist, $pLat, $pLng, $dLat, $dLng),
+            'tempo' => hc_calculate_dynamic_fare($db, 'tempo', $dist, $pLat, $pLng, $dLat, $dLng),
+        ]);
+        return;
+    }
+
+    errorResponse('Ride fare endpoint not found', 404);
+}
+
 function handleBookings(string $method, array $subSegments = []): void {
     $db = getDB();
     $subId = $subSegments[0] ?? '';
@@ -383,6 +506,15 @@ function handleBookings(string $method, array $subSegments = []): void {
             'cab' => 'cab_rider',
             default => 'auto_rider',
         };
+
+        // Server-authoritative dynamic fare calculation (stop-to-stop override OR distance rule)
+        if ($isLiveRide && $dropLat !== null && $dropLng !== null && $vehicleCategory !== null) {
+            $estDist = ($distanceKm !== null && $distanceKm > 0) ? $distanceKm : (hc_haversine_km($pickupLat, $pickupLng, $dropLat, $dropLng) * 1.25);
+            $calc = hc_calculate_dynamic_fare($db, $vehicleCategory, $estDist, $pickupLat, $pickupLng, $dropLat, $dropLng);
+            if ($calc['fare'] > 0) {
+                $amount = (float)$calc['fare'];
+            }
+        }
 
         // Generate 4-digit Ride Start PIN & 90s offer TTL for live transport rides
         $ridePin = $isLiveRide ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;

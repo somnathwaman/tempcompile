@@ -102,6 +102,33 @@ data class CreateBookingRequest(
     val notes: String = ""
 )
 
+data class RideFareRuleDto(
+    @SerializedName("vehicle_type") val vehicleType: String = "auto",
+    @SerializedName("base_fare") val baseFare: Double = 25.0,
+    @SerializedName("base_distance_km") val baseDistanceKm: Double = 1.5,
+    @SerializedName("per_km_rate") val perKmRate: Double = 12.0,
+    @SerializedName("min_fare") val minFare: Double = 25.0,
+    @SerializedName("night_multiplier") val nightMultiplier: Double = 1.0
+)
+
+data class RideStopFareDto(
+    @SerializedName("override_id") val overrideId: Int = 0,
+    @SerializedName("vehicle_type") val vehicleType: String = "auto",
+    @SerializedName("from_label") val fromLabel: String = "",
+    @SerializedName("to_label") val toLabel: String = "",
+    @SerializedName("from_lat") val fromLat: Double = 0.0,
+    @SerializedName("from_lng") val fromLng: Double = 0.0,
+    @SerializedName("to_lat") val toLat: Double = 0.0,
+    @SerializedName("to_lng") val toLng: Double = 0.0,
+    @SerializedName("radius_km") val radiusKm: Double = 0.6,
+    @SerializedName("fixed_fare") val fixedFare: Double = 25.0
+)
+
+data class RideFareConfigDto(
+    val rules: List<RideFareRuleDto> = emptyList(),
+    @SerializedName("stop_fares") val stopFares: List<RideStopFareDto> = emptyList()
+)
+
 data class LiveCaptainDto(
     @SerializedName("partner_id") val partnerId: Long,
     val name: String = "Captain",

@@ -123,7 +123,9 @@ data class PartnerRegisterRequest(
     @SerializedName("identity_type") val identityType: String = "aadhaar",
     @SerializedName("identity_number") val identityNumber: String = "",
     val password: String = "",
-    @SerializedName("kyc_photo_base64") val kycPhotoBase64: String = ""
+    @SerializedName("kyc_photo_base64") val kycPhotoBase64: String = "",
+    @SerializedName("selfie_photo_base64") val selfiePhotoBase64: String = "",
+    @SerializedName("vehicle_photo_base64") val vehiclePhotoBase64: String = ""
 )
 
 data class PartnerRegisterResponse(
@@ -179,10 +181,41 @@ data class PartnerProfile(
     @SerializedName("kyc_doc_ref") val kycDocRef: String = "",
     val rating: Double = 4.8,
     @SerializedName("total_jobs") val totalJobs: Int = 0,
-    @SerializedName("total_earnings") val totalEarnings: Double = 0.0
+    @SerializedName("total_earnings") val totalEarnings: Double = 0.0,
+    @SerializedName("wallet_balance") val walletBalance: Double = 0.0
 ) {
     val roleEnum: PartnerRole get() = PartnerRole.fromCode(role)
 }
+
+data class PartnerWalletTransaction(
+    @SerializedName("tx_id") val txId: Long = 0,
+    @SerializedName("tx_type") val txType: String = "reward",
+    val amount: Double = 0.0,
+    @SerializedName("reference_id") val referenceId: Long? = null,
+    val description: String = "",
+    val status: String = "completed",
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerWithdrawalItem(
+    @SerializedName("withdrawal_id") val withdrawalId: Long = 0,
+    val amount: Double = 0.0,
+    @SerializedName("upi_id") val upiId: String = "",
+    @SerializedName("bank_details") val bankDetails: String = "",
+    val status: String = "pending",
+    @SerializedName("admin_note") val adminNote: String? = null,
+    @SerializedName("requested_at") val requestedAt: String? = null
+)
+
+data class PartnerWalletData(
+    val balance: Double = 0.0,
+    @SerializedName("reward_per_ride") val rewardPerRide: Double = 5.0,
+    @SerializedName("min_withdrawal") val minWithdrawal: Double = 100.0,
+    @SerializedName("upi_id") val upiId: String = "",
+    @SerializedName("can_withdraw") val canWithdraw: Boolean = false,
+    val transactions: List<PartnerWalletTransaction> = emptyList(),
+    val withdrawals: List<PartnerWithdrawalItem> = emptyList()
+)
 
 data class PartnerDutyRequest(
     @SerializedName("is_online") val isOnline: Boolean,

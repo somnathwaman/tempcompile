@@ -439,20 +439,6 @@ fun PartnerJoinAsLandingScreen(
                             )
                         }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = PartnerBlue.copy(alpha = 0.12f),
-                        modifier = Modifier.clickable(onClick = onToggleLanguage)
-                    ) {
-                        Text(
-                            text = if (isMr) "EN" else "मराठी",
-                            color = PartnerBlue,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
                 HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
             }
         }
@@ -644,6 +630,81 @@ private suspend fun uriToCompressedBase64(context: Context, uri: Uri): Pair<Bitm
     }
 
 /**
+ * Punchy rounded photo capture/upload slot used inside KYC registration.
+ */
+@Composable
+private fun KycPhotoSlotCard(
+    title: String,
+    subtitle: String,
+    buttonLabel: String,
+    bitmap: Bitmap?,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (bitmap != null) Color(0xFFECFDF5) else Color(0xFFF8FAFC),
+        border = BorderStroke(
+            width = if (bitmap != null) 1.5.dp else 1.dp,
+            color = if (bitmap != null) PartnerGreen else PartnerBorder
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.size(62.dp)) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = PartnerGreen,
+                        modifier = Modifier.align(Alignment.TopEnd).size(20.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = accent.copy(alpha = 0.12f),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                        }
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PartnerTextPrimary)
+                Text(subtitle, fontSize = 10.5.sp, color = PartnerTextSecondary)
+                OutlinedButton(
+                    onClick = onClick,
+                    border = BorderStroke(1.dp, if (bitmap != null) PartnerGreen else accent),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (bitmap != null) PartnerGreen else accent)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(buttonLabel, color = if (bitmap != null) PartnerGreen else accent, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                }
+            }
+        }
+    }
+}
+
+/**
  * Role-tailored Partner Onboarding & KYC Registration Form.
  */
 @Composable
@@ -682,13 +743,17 @@ fun PartnerRegisterKycScreen(
     var showPass by remember { mutableStateOf(false) }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoBase64 by remember { mutableStateOf("") }
+    var selfieBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selfieBase64 by remember { mutableStateOf("") }
+    var vehicleBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var vehicleBase64 by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
 
     val docTypes = remember(role) {
         if (role.isRider || role.isDeliveryBoy) {
-            listOf("driving_license" to "Driving License", "aadhaar" to "Aadhaar Card", "pan" to "PAN Card")
+            listOf("driving_license" to "Driving License", "aadhaar" to "आधार कार्ड", "pan" to "PAN कार्ड")
         } else {
-            listOf("aadhaar" to "Aadhaar Card", "shop_act" to "Shop Act / GST", "pan" to "PAN Card")
+            listOf("aadhaar" to "आधार कार्ड", "shop_act" to "Shop Act / GST", "pan" to "PAN कार्ड")
         }
     }
 
@@ -700,10 +765,43 @@ fun PartnerRegisterKycScreen(
                     photoBitmap = res.first
                     photoBase64 = res.second
                 } else {
-                    localError = if (isMr) "फोटो वाचताना अडचण आली." else "Could not load selected image."
+                    localError = "फोटो वाचताना अडचण आली."
                 }
             }
         }
+    }
+
+    val vehiclePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = uriToCompressedBase64(context, uri)
+                if (res != null) {
+                    vehicleBitmap = res.first
+                    vehicleBase64 = res.second
+                } else {
+                    localError = "वाहन फोटो वाचताना अडचण आली."
+                }
+            }
+        }
+    }
+
+    val cameraSelfieLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) {
+            scope.launch {
+                val b64 = withContext(Dispatchers.IO) {
+                    val baos = ByteArrayOutputStream()
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 78, baos)
+                    Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                }
+                selfieBitmap = bmp
+                selfieBase64 = b64
+            }
+        }
+    }
+
+    val cameraPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) cameraSelfieLauncher.launch(null)
+        else localError = "लाईव्ह सेल्फीसाठी Camera परवानगी आवश्यक आहे."
     }
 
     Column(
@@ -873,57 +971,72 @@ fun PartnerRegisterKycScreen(
                         }
                         OutlinedTextField(
                             value = identityNumber,
-                            onValueChange = { identityNumber = it; localError = null },
-                            label = { Text(if (isMr) "ओळखपत्र नंबर *" else "Identity Document Number *") },
+                            onValueChange = { raw ->
+                                identityNumber = if (identityType == "aadhaar") {
+                                    raw.filter { it.isDigit() }.take(12)
+                                } else {
+                                    raw.uppercase().filter { it.isLetterOrDigit() }.take(20)
+                                }
+                                localError = null
+                            },
+                            label = {
+                                Text(
+                                    when (identityType) {
+                                        "aadhaar" -> "आधार नंबर (12 अंक) *"
+                                        "driving_license" -> "ड्रायव्हिंग लायसन्स नंबर *"
+                                        "pan" -> "PAN नंबर *"
+                                        else -> "Shop Act / GST नंबर *"
+                                    }
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (identityType == "aadhaar") KeyboardType.Number else KeyboardType.Ascii
+                            ),
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (photoBitmap != null) {
-                                Image(
-                                    bitmap = photoBitmap!!.asImageBitmap(),
-                                    contentDescription = "KYC Photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp))
-                                )
-                            } else {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = accent.copy(alpha = 0.10f),
-                                    modifier = Modifier.size(64.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
-                                    }
-                                }
+
+                        // 1. LIVE CAMERA SELFIE
+                        KycPhotoSlotCard(
+                            title = "लाईव्ह सेल्फी (Camera) *",
+                            subtitle = "आत्ता कॅमेऱ्यातून स्वच्छ चेहऱ्याचा फोटो घ्या",
+                            buttonLabel = if (selfieBitmap != null) "पुन्हा फोटो घ्या" else "Camera सुरू करा",
+                            bitmap = selfieBitmap,
+                            icon = Icons.Default.CameraAlt,
+                            accent = accent,
+                            onClick = {
+                                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context,
+                                    android.Manifest.permission.CAMERA
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (granted) cameraSelfieLauncher.launch(null)
+                                else cameraPermLauncher.launch(android.Manifest.permission.CAMERA)
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                OutlinedButton(
-                                    onClick = { photoPicker.launch("image/*") },
-                                    border = BorderStroke(1.dp, accent),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp), tint = accent)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (photoBitmap != null) (if (isMr) "फोटो बदला" else "Change Photo")
-                                        else (if (isMr) "ओळखपत्र / स्वतःचा फोटो जोडा" else "Upload ID / Selfie Photo"),
-                                        color = accent,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                                Text(
-                                    text = if (isMr) "स्वच्छ व वाचता येईल असा फोटो अपलोड करा" else "Clear photo helps faster verification",
-                                    fontSize = 10.5.sp,
-                                    color = PartnerTextSecondary
-                                )
-                            }
+                        )
+
+                        // 2. OWN / ID DOCUMENT PHOTO (Gallery)
+                        KycPhotoSlotCard(
+                            title = "स्वतःचा / ओळखपत्र फोटो (Upload) *",
+                            subtitle = "आधार / लायसन्स किंवा स्वतःचा स्पष्ट फोटो अपलोड करा",
+                            buttonLabel = if (photoBitmap != null) "फोटो बदला" else "फोटो निवडा",
+                            bitmap = photoBitmap,
+                            icon = Icons.Default.Upload,
+                            accent = accent,
+                            onClick = { photoPicker.launch("image/*") }
+                        )
+
+                        // 3. AUTO / VEHICLE PHOTO (For Riders & Delivery Boys)
+                        if (needsVehicle) {
+                            KycPhotoSlotCard(
+                                title = "ऑटो / वाहन फोटो (Upload) *",
+                                subtitle = "नंबर प्लेट स्पष्ट दिसेल असा वाहनाचा फोटो जोडा",
+                                buttonLabel = if (vehicleBitmap != null) "वाहन फोटो बदला" else "वाहन फोटो निवडा",
+                                bitmap = vehicleBitmap,
+                                icon = Icons.Default.DirectionsCar,
+                                accent = accent,
+                                onClick = { vehiclePhotoPicker.launch("image/*") }
+                            )
                         }
                     }
                 }
@@ -942,28 +1055,37 @@ fun PartnerRegisterKycScreen(
             Box(modifier = Modifier.padding(16.dp)) {
                 Button(
                     onClick = {
+                        val cleanName = name.replace(Regex("[^\\p{L}\\s.]"), "").replace(Regex("\\s+"), " ").trim()
+                        val cleanVeh = vehicleNumber.uppercase().replace(Regex("[^A-Z0-9-]"), "").trim()
+                        val cleanId = identityNumber.uppercase().replace(Regex("[^A-Z0-9]"), "").trim()
                         when {
-                            name.isBlank() -> localError = if (isMr) "कृपया तुमचे पूर्ण नाव टाका" else "Please enter your full name"
-                            phone.length != 10 -> localError = if (isMr) "कृपया 10-अंकी मोबाईल नंबर टाका" else "Enter a valid 10-digit mobile number"
-                            password.length < 4 -> localError = if (isMr) "पासवर्ड किमान 4 अक्षरांचा ठेवा" else "Password must be at least 4 characters"
-                            role.isRider && vehicleNumber.isBlank() -> localError = if (isMr) "कृपया तुमचा वाहन नंबर टाका" else "Please enter your vehicle number"
-                            needsBusinessName && businessName.isBlank() -> localError = if (isMr) "कृपया दुकान/व्यवसायाचे नाव टाका" else "Please enter business / shop name"
-                            identityNumber.isBlank() -> localError = if (isMr) "कृपया ओळखपत्र नंबर टाका" else "Please enter your identity document number"
+                            cleanName.length < 3 -> localError = "कृपया किमान 3 अक्षरांचे पूर्ण नाव टाका."
+                            phone.length != 10 -> localError = "कृपया वैध 10-अंकी मोबाईल नंबर टाका."
+                            password.length < 4 -> localError = "पासवर्ड किमान 4 अक्षरांचा ठेवा."
+                            role.isRider && cleanVeh.length < 6 -> localError = "कृपया वैध वाहन नंबर टाका (उदा. MH-38-AB-1234)."
+                            needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
+                            identityType == "aadhaar" && !Regex("^\\d{12}$").matches(cleanId) -> localError = "आधार नंबर अचूक 12 अंकी असावा."
+                            cleanId.length < 6 -> localError = "कृपया वैध ओळखपत्र नंबर टाका."
+                            selfieBase64.isBlank() -> localError = "कृपया Camera ने तुमचा लाईव्ह सेल्फी घ्या."
+                            photoBase64.isBlank() -> localError = "कृपया तुमचा / ओळखपत्राचा फोटो अपलोड करा."
+                            role.isRider && vehicleBase64.isBlank() -> localError = "कृपया तुमच्या ऑटो / वाहनाचा फोटो अपलोड करा."
                             else -> {
                                 localError = null
                                 onSubmit(
                                     PartnerRegisterRequest(
                                         phone = phone.trim(),
-                                        name = name.trim(),
+                                        name = cleanName,
                                         role = role.code,
                                         businessName = businessName.trim(),
                                         address = address.trim(),
                                         vehicleType = vehicleType.trim(),
-                                        vehicleNumber = vehicleNumber.trim().uppercase(),
+                                        vehicleNumber = cleanVeh,
                                         identityType = identityType,
-                                        identityNumber = identityNumber.trim(),
+                                        identityNumber = cleanId,
                                         password = password,
-                                        kycPhotoBase64 = photoBase64
+                                        kycPhotoBase64 = photoBase64,
+                                        selfiePhotoBase64 = selfieBase64,
+                                        vehiclePhotoBase64 = vehicleBase64
                                     )
                                 )
                             }
@@ -1145,19 +1267,6 @@ fun PartnerLoginScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.White.copy(alpha = 0.18f),
-                            modifier = Modifier.clickable(onClick = onToggleLanguage)
-                        ) {
-                            Text(
-                                text = if (isMr) "EN" else "मराठी",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(18.dp))

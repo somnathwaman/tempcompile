@@ -45,6 +45,7 @@ data class PartnerUiState(
     val fleet: List<PartnerFleetVehicle> = emptyList(),
     val rateCard: List<PartnerRateItem> = emptyList(),
     val earnings: PartnerEarningsData? = null,
+    val wallet: PartnerWalletData? = null,
     val inbox: PartnerInboxData? = null,
     val listings: List<PartnerListingItem> = emptyList(),
     val jobs: List<PartnerJobItem> = emptyList(),
@@ -94,7 +95,7 @@ class PartnerViewModel @Inject constructor(
                 it.copy(
                     isCheckingAuth = false,
                     isLoggedIn = loggedIn,
-                    isMarathi = lang == "mr",
+                    isMarathi = true,
                     selectedRole = savedRole
                 )
             }
@@ -105,9 +106,48 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun toggleLanguage() {
-        val next = !_uiState.value.isMarathi
-        _uiState.update { it.copy(isMarathi = next) }
-        viewModelScope.launch { repo.saveLanguage(if (next) "mr" else "en") }
+        // Locked to Marathi across whole Partner app (natural English terms like Ride/UPI/KYC preserved).
+        _uiState.update { it.copy(isMarathi = true) }
+    }
+
+    fun loadWallet() {
+        viewModelScope.launch {
+            when (val r = repo.getWallet()) {
+                is Result.Success -> _uiState.update {
+                    it.copy(wallet = r.data, profile = it.profile?.copy(walletBalance = r.data.balance, upiId = r.data.upiId.ifBlank { it.profile.upiId }))
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun requestWithdrawal(amount: Double, upiId: String, bankDetails: String) {
+        viewModelScope.launch {
+            when (val r = repo.requestWithdrawal(amount, upiId.trim(), bankDetails.trim())) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    loadWallet()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun saveUpiOnly(upiId: String) {
+        val clean = upiId.trim()
+        if (!Regex("^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$").matches(clean)) {
+            _uiState.update { it.copy(error = "कृपया वैध UPI ID टाका (उदा. mobile@ybl).") }
+            return
+        }
+        viewModelScope.launch {
+            when (val r = repo.updateUpiOnly(clean)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(profile = r.data, message = "UPI ID यशस्वीरित्या सेव्ह केला!") }
+                    loadWallet()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
     }
 
     fun updatePhone(v: String) {
@@ -325,6 +365,7 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun refreshAll() {
+        loadWallet()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             var currentRole = _uiState.value.profile?.roleEnum ?: _uiState.value.selectedRole

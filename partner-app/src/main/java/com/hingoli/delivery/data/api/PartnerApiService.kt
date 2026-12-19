@@ -39,6 +39,12 @@ interface PartnerApiService {
     @GET("partner/config")
     suspend fun getConfig(): Response<ApiResponse<PartnerConfigData>>
 
+    @GET("partner/wallet")
+    suspend fun getWallet(): Response<ApiResponse<PartnerWalletData>>
+
+    @POST("partner/wallet/withdraw")
+    suspend fun requestWithdrawal(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
     @POST("partner/pass/activate")
     suspend fun activatePass(@Body body: Map<String, String>): Response<ApiResponse<PartnerConfigData>>
 

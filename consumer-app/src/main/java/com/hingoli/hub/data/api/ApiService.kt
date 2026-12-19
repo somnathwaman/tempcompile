@@ -589,6 +589,9 @@ interface ApiService {
     @GET("bookings/{id}")
     suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBooking>>
 
+    @GET("rides/fare-config")
+    suspend fun getRideFareConfig(): Response<ApiResponse<RideFareConfigDto>>
+
     @POST("bookings/{id}/cancel")
     suspend fun cancelBooking(
         @Path("id") bookingId: Long,

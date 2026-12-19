@@ -127,11 +127,6 @@ fun RiderHomeScreen(
             accent = roleColor(role),
             isOnline = profile?.isOnline == true,
             onRefresh = onRefresh,
-            trailing = {
-                TextButton(onClick = onToggleLanguage) {
-                    Text(if (isMr) "EN" else "मराठी", color = PartnerBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            },
             bottomContent = {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -227,18 +222,6 @@ fun RiderHomeScreen(
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PartnerNavy
-                            )
-                        }
-                    }
-                    if (!state.config.dailyPassEnabled) {
-                        Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFDCFCE7), modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = if (isMr) "🎉 नवीन वर्ष लॉन्च ऑफर: 0% कमिशन — पूर्णपणे मोफत!" else "🎉 Free New Year Launch: 0% Commission",
-                                color = Color(0xFF166534),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 6.dp)
                             )
                         }
                     }
@@ -1603,11 +1586,6 @@ fun DeliveryHomeScreen(
             accent = PartnerOrange,
             isOnline = profile?.isOnline == true,
             onRefresh = onRefresh,
-            trailing = {
-                TextButton(onClick = onToggleLanguage) {
-                    Text(if (isMr) "EN" else "मराठी", color = PartnerBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            },
             bottomContent = {
                 Surface(
                     shape = RoundedCornerShape(14.dp),

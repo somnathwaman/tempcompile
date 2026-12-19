@@ -193,6 +193,10 @@ function routeRequest(string $method, array $segments): void {
             handleBookings($method, array_slice($segments, 1));
             break;
 
+        case 'rides':
+            handleRideFares($method, array_slice($segments, 1));
+            break;
+
         case 'nearby':
             handleNearby($method);
             break;

@@ -1419,190 +1419,408 @@ fun PartnerInboxScreen(
 }
 
 @Composable
+private data class ParsedKycInfo(
+    val idType: String = "",
+    val maskedNumber: String = "",
+    val hasSelfie: Boolean = false,
+    val hasIdPhoto: Boolean = false,
+    val hasVehiclePhoto: Boolean = false,
+    val submittedAt: String = ""
+)
+
+private fun parseKycDocRef(raw: String?): ParsedKycInfo {
+    val s = raw?.trim().orEmpty()
+    if (s.isEmpty()) return ParsedKycInfo()
+    return if (s.startsWith("{")) {
+        runCatching {
+            val obj = org.json.JSONObject(s)
+            val t = obj.optString("identity_type", "").lowercase()
+            val num = obj.optString("identity_number", "")
+            val masked = if (num.length > 4) "XXXX-" + num.takeLast(4) else num
+            val typeLabel = when (t) {
+                "aadhaar" -> "आधार कार्ड"
+                "driving_license" -> "ड्रायव्हिंग लायसन्स"
+                "pan" -> "PAN कार्ड"
+                "shop_act" -> "Shop Act / GST"
+                else -> t.replace('_', ' ').uppercase()
+            }
+            ParsedKycInfo(
+                idType = typeLabel,
+                maskedNumber = masked,
+                hasSelfie = obj.optString("selfie_file", "").isNotBlank(),
+                hasIdPhoto = obj.optString("photo_file", "").isNotBlank(),
+                hasVehiclePhoto = obj.optString("vehicle_photo_file", "").isNotBlank(),
+                submittedAt = obj.optString("submitted_at", "").take(10)
+            )
+        }.getOrDefault(ParsedKycInfo(idType = "कागदपत्र", maskedNumber = "नोंदणीकृत"))
+    } else {
+        val masked = if (s.length > 4) "XXXX-" + s.takeLast(4) else s
+        ParsedKycInfo(idType = "ओळखपत्र", maskedNumber = masked, hasIdPhoto = false)
+    }
+}
+
+@Composable
 fun PartnerAccountScreen(
     state: PartnerUiState,
     onSaveProfile: (String, PartnerRole, String, String, String, String, String) -> Unit,
+    onSaveUpiOnly: (String) -> Unit = {},
+    onRequestWithdraw: (Double, String, String) -> Unit = { _, _, _ -> },
+    onRefreshWallet: () -> Unit = {},
     onSubmitKyc: (String) -> Unit,
     onToggleLanguage: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val isMr = state.isMarathi
     val profile = state.profile
     val earnings = state.earnings
-
-    var name by remember(profile?.name) { mutableStateOf(profile?.name ?: "") }
-    var businessName by remember(profile?.businessName) { mutableStateOf(profile?.businessName ?: "") }
-    var address by remember(profile?.address) { mutableStateOf(profile?.address ?: "") }
-    var vehicleType by remember(profile?.vehicleType) { mutableStateOf(profile?.vehicleType ?: "") }
-    var vehicleNo by remember(profile?.vehicleNumber) { mutableStateOf(profile?.vehicleNumber ?: "") }
-    var upiId by remember(profile?.upiId) { mutableStateOf(profile?.upiId ?: "") }
+    val wallet = state.wallet
     val role = profile?.roleEnum ?: PartnerRole.SERVICE_PROVIDER
+    val parsedKyc = remember(profile?.kycDocRef) { parseKycDocRef(profile?.kycDocRef) }
     val showVehicleFields = role.isRider || role.isDeliveryBoy
-    var kycDoc by remember(profile?.kycDocRef) { mutableStateOf(profile?.kycDocRef ?: "") }
+
+    var upiId by remember(profile?.upiId) { mutableStateOf(profile?.upiId ?: "") }
+    var showWithdrawDialog by remember { mutableStateOf(false) }
+
+    val walletBalance = wallet?.balance ?: profile?.walletBalance ?: 0.0
+    val rewardPerRide = wallet?.rewardPerRide ?: 5.0
+    val minWithdraw = wallet?.minWithdrawal ?: 100.0
+    val canWithdraw = walletBalance >= minWithdraw
+
+    LaunchedEffect(Unit) { onRefreshWallet() }
+
+    if (showWithdrawDialog) {
+        var wdAmount by remember { mutableStateOf(walletBalance.toInt().toString()) }
+        var wdUpi by remember { mutableStateOf(upiId.ifBlank { wallet?.upiId ?: "" }) }
+        var wdBank by remember { mutableStateOf("") }
+        var wdErr by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showWithdrawDialog = false },
+            title = { Text("वॉलेटमधून पैसे काढा", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "उपलब्ध रक्कम: ₹${String.format(Locale.US, "%.0f", walletBalance)} (किमान ₹${minWithdraw.toInt()})",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PartnerGreen
+                    )
+                    OutlinedTextField(
+                        value = wdAmount,
+                        onValueChange = { if (it.all { c -> c.isDigit() }) { wdAmount = it; wdErr = null } },
+                        label = { Text("रक्कम (₹)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = wdUpi,
+                        onValueChange = { wdUpi = it.trim(); wdErr = null },
+                        label = { Text("UPI ID (उदा. mobile@ybl)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = wdBank,
+                        onValueChange = { wdBank = it },
+                        label = { Text("बँक खाते माहिती (ऐच्छिक)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    wdErr?.let { Text(it, color = PartnerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val amt = wdAmount.toDoubleOrNull() ?: 0.0
+                        when {
+                            amt < minWithdraw -> wdErr = "किमान ₹${minWithdraw.toInt()} काढावे लागतील."
+                            amt > walletBalance -> wdErr = "पुरेशी रक्कम उपलब्ध नाही."
+                            wdUpi.isBlank() && wdBank.isBlank() -> wdErr = "कृपया UPI ID किंवा बँक माहिती द्या."
+                            wdUpi.isNotBlank() && !Regex("^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$").matches(wdUpi) -> wdErr = "UPI ID अवैध आहे."
+                            else -> {
+                                showWithdrawDialog = false
+                                onRequestWithdraw(amt, wdUpi, wdBank)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen)
+                ) { Text("विनंती पाठवा", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWithdrawDialog = false }) { Text("रद्द करा") }
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
         PartnerDynamicTopBar(
-            title = profile?.name?.ifBlank { if (isMr) "माझे खाते" else "My Account" } ?: (if (isMr) "माझे खाते" else "My Account"),
-            subtitle = "${if (isMr) role.titleMr else role.titleEn} • +91 ${profile?.phone ?: ""}",
+            title = profile?.name?.ifBlank { "माझे खाते" } ?: "माझे खाते",
+            subtitle = "${role.titleMr} • +91 ${profile?.phone ?: ""}",
             accent = roleColor(role),
             isOnline = profile?.isOnline == true,
-            trailing = {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = roleColor(role).copy(alpha = 0.12f),
-                    modifier = Modifier.clickable(onClick = onToggleLanguage)
-                ) {
-                    Text(
-                        text = if (isMr) "EN" else "मराठी",
-                        color = roleColor(role),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
+            onRefresh = onRefreshWallet
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 1. Punchy Partner Wallet & Reward Card
             item {
-                Surface(shape = RoundedCornerShape(16.dp), color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (isMr) "कमाई व पेआउट सारांश" else "Earnings & Payout Ledger", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(if (isMr) "आज" else "Today", color = Color.White.copy(0.75f), fontSize = 11.sp)
-                            Text("₹${String.format(Locale.US, "%.0f", earnings?.today ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        }
-                        Column {
-                            Text(if (isMr) "7 दिवस" else "7 Days", color = Color.White.copy(0.75f), fontSize = 11.sp)
-                            Text("₹${String.format(Locale.US, "%.0f", earnings?.thisWeek ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        }
-                        Column {
-                            Text(if (isMr) "30 दिवस" else "30 Days", color = Color.White.copy(0.75f), fontSize = 11.sp)
-                            Text("₹${String.format(Locale.US, "%.0f", earnings?.thisMonth ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        }
-                        Column {
-                            Text(if (isMr) "एकूण" else "Total", color = Color.White.copy(0.75f), fontSize = 11.sp)
-                            Text("₹${String.format(Locale.US, "%.0f", earnings?.total ?: 0.0)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isMr) "पार्टनर प्रोफाइल" else "Partner Profile", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        Surface(shape = RoundedCornerShape(50), color = roleColor(role).copy(alpha = 0.14f)) {
-                            Text(
-                                text = if (isMr) role.titleMr else role.titleEn,
-                                color = roleColor(role),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-                    if (!role.isRider && !role.isDeliveryBoy) {
-                        OutlinedTextField(value = businessName, onValueChange = { businessName = it }, label = { Text("Shop / Agency / Business Name") }, modifier = Modifier.fillMaxWidth())
-                    }
-                    OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Hingoli Address") }, modifier = Modifier.fillMaxWidth())
-                    if (showVehicleFields) {
-                        OutlinedTextField(value = vehicleType, onValueChange = { vehicleType = it }, label = { Text("Vehicle Type") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = vehicleNo, onValueChange = { vehicleNo = it }, label = { Text("Vehicle No (MH-38-...)") }, modifier = Modifier.fillMaxWidth())
-                    }
-                    OutlinedTextField(value = upiId, onValueChange = { upiId = it }, label = { Text("UPI ID for Payouts") }, modifier = Modifier.fillMaxWidth())
-
-                    Button(
-                        onClick = { onSaveProfile(name, role, businessName, address, vehicleType, vehicleNo, upiId) },
-                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (isMr) "प्रोफाइल बदलासाठी पाठवा" else "Submit Profile Update") }
-                }
-            }
-        }
-
-        item {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (isMr) "KYC पडताळणी" else "KYC Verification", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        StatusPill(profile?.kycStatus ?: "pending")
-                    }
-                    OutlinedTextField(
-                        value = kycDoc,
-                        onValueChange = { kycDoc = it },
-                        label = { Text("Aadhaar / DL / RC / Shop License Ref") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = { if (kycDoc.isNotBlank()) onSubmitKyc(kycDoc.trim()) },
-                        colors = ButtonDefaults.buttonColors(containerColor = PartnerTeal),
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (isMr) "KYC सबमिट करा" else "Submit KYC") }
-                }
-            }
-        }
-
-        item {
-            if (state.pendingEdits.isNotEmpty()) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFFBEB),
-                    border = BorderStroke(1.dp, Color(0xFFFCD34D)),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (isMr) "पडताळणी प्रतीक्षा यादी (${state.pendingEdits.size})" else "Verification Queue (${state.pendingEdits.size})",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp,
-                            color = Color(0xFF92400E)
-                        )
-                        state.pendingEdits.take(6).forEach { edit ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(Color(0xFF065F46), Color(0xFF0D9488))))
+                            .padding(18.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column {
+                                    Text("पार्टनर वॉलेट (Wallet)", color = Color.White.copy(0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        text = "${edit.entityType.uppercase()} • ${edit.action.uppercase()}",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PartnerTextPrimary
+                                        "₹${String.format(Locale.US, "%.0f", walletBalance)}",
+                                        color = Color.White,
+                                        fontSize = 34.sp,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
-                                    edit.reviewNote?.takeIf { it.isNotBlank() }?.let {
-                                        Text(it, fontSize = 10.5.sp, color = PartnerTextSecondary)
-                                    }
                                 }
-                                StatusPill(edit.status)
+                                Surface(shape = RoundedCornerShape(50), color = Color.White.copy(0.20f)) {
+                                    Text(
+                                        "+₹${rewardPerRide.toInt()} / Ride रिवॉर्ड",
+                                        color = Color(0xFFFEF08A),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                if (canWithdraw) "तुम्ही पैसे बँक/UPI खात्यात काढू शकता!"
+                                else "किमान ₹${minWithdraw.toInt()} जमा झाल्यावर Withdraw सुरू होईल (₹${(minWithdraw - walletBalance).coerceAtLeast(0.0).toInt()} बाकी).",
+                                color = Color.White.copy(0.9f),
+                                fontSize = 11.5.sp
+                            )
+                            Button(
+                                onClick = { showWithdrawDialog = true },
+                                enabled = canWithdraw,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = Color(0xFF065F46),
+                                    disabledContainerColor = Color.White.copy(0.35f),
+                                    disabledContentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(46.dp)
+                            ) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("पैसे काढा (Withdraw)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = onToggleLanguage, modifier = Modifier.weight(1f)) {
-                    Text(if (isMr) "Switch to English" else "मराठीत पहा")
+            // Recent Wallet Transactions / Pending Withdrawals
+            if ((wallet?.transactions?.isNotEmpty() == true) || (wallet?.withdrawals?.isNotEmpty() == true)) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PartnerBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("वॉलेट व्यवहार", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            wallet?.withdrawals?.take(3)?.forEach { w ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Withdraw • ₹${w.amount.toInt()}", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                        Text(w.upiId.ifBlank { w.bankDetails }, fontSize = 10.5.sp, color = PartnerTextSecondary)
+                                    }
+                                    StatusPill(w.status)
+                                }
+                            }
+                            wallet?.transactions?.take(4)?.forEach { tx ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tx.description.ifBlank { tx.txType }, fontSize = 12.sp, color = PartnerTextPrimary, modifier = Modifier.weight(1f))
+                                    Text(
+                                        text = "${if (tx.amount >= 0) "+" else ""}₹${tx.amount.toInt()}",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.5.sp,
+                                        color = if (tx.amount >= 0) PartnerGreen else PartnerRed
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+
+            // 2. Earnings Ledger
+            item {
+                Surface(shape = RoundedCornerShape(16.dp), color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("कमाई सारांश (Earnings)", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("आज", color = Color.White.copy(0.75f), fontSize = 11.sp)
+                                Text("₹${String.format(Locale.US, "%.0f", earnings?.today ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                            Column {
+                                Text("7 दिवस", color = Color.White.copy(0.75f), fontSize = 11.sp)
+                                Text("₹${String.format(Locale.US, "%.0f", earnings?.thisWeek ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                            Column {
+                                Text("30 दिवस", color = Color.White.copy(0.75f), fontSize = 11.sp)
+                                Text("₹${String.format(Locale.US, "%.0f", earnings?.thisMonth ?: 0.0)}", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                            Column {
+                                Text("एकूण", color = Color.White.copy(0.75f), fontSize = 11.sp)
+                                Text("₹${String.format(Locale.US, "%.0f", earnings?.total ?: 0.0)}", color = Color(0xFF4ADE80), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Punchy KYC Verification Card (Clean parsed fields — ZERO raw JSON!)
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.2.dp, if (profile?.kycStatus == "verified") PartnerGreen.copy(0.5f) else PartnerAmber.copy(0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(
+                                    imageVector = if (profile?.kycStatus == "verified") Icons.Default.VerifiedUser else Icons.Default.Badge,
+                                    contentDescription = null,
+                                    tint = if (profile?.kycStatus == "verified") PartnerGreen else PartnerAmber
+                                )
+                                Text("KYC पडताळणी", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                            }
+                            StatusPill(profile?.kycStatus ?: "pending")
+                        }
+                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                KycInfoRow("ओळखपत्र प्रकार", parsedKyc.idType.ifBlank { "सबमिट केलेले" })
+                                KycInfoRow("कागदपत्र नंबर", parsedKyc.maskedNumber.ifBlank { "पडताळणी सुरू" })
+                                if (parsedKyc.submittedAt.isNotBlank()) {
+                                    KycInfoRow("दिनांक", parsedKyc.submittedAt)
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (parsedKyc.hasSelfie) {
+                                Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
+                                    Text("✓ लाईव्ह सेल्फी", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                            if (parsedKyc.hasIdPhoto) {
+                                Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
+                                    Text("✓ ओळखपत्र फोटो", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                            if (parsedKyc.hasVehiclePhoto) {
+                                Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
+                                    Text("✓ वाहन फोटो", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                        }
+                        Text(
+                            text = if (profile?.kycStatus == "verified") "तुमचे खाते पडताळले गेले आहे. सुरक्षा कारणास्तव नाव, पत्ता व वाहन तपशील बदलता येत नाहीत."
+                            else "आम्ही तुमच्या KYC माहितीची पडताळणी करत आहोत. गरज पडल्यास टीम कॉल करेल.",
+                            fontSize = 11.5.sp,
+                            color = PartnerTextSecondary
+                        )
+                    }
+                }
+            }
+
+            // 4. Locked Profile Details + Editable UPI ID ONLY
+            item {
+                Surface(shape = RoundedCornerShape(18.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("पार्टनर प्रोफाइल", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Surface(shape = RoundedCornerShape(50), color = Color(0xFFF1F5F9)) {
+                                Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(12.dp))
+                                    Text("सुरक्षित / लॉक", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                                }
+                            }
+                        }
+                        KycInfoRow("नाव", profile?.name ?: "-")
+                        KycInfoRow("मोबाईल", "+91 ${profile?.phone ?: "-"}")
+                        KycInfoRow("भूमिका", role.titleMr)
+                        if (!role.isRider && !role.isDeliveryBoy && !profile?.businessName.isNullOrBlank()) {
+                            KycInfoRow("व्यवसाय / दुकान", profile?.businessName ?: "-")
+                        }
+                        if (!profile?.address.isNullOrBlank()) {
+                            KycInfoRow("पत्ता", profile?.address ?: "-")
+                        }
+                        if (showVehicleFields) {
+                            KycInfoRow("वाहन प्रकार", profile?.vehicleType?.ifBlank { "-" } ?: "-")
+                            KycInfoRow("वाहन नंबर", profile?.vehicleNumber?.ifBlank { "-" } ?: "-")
+                        }
+
+                        HorizontalDivider(color = PartnerBorder)
+
+                        Text("पेमेंट UPI ID (फक्त हेच बदलता येईल)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = PartnerBlue)
+                        OutlinedTextField(
+                            value = upiId,
+                            onValueChange = { upiId = it.trim() },
+                            label = { Text("UPI ID (उदा. mobile@ybl)") },
+                            leadingIcon = { Icon(Icons.Default.Payments, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onSaveUpiOnly(upiId) },
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) { Text("UPI ID सेव्ह करा", fontWeight = FontWeight.ExtraBold) }
+                    }
+                }
+            }
+
+            // 5. Full-width Logout button (English switch removed everywhere!)
+            item {
                 Button(
                     onClick = onLogout,
                     colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
-                    modifier = Modifier.weight(1f)
-                ) { Text(if (isMr) "लॉगआउट" else "Logout") }
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text("लॉगआउट (Logout)", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun KycInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 12.sp, color = PartnerTextSecondary)
+        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = PartnerTextPrimary)
     }
 }
 

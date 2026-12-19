@@ -604,6 +604,9 @@ fun HingoliPartnerAppRoot(
                 PartnerAccountScreen(
                     state = state,
                     onSaveProfile = viewModel::saveProfile,
+                    onSaveUpiOnly = viewModel::saveUpiOnly,
+                    onRequestWithdraw = viewModel::requestWithdrawal,
+                    onRefreshWallet = viewModel::loadWallet,
                     onSubmitKyc = viewModel::submitKyc,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onLogout = viewModel::logout

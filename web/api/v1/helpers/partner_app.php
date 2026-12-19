@@ -85,6 +85,7 @@ function hc_format_partner(array $p): array {
         'rating' => (float)($p['rating'] ?? 4.8),
         'total_jobs' => (int)($p['total_jobs'] ?? 0),
         'total_earnings' => (float)($p['total_earnings'] ?? 0.0),
+        'wallet_balance' => (float)($p['wallet_balance'] ?? 0.0),
         'created_at' => $p['created_at'] ?? null,
     ];
 }
@@ -272,6 +273,17 @@ function handlePartnerApi(string $method, array $segments): void {
             hc_partner_get_earnings(hc_partner_auth());
             return;
 
+        case 'wallet':
+            $partner = hc_partner_auth();
+            if ($method === 'GET' && $sub === '') {
+                hc_partner_wallet_get($partner);
+            } elseif ($method === 'POST' && $sub === 'withdraw') {
+                hc_partner_wallet_withdraw($partner);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
+            return;
+
         case 'kyc':
             if ($method !== 'POST') errorResponse('Method not allowed', 405);
             hc_partner_submit_kyc(hc_partner_auth());
@@ -372,23 +384,34 @@ function hc_partner_register(): void {
         'business', 'business_directory' => 'business_directory',
         default => '',
     };
-    $businessName = trim((string)($body['business_name'] ?? ''));
-    $address = trim((string)($body['address'] ?? ''));
-    $vehicleType = trim((string)($body['vehicle_type'] ?? ''));
-    $vehicleNumber = strtoupper(trim((string)($body['vehicle_number'] ?? '')));
-    $identityType = trim((string)($body['identity_type'] ?? 'aadhaar'));
-    $identityNumber = trim((string)($body['identity_number'] ?? ''));
+    $name = preg_replace('/\s+/', ' ', trim((string)($body['name'] ?? '')));
+    $businessName = preg_replace('/\s+/', ' ', trim((string)($body['business_name'] ?? '')));
+    $address = preg_replace('/\s+/', ' ', trim((string)($body['address'] ?? '')));
+    $vehicleType = preg_replace('/\s+/', ' ', trim((string)($body['vehicle_type'] ?? '')));
+    $vehicleNumber = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['vehicle_number'] ?? ''))));
+    $identityType = strtolower(preg_replace('/[^a-z_]/', '', trim((string)($body['identity_type'] ?? 'aadhaar'))));
+    $identityNumber = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['identity_number'] ?? ''))));
     $password = (string)($body['password'] ?? '');
     $photoB64 = (string)($body['kyc_photo_base64'] ?? '');
+    $selfieB64 = (string)($body['selfie_photo_base64'] ?? '');
+    $vehiclePhotoB64 = (string)($body['vehicle_photo_base64'] ?? '');
 
     if (strlen($phone) !== 10) errorResponse('Please enter a valid 10-digit mobile number.', 400);
-    if ($name === '') errorResponse('Please enter your full name.', 400);
+    if (strlen($name) < 3) errorResponse('Please enter your full name (min 3 characters).', 400);
     if ($role === '' || !in_array($role, HC_PARTNER_ROLES, true)) {
         errorResponse('Please select a valid partner role.', 400);
     }
-    if ($identityNumber === '') errorResponse('Please enter your identity document number (e.g. Aadhaar / DL).', 400);
-    if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && $vehicleNumber === '') {
-        errorResponse('Please enter your vehicle number (e.g. MH-38-XX-1234).', 400);
+    if (!in_array($identityType, ['aadhaar', 'driving_license', 'pan', 'shop_act'], true)) {
+        $identityType = 'aadhaar';
+    }
+    if ($identityNumber === '' || strlen($identityNumber) < 6) {
+        errorResponse('Please enter a valid identity document number.', 400);
+    }
+    if ($identityType === 'aadhaar' && !preg_match('/^\d{12}$/', $identityNumber)) {
+        errorResponse('Aadhaar number must be exactly 12 digits.', 400);
+    }
+    if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
+        errorResponse('Please enter a valid vehicle number (e.g. MH-38-AB-1234).', 400);
     }
     if ($password !== '' && strlen($password) < 4) {
         errorResponse('Password must be at least 4 characters.', 400);
@@ -403,34 +426,35 @@ function hc_partner_register(): void {
         errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
     }
 
-    // Optional KYC photo upload (strict JPEG/PNG magic check, max 2.5 MB decoded)
-    $savedPhoto = '';
-    if ($photoB64 !== '') {
-        if (str_contains($photoB64, ',')) {
-            $photoB64 = substr($photoB64, strpos($photoB64, ',') + 1);
+    $saveKycImage = function (string $b64, string $tag) use ($phone): string {
+        if ($b64 === '') return '';
+        if (str_contains($b64, ',')) {
+            $b64 = substr($b64, strpos($b64, ',') + 1);
         }
-        $bin = base64_decode($photoB64, true);
-        if ($bin !== false && strlen($bin) > 100 && strlen($bin) <= 2_600_000) {
-            $ext = '';
-            if (substr($bin, 0, 3) === "\xFF\xD8\xFF") $ext = 'jpg';
-            elseif (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") $ext = 'png';
-            if ($ext !== '') {
-                $kycDir = '/var/www/hingoliconnect/uploads/kyc';
-                if (!is_dir($kycDir)) {
-                    @mkdir($kycDir, 0750, true);
-                }
-                $fname = 'kyc_' . $phone . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
-                if (@file_put_contents($kycDir . '/' . $fname, $bin) !== false) {
-                    $savedPhoto = $fname;
-                }
-            }
+        $bin = base64_decode($b64, true);
+        if ($bin === false || strlen($bin) <= 100 || strlen($bin) > 2_600_000) return '';
+        $ext = '';
+        if (substr($bin, 0, 3) === "\xFF\xD8\xFF") $ext = 'jpg';
+        elseif (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") $ext = 'png';
+        if ($ext === '') return '';
+        $kycDir = '/var/www/hingoliconnect/uploads/kyc';
+        if (!is_dir($kycDir)) {
+            @mkdir($kycDir, 0750, true);
         }
-    }
+        $fname = $tag . '_' . $phone . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
+        return (@file_put_contents($kycDir . '/' . $fname, $bin) !== false) ? $fname : '';
+    };
+
+    $savedPhoto = $saveKycImage($photoB64, 'id');
+    $savedSelfie = $saveKycImage($selfieB64, 'selfie');
+    $savedVehicle = $saveKycImage($vehiclePhotoB64, 'veh');
 
     $docRef = json_encode([
-        'identity_type' => substr($identityType, 0, 32),
-        'identity_number' => substr($identityNumber, 0, 64),
+        'identity_type' => $identityType,
+        'identity_number' => substr($identityNumber, 0, 32),
         'photo_file' => $savedPhoto,
+        'selfie_file' => $savedSelfie,
+        'vehicle_photo_file' => $savedVehicle,
         'submitted_at' => date('c'),
     ], JSON_UNESCAPED_UNICODE);
 
@@ -837,15 +861,112 @@ function hc_partner_ride_complete(array $partner, int $bookingId): void {
     $amount = (float)($body['final_amount'] ?? $row['estimated_amount'] ?? 0);
     if ($amount <= 0) $amount = 50.0;
 
+    $rewardAmt = max(0.0, (float)hc_partner_get_flag($db, 'rider_reward_per_ride_inr', '5'));
+
     $db->prepare("UPDATE service_bookings SET status = 'completed', ride_completed_at = NOW() WHERE booking_id = ?")
         ->execute([$bookingId]);
     $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'ride', ?, ?, ?, 'completed')")
         ->execute([$pid, $bookingId, (string)$row['listing_title'], $amount]);
-    $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
-        ->execute([$amount, $pid]);
+    $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ?, wallet_balance = wallet_balance + ? WHERE partner_id = ?")
+        ->execute([$amount, $rewardAmt, $pid]);
+    if ($rewardAmt > 0) {
+        $db->prepare("INSERT INTO partner_wallet_transactions (partner_id, tx_type, amount, reference_id, description, status) VALUES (?, 'reward', ?, ?, ?, 'completed')")
+            ->execute([$pid, $rewardAmt, $bookingId, 'Ride #' . $bookingId . ' reward']);
+    }
 
     $stmt->execute([$bookingId]);
-    successResponse(hc_format_partner_ride($stmt->fetch()), 'Ride completed! ₹' . (int)round($amount) . ' recorded.');
+    $out = hc_format_partner_ride($stmt->fetch());
+    $out['reward_credited'] = $rewardAmt;
+    successResponse($out, 'राईड पूर्ण! ₹' . (int)round($amount) . ' नोंद झाली व वॉलेटमध्ये ₹' . (int)round($rewardAmt) . ' रिवॉर्ड जमा!');
+}
+
+function hc_partner_wallet_get(array $partner): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $bal = (float)($partner['wallet_balance'] ?? 0.0);
+    $rewardPerRide = max(0.0, (float)hc_partner_get_flag($db, 'rider_reward_per_ride_inr', '5'));
+    $minWithdraw = max(10.0, (float)hc_partner_get_flag($db, 'wallet_min_withdrawal_inr', '100'));
+
+    $tStmt = $db->prepare("SELECT * FROM partner_wallet_transactions WHERE partner_id = ? ORDER BY tx_id DESC LIMIT 40");
+    $tStmt->execute([$pid]);
+    $wStmt = $db->prepare("SELECT * FROM partner_withdrawals WHERE partner_id = ? ORDER BY withdrawal_id DESC LIMIT 20");
+    $wStmt->execute([$pid]);
+
+    successResponse([
+        'balance' => round($bal, 2),
+        'reward_per_ride' => round($rewardPerRide, 2),
+        'min_withdrawal' => round($minWithdraw, 2),
+        'upi_id' => (string)($partner['upi_id'] ?? ''),
+        'can_withdraw' => $bal >= $minWithdraw,
+        'transactions' => array_map(fn($r) => [
+            'tx_id' => (int)$r['tx_id'],
+            'tx_type' => (string)$r['tx_type'],
+            'amount' => (float)$r['amount'],
+            'reference_id' => $r['reference_id'] !== null ? (int)$r['reference_id'] : null,
+            'description' => (string)$r['description'],
+            'status' => (string)$r['status'],
+            'created_at' => $r['created_at'],
+        ], $tStmt->fetchAll()),
+        'withdrawals' => array_map(fn($w) => [
+            'withdrawal_id' => (int)$w['withdrawal_id'],
+            'amount' => (float)$w['amount'],
+            'upi_id' => (string)$w['upi_id'],
+            'bank_details' => (string)$w['bank_details'],
+            'status' => (string)$w['status'],
+            'admin_note' => $w['admin_note'],
+            'requested_at' => $w['requested_at'],
+            'processed_at' => $w['processed_at'],
+        ], $wStmt->fetchAll()),
+    ]);
+}
+
+function hc_partner_wallet_withdraw(array $partner): void {
+    $body = getJsonBody();
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $minWithdraw = max(10.0, (float)hc_partner_get_flag($db, 'wallet_min_withdrawal_inr', '100'));
+    $amount = round((float)($body['amount'] ?? 0), 2);
+    $upiId = trim((string)($body['upi_id'] ?? ($partner['upi_id'] ?? '')));
+    $bankDetails = trim((string)($body['bank_details'] ?? ''));
+
+    if ($amount < $minWithdraw) {
+        errorResponse('किमान ₹' . (int)round($minWithdraw) . ' पैसे काढता येतील (Minimum withdrawal ₹' . (int)round($minWithdraw) . ').', 400);
+    }
+    if ($upiId === '' && $bankDetails === '') {
+        errorResponse('कृपया वैध UPI ID किंवा बँक माहिती द्या.', 400);
+    }
+    if ($upiId !== '' && !preg_match('/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/', $upiId)) {
+        errorResponse('UPI ID अवैध आहे (उदा. name@upi).', 400);
+    }
+
+    $db->beginTransaction();
+    try {
+        $chk = $db->prepare("SELECT wallet_balance FROM partner_profiles WHERE partner_id = ? FOR UPDATE");
+        $chk->execute([$pid]);
+        $bal = (float)$chk->fetchColumn();
+        if ($amount > $bal) {
+            $db->rollBack();
+            errorResponse('वॉलेटमध्ये पुरेशी रक्कम नाही. उपलब्ध: ₹' . number_format($bal, 0), 400);
+        }
+        $db->prepare("UPDATE partner_profiles SET wallet_balance = wallet_balance - ?, upi_id = IF(? <> '', ?, upi_id) WHERE partner_id = ?")
+            ->execute([$amount, $upiId, $upiId, $pid]);
+        $db->prepare("INSERT INTO partner_withdrawals (partner_id, amount, upi_id, bank_details, status) VALUES (?, ?, ?, ?, 'pending')")
+            ->execute([$pid, $amount, $upiId, substr($bankDetails, 0, 250)]);
+        $wid = (int)$db->lastInsertId();
+        $db->prepare("INSERT INTO partner_wallet_transactions (partner_id, tx_type, amount, reference_id, description, status) VALUES (?, 'withdrawal', ?, ?, ?, 'pending')")
+            ->execute([$pid, -$amount, $wid, 'Withdrawal request #' . $wid]);
+        $db->commit();
+
+        successResponse([
+            'withdrawal_id' => $wid,
+            'amount' => $amount,
+            'new_balance' => round($bal - $amount, 2),
+            'status' => 'pending',
+        ], 'पैसे काढण्याची विनंती पाठवली! पडताळणीनंतर बँक/UPI वर रक्कम जमा होईल.');
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        errorResponse('Withdrawal failed. Please try again.', 500);
+    }
 }
 
 function hc_partner_ride_cancel(array $partner, int $bookingId): void {
@@ -1080,21 +1201,20 @@ function hc_partner_update_profile(array $partner): void {
             ->execute([trim((string)$body['fcm_token']), $pid]);
     }
 
-    // Strict single-role lock: ALWAYS ignore any role field sent by client
-    $payload = [
-        'name' => trim((string)($body['name'] ?? $partner['name'])),
-        'business_name' => trim((string)($body['business_name'] ?? ($partner['business_name'] ?? ''))),
-        'address' => trim((string)($body['address'] ?? ($partner['address'] ?? ''))),
-        'vehicle_type' => trim((string)($body['vehicle_type'] ?? ($partner['vehicle_type'] ?? ''))),
-        'vehicle_number' => trim((string)($body['vehicle_number'] ?? ($partner['vehicle_number'] ?? ''))),
-        'upi_id' => trim((string)($body['upi_id'] ?? ($partner['upi_id'] ?? ''))),
-    ];
-    $editId = hc_queue_pending_edit($db, $pid, 'profile', $pid, 'update', $payload);
+    // Security & KYC Lock: Once registered, name, address, role & vehicle details CANNOT be edited.
+    // Partners may ONLY update their UPI ID for payouts/withdrawals.
+    $upiId = trim((string)($body['upi_id'] ?? ''));
+    if ($upiId !== '' && !preg_match('/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,32}$/', $upiId)) {
+        errorResponse('कृपया वैध UPI ID टाका (उदा. mobile@ybl).', 400);
+    }
+    if ($upiId !== '') {
+        $db->prepare("UPDATE partner_profiles SET upi_id = ?, updated_at = NOW() WHERE partner_id = ?")
+            ->execute([$upiId, $pid]);
+        $partner['upi_id'] = $upiId;
+    }
 
     $out = hc_format_partner($partner);
-    $out['moderation_status'] = 'pending';
-    $out['pending_edit_id'] = $editId;
-    successResponse($out, 'Profile update submitted for Hingoli Connect verification.');
+    successResponse($out, 'UPI ID यशस्वीरित्या अपडेट केला!');
 }
 
 function hc_partner_toggle_duty(array $partner): void {

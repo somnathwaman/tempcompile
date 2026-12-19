@@ -748,8 +748,14 @@ fun CityTransportScreen(
     val etaMins = remember(distanceKm, routeDurationMins) {
         if (distanceKm <= 0.0) 0 else routeDurationMins ?: kotlin.math.round(distanceKm * 3.4).toInt().coerceIn(4, 45)
     }
-    val autoFare = remember(distanceKm) { if (distanceKm <= 0.0) 30.0 else calculateAutoFare(distanceKm) }
-    val cabFare = remember(distanceKm) { if (distanceKm <= 0.0) 99.0 else calculateCabFare(distanceKm) }
+    val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
+        val baseFallback = if (distanceKm <= 0.0) 25.0 else calculateAutoFare(distanceKm)
+        viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback)
+    }
+    val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
+        val baseFallback = if (distanceKm <= 0.0) 60.0 else calculateCabFare(distanceKm)
+        viewModel.calculateDynamicFare("cab", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback)
+    }
 
     val showRates = pickupText.isNotBlank() && dropPoint != null
 
@@ -1083,6 +1089,7 @@ fun CityTransportScreen(
     }
 
     LaunchedEffect(Unit) {
+        viewModel.loadRideFareConfig()
         while (true) {
             viewModel.loadOnlineCaptains()
             kotlinx.coroutines.delay(30_000L)

@@ -39,6 +39,7 @@ data class SuperAppUiState(
     val tempoAgencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
     val onlineCaptains: List<LiveCaptainDto> = emptyList(),
     val activeRideBooking: ServiceBooking? = null,
+    val rideFareConfig: RideFareConfigDto? = null,
     val customerChatThreads: List<CustomerRtcThreadDto> = emptyList(),
     val activeCustomerThread: CustomerRtcThreadDto? = null,
     val activeCustomerMessages: List<CustomerRtcMessageDto> = emptyList(),
@@ -400,6 +401,55 @@ class SuperAppViewModel @Inject constructor(
 
     fun clearActiveRideBooking() {
         _uiState.value = _uiState.value.copy(activeRideBooking = null)
+    }
+
+    fun loadRideFareConfig() {
+        viewModelScope.launch {
+            runCatching {
+                val res = apiService.getRideFareConfig()
+                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                    _uiState.value = _uiState.value.copy(rideFareConfig = res.body()!!.data)
+                }
+            }
+        }
+    }
+
+    fun calculateDynamicFare(
+        vehicleType: String,
+        distanceKm: Double,
+        pickupLat: Double?,
+        pickupLng: Double?,
+        dropLat: Double?,
+        dropLng: Double?,
+        fallback: Double
+    ): Double {
+        val cfg = _uiState.value.rideFareConfig ?: return fallback
+        val vt = vehicleType.lowercase()
+        // 1. Check stop-to-stop fixed fare override first (bidirectional!)
+        if (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null) {
+            for (ov in cfg.stopFares) {
+                if (ov.vehicleType.lowercase() != vt) continue
+                val rad = ov.radiusKm.coerceAtLeast(0.2)
+                val out1 = FloatArray(1)
+                val out2 = FloatArray(1)
+                android.location.Location.distanceBetween(pickupLat, pickupLng, ov.fromLat, ov.fromLng, out1)
+                android.location.Location.distanceBetween(dropLat, dropLng, ov.toLat, ov.toLng, out2)
+                val fwd = (out1[0] / 1000.0) <= rad && (out2[0] / 1000.0) <= rad
+                android.location.Location.distanceBetween(pickupLat, pickupLng, ov.toLat, ov.toLng, out1)
+                android.location.Location.distanceBetween(dropLat, dropLng, ov.fromLat, ov.fromLng, out2)
+                val rev = (out1[0] / 1000.0) <= rad && (out2[0] / 1000.0) <= rad
+                if (fwd || rev) return kotlin.math.round(ov.fixedFare)
+            }
+        }
+        // 2. Fallback to dynamic DB distance rule
+        val rule = cfg.rules.firstOrNull { it.vehicleType.lowercase() == vt } ?: return fallback
+        val extraKm = (distanceKm - rule.baseDistanceKm).coerceAtLeast(0.0)
+        var fare = rule.baseFare + (extraKm * rule.perKmRate)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (rule.nightMultiplier > 1.0 && (hour >= 23 || hour < 5)) {
+            fare *= rule.nightMultiplier
+        }
+        return kotlin.math.round(fare.coerceAtLeast(rule.minFare))
     }
 
     fun cancelActiveRideBooking(bookingId: Long, reason: String = "Cancelled by customer") {

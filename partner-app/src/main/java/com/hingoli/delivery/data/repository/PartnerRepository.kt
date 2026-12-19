@@ -669,6 +669,31 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun getWallet(): Result<PartnerWalletData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getWallet()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "वॉलेट माहिती लोड करता आली नाही."))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun requestWithdrawal(amount: Double, upiId: String, bankDetails: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.requestWithdrawal(mapOf("amount" to amount, "upi_id" to upiId, "bank_details" to bankDetails))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "पैसे काढण्याची विनंती पाठवली!")
+            } else Result.Error(extractErrorMessage(res, res.body()?.message, "विनंती पाठवताना अडचण आली."))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun updateUpiOnly(upiId: String): Result<PartnerProfile> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateProfile(mapOf("upi_id" to upiId))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "UPI ID अवैध आहे."))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
     suspend fun cancelRide(bookingId: Long, reason: String): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
         try {
             val res = api.cancelRide(bookingId, mapOf("reason" to reason))
