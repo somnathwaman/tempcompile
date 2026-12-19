@@ -583,6 +583,22 @@ interface ApiService {
         @Query("partner_id") partnerId: Long? = null
     ): Response<ApiResponse<CallModeResponse>>
 
+    @GET("bookings/{id}")
+    suspend fun getBookingDetail(@Path("id") bookingId: Long): Response<ApiResponse<ServiceBookingDto>>
+
+    @GET("chat/threads")
+    suspend fun getCustomerChatThreads(
+        @Query("role") role: String = "customer",
+        @Query("user_id") userId: Long
+    ): Response<ApiResponse<List<CustomerRtcThreadDto>>>
+
+    @GET("chat/threads/{id}/messages")
+    suspend fun getCustomerChatMessages(
+        @Path("id") threadId: Long,
+        @Query("role") role: String = "customer",
+        @Query("after_id") afterId: Long = 0
+    ): Response<ApiResponse<List<CustomerRtcMessageDto>>>
+
     @POST("chat/threads/send")
     suspend fun sendPartnerChatMessage(
         @Body body: Map<String, @JvmSuppressWildcards Any?>

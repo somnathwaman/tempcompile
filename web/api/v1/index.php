@@ -190,7 +190,7 @@ function routeRequest(string $method, array $segments): void {
             break;
 
         case 'bookings':
-            handleBookings($method);
+            handleBookings($method, array_slice($segments, 1));
             break;
 
         case 'nearby':
@@ -321,6 +321,10 @@ function handleAuth(string $method, array $segments): void {
         case 'send-otp':
             handleSendOTP();
             break;
+
+        case 'phone-login':
+            handleSendOTP();
+            break;
             
         case 'verify-otp':
             handleVerifyOTP();
@@ -408,14 +412,89 @@ function handleSendOTP(): void {
         errorResponse('Validation failed', 422, $errors);
     }
     
-    $phone = trim($data['phone']);
-    $purpose = $data['purpose'] ?? 'signup'; // 'signup' or 'reset_password'
-    
-    // Generate OTP locally
-    $otp = generateOTP();
-    $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
-    
+    $rawPhone = preg_replace('/\D/', '', trim((string)$data['phone']));
+    $phone = strlen($rawPhone) >= 10 ? substr($rawPhone, -10) : $rawPhone;
+    if (strlen($phone) !== 10) {
+        errorResponse('Enter a valid 10-digit mobile number', 400);
+    }
+    $purpose = $data['purpose'] ?? 'signup';
     $db = getDB();
+
+    // Check DB flag: while DLT SMS registration is pending, auto-login/register with phone number only!
+    $bypassRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'sms_dlt_bypass_login' LIMIT 1")->fetchColumn();
+    $dltBypass = in_array(strtolower(trim((string)($bypassRaw ?: 'false'))), ['1', 'true', 'yes', 'on'], true);
+
+    if ($dltBypass) {
+        $uStmt = $db->prepare("SELECT user_id, username, email, phone, avatar_url, is_verified, is_active FROM users WHERE RIGHT(REPLACE(REPLACE(COALESCE(phone,''),'+',''),' ',''), 10) = ? LIMIT 1");
+        $uStmt->execute([$phone]);
+        $user = $uStmt->fetch();
+        $isNewUser = false;
+        if (!$user) {
+            $isNewUser = true;
+            $baseName = trim((string)($data['name'] ?? ''));
+            $username = $baseName !== '' ? substr($baseName, 0, 40) : ('User_' . substr($phone, -4));
+            $email = $phone . '@temp.hingoliconnect.in';
+            $pwHash = password_hash(bin2hex(random_bytes(12)), PASSWORD_DEFAULT);
+            // Ensure unique username/email
+            $existsU = $db->prepare("SELECT 1 FROM users WHERE username = ? OR email = ? LIMIT 1");
+            $existsU->execute([$username, $email]);
+            if ($existsU->fetchColumn()) {
+                $username = 'HC_' . $phone;
+                $email = $phone . '_' . random_int(10, 99) . '@temp.hingoliconnect.in';
+            }
+            $ins = $db->prepare("INSERT INTO users (username, email, phone, password_hash, is_verified, is_active) VALUES (?, ?, ?, ?, 1, 1)");
+            $ins->execute([$username, $email, '+91' . $phone, $pwHash]);
+            $newId = (int)$db->lastInsertId();
+            $user = [
+                'user_id' => $newId,
+                'username' => $username,
+                'email' => $email,
+                'phone' => '+91' . $phone,
+                'avatar_url' => null,
+                'is_verified' => 1,
+                'is_active' => 1,
+            ];
+        }
+        $uid = (int)$user['user_id'];
+        $accessToken = generateJWT([
+            'user_id' => $uid,
+            'username' => $user['username'],
+            'email' => $user['email'],
+            'phone' => $user['phone'],
+        ], 86400 * 30);
+        $refreshToken = generateJWT([
+            'user_id' => $uid,
+            'type' => 'refresh',
+        ], 86400 * 90);
+
+        // Save FCM token right away if sent during login
+        $fcmTok = trim((string)($data['fcm_token'] ?? ''));
+        if ($fcmTok !== '') {
+            $db->prepare("INSERT INTO user_fcm_tokens (user_id, fcm_token, device_type, updated_at) VALUES (?, ?, 'android', NOW()) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), updated_at = NOW()")
+               ->execute([$uid, $fcmTok]);
+        }
+
+        successResponse([
+            'auto_logged_in' => true,
+            'is_new_user' => $isNewUser,
+            'access_token' => $accessToken,
+            'refresh_token' => $refreshToken,
+            'user' => [
+                'user_id' => $uid,
+                'username' => (string)$user['username'],
+                'email' => (string)$user['email'],
+                'phone' => (string)$user['phone'],
+                'avatar_url' => $user['avatar_url'] ?? null,
+                'is_verified' => (bool)$user['is_verified'],
+            ],
+            'message' => 'Logged in successfully',
+        ], 'Logged in successfully');
+        return;
+    }
+
+    // Standard OTP flow (when DLT SMS registration completes & flag is turned false)
+    $otp = generateOtpCode(6);
+    $expiresAt = date('Y-m-d H:i:s', strtotime('+' . OTP_EXPIRY_MINUTES . ' minutes'));
     
     // Delete any existing OTPs for this phone
     $stmt = $db->prepare("DELETE FROM otp_verifications WHERE phone = ?");
@@ -428,7 +507,7 @@ function handleSendOTP(): void {
     ");
     $stmt->execute([$phone, password_hash($otp, PASSWORD_DEFAULT), $purpose, $expiresAt]);
     
-    // Send OTP via SMS Gateway (Firebase -> Cloud Function -> Gateway App -> SMS)
+    // Send OTP via SMS Gateway
     $result = sendOtpViaGateway($phone, $otp);
     
     if (!$result['success']) {
@@ -436,6 +515,7 @@ function handleSendOTP(): void {
     }
     
     successResponse([
+        'auto_logged_in' => false,
         'message' => 'OTP sent to your phone via SMS',
         'expires_in' => OTP_EXPIRY_MINUTES * 60,
         'otp_length' => OTP_LENGTH,

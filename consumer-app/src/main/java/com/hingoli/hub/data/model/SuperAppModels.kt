@@ -67,6 +67,10 @@ data class ServiceBooking(
     @SerializedName("vehicle_type") val vehicleType: String? = null,
     @SerializedName("ride_pin") val ridePin: String? = null,
     @SerializedName("assigned_partner_id") val assignedPartnerId: Long? = null,
+    @SerializedName("driver_name") val driverName: String? = null,
+    @SerializedName("driver_phone") val driverPhone: String? = null,
+    @SerializedName("driver_vehicle") val driverVehicle: String? = null,
+    @SerializedName("driver_vehicle_number") val driverVehicleNumber: String? = null,
     @SerializedName("pickup_lat") val pickupLat: Double? = null,
     @SerializedName("pickup_lng") val pickupLng: Double? = null,
     @SerializedName("drop_lat") val dropLat: Double? = null,
@@ -121,6 +125,29 @@ data class WebRtcCallInitResponse(
     val status: String = "ringing",
     @SerializedName("callee_id") val calleeId: Long = 1,
     @SerializedName("callee_name") val calleeName: String = "Business Owner"
+)
+
+data class CustomerRtcThreadDto(
+    @SerializedName("thread_id") val threadId: Long,
+    @SerializedName("partner_id") val partnerId: Long = 0,
+    @SerializedName("partner_name") val partnerName: String? = null,
+    @SerializedName("partner_business_name") val partnerBusinessName: String? = null,
+    @SerializedName("partner_phone") val partnerPhone: String? = null,
+    @SerializedName("listing_id") val listingId: Long? = null,
+    @SerializedName("listing_title") val listingTitle: String? = null,
+    @SerializedName("last_message") val lastMessage: String? = null,
+    @SerializedName("last_sender") val lastSender: String = "customer",
+    @SerializedName("unread_user") val unreadUser: Int = 0,
+    @SerializedName("updated_at") val updatedAt: String? = null
+)
+
+data class CustomerRtcMessageDto(
+    @SerializedName("message_id") val messageId: Long,
+    @SerializedName("thread_id") val threadId: Long = 0,
+    @SerializedName("sender_type") val senderType: String = "customer",
+    @SerializedName("sender_name") val senderName: String = "",
+    @SerializedName("message_text") val messageText: String = "",
+    @SerializedName("created_at") val createdAt: String? = null
 )
 
 data class WebRtcIceCandidateDto(

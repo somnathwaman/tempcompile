@@ -67,8 +67,15 @@ class AuthRepository @Inject constructor(
         return try {
             val response = apiService.sendOtp(SendOtpRequest(phone, purpose))
             if (response.isSuccessful && response.body()?.success == true) {
-                response.body()?.data?.let { Result.success(it) }
-                    ?: Result.failure(Exception("Invalid response"))
+                val data = response.body()?.data ?: return Result.failure(Exception("Invalid response"))
+                // While DLT SMS registration is pending, server returns JWT immediately -> save user & FCM token!
+                if (data.autoLoggedIn && !data.accessToken.isNullOrBlank() && !data.refreshToken.isNullOrBlank()) {
+                    tokenManager.saveTokens(data.accessToken, data.refreshToken)
+                    val user = data.user ?: User(userId = 0, username = "User", phone = phone)
+                    tokenManager.saveUser(user.userId, user.username, user.phone)
+                    runCatching { notificationRepository.registerFcmToken(user.userId) }
+                }
+                Result.success(data)
             } else {
                 Result.failure(Exception(response.body()?.message ?: "Failed to send OTP"))
             }

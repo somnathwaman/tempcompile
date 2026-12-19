@@ -98,7 +98,22 @@ data class SendOtpData(
     val message: String,
     
     @SerializedName("expires_in")
-    val expiresIn: Int
+    val expiresIn: Int = 0,
+
+    @SerializedName("auto_logged_in")
+    val autoLoggedIn: Boolean = false,
+
+    @SerializedName("is_new_user")
+    val isNewUser: Boolean = false,
+
+    @SerializedName("access_token")
+    val accessToken: String? = null,
+
+    @SerializedName("refresh_token")
+    val refreshToken: String? = null,
+
+    @SerializedName("user")
+    val user: User? = null
 )
 
 data class VerifyOtpRequest(

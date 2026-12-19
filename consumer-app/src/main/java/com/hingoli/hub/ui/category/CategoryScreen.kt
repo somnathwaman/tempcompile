@@ -162,10 +162,17 @@ fun CategoryScreen(
     LaunchedEffect(preselectedFilter, listingType) {
         if (!preselectedFilter.isNullOrBlank()) {
             if (isServices) {
-                showHealthMode = (preselectedFilter == MiniAppFilters.SEVA_HEALTH)
-                if (showHealthMode) {
-                    selectedServiceFilterKey = null
-                    superAppViewModel.loadHealthListings()
+                if (preselectedFilter.startsWith("svc_expand:")) {
+                    val rid = preselectedFilter.removePrefix("svc_expand:").toIntOrNull()
+                    val matchedTile = rid?.let { id -> SERVICE_POPULAR_TILES.firstOrNull { it.routeId == id } }
+                    showHealthMode = false
+                    selectedServiceFilterKey = matchedTile?.filterKey
+                } else {
+                    showHealthMode = (preselectedFilter == MiniAppFilters.SEVA_HEALTH)
+                    if (showHealthMode) {
+                        selectedServiceFilterKey = null
+                        superAppViewModel.loadHealthListings()
+                    }
                 }
             } else if (listingType == "business") {
                 shodhSection = if (preselectedFilter == MiniAppFilters.SHODH_BULLETIN) {

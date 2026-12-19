@@ -1062,6 +1062,18 @@ fun CityTransportScreen(
         }
     }
 
+    // Poll ONLY while searching for a driver on the active ride (5s during pending; stops once accepted/expired!)
+    val activeRide = uiState.activeRideBooking
+    LaunchedEffect(activeRide?.bookingId, activeRide?.status) {
+        val ride = activeRide ?: return@LaunchedEffect
+        if (ride.status == "pending" || ride.status == "confirmed") {
+            while (true) {
+                kotlinx.coroutines.delay(5_000L)
+                viewModel.pollActiveRideBooking(ride.bookingId)
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
@@ -1526,6 +1538,87 @@ fun CityTransportScreen(
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Live Active Ride Status Card (Searching -> Accepted + Driver + PIN -> Expired)
+        uiState.activeRideBooking?.let { ride ->
+            item(key = "active_ride_status_card") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = when (ride.status) {
+                        "accepted", "in_progress" -> Color(0xFFECFDF5)
+                        "expired", "cancelled" -> Color(0xFFFEF2F2)
+                        else -> Color(0xFFEFF6FF)
+                    },
+                    border = BorderStroke(
+                        1.5.dp,
+                        when (ride.status) {
+                            "accepted", "in_progress" -> Color(0xFF16A34A)
+                            "expired", "cancelled" -> Color(0xFFDC2626)
+                            else -> Color(0xFF2563EB)
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when (ride.status) {
+                                    "accepted" -> if (isMarathi) "ड्रायव्हर स्वीकारला! येत आहे" else "Driver Accepted & On The Way"
+                                    "in_progress" -> if (isMarathi) "राईड सुरू आहे" else "Ride In Progress"
+                                    "completed" -> if (isMarathi) "राईड पूर्ण झाली" else "Ride Completed"
+                                    "expired", "cancelled" -> if (isMarathi) "सध्या ड्रायव्हर उपलब्ध नाही" else "No Driver Accepted"
+                                    else -> if (isMarathi) "जवळील ड्रायव्हर शोधत आहोत..." else "Searching for nearby driver..."
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = Color(0xFF0F172A)
+                            )
+                            TextButton(onClick = { viewModel.clearActiveRideBooking() }) {
+                                Text(if (isMarathi) "बंद" else "Close", fontSize = 11.5.sp)
+                            }
+                        }
+                        if (ride.status == "pending" || ride.status == "confirmed") {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)))
+                            Text(
+                                text = if (isMarathi) "ड्रायव्हर स्वीकारताच 4-अंकी PIN येथे दिसेल." else "4-digit Start PIN & driver details will appear once accepted.",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF475569)
+                            )
+                        } else if (ride.status == "accepted" || ride.status == "in_progress") {
+                            ride.driverName?.let {
+                                Text(
+                                    text = "${if (isMarathi) "ड्रायव्हर" else "Driver"}: $it • ${ride.driverVehicleNumber ?: ride.vehicleType ?: ""}",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF166534)
+                                )
+                            }
+                            ride.ridePin?.let { pin ->
+                                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFF16A34A)) {
+                                    Text(
+                                        text = if (isMarathi) "सुरू करण्यासाठी PIN: $pin" else "START PIN: $pin",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 16.sp,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        } else if (ride.status == "expired") {
+                            Text(
+                                text = if (isMarathi) "कृपया पुन्हा बुक करा." else "Please tap Book again to notify nearby drivers.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF991B1B)
                             )
                         }
                     }

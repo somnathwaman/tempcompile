@@ -290,7 +290,7 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
     // POST /calls/initiate
     if ($action === 'initiate' && $method === 'POST') {
         $body = getJsonBody();
-        $callerType = in_array(($body['caller_type'] ?? 'customer'), ['customer', 'partner'], true) ? $body['caller_type'] : 'customer';
+        $callerType = in_array(($body['caller_type'] ?? 'customer'), ['customer', 'partner'], true) ? ($body['caller_type'] ?? 'customer') : 'customer';
         $callerId = !empty($body['caller_id']) ? (int)$body['caller_id'] : hingoli_actor_user_id();
         $callerName = trim((string)($body['caller_name'] ?? 'Hingoli Customer'));
         $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;

@@ -242,8 +242,41 @@ function handleB2bRequirements(string $method): void {
     }
 }
 
-function handleBookings(string $method): void {
+function handleBookings(string $method, array $subSegments = []): void {
     $db = getDB();
+    $subId = $subSegments[0] ?? '';
+
+    if ($method === 'GET' && ctype_digit($subId)) {
+        // Auto-expire stale unassigned ride before returning detail
+        $db->exec("UPDATE service_bookings SET status = 'expired' WHERE booking_id = " . (int)$subId . " AND booking_type = 'transport' AND assigned_partner_id IS NULL AND status IN ('pending','confirmed') AND offer_expires_at IS NOT NULL AND offer_expires_at < NOW()");
+        $stmt = $db->prepare("
+            SELECT sb.*, p.name AS driver_name, p.phone AS driver_phone, p.vehicle_type AS driver_vehicle,
+                   p.vehicle_number AS driver_vehicle_number, p.last_lat AS driver_lat, p.last_lng AS driver_lng, p.rating AS driver_rating
+            FROM service_bookings sb
+            LEFT JOIN partner_profiles p ON sb.assigned_partner_id = p.partner_id
+            WHERE sb.booking_id = ? LIMIT 1
+        ");
+        $stmt->execute([(int)$subId]);
+        $row = $stmt->fetch();
+        if (!$row) errorResponse('Booking not found', 404);
+        $out = hingoli_format_booking($row);
+        // Only reveal Ride Start PIN once a driver has accepted!
+        if ($row['booking_type'] === 'transport' && !in_array($row['status'], ['accepted', 'in_progress', 'completed'], true)) {
+            $out['ride_pin'] = null;
+        }
+        if (!empty($row['assigned_partner_id'])) {
+            $out['driver_name'] = $row['driver_name'];
+            $out['driver_phone'] = $row['driver_phone'];
+            $out['driver_vehicle'] = $row['driver_vehicle'];
+            $out['driver_vehicle_number'] = $row['driver_vehicle_number'];
+            $out['driver_lat'] = $row['driver_lat'] !== null ? (float)$row['driver_lat'] : null;
+            $out['driver_lng'] = $row['driver_lng'] !== null ? (float)$row['driver_lng'] : null;
+            $out['driver_rating'] = $row['driver_rating'] !== null ? (float)$row['driver_rating'] : 4.8;
+        }
+        successResponse($out);
+        return;
+    }
+
     if ($method === 'GET') {
         $type = getQueryParam('type');
         // Auto-expire stale unassigned transport rides before returning list
@@ -307,26 +340,27 @@ function handleBookings(string $method): void {
         $ridePin = $isLiveRide ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
         $offerExpiresSql = $isLiveRide ? 'DATE_ADD(NOW(), INTERVAL 90 SECOND)' : 'NULL';
 
+        $initialStatus = $isLiveRide ? 'pending' : 'confirmed';
         $stmt = $db->prepare("
             INSERT INTO service_bookings
             (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
              pickup_location, drop_location, vehicle_type, vehicle_category, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
              offer_expires_at, estimated_amount, payment_mode, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $offerExpiresSql, ?, 'pay_after_service', 'confirmed', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $offerExpiresSql, ?, 'pay_after_service', ?, ?)
         ");
         $stmt->execute([
             $userId, $listingId, $title, $bookingType, $selectedItems ?: null,
             $scheduledDate ?: null, $timeSlot ?: null, $pickup ?: null, $drop ?: null,
             $vehicle ?: null, $vehicleCategory, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
-            $amount, $notes ?: null
+            $amount, $initialStatus, $notes ?: null
         ]);
         $id = (int)$db->lastInsertId();
 
-        // Dispatch proximity alert ONLY to matching online rider role within captain_dispatch_radius_km (default 1.0 km)
+        // Dispatch proximity alert ONLY to matching online rider role within captain_dispatch_radius_km (default 3.0 km)
         $notifiedCount = 0;
         if ($isLiveRide) {
             $radiusRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'captain_dispatch_radius_km' LIMIT 1")->fetchColumn();
-            $radiusKm = $radiusRaw !== false ? max(0.5, (float)$radiusRaw) : 1.0;
+            $radiusKm = $radiusRaw !== false ? max(1.0, (float)$radiusRaw) : 3.0;
             $capStmt = $db->prepare("
                 SELECT partner_id, name, fcm_token,
                        (6371 * ACOS(LEAST(1, GREATEST(-1,
@@ -371,9 +405,13 @@ function handleBookings(string $method): void {
 
         $row = $db->query("SELECT * FROM service_bookings WHERE booking_id = " . $id)->fetch();
         $out = hingoli_format_booking($row);
+        if ($isLiveRide) {
+            // Never reveal Ride Start PIN until a rider accepts!
+            $out['ride_pin'] = null;
+        }
         $out['nearby_captains_notified'] = $notifiedCount;
-        $msg = $bookingType === 'transport'
-            ? "Ride confirmed! Share PIN $ridePin with your driver to start."
+        $msg = $isLiveRide
+            ? "Searching for a nearby driver... ($notifiedCount drivers alerted)"
             : 'Booking confirmed (Pay After Service)';
         successResponse($out, $msg, 201);
     } else {

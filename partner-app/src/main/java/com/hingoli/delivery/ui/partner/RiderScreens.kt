@@ -254,111 +254,144 @@ fun IncomingRideOfferOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0F294D), Color(0xFF1E3A8A))))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(20.dp)
+            .background(Color.Black.copy(alpha = 0.28f))
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        // TOP-50% Floating Incoming Ride Offer Sheet (live map remains visible below!)
+        Surface(
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+            color = Color.White,
+            shadowElevation = 16.dp,
+            border = BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.55f)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.50f)
         ) {
-            // Header & Countdown Ring
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = Color(0xFFF59E0B)) {
-                    Text(
-                        text = if (isMr) "नवीन राईड ऑफर!" else "NEW RIDE REQUEST!",
-                        color = Color.Black,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
-                }
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(110.dp)) {
-                    CircularProgressIndicator(
-                        progress = { secondsLeft / 30f },
-                        strokeWidth = 8.dp,
-                        color = if (secondsLeft <= 10) PartnerRed else Color(0xFF4ADE80),
-                        trackColor = Color.White.copy(alpha = 0.2f),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Text(
-                        text = "${secondsLeft}s",
-                        color = Color.White,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-
-            // Fare & Pickup/Drop Card
-            Surface(shape = RoundedCornerShape(22.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text(if (isMr) "अंदाजे भाडे" else "Estimated Fare", fontSize = 12.sp, color = PartnerTextSecondary)
-                            Text(
-                                "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = PartnerGreen
-                            )
-                        }
-                        Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFEFF6FF)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Header + Countdown Badge
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(shape = RoundedCornerShape(50), color = Color(0xFFFEF3C7)) {
+                                Text(
+                                    text = if (isMr) "नवीन राईड" else "NEW RIDE",
+                                    color = Color(0xFF92400E),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                             Text(
                                 text = ride.pickupDistanceKm?.let { "${String.format(Locale.US, "%.1f", it)} km away" } ?: "Nearby",
                                 color = PartnerBlue,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (secondsLeft <= 10) PartnerRed else PartnerNavy
+                        ) {
+                            Text(
+                                text = "${secondsLeft}s",
+                                color = Color.White,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             )
                         }
                     }
-                    HorizontalDivider(color = PartnerBorder)
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.TripOrigin, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(20.dp))
-                        Column {
-                            Text(if (isMr) "पिकअप" else "PICKUP", fontSize = 10.5.sp, color = PartnerTextSecondary, fontWeight = FontWeight.Bold)
-                            Text(ride.pickupLocation?.ifBlank { "Hingoli" } ?: "Hingoli", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = PartnerRed, modifier = Modifier.size(20.dp))
-                        Column {
-                            Text(if (isMr) "ड्रॉप" else "DROP", fontSize = 10.5.sp, color = PartnerTextSecondary, fontWeight = FontWeight.Bold)
-                            Text(ride.dropLocation?.ifBlank { "Destination" } ?: "Destination", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    ride.distanceKm?.let {
+
+                    // Smooth countdown progress bar
+                    LinearProgressIndicator(
+                        progress = { secondsLeft / 30f },
+                        color = if (secondsLeft <= 10) PartnerRed else PartnerGreen,
+                        trackColor = Color(0xFFE2E8F0),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                }
+
+                // Fare + Distance + Pickup / Drop
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = if (isMr) "एकूण अंतर: ${String.format(Locale.US, "%.1f", it)} किमी" else "Trip distance: ${String.format(Locale.US, "%.1f", it)} km",
-                            fontSize = 12.sp,
-                            color = PartnerTextSecondary,
-                            fontWeight = FontWeight.SemiBold
+                            text = "₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}",
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PartnerGreen
+                        )
+                        ride.distanceKm?.let {
+                            Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFEFF6FF)) {
+                                Text(
+                                    text = if (isMr) "प्रवास: ${String.format(Locale.US, "%.1f", it)} किमी" else "Trip: ${String.format(Locale.US, "%.1f", it)} km",
+                                    fontSize = 12.sp,
+                                    color = PartnerBlue,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.TripOrigin, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = ride.pickupLocation?.ifBlank { "Hingoli" } ?: "Hingoli",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = PartnerRed, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = ride.dropLocation?.ifBlank { "Destination" } ?: "Destination",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-            }
 
-            // Accept / Decline Buttons
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = { onDecline(ride.bookingId, "declined") },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)),
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(if (isMr) "नाकारा" else "DECLINE", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
-                Button(
-                    onClick = { onAccept(ride.bookingId) },
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                    modifier = Modifier.weight(1.6f).height(56.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(if (isMr) "राईड स्वीकारा" else "ACCEPT RIDE", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                // Decline & Accept Buttons
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { onDecline(ride.bookingId, "declined") },
+                        border = BorderStroke(1.5.dp, PartnerRed.copy(alpha = 0.6f)),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (isMr) "नाकारा" else "Decline", color = PartnerRed, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
+                    Button(
+                        onClick = { onAccept(ride.bookingId) },
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                        modifier = Modifier.weight(1.7f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (isMr) "राईड स्वीकारा" else "Accept Ride", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    }
                 }
             }
         }
@@ -682,40 +715,70 @@ fun IncomingDeliveryOfferOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF9A3412), Color(0xFFEA580C))))
-            .statusBarsPadding().navigationBarsPadding().padding(20.dp)
+            .background(Color.Black.copy(alpha = 0.28f))
     ) {
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isMr) "नवीन बाजार डिलिव्हरी!" else "NEW BAZAAR DELIVERY!", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text("${secondsLeft}s", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Surface(shape = RoundedCornerShape(22.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("#${order.orderNumber} • ${order.itemCount} items", fontWeight = FontWeight.Bold, color = PartnerBlue)
-                        Text("₹${String.format(Locale.US, "%.0f", order.deliveryEarnings)}", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = PartnerGreen)
+        // TOP-50% Floating Incoming Delivery Offer Sheet
+        Surface(
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+            color = Color.White,
+            shadowElevation = 16.dp,
+            border = BorderStroke(1.5.dp, PartnerOrange.copy(alpha = 0.6f)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.50f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(50), color = Color(0xFFFFEDD5)) {
+                            Text(
+                                if (isMr) "नवीन डिलिव्हरी #${order.orderNumber}" else "NEW DELIVERY #${order.orderNumber}",
+                                color = PartnerOrange, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = if (secondsLeft <= 10) PartnerRed else PartnerNavy) {
+                            Text("${secondsLeft}s", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        }
                     }
-                    Text("Pickup Shop: ${order.shopName}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(order.shopAddress, fontSize = 12.sp, color = PartnerTextSecondary)
-                    HorizontalDivider(color = PartnerBorder)
-                    Text("Customer: ${order.customerName}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text(order.deliveryAddress, fontSize = 12.sp, color = PartnerTextSecondary)
-                    Text("Payment: ${order.paymentMethod.uppercase()} (₹${String.format(Locale.US, "%.0f", order.totalAmount)})", fontSize = 12.sp, color = PartnerOrange, fontWeight = FontWeight.SemiBold)
+                    LinearProgressIndicator(
+                        progress = { secondsLeft / 30f },
+                        color = if (secondsLeft <= 10) PartnerRed else PartnerOrange,
+                        trackColor = Color(0xFFE2E8F0),
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50))
+                    )
                 }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = { onDecline(order.orderId, "declined") },
-                    border = BorderStroke(1.5.dp, Color.White),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(54.dp)
-                ) { Text(if (isMr) "नाकारा" else "DECLINE", fontWeight = FontWeight.Bold) }
-                Button(
-                    onClick = { onAccept(order.orderId) },
-                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                    modifier = Modifier.weight(1.6f).height(54.dp)
-                ) { Text(if (isMr) "स्वीकारा" else "ACCEPT DELIVERY", fontWeight = FontWeight.ExtraBold) }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("₹${String.format(Locale.US, "%.0f", order.deliveryEarnings)}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = PartnerGreen)
+                        Text("${order.itemCount} items • ${order.paymentMethod.uppercase()}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerBlue)
+                    }
+                    Text("Pickup: ${order.shopName}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Drop: ${order.deliveryAddress}", fontSize = 13.sp, color = PartnerTextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { onDecline(order.orderId, "declined") },
+                        border = BorderStroke(1.5.dp, PartnerRed.copy(alpha = 0.6f)),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text(if (isMr) "नाकारा" else "Decline", color = PartnerRed, fontWeight = FontWeight.ExtraBold) }
+                    Button(
+                        onClick = { onAccept(order.orderId) },
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                        modifier = Modifier.weight(1.7f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text(if (isMr) "स्वीकारा" else "Accept Delivery", fontWeight = FontWeight.ExtraBold) }
+                }
             }
         }
     }

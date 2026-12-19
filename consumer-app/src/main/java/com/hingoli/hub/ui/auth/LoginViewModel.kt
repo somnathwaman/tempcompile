@@ -181,13 +181,21 @@ class LoginViewModel @Inject constructor(
             
             result.fold(
                 onSuccess = { data ->
-                    startSmsRetriever()
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        currentStep = AuthStep.OTP_INPUT,
-                        otpExpiresIn = data.expiresIn,
-                        otp = ""
-                    )
+                    if (data.autoLoggedIn && data.user != null) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            username = data.user.username
+                        )
+                    } else {
+                        startSmsRetriever()
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            currentStep = AuthStep.OTP_INPUT,
+                            otpExpiresIn = data.expiresIn,
+                            otp = ""
+                        )
+                    }
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(
@@ -208,13 +216,21 @@ class LoginViewModel @Inject constructor(
             
             result.fold(
                 onSuccess = { data ->
-                    // Start SMS Retriever for auto OTP detection
-                    startSmsRetriever()
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        currentStep = AuthStep.OTP_INPUT,
-                        otpExpiresIn = data.expiresIn
-                    )
+                    if (data.autoLoggedIn && data.user != null) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            username = data.user.username
+                        )
+                    } else {
+                        // Start SMS Retriever for auto OTP detection
+                        startSmsRetriever()
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            currentStep = AuthStep.OTP_INPUT,
+                            otpExpiresIn = data.expiresIn
+                        )
+                    }
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(
@@ -236,13 +252,21 @@ class LoginViewModel @Inject constructor(
             
             result.fold(
                 onSuccess = { data ->
-                    // Start SMS Retriever for auto OTP detection
-                    startSmsRetriever()
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        currentStep = AuthStep.OTP_INPUT,
-                        otpExpiresIn = data.expiresIn
-                    )
+                    if (data.autoLoggedIn && data.user != null) {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            username = data.user.username
+                        )
+                    } else {
+                        // Start SMS Retriever for auto OTP detection
+                        startSmsRetriever()
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            currentStep = AuthStep.OTP_INPUT,
+                            otpExpiresIn = data.expiresIn
+                        )
+                    }
                 },
                 onFailure = { e ->
                     _uiState.value = _uiState.value.copy(

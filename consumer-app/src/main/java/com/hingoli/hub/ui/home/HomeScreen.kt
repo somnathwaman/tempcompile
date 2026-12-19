@@ -453,8 +453,8 @@ fun HomeScreen(
                 SuperAppServiceGrid(
                     isMarathi = isMarathi,
                     onServicesClick = { onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL) },
-                    onServiceCardClick = { routeId, title ->
-                        onSuperAppNavigate(Screen.Listings.createRoute("services", routeId, title))
+                    onServiceCardClick = { routeId, _ ->
+                        onSwitchMiniAppTab(Screen.Services.route, "svc_expand:$routeId")
                     },
                     onTransportClick = { onSwitchMiniAppTab(Screen.Transport.route, null) },
                     onBazaarClick = { onSwitchMiniAppTab(Screen.Old.route, null) },

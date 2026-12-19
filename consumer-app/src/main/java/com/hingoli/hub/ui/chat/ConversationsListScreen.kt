@@ -9,7 +9,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.hingoli.hub.data.model.Conversation
@@ -27,6 +30,7 @@ import com.hingoli.hub.ui.components.EmptyView
 import com.hingoli.hub.ui.components.ErrorView
 import com.hingoli.hub.ui.components.LoadingView
 import com.hingoli.hub.ui.components.ShimmerListScreen
+import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import com.hingoli.hub.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -36,13 +40,23 @@ import java.util.*
 fun ConversationsListScreen(
     onBackClick: () -> Unit,
     onConversationClick: (conversationId: String, listingTitle: String) -> Unit,
-    viewModel: ConversationsListViewModel = hiltViewModel()
+    viewModel: ConversationsListViewModel = hiltViewModel(),
+    superAppViewModel: SuperAppViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val superState by superAppViewModel.uiState.collectAsState()
     
-    // Refresh conversations when screen becomes visible
+    // Refresh both legacy RTDB conversations & live MySQL Partner chat threads
     LaunchedEffect(Unit) {
         viewModel.refresh()
+        superAppViewModel.loadCustomerChatThreads()
+    }
+    LaunchedEffect(superState.activeCustomerThread?.threadId) {
+        if (superState.activeCustomerThread == null) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(10_000L)
+            superAppViewModel.refreshCustomerChatMessages()
+        }
     }
     
     var selectedFilter by remember { mutableStateOf("All") }
@@ -116,18 +130,91 @@ fun ConversationsListScreen(
                 .background(MaterialTheme.colorScheme.background)
         ) {
             when {
-                uiState.isLoading -> ShimmerListScreen()
-                uiState.error != null -> ErrorView(
+                uiState.isLoading && superState.customerChatThreads.isEmpty() -> ShimmerListScreen()
+                uiState.error != null && superState.customerChatThreads.isEmpty() -> ErrorView(
                     message = uiState.error!!,
-                    onRetry = { viewModel.refresh() }
+                    onRetry = {
+                        viewModel.refresh()
+                        superAppViewModel.loadCustomerChatThreads()
+                    }
                 )
-                uiState.conversations.isEmpty() -> EmptyView(
+                uiState.conversations.isEmpty() && superState.customerChatThreads.isEmpty() -> EmptyView(
                     message = "No conversations yet.\nStart chatting from a listing!"
                 )
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        if (superState.customerChatThreads.isNotEmpty()) {
+                            item(key = "partner_threads_hdr") {
+                                Text(
+                                    text = "Direct Business Chats (${superState.customerChatThreads.size})",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                    color = Primary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                )
+                            }
+                            items(
+                                items = superState.customerChatThreads,
+                                key = { "rtc_${it.threadId}" }
+                            ) { thread ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (thread.unreadUser > 0) Color(0xFFEFF6FF) else Color.White)
+                                        .clickable { superAppViewModel.openCustomerChatThread(thread) }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(Primary.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Storefront, contentDescription = null, tint = Primary)
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = thread.partnerBusinessName?.ifBlank { thread.partnerName ?: "Business" }
+                                                    ?: thread.listingTitle ?: "Hingoli Business",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (thread.unreadUser > 0) {
+                                                Surface(shape = CircleShape, color = Color(0xFFEA580C)) {
+                                                    Text(
+                                                        "${thread.unreadUser}",
+                                                        color = Color.White,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        thread.listingTitle?.takeIf { it.isNotBlank() }?.let {
+                                            Text(it, fontSize = 11.5.sp, color = Primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Text(
+                                            text = thread.lastMessage ?: "Tap to open chat",
+                                            fontSize = 12.5.sp,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = BorderLight)
+                            }
+                        }
                         items(
                             items = uiState.conversations,
                             key = { it.conversationId }
@@ -142,6 +229,89 @@ fun ConversationsListScreen(
                                     )
                                 }
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Live 2-Way MySQL Partner Chat Overlay
+    superState.activeCustomerThread?.let { thread ->
+        var draft by remember(thread.threadId) { mutableStateOf("") }
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
+            Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+                Surface(color = PrimaryDark, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { superAppViewModel.closeCustomerChatThread() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                thread.partnerBusinessName?.ifBlank { thread.partnerName ?: "Business" }
+                                    ?: thread.listingTitle ?: "Business Chat",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 16.sp
+                            )
+                            thread.listingTitle?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(superState.activeCustomerMessages, key = { it.messageId }) { msg ->
+                        val isMe = msg.senderType == "customer"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isMe) Primary else Color.White,
+                                modifier = Modifier.widthIn(max = 280.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = msg.messageText,
+                                        color = if (isMe) Color.White else Color(0xFF0F172A),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Surface(color = Color.White, shadowElevation = 4.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            placeholder = { Text("Type message...") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                if (draft.isNotBlank()) {
+                                    superAppViewModel.sendCustomerChatReply(draft)
+                                    draft = ""
+                                }
+                            }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Primary)
                         }
                     }
                 }

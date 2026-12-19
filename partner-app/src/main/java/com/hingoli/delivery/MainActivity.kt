@@ -266,19 +266,9 @@ fun HingoliPartnerAppRoot(
             )
             return
         }
-        val offer = state.pendingRideOffer
-        if (offer != null) {
-            IncomingRideOfferOverlay(
-                ride = offer,
-                isMr = state.isMarathi,
-                onAccept = viewModel::acceptRide,
-                onDecline = viewModel::declineRide
-            )
-            return
-        }
     }
 
-    // Full-screen Active Delivery / Incoming Order Offer takes over for Delivery Boy!
+    // Full-screen Active Delivery takes over for Delivery Boy once accepted!
     if (role.isDeliveryBoy) {
         val activeDelivery = state.activeDeliveries.firstOrNull()
         if (activeDelivery != null) {
@@ -287,16 +277,6 @@ fun HingoliPartnerAppRoot(
                 isMr = state.isMarathi,
                 onPickup = viewModel::pickupDelivery,
                 onComplete = viewModel::completeDelivery
-            )
-            return
-        }
-        val offer = state.pendingDeliveryOffer
-        if (offer != null) {
-            IncomingDeliveryOfferOverlay(
-                order = offer,
-                isMr = state.isMarathi,
-                onAccept = viewModel::acceptDelivery,
-                onDecline = viewModel::declineDelivery
             )
             return
         }
@@ -440,6 +420,27 @@ fun HingoliPartnerAppRoot(
                     onLogout = viewModel::logout
                 )
             }
+        }
+    }
+
+    // Top-50% Floating Ride / Delivery Offer Overlay (live map & tabs remain visible below!)
+    if (role.isRider) {
+        state.pendingRideOffer?.let { offer ->
+            IncomingRideOfferOverlay(
+                ride = offer,
+                isMr = state.isMarathi,
+                onAccept = viewModel::acceptRide,
+                onDecline = viewModel::declineRide
+            )
+        }
+    } else if (role.isDeliveryBoy) {
+        state.pendingDeliveryOffer?.let { offer ->
+            IncomingDeliveryOfferOverlay(
+                order = offer,
+                isMr = state.isMarathi,
+                onAccept = viewModel::acceptDelivery,
+                onDecline = viewModel::declineDelivery
+            )
         }
     }
 

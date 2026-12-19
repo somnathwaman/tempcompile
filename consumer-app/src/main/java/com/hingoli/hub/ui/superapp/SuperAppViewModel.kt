@@ -38,6 +38,10 @@ data class SuperAppUiState(
     val travelAgencies: List<TravelAgencyCatalog> = HINGOLI_TRAVEL_AGENCIES,
     val tempoAgencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
     val onlineCaptains: List<LiveCaptainDto> = emptyList(),
+    val activeRideBooking: ServiceBookingDto? = null,
+    val customerChatThreads: List<CustomerRtcThreadDto> = emptyList(),
+    val activeCustomerThread: CustomerRtcThreadDto? = null,
+    val activeCustomerMessages: List<CustomerRtcMessageDto> = emptyList(),
     val partnerSummary: PartnerSummaryResponse? = null,
     val statusMessage: String? = null,
     val error: String? = null
@@ -355,17 +359,97 @@ class SuperAppViewModel @Inject constructor(
                         )
                     }
                     val updated = if (created != null) listOf(created) + _uiState.value.bookings else _uiState.value.bookings
-                    val pinText = created?.ridePin?.let { " • PIN: $it (share with driver to start)" } ?: ""
+                    val msg = if (bookingType == "transport") {
+                        res.body()?.message ?: "Searching for nearby driver..."
+                    } else {
+                        res.body()?.message ?: "Booking confirmed (Pay After Service)"
+                    }
                     _uiState.value = _uiState.value.copy(
                         isSubmitting = false,
                         bookings = updated,
-                        statusMessage = (res.body()?.message ?: "Booking confirmed") + (if (res.body()?.message?.contains("PIN") == true) "" else pinText)
+                        activeRideBooking = if (bookingType == "transport") created else _uiState.value.activeRideBooking,
+                        statusMessage = msg
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = "Failed to confirm booking")
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = e.message)
+            }
+        }
+    }
+
+    fun pollActiveRideBooking(bookingId: Long) {
+        viewModelScope.launch {
+            runCatching {
+                val res = apiService.getBookingDetail(bookingId)
+                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                    val fresh = res.body()!!.data!!
+                    _uiState.value = _uiState.value.copy(
+                        activeRideBooking = fresh,
+                        bookings = _uiState.value.bookings.map { if (it.bookingId == bookingId) fresh else it }
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearActiveRideBooking() {
+        _uiState.value = _uiState.value.copy(activeRideBooking = null)
+    }
+
+    fun loadCustomerChatThreads() {
+        viewModelScope.launch {
+            runCatching {
+                val uid = tokenManager.getOrCreateEffectiveUserId()
+                val res = apiService.getCustomerChatThreads(role = "customer", userId = uid)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(customerChatThreads = res.body()?.data ?: emptyList())
+                }
+            }
+        }
+    }
+
+    fun openCustomerChatThread(thread: CustomerRtcThreadDto) {
+        _uiState.value = _uiState.value.copy(activeCustomerThread = thread, activeCustomerMessages = emptyList())
+        refreshCustomerChatMessages()
+    }
+
+    fun closeCustomerChatThread() {
+        _uiState.value = _uiState.value.copy(activeCustomerThread = null, activeCustomerMessages = emptyList())
+    }
+
+    fun refreshCustomerChatMessages() {
+        val t = _uiState.value.activeCustomerThread ?: return
+        viewModelScope.launch {
+            runCatching {
+                val res = apiService.getCustomerChatMessages(threadId = t.threadId, role = "customer", afterId = 0)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(activeCustomerMessages = res.body()?.data ?: emptyList())
+                }
+            }
+        }
+    }
+
+    fun sendCustomerChatReply(text: String) {
+        val t = _uiState.value.activeCustomerThread ?: return
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            runCatching {
+                val uid = tokenManager.getOrCreateEffectiveUserId()
+                val name = tokenManager.getEffectiveUserName()
+                apiService.sendPartnerChatMessage(
+                    mapOf(
+                        "sender_type" to "customer",
+                        "thread_id" to t.threadId,
+                        "user_id" to uid,
+                        "customer_name" to name,
+                        "message_text" to clean
+                    )
+                )
+                refreshCustomerChatMessages()
+                loadCustomerChatThreads()
             }
         }
     }
