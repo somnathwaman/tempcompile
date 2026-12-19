@@ -581,30 +581,24 @@ fun PartnerRequestsScreen(
     val isShopSeller = state.profile?.roleEnum == PartnerRole.SHOP_SELLER
     val context = LocalContext.current
 
+    val role = state.profile?.roleEnum ?: state.selectedRole
+    val accent = roleColor(role)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PartnerCanvas)
     ) {
-        Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (isShopSeller) {
-                            if (isMr) "बाजार ऑर्डर्स (${state.orders.size})" else "Shop Orders (${state.orders.size})"
-                        } else {
-                            if (isMr) "ग्राहक बुकिंग्ज (${state.requests.size})" else "Customer Bookings (${state.requests.size})"
-                        },
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                    }
-                }
-            }
-        }
+        PartnerDynamicTopBar(
+            title = if (isShopSeller) {
+                if (isMr) "बाजार ऑर्डर्स (${state.orders.size})" else "Shop Orders (${state.orders.size})"
+            } else {
+                if (isMr) "ग्राहक बुकिंग्ज (${state.requests.size})" else "Customer Bookings (${state.requests.size})"
+            },
+            subtitle = if (isMr) "${role.titleMr} • लाइव्ह यादी" else "${role.titleEn} • Live Queue",
+            accent = accent,
+            isOnline = state.profile?.isOnline == true,
+            onRefresh = onRefresh
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -778,47 +772,56 @@ fun PartnerManageScreen(
     var showAddJob by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when (role) {
-                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "ट्रॅव्हल्स व गाड्या" else "Fleet & Agency"
-                            PartnerRole.SERVICE_PROVIDER -> if (isMr) "सेवा दर पत्रक" else "Service Rate Catalog"
-                            PartnerRole.SHOP_SELLER -> if (isMr) "दुकान व उत्पादने" else "Products & Shop"
-                            else -> if (isMr) "व्यवसाय व नोकऱ्या" else "Business & Jobs"
-                        },
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Button(
-                        onClick = {
-                            when (manageTab) {
-                                0 -> showAddListing = true
-                                1 -> showAddProduct = true
-                                2 -> showAddVehicle = true
-                                3 -> showAddRate = true
-                                else -> showAddJob = true
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text("+ Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+        PartnerDynamicTopBar(
+            title = when (role) {
+                PartnerRole.TRAVEL_AGENCY -> if (isMr) "ट्रॅव्हल्स व गाड्या" else "Fleet & Agency"
+                PartnerRole.SERVICE_PROVIDER -> if (isMr) "सेवा दर पत्रक" else "Service Rate Catalog"
+                PartnerRole.SHOP_SELLER -> if (isMr) "दुकान व उत्पादने" else "Products & Shop"
+                else -> if (isMr) "व्यवसाय व नोकऱ्या" else "Business & Jobs"
+            },
+            subtitle = if (isMr) "${role.titleMr} • व्यवस्थापन" else "${role.titleEn} • Manage",
+            accent = roleColor(role),
+            isOnline = state.profile?.isOnline == true,
+            trailing = {
+                Button(
+                    onClick = {
+                        when (manageTab) {
+                            0 -> showAddListing = true
+                            1 -> showAddProduct = true
+                            2 -> showAddVehicle = true
+                            3 -> showAddRate = true
+                            else -> showAddJob = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = roleColor(role)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("+ Add", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+            },
+            bottomContent = {
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     allowedTabs.forEach { (tabId, label) ->
-                        FilterChip(selected = manageTab == tabId, onClick = { manageTab = tabId }, label = { Text(label) })
+                        FilterChip(
+                            selected = manageTab == tabId,
+                            onClick = { manageTab = tabId },
+                            label = { Text(label, fontSize = 11.5.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color.White,
+                                selectedLabelColor = PartnerNavy,
+                                containerColor = Color.White.copy(alpha = 0.16f),
+                                labelColor = Color.White
+                            ),
+                            border = null
+                        )
                     }
                 }
             }
-        }
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1236,31 +1239,44 @@ fun PartnerInboxScreen(
     var inboxTab by remember { mutableIntStateOf(0) }
     var replyingReview by remember { mutableStateOf<PartnerReviewItem?>(null) }
 
+    val role = state.profile?.roleEnum ?: state.selectedRole
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isMr) "चॅट, चौकशी व रिव्ह्यूज" else "Inbox & Reviews",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
+        PartnerDynamicTopBar(
+            title = if (isMr) "चॅट, चौकशी व रिव्ह्यूज" else "Inbox & Reviews",
+            subtitle = if (isMr) "${state.chatThreads.size} लाइव्ह चॅट्स • ${state.reviews.size} रिव्ह्यूज"
+            else "${state.chatThreads.size} Live Chats • ${state.reviews.size} Reviews",
+            accent = roleColor(role),
+            isOnline = state.profile?.isOnline == true,
+            onRefresh = onRefresh,
+            bottomContent = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = inboxTab == 0, onClick = { inboxTab = 0 }, label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads") })
-                    FilterChip(selected = inboxTab == 1, onClick = { inboxTab = 1 }, label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})") })
+                    FilterChip(
+                        selected = inboxTab == 0,
+                        onClick = { inboxTab = 0 },
+                        label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads", fontSize = 11.5.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color.White,
+                            selectedLabelColor = PartnerNavy,
+                            containerColor = Color.White.copy(alpha = 0.16f),
+                            labelColor = Color.White
+                        ),
+                        border = null
+                    )
+                    FilterChip(
+                        selected = inboxTab == 1,
+                        onClick = { inboxTab = 1 },
+                        label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})", fontSize = 11.5.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color.White,
+                            selectedLabelColor = PartnerNavy,
+                            containerColor = Color.White.copy(alpha = 0.16f),
+                            labelColor = Color.White
+                        ),
+                        border = null
+                    )
                 }
             }
-        }
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -1424,14 +1440,35 @@ fun PartnerAccountScreen(
     val showVehicleFields = role.isRider || role.isDeliveryBoy
     var kycDoc by remember(profile?.kycDocRef) { mutableStateOf(profile?.kycDocRef ?: "") }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(PartnerCanvas),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Spacer(modifier = Modifier.statusBarsPadding())
-            Surface(shape = RoundedCornerShape(16.dp), color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
+        PartnerDynamicTopBar(
+            title = profile?.name?.ifBlank { if (isMr) "माझे खाते" else "My Account" } ?: (if (isMr) "माझे खाते" else "My Account"),
+            subtitle = "${if (isMr) role.titleMr else role.titleEn} • +91 ${profile?.phone ?: ""}",
+            accent = roleColor(role),
+            isOnline = profile?.isOnline == true,
+            trailing = {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.2f),
+                    modifier = Modifier.clickable(onClick = onToggleLanguage)
+                ) {
+                    Text(
+                        text = if (isMr) "EN" else "मराठी",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Surface(shape = RoundedCornerShape(16.dp), color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (isMr) "कमाई व पेआउट सारांश" else "Earnings & Payout Ledger", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1565,6 +1602,7 @@ fun PartnerAccountScreen(
                 ) { Text(if (isMr) "लॉगआउट" else "Logout") }
             }
         }
+    }
     }
 }
 

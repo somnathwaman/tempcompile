@@ -71,42 +71,19 @@ fun RiderHomeScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        // Top Header + Online Toggle
-        Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = profile?.name ?: (if (isMr) role.titleMr else role.titleEn),
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${if (isMr) role.titleMr else role.titleEn} • ${profile?.vehicleNumber?.ifBlank { "Hingoli" } ?: "Hingoli"}",
-                            color = Color.White.copy(0.8f),
-                            fontSize = 11.5.sp
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onToggleLanguage) {
-                            Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                        }
-                    }
+        // Dynamic role-colored rounded Top Bar + Duty Card
+        PartnerDynamicTopBar(
+            title = profile?.name ?: (if (isMr) role.titleMr else role.titleEn),
+            subtitle = "${if (isMr) role.titleMr else role.titleEn} • ${profile?.vehicleNumber?.ifBlank { "Hingoli" } ?: "Hingoli"}",
+            accent = roleColor(role),
+            isOnline = profile?.isOnline == true,
+            onRefresh = onRefresh,
+            trailing = {
+                TextButton(onClick = onToggleLanguage) {
+                    Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-
+            },
+            bottomContent = {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (profile?.isOnline == true) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
@@ -137,7 +114,7 @@ fun RiderHomeScreen(
                                     color = if (profile?.isOnline == true) Color(0xFF166534) else Color(0xFF991B1B)
                                 )
                                 Text(
-                                    text = if (isMr) "1 किमी परिसरातील ग्राहकांच्या राईड येतील" else "Receiving matching rides within ${String.format(Locale.US, "%.1f", state.config.dispatchRadiusKm)} km",
+                                    text = if (isMr) "${String.format(Locale.US, "%.1f", state.config.dispatchRadiusKm)} किमी परिसरातील राईड येतील" else "Matching rides within ${String.format(Locale.US, "%.1f", state.config.dispatchRadiusKm)} km",
                                     fontSize = 10.5.sp,
                                     color = PartnerTextSecondary
                                 )
@@ -154,7 +131,7 @@ fun RiderHomeScreen(
                     }
                 }
             }
-        }
+        )
 
         // Live Full-Width Map
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -556,27 +533,16 @@ fun ActiveRideMapScreen(
 fun RiderHistoryScreen(state: PartnerUiState, onRefresh: () -> Unit) {
     val isMr = state.isMarathi
     val hist = state.rideHistory
+    val role = state.profile?.roleEnum ?: state.selectedRole
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(if (isMr) "मागील राईड्स" else "Past Rides", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        if (isMr) "पूर्ण: ${hist.completedRides} • एकूण ₹${String.format(Locale.US, "%.0f", hist.todayFareTotal)}"
-                        else "Completed: ${hist.completedRides} • Total ₹${String.format(Locale.US, "%.0f", hist.todayFareTotal)}",
-                        color = Color.White.copy(0.8f),
-                        fontSize = 11.5.sp
-                    )
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                }
-            }
-        }
+        PartnerDynamicTopBar(
+            title = if (isMr) "मागील राईड्स" else "Past Rides",
+            subtitle = if (isMr) "पूर्ण: ${hist.completedRides} • एकूण ₹${String.format(Locale.US, "%.0f", hist.todayFareTotal)}"
+            else "Completed: ${hist.completedRides} • Total ₹${String.format(Locale.US, "%.0f", hist.todayFareTotal)}",
+            accent = roleColor(role),
+            isOnline = state.profile?.isOnline == true,
+            onRefresh = onRefresh
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -639,20 +605,28 @@ fun DeliveryHomeScreen(
     val cam = rememberCameraPositionState { position = CameraPosition.fromLatLngZoom(me, 14f) }
 
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        Surface(color = PartnerOrange, modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(profile?.name ?: "Delivery Partner", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(if (isMr) "डिलिव्हरी पार्टनर • हिंगोली बाजार" else "Bazaar Delivery Partner • Hingoli", color = Color.White.copy(0.88f), fontSize = 11.5.sp)
-                    }
-                    Row {
-                        TextButton(onClick = onToggleLanguage) { Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold) }
-                        IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White) }
-                    }
+        PartnerDynamicTopBar(
+            title = profile?.name ?: "Delivery Partner",
+            subtitle = if (isMr) "डिलिव्हरी पार्टनर • हिंगोली बाजार" else "Bazaar Delivery Partner • Hingoli",
+            accent = PartnerOrange,
+            isOnline = profile?.isOnline == true,
+            onRefresh = onRefresh,
+            trailing = {
+                TextButton(onClick = onToggleLanguage) {
+                    Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
-                Surface(shape = RoundedCornerShape(14.dp), color = if (profile?.isOnline == true) Color(0xFFDCFCE7) else Color(0xFFFEE2E2), modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            },
+            bottomContent = {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (profile?.isOnline == true) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
                             text = if (profile?.isOnline == true) (if (isMr) "ऑनलाइन — ऑर्डर्स प्रतीक्षेत" else "ONLINE — Ready for Deliveries")
                             else (if (isMr) "ऑफलाइन — ड्युटी बंद" else "OFFLINE — Duty Off"),
@@ -667,7 +641,7 @@ fun DeliveryHomeScreen(
                     }
                 }
             }
-        }
+        )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             GoogleMap(modifier = Modifier.fillMaxSize(), cameraPositionState = cam) {
                 Marker(state = MarkerState(position = me), title = if (isMr) "तुमचे लोकेशन" else "Your Location")
@@ -838,12 +812,13 @@ fun ActiveDeliveryScreen(
 fun DeliveryHistoryScreen(state: PartnerUiState, onRefresh: () -> Unit) {
     val isMr = state.isMarathi
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
-        Surface(color = PartnerOrange, modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (isMr) "मागील डिलिव्हरी" else "Past Deliveries", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White) }
-            }
-        }
+        PartnerDynamicTopBar(
+            title = if (isMr) "मागील डिलिव्हरी" else "Past Deliveries",
+            subtitle = if (isMr) "एकूण: ${state.deliveryHistory.size} ऑर्डर्स" else "Total: ${state.deliveryHistory.size} orders",
+            accent = PartnerOrange,
+            isOnline = state.profile?.isOnline == true,
+            onRefresh = onRefresh
+        )
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.deliveryHistory.isEmpty()) {
                 item {
