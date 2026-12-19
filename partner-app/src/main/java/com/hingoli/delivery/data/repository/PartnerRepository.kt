@@ -742,6 +742,38 @@ class PartnerRepository @Inject constructor(
         } catch (_: Exception) { Result.Success(emptyList()) }
     }
 
+    suspend fun initiateCall(
+        callerId: Long,
+        callerName: String,
+        calleePhone: String,
+        calleeName: String,
+        listingTitle: String,
+        sdpOffer: String
+    ): Result<Long> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.initiateCall(
+                mapOf(
+                    "caller_type" to "partner",
+                    "callee_type" to "customer",
+                    "caller_id" to callerId,
+                    "caller_name" to callerName,
+                    "callee_phone" to calleePhone,
+                    "callee_name" to calleeName,
+                    "listing_title" to listingTitle,
+                    "sdp_offer" to sdpOffer
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true) {
+                val cid = (res.body()?.data?.get("call_id") as? Number)?.toLong() ?: 0L
+                if (cid > 0L) Result.Success(cid) else Result.Error("Invalid call_id")
+            } else {
+                Result.Error("HTTP_${res.code()}: ${res.body()?.message ?: "Call unavailable"}")
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Call failed")
+        }
+    }
+
     suspend fun answerCall(callId: Long, sdpAnswer: String): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val res = api.answerCall(callId, mapOf("sdp_answer" to sdpAnswer))

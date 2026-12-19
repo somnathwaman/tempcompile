@@ -693,7 +693,11 @@ fun PartnerRequestsScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (o.customerPhone.isNotBlank()) {
                                         OutlinedButton(onClick = {
-                                            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91${o.customerPhone}"))) }
+                                            PartnerCallBus.requestCall(
+                                                phone = o.customerPhone,
+                                                name = o.customerName,
+                                                contextLabel = "Order #${o.orderNumber}"
+                                            )
                                         }) { Text(if (isMr) "कॉल" else "Call", fontSize = 12.sp) }
                                     }
                                     when (o.orderStatus) {
@@ -1361,7 +1365,11 @@ fun PartnerInboxScreen(
                             }
                             if (e.phone.isNotBlank()) {
                                 IconButton(onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91${e.phone}"))) }
+                                    PartnerCallBus.requestCall(
+                                        phone = e.phone,
+                                        name = e.customerName.ifBlank { "Hingoli Customer" },
+                                        contextLabel = e.title.ifBlank { "Enquiry" }
+                                    )
                                 }) {
                                     Icon(Icons.Default.Call, contentDescription = "Call", tint = PartnerGreen)
                                 }

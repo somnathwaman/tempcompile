@@ -45,6 +45,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Universal HTTPS App Links for Partner screens & registration -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="hingoliconnect.in" />
+                <data android:host="www.hingoliconnect.in" />
+                <data android:pathPrefix="/partner" />
+            </intent-filter>
+
+            <!-- Custom Scheme: hingolipartner://* -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="hingolipartner" />
+            </intent-filter>
         </activity>
 
         <activity

@@ -44,8 +44,12 @@ class ConsumerWebRtcAudioManager(
     private var audioSource: AudioSource? = null
     private var localAudioTrack: AudioTrack? = null
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var remoteDescSet = false
+    private val pendingRemoteIce = mutableListOf<IceCandidate>()
+    private var disposed = false
 
     private fun ensurePeerConnection(): PeerConnection? {
+        if (disposed) return null
         if (factory == null) {
             val opts = PeerConnectionFactory.InitializationOptions.builder(context.applicationContext)
                 .setEnableInternalTracer(false)
@@ -56,10 +60,13 @@ class ConsumerWebRtcAudioManager(
         peerConnection?.let { return it }
         val iceServers = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
         )
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         }
         val pc = factory?.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
@@ -114,13 +121,57 @@ class ConsumerWebRtcAudioManager(
         }, constraints)
     }
 
+    private fun flushPendingRemoteIce() {
+        val pc = peerConnection ?: return
+        val copy = synchronized(pendingRemoteIce) {
+            val c = pendingRemoteIce.toList()
+            pendingRemoteIce.clear()
+            c
+        }
+        copy.forEach { runCatching { pc.addIceCandidate(it) } }
+    }
+
     fun setRemoteAnswer(sdpAnswer: String) {
+        val pc = peerConnection ?: return
         val answer = SessionDescription(SessionDescription.Type.ANSWER, sdpAnswer)
-        peerConnection?.setRemoteDescription(SimpleSdpObserver(), answer)
+        pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                remoteDescSet = true
+                flushPendingRemoteIce()
+            }
+        }, answer)
+    }
+
+    fun answerOffer(remoteOfferSdp: String, onAnswerReady: (String) -> Unit, onError: (String) -> Unit) {
+        val pc = ensurePeerConnection() ?: return onError("WebRTC unavailable")
+        val offer = SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp)
+        pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                remoteDescSet = true
+                flushPendingRemoteIce()
+                pc.createAnswer(object : SimpleSdpObserver() {
+                    override fun onCreateSuccess(answerDesc: SessionDescription?) {
+                        answerDesc ?: return onError("Empty SDP answer")
+                        pc.setLocalDescription(object : SimpleSdpObserver() {
+                            override fun onSetSuccess() = onAnswerReady(answerDesc.description)
+                            override fun onSetFailure(err: String?) = onError(err ?: "Set local answer failed")
+                        }, answerDesc)
+                    }
+                    override fun onCreateFailure(err: String?) = onError(err ?: "Create answer failed")
+                }, MediaConstraints())
+            }
+            override fun onSetFailure(err: String?) = onError(err ?: "Set remote offer failed")
+        }, offer)
     }
 
     fun addRemoteIce(sdpMid: String?, mLineIndex: Int, candidateSdp: String) {
-        peerConnection?.addIceCandidate(IceCandidate(sdpMid, mLineIndex, candidateSdp))
+        val candidate = IceCandidate(sdpMid, mLineIndex, candidateSdp)
+        val pc = peerConnection
+        if (pc != null && remoteDescSet) {
+            runCatching { pc.addIceCandidate(candidate) }
+        } else {
+            synchronized(pendingRemoteIce) { pendingRemoteIce.add(candidate) }
+        }
     }
 
     fun setMuted(muted: Boolean) {
@@ -128,10 +179,13 @@ class ConsumerWebRtcAudioManager(
     }
 
     fun setSpeaker(enabled: Boolean) {
-        audioManager.isSpeakerphoneOn = enabled
+        runCatching { audioManager.isSpeakerphoneOn = enabled }
     }
 
     fun release() {
+        disposed = true
+        remoteDescSet = false
+        synchronized(pendingRemoteIce) { pendingRemoteIce.clear() }
         runCatching {
             peerConnection?.close()
             peerConnection?.dispose()
@@ -179,6 +233,7 @@ fun WebRtcOutgoingCallDialog(
     val mgr = remember {
         mutableStateOf<ConsumerWebRtcAudioManager?>(null)
     }
+    val pendingLocalIce = remember { mutableListOf<Triple<String?, Int, String>>() }
 
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -197,8 +252,11 @@ fun WebRtcOutgoingCallDialog(
         val engine = ConsumerWebRtcAudioManager(
             context = context,
             onLocalIceCandidate = { mid, idx, sdp ->
-                callId?.let { cid ->
+                val cid = callId
+                if (cid != null) {
                     scope.launch { superAppViewModel.sendWebRtcIce(cid, mid, idx, sdp) }
+                } else {
+                    synchronized(pendingLocalIce) { pendingLocalIce.add(Triple(mid, idx, sdp)) }
                 }
             },
             onConnected = { statusText = "Connected (In-App Voice)" },
@@ -217,6 +275,15 @@ fun WebRtcOutgoingCallDialog(
                     if (createdId != null) {
                         callId = createdId
                         statusText = "Ringing $calleeName..."
+                        // Flush ALL ICE candidates gathered while callId was null!
+                        val buffered = synchronized(pendingLocalIce) {
+                            val c = pendingLocalIce.toList()
+                            pendingLocalIce.clear()
+                            c
+                        }
+                        buffered.forEach { (mid, idx, sdp) ->
+                            superAppViewModel.sendWebRtcIce(createdId, mid, idx, sdp)
+                        }
                     } else {
                         statusText = "Could not reach owner"
                     }
@@ -242,7 +309,7 @@ fun WebRtcOutgoingCallDialog(
                 if (!remoteAnswerApplied && !st.sdpAnswer.isNullOrBlank()) {
                     mgr.value?.setRemoteAnswer(st.sdpAnswer)
                     remoteAnswerApplied = true
-                    statusText = "Connected (In-App Voice)"
+                    statusText = "Connecting audio..."
                 }
                 st.peerIce.forEach { ice ->
                     mgr.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)

@@ -25,8 +25,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "2.10.2"
+        versionCode = 22
+        versionName = "2.10.3"
 
         val localPropsFile = rootProject.file("local.properties")
         val localMapsApiKey = if (localPropsFile.exists()) {
@@ -148,6 +148,11 @@ dependencies {
     
     // Coil for images
     implementation(libs.coil.compose)
+
+    // Media3 ExoPlayer for prefetched popup video ads
+    implementation("androidx.media3:media3-exoplayer:1.2.1")
+    implementation("androidx.media3:media3-ui:1.2.1")
+    implementation("androidx.media3:media3-common:1.2.1")
 
     // Live GPS location for Auto/Cab/Tempo captains
     implementation("com.google.android.gms:play-services-location:21.1.0")

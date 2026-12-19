@@ -287,15 +287,81 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
     $action = $segments[0] ?? '';
     $sub = $segments[1] ?? '';
 
-    // POST /calls/initiate
+    // POST /calls/initiate (supports BOTH customer->partner AND partner->customer!)
     if ($action === 'initiate' && $method === 'POST') {
         $body = getJsonBody();
         $callerType = in_array(($body['caller_type'] ?? 'customer'), ['customer', 'partner'], true) ? ($body['caller_type'] ?? 'customer') : 'customer';
+        $calleeType = in_array(($body['callee_type'] ?? ($callerType === 'partner' ? 'customer' : 'partner')), ['customer', 'partner'], true)
+            ? ($body['callee_type'] ?? ($callerType === 'partner' ? 'customer' : 'partner'))
+            : 'partner';
         $callerId = !empty($body['caller_id']) ? (int)$body['caller_id'] : hingoli_actor_user_id();
-        $callerName = trim((string)($body['caller_name'] ?? 'Hingoli Customer'));
+        $callerName = trim((string)($body['caller_name'] ?? ($callerType === 'partner' ? 'Hingoli Partner' : 'Hingoli Customer')));
         $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
         $listingTitle = trim((string)($body['listing_title'] ?? 'Direct Call'));
         $sdpOffer = (string)($body['sdp_offer'] ?? '');
+
+        if ($calleeType === 'customer') {
+            $calleeUser = null;
+            if (!empty($body['callee_id'])) {
+                $us = $db->prepare("SELECT user_id, username, phone, COALESCE(call_mode, 'inapp') AS call_mode FROM users WHERE user_id = ? LIMIT 1");
+                $us->execute([(int)$body['callee_id']]);
+                $calleeUser = $us->fetch() ?: null;
+            }
+            if (!$calleeUser && !empty($body['callee_phone'])) {
+                $digits = preg_replace('/\D+/', '', (string)$body['callee_phone']);
+                $last10 = substr($digits, -10);
+                if (strlen($last10) === 10) {
+                    $us = $db->prepare("SELECT user_id, username, phone, COALESCE(call_mode, 'inapp') AS call_mode FROM users WHERE RIGHT(REPLACE(REPLACE(phone, '+91', ''), ' ', ''), 10) = ? LIMIT 1");
+                    $us->execute([$last10]);
+                    $calleeUser = $us->fetch() ?: null;
+                }
+            }
+            if (!$calleeUser) {
+                errorResponse('Customer is not reachable on in-app call. Use direct phone call.', 404);
+                return;
+            }
+            if (($calleeUser['call_mode'] ?? 'inapp') === 'direct') {
+                errorResponse('Customer prefers direct phone call.', 409);
+                return;
+            }
+
+            $calleeId = (int)$calleeUser['user_id'];
+            $calleeName = trim((string)($calleeUser['username'] ?: ($body['callee_name'] ?? 'Customer')));
+
+            $ins = $db->prepare("
+                INSERT INTO webrtc_calls
+                    (caller_type, caller_id, caller_name, callee_type, callee_id, callee_name, listing_id, listing_title, status, sdp_offer)
+                VALUES (?, ?, ?, 'customer', ?, ?, ?, ?, 'ringing', ?)
+            ");
+            $ins->execute([$callerType, $callerId, $callerName, $calleeId, $calleeName, $listingId, $listingTitle, $sdpOffer ?: null]);
+            $callId = (int)$db->lastInsertId();
+
+            $pushed = false;
+            if (function_exists('hc_push_to_user')) {
+                $pushed = hc_push_to_user(
+                    $db,
+                    $calleeId,
+                    "Incoming Call: $callerName",
+                    $listingTitle,
+                    [
+                        'type' => 'incoming_call',
+                        'call_id' => $callId,
+                        'caller_name' => $callerName,
+                        'listing_title' => $listingTitle,
+                    ],
+                    true
+                );
+            }
+
+            successResponse([
+                'call_id' => $callId,
+                'status' => 'ringing',
+                'callee_id' => $calleeId,
+                'callee_name' => $calleeName,
+                'fcm_pushed' => $pushed,
+            ], 'Calling customer in-app...', 201);
+            return;
+        }
 
         $calleePartner = null;
         if (!empty($body['callee_id'])) {
@@ -308,6 +374,7 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         }
         if (!$calleePartner) {
             errorResponse('Owner is not registered for in-app calls yet. Use direct phone call.', 404);
+            return;
         }
         $calleeId = (int)$calleePartner['partner_id'];
         $calleeName = (string)($calleePartner['business_name'] ?: $calleePartner['name']);
@@ -348,12 +415,26 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         return;
     }
 
-    // GET /calls/incoming
+    // GET /calls/incoming (supports partner JWT or customer ?for=customer&user_id=...)
     if ($action === 'incoming' && $method === 'GET') {
-        $partner = hc_partner_auth();
-        $pid = (int)$partner['partner_id'];
         // Expire stale ringing calls older than 90 seconds
         $db->exec("UPDATE webrtc_calls SET status = 'missed', ended_at = NOW() WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+        if ((getQueryParam('for') ?: '') === 'customer') {
+            $uid = isset($_GET['user_id']) ? (int)$_GET['user_id'] : hingoli_actor_user_id();
+            $stmt = $db->prepare("
+                SELECT call_id, caller_type, caller_id, caller_name, callee_id, callee_name,
+                       listing_id, listing_title, status, sdp_offer, created_at
+                FROM webrtc_calls
+                WHERE callee_type = 'customer' AND callee_id = ? AND status = 'ringing'
+                ORDER BY call_id DESC
+                LIMIT 3
+            ");
+            $stmt->execute([$uid]);
+            successResponse($stmt->fetchAll());
+            return;
+        }
+        $partner = hc_partner_auth();
+        $pid = (int)$partner['partner_id'];
         $stmt = $db->prepare("
             SELECT call_id, caller_type, caller_id, caller_name, callee_id, callee_name,
                    listing_id, listing_title, status, sdp_offer, created_at

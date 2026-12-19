@@ -1082,9 +1082,11 @@ fun ActiveRideMapScreen(
                                 if (!ride.customerPhone.isNullOrBlank()) {
                                     Button(
                                         onClick = {
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${ride.customerPhone}")))
-                                            }
+                                            PartnerCallBus.requestCall(
+                                                phone = ride.customerPhone,
+                                                name = ride.customerName ?: "Customer",
+                                                contextLabel = "Ride #${ride.bookingId}"
+                                            )
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
@@ -1763,7 +1765,11 @@ fun ActiveDeliveryScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     if (order.customerPhone.isNotBlank()) {
                         OutlinedButton(onClick = {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91${order.customerPhone}"))) }
+                            PartnerCallBus.requestCall(
+                                phone = order.customerPhone,
+                                name = order.customerName,
+                                contextLabel = "Order #${order.orderNumber}"
+                            )
                         }) {
                             Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))

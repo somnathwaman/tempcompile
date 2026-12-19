@@ -364,7 +364,7 @@ fun PartnerJoinAsLandingScreen(
                 titleMr = "व्यवसाय",
                 subtitleEn = "Leads & job posts",
                 subtitleMr = "ग्राहक चौकशी व नोकऱ्या",
-                drawableRes = R.drawable.ic_color_shodh,
+                drawableRes = R.drawable.ic_partner_shop,
                 accent = PartnerIndigo,
                 bgTint = Color(0xFFEEF2FF)
             ),
@@ -374,7 +374,7 @@ fun PartnerJoinAsLandingScreen(
                 titleMr = "सेवा तज्ञ",
                 subtitleEn = "Plumber, AC, Electrician",
                 subtitleMr = "प्लंबर, AC, इलेक्ट्रिशियन",
-                drawableRes = R.drawable.ic_color_mechanic,
+                drawableRes = R.drawable.ic_partner_electrician,
                 accent = PartnerTeal,
                 bgTint = Color(0xFFF0FDFA)
             ),
@@ -394,7 +394,7 @@ fun PartnerJoinAsLandingScreen(
                 titleMr = "डिलिव्हरी पार्टनर",
                 subtitleEn = "Deliver bazaar orders",
                 subtitleMr = "बाजार ऑर्डर्स पोहोचवा",
-                drawableRes = R.drawable.ic_rapido_parcel,
+                drawableRes = R.drawable.ic_partner_delivery_boy,
                 accent = Color(0xFFD97706),
                 bgTint = Color(0xFFFFFBEB)
             )
@@ -407,28 +407,27 @@ fun PartnerJoinAsLandingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF8FAFC))
-            .navigationBarsPadding()
     ) {
         // Clean default white top bar beneath transparent status bar
-        Surface(color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Color.White, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.statusBarsPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PartnerReviewerHoldLogo(
-                            size = 34.dp,
+                            size = 32.dp,
                             enabled = !state.isLoading,
                             onReviewerLogin = onReviewerLogin
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "हिंगोली कनेक्ट पार्टनर",
-                                fontSize = 16.sp,
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PartnerTextPrimary,
                                 maxLines = 1,
@@ -448,50 +447,54 @@ fun PartnerJoinAsLandingScreen(
             }
         }
 
-        // Scrollable Join As Heading + 2x3 Punchy Icon Cards
+        // Compact Join As Heading + 2x3 Punchy Icon Cards (fits on one screen without scrolling)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
                     Text(
                         text = if (isMr) "कोणत्या रूपात जोडायचे? (Join As)" else "Join As",
-                        fontSize = 24.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = PartnerTextPrimary
+                        color = PartnerTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (isMr) "खालीलपैकी एक कार्ड निवडा आणि नोंदणी करा" else "Pick your partner category below to get started",
-                        fontSize = 13.sp,
-                        color = PartnerTextSecondary
+                        fontSize = 11.5.sp,
+                        color = PartnerTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     cards.chunked(2).forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             pair.forEach { card ->
                                 val selected = state.joinRole == card.role
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = if (selected) card.bgTint else Color.White,
                                     border = BorderStroke(
-                                        width = if (selected) 2.2.dp else 1.dp,
+                                        width = if (selected) 2.dp else 1.dp,
                                         color = if (selected) card.accent else PartnerBorder
                                     ),
-                                    shadowElevation = if (selected) 5.dp else 1.dp,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier
                                         .weight(1f)
                                         .clickable { onSelectRole(card.role) }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                                         // Checkmark badge when selected
                                         if (selected) {
                                             Surface(
@@ -499,40 +502,40 @@ fun PartnerJoinAsLandingScreen(
                                                 color = card.accent,
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
-                                                    .size(24.dp)
+                                                    .size(20.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
                                                         Icons.Default.Check,
                                                         contentDescription = null,
                                                         tint = Color.White,
-                                                        modifier = Modifier.size(15.dp)
+                                                        modifier = Modifier.size(13.dp)
                                                     )
                                                 }
                                             }
                                         }
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Surface(
-                                                shape = RoundedCornerShape(16.dp),
+                                                shape = RoundedCornerShape(13.dp),
                                                 color = card.bgTint,
-                                                modifier = Modifier.size(66.dp)
+                                                modifier = Modifier.size(52.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Image(
                                                         painter = painterResource(id = card.drawableRes),
                                                         contentDescription = card.titleEn,
                                                         contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(50.dp)
+                                                        modifier = Modifier.size(44.dp)
                                                     )
                                                 }
                                             }
                                             Text(
                                                 text = if (isMr) card.titleMr else card.titleEn,
-                                                fontSize = 15.sp,
+                                                fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = if (selected) card.accent else PartnerTextPrimary,
                                                 maxLines = 1,
@@ -540,10 +543,11 @@ fun PartnerJoinAsLandingScreen(
                                             )
                                             Text(
                                                 text = if (isMr) card.subtitleMr else card.subtitleEn,
-                                                fontSize = 11.sp,
+                                                fontSize = 10.sp,
                                                 color = PartnerTextSecondary,
                                                 textAlign = TextAlign.Center,
-                                                maxLines = 2
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -574,43 +578,59 @@ fun PartnerJoinAsLandingScreen(
             }
         }
 
-        // Bottom Sticky Register + Login Actions
+        // Bottom Sticky Register + Login Actions (flat, no shadow, cleanly clears native nav bar)
         Surface(
             color = Color.White,
-            shadowElevation = 10.dp,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars.union(
+                            WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)
+                        )
+                    )
             ) {
-                Button(
-                    onClick = onRegisterClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = selectedSpec.accent),
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (isMr) "${selectedSpec.titleMr} म्हणून नोंदणी करा" else "Register as ${selectedSpec.titleEn}",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-                OutlinedButton(
-                    onClick = onLoginClick,
-                    border = BorderStroke(1.5.dp, PartnerBlue),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(
-                        text = if (isMr) "आधीच नोंदणी झाली आहे? लॉगिन करा" else "Already Registered? Login",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = PartnerBlue
-                    )
+                    Button(
+                        onClick = onRegisterClick,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = selectedSpec.accent),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Text(
+                            text = if (isMr) "${selectedSpec.titleMr} म्हणून नोंदणी करा" else "Register as ${selectedSpec.titleEn}",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    }
+                    OutlinedButton(
+                        onClick = onLoginClick,
+                        border = BorderStroke(1.3.dp, PartnerBlue),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(42.dp)
+                    ) {
+                        Text(
+                            text = if (isMr) "आधीच नोंदणी झाली आहे? लॉगिन करा" else "Already Registered? Login",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = PartnerBlue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -1063,8 +1083,10 @@ fun PartnerRegisterKycScreen(
             }
         }
 
-        Surface(color = Color.White, shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.padding(16.dp)) {
+        Surface(color = Color.White, shadowElevation = 0.dp, tonalElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
+                Box(modifier = Modifier.padding(14.dp)) {
                 Button(
                     onClick = {
                         val cleanName = name.replace(Regex("[^\\p{L}\\s.]"), "").replace(Regex("\\s+"), " ").trim()
@@ -1118,6 +1140,7 @@ fun PartnerRegisterKycScreen(
                             color = Color.White
                         )
                     }
+                }
                 }
             }
         }

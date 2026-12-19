@@ -36,13 +36,14 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.HingoliConnect">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             
-            <!-- Deep Link: hingoliconnect.in/reel/{id} and hingoliconnect.in/apiv5/reel/{id} -->
+            <!-- Universal HTTPS App Links: shareable links for every screen, service, listing, product & feature -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -52,19 +53,56 @@
                 <data android:host="www.hingoliconnect.in" />
                 <data android:pathPrefix="/reel" />
                 <data android:pathPrefix="/apiv5/reel" />
+                <data android:pathPrefix="/home" />
+                <data android:pathPrefix="/services" />
+                <data android:pathPrefix="/service" />
+                <data android:pathPrefix="/all-services" />
+                <data android:pathPrefix="/market" />
+                <data android:pathPrefix="/bazaar" />
+                <data android:pathPrefix="/old" />
+                <data android:pathPrefix="/selling" />
+                <data android:pathPrefix="/shop" />
+                <data android:pathPrefix="/auto" />
+                <data android:pathPrefix="/cab" />
+                <data android:pathPrefix="/tempo" />
+                <data android:pathPrefix="/ride" />
+                <data android:pathPrefix="/transport" />
+                <data android:pathPrefix="/businesses" />
+                <data android:pathPrefix="/business" />
+                <data android:pathPrefix="/directory" />
+                <data android:pathPrefix="/jobs" />
+                <data android:pathPrefix="/city-hub" />
+                <data android:pathPrefix="/b2b" />
+                <data android:pathPrefix="/near-me" />
+                <data android:pathPrefix="/food" />
+                <data android:pathPrefix="/health" />
+                <data android:pathPrefix="/account" />
+                <data android:pathPrefix="/bookings" />
+                <data android:pathPrefix="/favorites" />
+                <data android:pathPrefix="/cart" />
+                <data android:pathPrefix="/notifications" />
+                <data android:pathPrefix="/chat" />
+                <data android:pathPrefix="/chats" />
+                <data android:pathPrefix="/conversation" />
+                <data android:pathPrefix="/listing" />
+                <data android:pathPrefix="/listings" />
+                <data android:pathPrefix="/product" />
+                <data android:pathPrefix="/old-product" />
+                <data android:pathPrefix="/old-products" />
+                <data android:pathPrefix="/my-listings" />
+                <data android:pathPrefix="/post-listing" />
+                <data android:pathPrefix="/post-product" />
+                <data android:pathPrefix="/edit-profile" />
+                <data android:pathPrefix="/web" />
             </intent-filter>
             
-            <!-- Custom Schemes: hingoliconnect://reel/{id} and legacy hingolihub://reel/{id} -->
+            <!-- Custom Schemes: hingoliconnect://* and legacy hingolihub://* -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="hingoliconnect"
-                    android:host="reel" />
-                <data
-                    android:scheme="hingolihub"
-                    android:host="reel" />
+                <data android:scheme="hingoliconnect" />
+                <data android:scheme="hingolihub" />
             </intent-filter>
         </activity>
         

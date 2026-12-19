@@ -817,9 +817,26 @@ class PartnerViewModel @Inject constructor(
     fun setCallMuted(muted: Boolean) = _uiState.update { it.copy(isCallMuted = muted) }
     fun setCallSpeaker(speaker: Boolean) = _uiState.update { it.copy(isCallSpeaker = speaker) }
 
+    suspend fun initiateCustomerCall(
+        calleePhone: String,
+        calleeName: String,
+        contextLabel: String,
+        sdpOffer: String
+    ): Result<Long> {
+        val profile = _uiState.value.profile
+        return repo.initiateCall(
+            callerId = profile?.partnerId ?: 0L,
+            callerName = profile?.businessName?.ifBlank { profile.name } ?: "Hingoli Partner",
+            calleePhone = calleePhone,
+            calleeName = calleeName,
+            listingTitle = contextLabel,
+            sdpOffer = sdpOffer
+        )
+    }
+
     suspend fun answerCallSdp(callId: Long, sdpAnswer: String) = repo.answerCall(callId, sdpAnswer)
     suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) = repo.sendIce(callId, side, sdpMid, mLine, cand)
-    suspend fun fetchCallState(callId: Long, afterIceId: Long) = repo.getCallState(callId, "callee", afterIceId)
+    suspend fun fetchCallState(callId: Long, afterIceId: Long, forSide: String = "callee") = repo.getCallState(callId, forSide, afterIceId)
     fun endCallRemote(callId: Long, status: String = "ended") {
         viewModelScope.launch { repo.endCall(callId, status) }
         _uiState.update { it.copy(incomingCall = null, activeCall = null, callStatusText = "") }

@@ -1881,48 +1881,47 @@ private fun InlineRideBookingStatusView(
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xFFECFDF5),
-                border = BorderStroke(1.5.dp, Color(0xFF16A34A)),
-                shadowElevation = 4.dp,
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Clean Header Row: soft status pill + bold dark fare
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF16A34A),
-                                modifier = Modifier.size(32.dp).scale(bounceScale.value)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFFDCFCE7)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF16A34A),
+                                    modifier = Modifier.size(18.dp).scale(bounceScale.value)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    }
                                 }
-                            }
-                            Column {
                                 Text(
                                     text = if (isStarted) {
-                                        if (isMarathi) "राईड सुरू आहे!" else "Ride In Progress!"
+                                        if (isMarathi) "राईड सुरू आहे" else "Ride In Progress"
                                     } else {
-                                        if (isMarathi) "ड्रायव्हर स्वीकारला!" else "Driver Accepted!"
+                                        if (isMarathi) "ड्रायव्हर येत आहे" else "Driver On The Way"
                                     },
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.5.sp,
-                                    color = Color(0xFF14532D)
-                                )
-                                Text(
-                                    text = if (isStarted) {
-                                        if (isMarathi) "तुमच्या गंतव्यस्थानाकडे जात आहात" else "Heading to your destination"
-                                    } else {
-                                        if (isMarathi) "ड्रायव्हर तुमच्या पिकअपकडे येत आहे" else "Driver is heading to your pickup"
-                                    },
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFF166534)
                                 )
                             }
@@ -1930,126 +1929,142 @@ private fun InlineRideBookingStatusView(
                         Text(
                             text = "₹${ride.estimatedAmount.toInt()}",
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
-                            color = Color(0xFF15803D)
+                            fontSize = 19.sp,
+                            color = Color(0xFF0F172A)
                         )
                     }
 
-                    // Driver Name + Vehicle Number + Call
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
-                        modifier = Modifier.fillMaxWidth()
+                    HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFF1F5F9))
+
+                    // Driver Info + Indian Number Plate Badge + Call Button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFEFF6FF),
+                            modifier = Modifier.size(44.dp)
                         ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF1D4ED8), modifier = Modifier.size(24.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = ride.driverName?.takeIf { it.isNotBlank() } ?: (if (isMarathi) "हिंगोली कनेक्ट ड्रायव्हर" else "Hingoli Connect Driver"),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = Color(0xFF0F172A),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xFFFEF9C3),
+                                border = BorderStroke(1.dp, Color(0xFFEAB308))
+                            ) {
+                                Text(
+                                    text = (ride.driverVehicleNumber?.takeIf { it.isNotBlank() }
+                                        ?: ride.driverVehicle?.takeIf { it.isNotBlank() }
+                                        ?: ride.vehicleType
+                                        ?: "MH-38"),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF1E293B),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        ride.driverPhone?.takeIf { it.isNotBlank() }?.let { phone ->
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFFDCFCE7),
-                                modifier = Modifier.size(44.dp)
+                                color = Color(0xFF16A34A),
+                                modifier = Modifier.size(42.dp).clickable { onCallDriver(phone) }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(26.dp))
+                                    Icon(Icons.Default.Call, contentDescription = "Call Driver", tint = Color.White, modifier = Modifier.size(20.dp))
                                 }
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = ride.driverName?.takeIf { it.isNotBlank() } ?: (if (isMarathi) "हिंगोली कनेक्ट ड्रायव्हर" else "Hingoli Connect Driver"),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp,
-                                    color = DarkSlate,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFF1F5F9),
-                                    border = BorderStroke(0.8.dp, Color(0xFFCBD5E1))
-                                ) {
+                        }
+                    }
+
+                    // Clean 4-Digit Boxed OTP Tiles
+                    if (!isStarted && !ride.ridePin.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
                                     Text(
-                                        text = (ride.driverVehicleNumber?.takeIf { it.isNotBlank() }
-                                            ?: ride.driverVehicle?.takeIf { it.isNotBlank() }
-                                            ?: ride.vehicleType
-                                            ?: "MH-38"),
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.5.sp,
+                                        text = if (isMarathi) "राईड PIN" else "Start PIN",
                                         color = Color(0xFF0F172A),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.5.sp
+                                    )
+                                    Text(
+                                        text = if (isMarathi) "ड्रायव्हरला सांगा" else "Share with driver",
+                                        color = Color(0xFF64748B),
+                                        fontSize = 10.5.sp
                                     )
                                 }
-                            }
-                            ride.driverPhone?.takeIf { it.isNotBlank() }?.let { phone ->
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color(0xFF16A34A),
-                                    modifier = Modifier.size(40.dp).clickable { onCallDriver(phone) }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Call, contentDescription = "Call Driver", tint = Color.White, modifier = Modifier.size(20.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ride.ridePin.toCharArray().forEach { digit ->
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = Color.White,
+                                            border = BorderStroke(1.2.dp, Color(0xFF16A34A)),
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = digit.toString(),
+                                                    color = Color(0xFF14532D),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 16.sp
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // Bold 4-Digit START PIN
-                    if (!isStarted && !ride.ridePin.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF16A34A),
-                            shadowElevation = 4.dp,
-                            modifier = Modifier.fillMaxWidth().scale(pinGlow)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = if (isMarathi) "राईड सुरू करण्यासाठी PIN" else "START RIDE PIN",
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                )
-                                Surface(shape = RoundedCornerShape(8.dp), color = Color.White) {
-                                    Text(
-                                        text = ride.ridePin.toCharArray().joinToString(" "),
-                                        color = Color(0xFF14532D),
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 20.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
+                    // Compact Pickup -> Drop & Outlined Cancel Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "${ride.pickupLocation ?: "Pickup"} → ${ride.dropLocation ?: "Drop"}",
                             fontSize = 11.5.sp,
-                            color = Color(0xFF166534),
+                            color = Color(0xFF475569),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(
-                            onClick = { showCancelDialog = true },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFFEF2F2),
+                            border = BorderStroke(1.dp, Color(0xFFFECACA)),
+                            modifier = Modifier.clickable { showCancelDialog = true }
                         ) {
                             Text(
-                                text = if (isMarathi) "रद्द करा" else "Cancel Trip",
+                                text = if (isMarathi) "रद्द करा" else "Cancel",
                                 color = Color(0xFFDC2626),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }

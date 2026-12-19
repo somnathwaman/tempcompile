@@ -2,10 +2,33 @@ package com.hingoli.delivery.ui.partner
 
 import android.content.Context
 import android.media.AudioManager
+import android.util.Log
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.webrtc.*
 
+data class PartnerOutgoingCallRequest(
+    val customerPhone: String,
+    val customerName: String,
+    val contextLabel: String
+)
+
+object PartnerCallBus {
+    private val _requests = MutableSharedFlow<PartnerOutgoingCallRequest>(extraBufferCapacity = 4)
+    val requests: SharedFlow<PartnerOutgoingCallRequest> = _requests.asSharedFlow()
+
+    fun requestCall(phone: String, name: String, contextLabel: String = "Hingoli Connect Call") {
+        val clean = phone.trim()
+        if (clean.isNotEmpty()) {
+            _requests.tryEmit(PartnerOutgoingCallRequest(clean, name.ifBlank { "Customer" }, contextLabel))
+        }
+    }
+}
+
 /**
- * Clean peer-to-peer WebRTC voice call engine using Google STUN servers.
+ * Clean peer-to-peer WebRTC voice call engine (2-way: caller & callee).
+ * Buffers remote ICE candidates until remote SDP is set so zero candidates are lost.
  * Powered by io.getstream:stream-webrtc-android:1.3.10 (16 KB page-size aligned).
  */
 class PartnerWebRtcAudioManager(
@@ -19,6 +42,9 @@ class PartnerWebRtcAudioManager(
     private var audioSource: AudioSource? = null
     private var localAudioTrack: AudioTrack? = null
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var remoteDescSet = false
+    private val pendingRemoteIce = mutableListOf<IceCandidate>()
+    private var disposed = false
 
     fun init() {
         if (factory != null) return
@@ -30,18 +56,25 @@ class PartnerWebRtcAudioManager(
     }
 
     private fun ensurePeerConnection(): PeerConnection? {
+        if (disposed) return null
         init()
         peerConnection?.let { return it }
         val iceServers = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
         )
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         }
         val pc = factory?.createPeerConnection(rtcConfig, object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {
+                Log.d("PartnerWebRTC", "signaling=$state")
+            }
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                Log.d("PartnerWebRTC", "ice=$state")
                 when (state) {
                     PeerConnection.IceConnectionState.CONNECTED,
                     PeerConnection.IceConnectionState.COMPLETED -> onConnected()
@@ -64,16 +97,64 @@ class PartnerWebRtcAudioManager(
             override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {}
         }) ?: return null
 
-        val constraints = MediaConstraints()
+        val constraints = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+        }
         audioSource = factory?.createAudioSource(constraints)
         localAudioTrack = factory?.createAudioTrack("HC_PARTNER_AUDIO", audioSource)
         localAudioTrack?.setEnabled(true)
         localAudioTrack?.let { pc.addTrack(it, listOf("HC_STREAM")) }
 
-        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-        audioManager.isSpeakerphoneOn = false
+        runCatching {
+            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            audioManager.isSpeakerphoneOn = false
+        }
         peerConnection = pc
         return pc
+    }
+
+    private fun flushPendingRemoteIce() {
+        val pc = peerConnection ?: return
+        val copy = synchronized(pendingRemoteIce) {
+            val c = pendingRemoteIce.toList()
+            pendingRemoteIce.clear()
+            c
+        }
+        copy.forEach { runCatching { pc.addIceCandidate(it) } }
+    }
+
+    fun createOffer(onOfferReady: (String) -> Unit, onError: (String) -> Unit) {
+        val pc = ensurePeerConnection() ?: return onError("WebRTC unavailable")
+        val constraints = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+        }
+        pc.createOffer(object : SimpleSdpObserver() {
+            override fun onCreateSuccess(desc: SessionDescription?) {
+                desc ?: return onError("Empty SDP offer")
+                pc.setLocalDescription(object : SimpleSdpObserver() {
+                    override fun onSetSuccess() = onOfferReady(desc.description)
+                    override fun onSetFailure(err: String?) = onError(err ?: "Set local offer failed")
+                }, desc)
+            }
+            override fun onCreateFailure(err: String?) = onError(err ?: "Create offer failed")
+        }, constraints)
+    }
+
+    fun setRemoteAnswer(sdpAnswer: String, onSet: () -> Unit = {}) {
+        val pc = peerConnection ?: return
+        val answer = SessionDescription(SessionDescription.Type.ANSWER, sdpAnswer)
+        pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                remoteDescSet = true
+                flushPendingRemoteIce()
+                onSet()
+            }
+            override fun onSetFailure(err: String?) {
+                Log.w("PartnerWebRTC", "setRemoteAnswer failed: $err")
+            }
+        }, answer)
     }
 
     fun answerOffer(remoteOfferSdp: String, onAnswerReady: (String) -> Unit, onError: (String) -> Unit) {
@@ -81,6 +162,8 @@ class PartnerWebRtcAudioManager(
         val offer = SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp)
         pc.setRemoteDescription(object : SimpleSdpObserver() {
             override fun onSetSuccess() {
+                remoteDescSet = true
+                flushPendingRemoteIce()
                 pc.createAnswer(object : SimpleSdpObserver() {
                     override fun onCreateSuccess(answerDesc: SessionDescription?) {
                         answerDesc ?: return onError("Empty SDP answer")
@@ -97,7 +180,13 @@ class PartnerWebRtcAudioManager(
     }
 
     fun addRemoteIce(sdpMid: String?, mLineIndex: Int, candidateSdp: String) {
-        peerConnection?.addIceCandidate(IceCandidate(sdpMid, mLineIndex, candidateSdp))
+        val candidate = IceCandidate(sdpMid, mLineIndex, candidateSdp)
+        val pc = peerConnection
+        if (pc != null && remoteDescSet) {
+            runCatching { pc.addIceCandidate(candidate) }
+        } else {
+            synchronized(pendingRemoteIce) { pendingRemoteIce.add(candidate) }
+        }
     }
 
     fun setMuted(muted: Boolean) {
@@ -105,10 +194,13 @@ class PartnerWebRtcAudioManager(
     }
 
     fun setSpeaker(enabled: Boolean) {
-        audioManager.isSpeakerphoneOn = enabled
+        runCatching { audioManager.isSpeakerphoneOn = enabled }
     }
 
     fun release() {
+        disposed = true
+        remoteDescSet = false
+        synchronized(pendingRemoteIce) { pendingRemoteIce.clear() }
         runCatching {
             peerConnection?.close()
             peerConnection?.dispose()

@@ -26,6 +26,7 @@ require_once __DIR__ . '/helpers/fcm_v1.php';
 require_once __DIR__ . '/helpers/super_app.php';
 require_once __DIR__ . '/helpers/partner_app.php';
 require_once __DIR__ . '/helpers/rtc_chat.php';
+require_once __DIR__ . '/helpers/popup_ads.php';
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
@@ -102,6 +103,10 @@ function routeRequest(string $method, array $segments): void {
             
         case 'banners':
             handleBanners($method, array_slice($segments, 1));
+            break;
+
+        case 'popup-ads':
+            handlePopupAds($method, array_slice($segments, 1));
             break;
             
         case 'cart':

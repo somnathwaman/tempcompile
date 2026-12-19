@@ -83,6 +83,20 @@ class ChatMessagingService : FirebaseMessagingService() {
         
         val type = message.data["type"]
         Log.d(TAG, "Notification type: $type")
+
+        // Handle incoming WebRTC voice call from Partner app
+        if (type == "incoming_call") {
+            val callId = message.data["call_id"]?.toLongOrNull() ?: 0L
+            val callerName = message.data["caller_name"] ?: title
+            val contextTitle = message.data["listing_title"] ?: body
+            com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, callerName, contextTitle)
+            showNotification("Incoming Call: $callerName", contextTitle, null, null, null, "incoming_call")
+            return
+        }
+        if (type == "call_ended") {
+            com.hingoli.hub.ui.call.ConsumerCallBus.clear()
+            return
+        }
         
         // Handle listing/broadcast notifications with deep linking
         if (type == "listing_approved" || type == "admin_broadcast") {

@@ -621,6 +621,12 @@ interface ApiService {
         @Body body: Map<String, @JvmSuppressWildcards Any?>
     ): Response<ApiResponse<WebRtcCallInitResponse>>
 
+    @POST("calls/{id}/answer")
+    suspend fun answerWebRtcCall(
+        @Path("id") callId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @POST("calls/{id}/ice")
     suspend fun sendWebRtcIce(
         @Path("id") callId: Long,
@@ -645,4 +651,15 @@ interface ApiService {
         @Path("id") productId: Long,
         @Body request: BidPositionRequest
     ): Response<ApiResponse<BidPositionResponse>>
+
+    @GET("popup-ads")
+    suspend fun getPopupAds(
+        @Query("app") app: String = "connect"
+    ): Response<com.hingoli.core.ads.PopupAdsResponse>
+
+    @POST("popup-ads/{id}/event")
+    suspend fun logPopupAdEvent(
+        @Path("id") adId: Long,
+        @Body body: com.hingoli.core.ads.PopupAdEventRequest
+    ): Response<com.hingoli.core.ads.PopupAdEventResponse>
 }

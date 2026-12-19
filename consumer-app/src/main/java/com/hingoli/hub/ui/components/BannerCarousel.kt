@@ -39,16 +39,23 @@ fun BannerCarousel(
 ) {
     if (banners.isEmpty()) return
 
-    val pagerState = rememberPagerState(pageCount = { banners.size })
+    val isCarousel = banners.size > 1
+    val virtualCount = if (isCarousel) Int.MAX_VALUE else banners.size
+    val initialPage = remember(banners.size) {
+        if (isCarousel) {
+            val mid = Int.MAX_VALUE / 2
+            mid - (mid % banners.size)
+        } else 0
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { virtualCount })
     val context = LocalContext.current
 
-    if (banners.size > 1) {
+    if (isCarousel) {
         LaunchedEffect(banners.size) {
             while (true) {
                 delay(autoScrollDelayMs)
                 if (!pagerState.isScrollInProgress) {
-                    val nextPage = (pagerState.currentPage + 1) % banners.size
-                    pagerState.animateScrollToPage(nextPage)
+                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
                 }
             }
         }
@@ -57,19 +64,19 @@ fun BannerCarousel(
     Column(modifier = modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
-            key = { page -> banners[page].bannerId },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(152.dp),
-            contentPadding = if (banners.size > 1) {
-                PaddingValues(start = 16.dp, end = 44.dp)
+            contentPadding = if (isCarousel) {
+                PaddingValues(horizontal = 26.dp)
             } else {
                 PaddingValues(horizontal = 16.dp)
             },
             pageSpacing = 10.dp,
             beyondViewportPageCount = 1
         ) { page ->
-            val banner = banners[page]
+            val realIndex = page % banners.size
+            val banner = banners[realIndex]
             val imageRequest = remember(banner.imageUrl) {
                 ImageRequest.Builder(context)
                     .data(banner.imageUrl)
@@ -87,10 +94,10 @@ fun BannerCarousel(
                         val pageOffset = (
                             (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                         ).absoluteValue
-                        val scale = 1f - (pageOffset * 0.08f).coerceIn(0f, 0.08f)
+                        val scale = 1f - (pageOffset * 0.06f).coerceIn(0f, 0.06f)
                         scaleX = scale
                         scaleY = scale
-                        alpha = 0.75f + (1f - pageOffset.coerceIn(0f, 1f)) * 0.25f
+                        alpha = 0.80f + (1f - pageOffset.coerceIn(0f, 1f)) * 0.20f
                     }
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFE2E8F0))
@@ -105,7 +112,7 @@ fun BannerCarousel(
             }
         }
 
-        if (banners.size > 1) {
+        if (isCarousel) {
             Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -113,7 +120,7 @@ fun BannerCarousel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(banners.size) { index ->
-                    val isSelected by remember { derivedStateOf { pagerState.currentPage == index } }
+                    val isSelected by remember { derivedStateOf { (pagerState.currentPage % banners.size) == index } }
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 3.dp)

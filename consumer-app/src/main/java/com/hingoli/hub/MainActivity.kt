@@ -88,6 +88,20 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     @Inject
     lateinit var razorpayCheckoutManager: com.hingoli.hub.ui.old.RazorpayCheckoutManager
 
+    @Inject
+    lateinit var popupAdManager: com.hingoli.hub.ui.ads.PopupAdManager
+
+    private val pendingDeepLinkUri = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uriStr = intent.dataString ?: intent.getStringExtra("deepLink")
+        if (!uriStr.isNullOrBlank()) {
+            pendingDeepLinkUri.value = uriStr
+        }
+    }
+
     override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
         razorpayCheckoutManager.dispatchSuccess(razorpayPaymentId, paymentData)
     }
@@ -130,14 +144,20 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         val userName = runBlocking { authRepository.getCurrentUserName() }
         val userPhone = runBlocking { authRepository.getCurrentUserPhone() }
         
-        // Get deep link extras from notification
+        // Get deep link extras from notification or VIEW intent
         val listingId = intent?.getStringExtra("listingId")?.toLongOrNull()
         val conversationId = intent?.getStringExtra("conversationId")
-        val deepLink = intent?.getStringExtra("deepLink")
+        val deepLink = intent?.dataString ?: intent?.getStringExtra("deepLink")
         val notificationType = intent?.getStringExtra("notificationType")
+        if (!deepLink.isNullOrBlank()) {
+            pendingDeepLinkUri.value = deepLink
+        }
         
         // Parse reel deep link from URL
         val reelId = parseReelDeepLink(intent)
+
+        // Prefetch popup ads in background immediately on launch
+        popupAdManager.fetchAndPrefetch()
         
         setContent {
             HingoliConnectTheme {
@@ -161,9 +181,12 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     chatRepository = chatRepository,
                     apiService = apiService,
                     sharedDataRepository = sharedDataRepository,
+                    popupAdManager = popupAdManager,
                     initialListingId = listingId,
                     initialConversationId = conversationId,
                     initialDeepLink = deepLink,
+                    liveDeepLinkUri = pendingDeepLinkUri.value,
+                    onConsumeLiveDeepLink = { pendingDeepLinkUri.value = null },
                     initialNotificationType = notificationType,
                     initialReelId = reelId
                 )
@@ -260,9 +283,12 @@ fun MainScreen(
     chatRepository: com.hingoli.hub.data.repository.ChatRepository,
     apiService: com.hingoli.hub.data.api.ApiService,
     sharedDataRepository: com.hingoli.hub.data.repository.SharedDataRepository,
+    popupAdManager: com.hingoli.hub.ui.ads.PopupAdManager,
     initialListingId: Long? = null,
     initialConversationId: String? = null,
     initialDeepLink: String? = null,
+    liveDeepLinkUri: String? = null,
+    onConsumeLiveDeepLink: () -> Unit = {},
     initialNotificationType: String? = null,
     initialReelId: Int? = null
 ) {
@@ -314,7 +340,95 @@ fun MainScreen(
     var currentUserName by remember { mutableStateOf(userName) }
     var currentUserPhone by remember { mutableStateOf(userPhone) }
     
-    // TEMP: Allow deep link navigation without redirecting to Login while login is disabled
+    // Track popup ads on every screen visit + app open
+    val activePopupAd by popupAdManager.activeAd.collectAsState()
+    var appOpenAdChecked by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(currentDestination?.route) {
+        val route = currentDestination?.route
+        if (!route.isNullOrBlank() && route != Screen.Login.route) {
+            val isOpen = !appOpenAdChecked
+            appOpenAdChecked = true
+            popupAdManager.onScreenVisited(route, isAppOpen = isOpen)
+        }
+    }
+
+    // Handle universal deep links (cold start + warm onNewIntent + popup ad CTAs)
+    val dispatchDeepLink: (String) -> Unit = { rawUrl ->
+        val target = com.hingoli.core.deeplink.HingoliDeepLink.parse(rawUrl)
+        Log.d("DeepLink", "Dispatching: $rawUrl -> $target")
+        when (target) {
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Home ->
+                navController.navigate(Screen.Home.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Services ->
+                navController.navigate(Screen.Services.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.AllServices ->
+                navController.navigate(Screen.AllServices.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Market ->
+                navController.navigate(Screen.Old.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Transport ->
+                navController.navigate(Screen.Transport.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Businesses ->
+                navController.navigate(Screen.Businesses.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Jobs ->
+                navController.navigate(Screen.Jobs.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Reel ->
+                navController.navigate(Screen.Reels.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ListingDetail ->
+                navController.navigate(Screen.ListingDetail.createRoute(target.listingId))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ListingsByCategory ->
+                navController.navigate(Screen.Listings.createRoute(target.listingType, target.categoryId, target.categoryName))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.OldProductsByCategory ->
+                navController.navigate(Screen.OldProducts.createRoute(target.categoryId, target.categoryName))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ProductDetail ->
+                navController.navigate(Screen.OldProductDetail.createRoute(target.productId, target.condition))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ChatList ->
+                navController.navigate(Screen.ChatList.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Conversation ->
+                navController.navigate(Screen.Conversation.createRoute(target.conversationId, target.title, target.prefill))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PostListing ->
+                navController.navigate(Screen.PostListing.createRoute(target.listingType))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PostProduct ->
+                navController.navigate(Screen.PostProduct.createRoute(target.listingType, target.condition))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.MyListings ->
+                navController.navigate(Screen.MyListings.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.EditProfile ->
+                navController.navigate(Screen.EditProfile.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Notifications ->
+                navController.navigate(Screen.Notifications.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.CityHub ->
+                navController.navigate(Screen.CityHub.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.B2bWholesale ->
+                navController.navigate(Screen.B2bWholesale.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.NearMe ->
+                navController.navigate(Screen.NearMe.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.FoodDelivery ->
+                navController.navigate(Screen.FoodDelivery.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.HealthEmergency ->
+                navController.navigate(Screen.HealthEmergency.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Account ->
+                navController.navigate(Screen.Account.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.MyBookings ->
+                navController.navigate(Screen.MyBookings.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.SavedFavorites ->
+                navController.navigate(Screen.SavedFavorites.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.Cart ->
+                navController.navigate(Screen.Cart.route) { launchSingleTop = true }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.WebPage ->
+                navController.navigate(Screen.WebPage.createRoute(target.title, target.url))
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ExternalUrl -> {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target.url)))
+                }
+            }
+            else -> { /* Partner-specific URL: open in external browser/Play/Partner app */
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(rawUrl)))
+                }
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (initialNotificationType == "admin_notification") {
             navController.navigate(Screen.Notifications.route)
@@ -324,6 +438,14 @@ fun MainScreen(
         initialReelId?.let { reelId ->
             Log.d("DeepLink", "Opening reel: $reelId")
             navController.navigate(Screen.Reels.route)
+        }
+    }
+
+    LaunchedEffect(liveDeepLinkUri) {
+        val uri = liveDeepLinkUri
+        if (!uri.isNullOrBlank()) {
+            dispatchDeepLink(uri)
+            onConsumeLiveDeepLink()
         }
     }
     
@@ -399,6 +521,31 @@ fun MainScreen(
         onConsumeShodhMode = { shodhMode = null },
         onSwitchMiniAppTab = switchMiniAppTab
     )
+
+    // Orientation-aware full-screen Image/Video Popup Ad Overlay
+    activePopupAd?.let { ad ->
+        com.hingoli.hub.ui.ads.PopupAdOverlay(
+            ad = ad,
+            playableVideoUriProvider = popupAdManager::getPlayableVideoUri,
+            onDismiss = { popupAdManager.onAdDismissed(ad) },
+            onCtaClick = { clickedAd ->
+                popupAdManager.onAdClicked(clickedAd)
+                if (clickedAd.deeplinkUrl.isNotBlank()) {
+                    dispatchDeepLink(clickedAd.deeplinkUrl)
+                }
+            }
+        )
+    }
+
+    // Incoming In-App WebRTC Call from Partner (Drivers / Delivery / Shops / Services)
+    val incomingPartnerCall by com.hingoli.hub.ui.call.ConsumerCallBus.incoming.collectAsState()
+    incomingPartnerCall?.let { call ->
+        com.hingoli.hub.ui.call.ConsumerIncomingCallOverlay(
+            call = call,
+            apiService = apiService,
+            onDismiss = { com.hingoli.hub.ui.call.ConsumerCallBus.clear() }
+        )
+    }
 }
 
 @Composable

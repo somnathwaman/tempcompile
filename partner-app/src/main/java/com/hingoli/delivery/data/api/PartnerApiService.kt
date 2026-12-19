@@ -113,6 +113,9 @@ interface PartnerApiService {
     @GET("calls/incoming")
     suspend fun getIncomingCalls(): Response<ApiResponse<List<WebRtcCallInfo>>>
 
+    @POST("calls/initiate")
+    suspend fun initiateCall(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
     @POST("calls/{id}/answer")
     suspend fun answerCall(@Path("id") callId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
 
@@ -251,4 +254,15 @@ interface PartnerApiService {
         @Path("id") reviewId: Long,
         @Body body: Map<String, String>
     ): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("popup-ads")
+    suspend fun getPopupAds(
+        @Query("app") app: String = "partner"
+    ): Response<com.hingoli.core.ads.PopupAdsResponse>
+
+    @POST("popup-ads/{id}/event")
+    suspend fun logPopupAdEvent(
+        @Path("id") adId: Long,
+        @Body body: com.hingoli.core.ads.PopupAdEventRequest
+    ): Response<com.hingoli.core.ads.PopupAdEventResponse>
 }

@@ -55,7 +55,11 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @javax.inject.Inject
+    lateinit var popupAdManager: com.hingoli.delivery.ui.ads.PartnerPopupAdManager
+
     private val pendingAcceptCallId = mutableStateOf<Long?>(null)
+    private val pendingDeepLinkUri = mutableStateOf<String?>(null)
 
     private fun extractCallAction(intent: android.content.Intent?) {
         val action = intent?.getStringExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
@@ -65,11 +69,16 @@ class MainActivity : ComponentActivity() {
             pendingAcceptCallId.value = cid
             intent?.removeExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
         }
+        val deepUri = intent?.dataString ?: intent?.getStringExtra("deepLink")
+        if (!deepUri.isNullOrBlank()) {
+            pendingDeepLinkUri.value = deepUri
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         extractCallAction(intent)
+        popupAdManager.fetchAndPrefetch()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -83,8 +92,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             HingoliPartnerTheme {
                 HingoliPartnerAppRoot(
+                    popupAdManager = popupAdManager,
                     pendingAcceptCallId = pendingAcceptCallId.value,
-                    onConsumePendingAcceptCall = { pendingAcceptCallId.value = null }
+                    onConsumePendingAcceptCall = { pendingAcceptCallId.value = null },
+                    pendingDeepLinkUri = pendingDeepLinkUri.value,
+                    onConsumeDeepLink = { pendingDeepLinkUri.value = null }
                 )
             }
         }
@@ -108,12 +120,77 @@ sealed class PartnerTab(val route: String, val labelEn: String, val labelMr: Str
 @Composable
 fun HingoliPartnerAppRoot(
     viewModel: PartnerViewModel = hiltViewModel(),
+    popupAdManager: com.hingoli.delivery.ui.ads.PartnerPopupAdManager,
     pendingAcceptCallId: Long? = null,
-    onConsumePendingAcceptCall: () -> Unit = {}
+    onConsumePendingAcceptCall: () -> Unit = {},
+    pendingDeepLinkUri: String? = null,
+    onConsumeDeepLink: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val activePopupAd by popupAdManager.activeAd.collectAsState()
+    var appOpenPopupTriggered by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.profile?.partnerId) {
+        popupAdManager.setPartnerId(state.profile?.partnerId)
+    }
+
+    val openPartnerExternalOrLink: (String) -> Unit = { rawUrl ->
+        val parsed = com.hingoli.core.deeplink.HingoliDeepLink.parse(rawUrl)
+        when (parsed) {
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerRegister -> {
+                if (!state.isLoggedIn) {
+                    parsed.role?.let { roleKey ->
+                        com.hingoli.delivery.data.model.PartnerRole.entries
+                            .firstOrNull { it.code.equals(roleKey, ignoreCase = true) }
+                            ?.let { viewModel.selectJoinRole(it) }
+                    }
+                    viewModel.setAuthMode(PartnerAuthMode.REGISTER)
+                }
+            }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerLogin -> {
+                if (!state.isLoggedIn) viewModel.setAuthMode(PartnerAuthMode.LOGIN)
+            }
+            is com.hingoli.core.deeplink.HingoliDeepLinkTarget.ExternalUrl -> {
+                runCatching {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(parsed.url)))
+                }
+            }
+            else -> {
+                if (rawUrl.startsWith("http") && !rawUrl.contains("/partner")) {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(rawUrl)))
+                    }
+                }
+            }
+        }
+    }
+
+    // Track popup ads on auth landing / logged-in launch
+    LaunchedEffect(state.isLoggedIn, state.authMode) {
+        if (!state.isLoggedIn && !state.isCheckingAuth) {
+            val screenKey = if (state.authMode == PartnerAuthMode.LOGIN) "login" else "join_as"
+            val isOpen = !appOpenPopupTriggered
+            appOpenPopupTriggered = true
+            popupAdManager.onScreenVisited(screenKey, isAppOpen = isOpen)
+        }
+    }
+
+    // Render orientation-aware popup ad overlay globally (also over auth screens)
+    activePopupAd?.let { ad ->
+        if (!state.isLoggedIn) {
+            com.hingoli.delivery.ui.ads.PartnerPopupAdOverlay(
+                ad = ad,
+                playableVideoUriProvider = popupAdManager::getPlayableVideoUri,
+                onDismiss = { popupAdManager.onAdDismissed(ad) },
+                onCtaClick = { clickedAd ->
+                    popupAdManager.onAdClicked(clickedAd)
+                    if (clickedAd.deeplinkUrl.isNotBlank()) openPartnerExternalOrLink(clickedAd.deeplinkUrl)
+                }
+            )
+        }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -210,21 +287,31 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Active WebRTC call ICE/status polling — STOPS polling once P2P audio connects!
-    LaunchedEffect(state.activeCall?.callId) {
+    // Active WebRTC call ICE/status polling — supports BOTH incoming ("callee") & outgoing ("caller")!
+    var isOutgoingWebRtcCall by remember { mutableStateOf(false) }
+    var outgoingAnswerApplied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.activeCall?.callId, isOutgoingWebRtcCall) {
         val active = state.activeCall ?: return@LaunchedEffect
+        if (active.callId <= 0L) return@LaunchedEffect
+        val forSide = if (isOutgoingWebRtcCall) "caller" else "callee"
         var lastIceId = 0L
         var attempts = 0
-        while (attempts < 45) {
+        while (attempts < 60) {
             attempts++
-            // Stop polling completely once WebRTC audio is connected (pure P2P + FCM hangup push!)
-            if (state.callStatusText.contains("Connected", ignoreCase = true)) {
+            val connected = state.callStatusText.contains("कनेक्ट झाले") || state.callStatusText.contains("Connected", ignoreCase = true)
+            if (connected) {
                 delay(15_000L)
                 continue
             }
-            when (val st = viewModel.fetchCallState(active.callId, lastIceId)) {
+            when (val st = viewModel.fetchCallState(active.callId, lastIceId, forSide)) {
                 is Result.Success -> {
                     val d = st.data
+                    if (isOutgoingWebRtcCall && !outgoingAnswerApplied && !d.sdpAnswer.isNullOrBlank()) {
+                        outgoingAnswerApplied = true
+                        rtcManager.value?.setRemoteAnswer(d.sdpAnswer)
+                        viewModel.updateCallStatus("कनेक्ट होत आहे...")
+                    }
                     d.peerIce.forEach { ice ->
                         rtcManager.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)
                         if (ice.candidateId > lastIceId) lastIceId = ice.candidateId
@@ -232,13 +319,103 @@ fun HingoliPartnerAppRoot(
                     if (d.status in listOf("ended", "rejected", "missed")) {
                         rtcManager.value?.release()
                         rtcManager.value = null
+                        isOutgoingWebRtcCall = false
+                        outgoingAnswerApplied = false
                         viewModel.setActiveCall(null)
                         break
                     }
                 }
                 is Result.Error -> Unit
             }
-            delay(2_000L)
+            delay(1_800L)
+        }
+    }
+
+    // Listen to PartnerCallBus so ALL Call buttons across Partner place IN-APP WebRTC calls first!
+    LaunchedEffect(Unit) {
+        PartnerCallBus.requests.collect { req ->
+            val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!hasMic) {
+                permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                snackbarHostState.showSnackbar("इन-अॅप कॉलसाठी Microphone permission द्या आणि पुन्हा कॉल दाबा.")
+                return@collect
+            }
+            val tempCall = com.hingoli.delivery.data.model.WebRtcCallInfo(
+                callId = 0L,
+                callerName = req.customerName,
+                listingTitle = req.contextLabel,
+                status = "initiating"
+            )
+            isOutgoingWebRtcCall = true
+            outgoingAnswerApplied = false
+            viewModel.setActiveCall(tempCall, "इन-अॅप कॉल सुरू होत आहे...")
+            var createdCallId: Long? = null
+            val pendingLocalIce = mutableListOf<Triple<String?, Int, String>>()
+            val mgr = PartnerWebRtcAudioManager(
+                context = context,
+                onLocalIceCandidate = { mid, idx, sdp ->
+                    val cid = createdCallId
+                    if (cid != null && cid > 0L) {
+                        scope.launch { viewModel.sendIce(cid, "caller", mid, idx, sdp) }
+                    } else {
+                        synchronized(pendingLocalIce) { pendingLocalIce.add(Triple(mid, idx, sdp)) }
+                    }
+                },
+                onConnected = { viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)") },
+                onDisconnected = {
+                    viewModel.updateCallStatus("कॉल समाप्त")
+                    val cid = createdCallId
+                    rtcManager.value?.release()
+                    rtcManager.value = null
+                    isOutgoingWebRtcCall = false
+                    outgoingAnswerApplied = false
+                    if (cid != null && cid > 0L) viewModel.endCallRemote(cid, "ended")
+                    else viewModel.setActiveCall(null)
+                }
+            )
+            rtcManager.value = mgr
+            mgr.createOffer(
+                onOfferReady = { offerSdp ->
+                    scope.launch {
+                        when (val res = viewModel.initiateCustomerCall(req.customerPhone, req.customerName, req.contextLabel, offerSdp)) {
+                            is Result.Success -> {
+                                val cid = res.data
+                                createdCallId = cid
+                                viewModel.setActiveCall(tempCall.copy(callId = cid, status = "ringing"), "रिंगिंग (${req.customerName})...")
+                                val buffered = synchronized(pendingLocalIce) {
+                                    val c = pendingLocalIce.toList()
+                                    pendingLocalIce.clear()
+                                    c
+                                }
+                                buffered.forEach { (mid, idx, sdp) ->
+                                    viewModel.sendIce(cid, "caller", mid, idx, sdp)
+                                }
+                            }
+                            is Result.Error -> {
+                                // Only fall back to phone dialer if customer genuinely isn't reachable on in-app calls
+                                rtcManager.value?.release()
+                                rtcManager.value = null
+                                isOutgoingWebRtcCall = false
+                                viewModel.setActiveCall(null)
+                                val digits = req.customerPhone.filter { it.isDigit() }.takeLast(10)
+                                snackbarHostState.showSnackbar("ग्राहक इन-अॅप कॉलसाठी उपलब्ध नाही — फोन डायलर उघडत आहे.")
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:+91$digits"))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                onError = { err ->
+                    rtcManager.value?.release()
+                    rtcManager.value = null
+                    isOutgoingWebRtcCall = false
+                    viewModel.setActiveCall(null)
+                    scope.launch { snackbarHostState.showSnackbar("कॉल सुरू झाला नाही: $err") }
+                }
+            )
         }
     }
 
@@ -425,6 +602,44 @@ fun HingoliPartnerAppRoot(
     }
 
     val navController = rememberNavController()
+    val navRouteEntry by navController.currentBackStackEntryAsState()
+    val currentPartnerRoute = navRouteEntry?.destination?.route
+
+    LaunchedEffect(currentPartnerRoute) {
+        if (!currentPartnerRoute.isNullOrBlank()) {
+            val isOpen = !appOpenPopupTriggered
+            appOpenPopupTriggered = true
+            popupAdManager.onScreenVisited(currentPartnerRoute, isAppOpen = isOpen)
+        }
+    }
+
+    LaunchedEffect(pendingDeepLinkUri) {
+        val raw = pendingDeepLinkUri
+        if (!raw.isNullOrBlank()) {
+            val parsed = com.hingoli.core.deeplink.HingoliDeepLink.parse(raw)
+            val destRoute = when (parsed) {
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerRequests -> PartnerTab.Requests.route
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerManage -> PartnerTab.Manage.route
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerInbox -> PartnerTab.Inbox.route
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerAccount -> PartnerTab.Account.route
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerHome -> PartnerTab.Home.route
+                else -> null
+            }
+            if (destRoute != null) {
+                runCatching {
+                    navController.navigate(destRoute) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            } else {
+                openPartnerExternalOrLink(raw)
+            }
+            onConsumeDeepLink()
+        }
+    }
+
     // Strictly isolated bottom tabs per single role!
     val tabs = remember(role) {
         when {
@@ -441,18 +656,29 @@ fun HingoliPartnerAppRoot(
         bottomBar = {
             Surface(
                 color = Color.White,
-                shadowElevation = 10.dp,
+                shadowElevation = 0.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDest = navBackStackEntry?.destination
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .height(66.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .background(Color.White)
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.union(
+                                WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)
+                            )
+                        )
                 ) {
+                    HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(62.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     tabs.forEach { tab ->
                         val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
                         val accent = when {
@@ -471,12 +697,14 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Home -> R.drawable.ic_color_home
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.AUTO_RIDER -> R.drawable.ic_rapido_auto
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> R.drawable.ic_rapido_cab
-                            tab == PartnerTab.Requests && (role == com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER || role.isDeliveryBoy) -> R.drawable.ic_rapido_parcel
+                            tab == PartnerTab.Requests && role.isDeliveryBoy -> R.drawable.ic_partner_delivery_boy
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER -> R.drawable.ic_rapido_parcel
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
-                            tab == PartnerTab.Requests -> R.drawable.ic_color_mechanic
+                            tab == PartnerTab.Requests -> R.drawable.ic_partner_electrician
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> R.drawable.ic_rapido_cab
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
-                            tab == PartnerTab.Manage -> R.drawable.ic_color_mechanic
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.BUSINESS_DIRECTORY -> R.drawable.ic_partner_shop
+                            tab == PartnerTab.Manage -> R.drawable.ic_partner_electrician
                             tab == PartnerTab.Inbox -> R.drawable.ic_color_shodh
                             else -> R.drawable.ic_color_account
                         }
@@ -513,19 +741,19 @@ fun HingoliPartnerAppRoot(
                                     .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
                                     .background(if (selected) accent else Color.Transparent)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Box(
                                 modifier = Modifier
-                                    .height(32.dp)
-                                    .width(48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .height(30.dp)
+                                    .width(46.dp)
+                                    .clip(RoundedCornerShape(15.dp))
                                     .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painter = painterResource(id = drawableRes),
                                     contentDescription = label,
-                                    modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_rapido_parcel) 28.dp else 24.dp)
+                                    modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
@@ -537,6 +765,7 @@ fun HingoliPartnerAppRoot(
                                 maxLines = 1
                             )
                         }
+                    }
                     }
                 }
             }
@@ -746,6 +975,39 @@ fun HingoliPartnerAppRoot(
     }
 
     // Top Popup for Incoming WebRTC Call (Accept / Decline) + Full-screen Active Call UI
+    activePopupAd?.let { ad ->
+        if (state.isLoggedIn) {
+            com.hingoli.delivery.ui.ads.PartnerPopupAdOverlay(
+                ad = ad,
+                playableVideoUriProvider = popupAdManager::getPlayableVideoUri,
+                onDismiss = { popupAdManager.onAdDismissed(ad) },
+                onCtaClick = { clickedAd ->
+                    popupAdManager.onAdClicked(clickedAd)
+                    val target = com.hingoli.core.deeplink.HingoliDeepLink.parse(clickedAd.deeplinkUrl)
+                    val destRoute = when (target) {
+                        is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerRequests -> PartnerTab.Requests.route
+                        is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerManage -> PartnerTab.Manage.route
+                        is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerInbox -> PartnerTab.Inbox.route
+                        is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerAccount -> PartnerTab.Account.route
+                        is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerHome -> PartnerTab.Home.route
+                        else -> null
+                    }
+                    if (destRoute != null) {
+                        runCatching {
+                            navController.navigate(destRoute) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    } else if (clickedAd.deeplinkUrl.isNotBlank()) {
+                        openPartnerExternalOrLink(clickedAd.deeplinkUrl)
+                    }
+                }
+            )
+        }
+    }
+
     val incoming = state.incomingCall
     val activeCall = state.activeCall
 
@@ -754,32 +1016,40 @@ fun HingoliPartnerAppRoot(
         val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
             permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-        }
-        viewModel.setActiveCall(callToAnswer, "कनेक्ट होत आहे...")
-        val mgr = PartnerWebRtcAudioManager(
-            context = context,
-            onLocalIceCandidate = { mid, idx, sdp ->
-                scope.launch { viewModel.sendIce(callToAnswer.callId, "callee", mid, idx, sdp) }
-            },
-            onConnected = { viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)") },
-            onDisconnected = {
-                viewModel.updateCallStatus("कॉल समाप्त")
-                viewModel.endCallRemote(callToAnswer.callId, "ended")
-            }
-        )
-        rtcManager.value = mgr
-        val offer = callToAnswer.sdpOffer
-        if (!offer.isNullOrBlank()) {
-            mgr.answerOffer(
-                remoteOfferSdp = offer,
-                onAnswerReady = { answerSdp ->
-                    scope.launch {
-                        viewModel.answerCallSdp(callToAnswer.callId, answerSdp)
-                        viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)")
-                    }
+            scope.launch { snackbarHostState.showSnackbar("कॉल स्वीकारण्यासाठी Microphone permission द्या आणि पुन्हा 'स्वीकारा' दाबा.") }
+        } else {
+            isOutgoingWebRtcCall = false
+            outgoingAnswerApplied = false
+            viewModel.setActiveCall(callToAnswer, "कनेक्ट होत आहे...")
+            val mgr = PartnerWebRtcAudioManager(
+                context = context,
+                onLocalIceCandidate = { mid, idx, sdp ->
+                    scope.launch { viewModel.sendIce(callToAnswer.callId, "callee", mid, idx, sdp) }
                 },
-                onError = { err -> viewModel.updateCallStatus("Error: $err") }
+                onConnected = { viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)") },
+                onDisconnected = {
+                    viewModel.updateCallStatus("कॉल समाप्त")
+                    rtcManager.value?.release()
+                    rtcManager.value = null
+                    viewModel.endCallRemote(callToAnswer.callId, "ended")
+                }
             )
+            rtcManager.value = mgr
+            val offer = callToAnswer.sdpOffer
+            if (!offer.isNullOrBlank()) {
+                mgr.answerOffer(
+                    remoteOfferSdp = offer,
+                    onAnswerReady = { answerSdp ->
+                        scope.launch {
+                            viewModel.answerCallSdp(callToAnswer.callId, answerSdp)
+                            viewModel.updateCallStatus("ऑडिओ कनेक्ट होत आहे...")
+                        }
+                    },
+                    onError = { err -> viewModel.updateCallStatus("Error: $err") }
+                )
+            } else {
+                viewModel.updateCallStatus("कॉल सिग्नल उपलब्ध नाही")
+            }
         }
     }
 
