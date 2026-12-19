@@ -234,16 +234,6 @@ fun FullScreenDrawerContent(
             subtitleColor = subtitleColor
         )
 
-        // Merchant / Service Provider Dashboard
-        DrawerMenuRow(
-            icon = Icons.Default.Dashboard,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "बिझनेस पार्टनर डॅशबोर्ड" else "Partner Dashboard",
-            badge = "₹99 / ₹199",
-            onClick = onPartnerDashboardClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-
         // Saved Favorites
         DrawerMenuRow(
             icon = Icons.Default.Bookmark,

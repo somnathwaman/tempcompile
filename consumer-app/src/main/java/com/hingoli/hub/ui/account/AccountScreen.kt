@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hingoli.hub.BuildConfig
-import com.hingoli.hub.data.settings.AdminProviderRole
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.HingoliConnectLogoMark
@@ -48,10 +47,6 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
-    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
-        ?: remember { mutableStateOf(false) }
-    val adminRole by settingsManager?.adminRoleFlow?.collectAsState(initial = AdminProviderRole.BUSINESS)
-        ?: remember { mutableStateOf(AdminProviderRole.BUSINESS) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
 
     val packageInfo = remember(context) {
@@ -61,7 +56,7 @@ fun AccountScreen(
             null
         }
     }
-    val versionName = packageInfo?.versionName ?: "1.0.10"
+    val versionName = packageInfo?.versionName ?: BuildConfig.VERSION_NAME
 
     Scaffold(
         topBar = {
@@ -83,7 +78,7 @@ fun AccountScreen(
                             fontSize = 18.sp
                         )
                         Text(
-                            text = if (isMarathi) "प्रोफाइल, बुकिंग, व्यवसाय आणि सेटिंग्ज" else "Profile, Bookings, Business & Settings",
+                            text = if (isMarathi) "प्रोफाइल, बुकिंग आणि सेटिंग्ज" else "Profile, Bookings & Settings",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 11.sp
                         )
@@ -168,102 +163,7 @@ fun AccountScreen(
                 }
             }
 
-            // General vs Admin Mode Toggle Card
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, if (isAdminMode) PrimaryBlue.copy(alpha = 0.45f) else BorderLight),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isMarathi) "अ‍ॅप मोड (General vs Admin)" else "App Mode (General vs Admin)",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = if (isAdminMode) {
-                                        if (isMarathi) "अ‍ॅडमिन / प्रदाता मोड सुरू (Admin Mode ON)" else "Admin / Provider Dashboard active"
-                                    } else {
-                                        if (isMarathi) "सामान्य ग्राहक मोड (General User)" else "General Customer App active"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    color = if (isAdminMode) PrimaryBlue else TextSecondary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Switch(
-                                checked = isAdminMode,
-                                onCheckedChange = { checked ->
-                                    scope.launch { settingsManager?.setAdminMode(checked) }
-                                }
-                            )
-                        }
-
-                        if (isAdminMode) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(color = BorderLight)
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (isMarathi) "नोंदणीकृत व्यवसाय प्रकार निवडा:" else "Registered Account Type:",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = PrimaryDark
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AdminProviderRole.entries.forEach { role ->
-                                val selectedRole = adminRole == role
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 3.dp)
-                                        .clickable {
-                                            scope.launch { settingsManager?.setAdminProviderRole(role) }
-                                        },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selectedRole) PrimaryBlue.copy(alpha = 0.08f) else Color(0xFFF8FAFC),
-                                    border = BorderStroke(
-                                        width = if (selectedRole) 1.5.dp else 1.dp,
-                                        color = if (selectedRole) PrimaryBlue else BorderLight
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (isMarathi) role.titleMr else role.titleEn,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.5.sp,
-                                                color = if (selectedRole) PrimaryDark else TextPrimary
-                                            )
-                                            Text(
-                                                text = if (isMarathi) role.subtitleMr else role.subtitleEn,
-                                                fontSize = 10.5.sp,
-                                                color = TextSecondary
-                                            )
-                                        }
-                                        if (selectedRole) {
-                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Quick Hub Shortcuts
+            // Quick Hub Shortcuts (Customer-only — Partner tools live in Hingoli Connect Partner app)
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -295,52 +195,6 @@ fun AccountScreen(
                             title = if (isMarathi) "नोकरी व भरती" else "Jobs & Notices",
                             onClick = { onNavigate(Screen.Jobs.route) }
                         )
-                        if (isAdminMode) {
-                            HorizontalDivider(color = BorderLight)
-                            AccountRow(
-                                icon = Icons.Default.Dashboard,
-                                title = if (isMarathi) "अ‍ॅडमिन / प्रदाता डॅशबोर्ड" else "Admin / Provider Dashboard",
-                                onClick = { onNavigate(Screen.PartnerDashboard.route) }
-                            )
-                            HorizontalDivider(color = BorderLight)
-                            AccountRow(
-                                icon = Icons.Default.Inventory2,
-                                title = if (isMarathi) "माझ्या जाहिराती व्यवस्थापित करा" else "Manage My Listings",
-                                onClick = { onNavigate(Screen.MyListings.route) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Admin-only Registration Section (completely hidden in General mode)
-            if (isAdminMode) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, BorderLight),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                            AccountRow(
-                                icon = Icons.Default.Build,
-                                title = if (isMarathi) "नवीन सेवा जोडा" else "Add New Service",
-                                onClick = { onNavigate(Screen.PostListing.createRoute("services")) }
-                            )
-                            HorizontalDivider(color = BorderLight)
-                            AccountRow(
-                                icon = Icons.Default.Storefront,
-                                title = if (isMarathi) "नवीन व्यवसाय / ट्रॅव्हल्स जोडा" else "Add New Business / Agency",
-                                onClick = { onNavigate(Screen.PostListing.createRoute("business")) }
-                            )
-                            HorizontalDivider(color = BorderLight)
-                            AccountRow(
-                                icon = Icons.Default.ShoppingBag,
-                                title = if (isMarathi) "नवीन शॉप उत्पादन जोडा" else "Add Shop Product",
-                                onClick = { onNavigate(Screen.PostProduct.createRoute("selling", "new")) }
-                            )
-                        }
                     }
                 }
             }

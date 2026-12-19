@@ -354,17 +354,6 @@ fun CityHubScreen(
                                     Text("Akola Road, Hingoli (MH)", fontSize = 12.sp, color = TextSecondary)
                                 }
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = { onSuperAppNavigate(Screen.PartnerDashboard.route) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
-                            ) {
-                                Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Switch to Business / Partner Mode ⇄", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                            }
                         }
                     }
                 }

@@ -68,9 +68,8 @@ class SettingsManager @Inject constructor(
         preferences[USE_SYSTEM_THEME_KEY] ?: true
     }
 
-    val isAdminModeFlow: Flow<Boolean> = context.settingsDataStore.data.map { preferences ->
-        (preferences[USER_MODE_KEY] ?: AppUserMode.GENERAL.code) == AppUserMode.ADMIN.code
-    }
+    // Customer-only app: Admin/Partner features moved exclusively to Hingoli Connect Partner app
+    val isAdminModeFlow: Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
 
     val adminRoleFlow: Flow<AdminProviderRole> = context.settingsDataStore.data.map { preferences ->
         val code = preferences[ADMIN_ROLE_KEY] ?: AdminProviderRole.BUSINESS.code

@@ -69,13 +69,17 @@ fun LoginScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Hingoli Connect Logo
-                    Image(
-                        painter = painterResource(id = com.hingoli.hub.R.drawable.hingoli_hub_logo),
-                        contentDescription = "Hingoli Connect Logo",
-                        modifier = Modifier.size(180.dp),
-                        contentScale = ContentScale.Fit
-                    )
+                    // Hingoli Connect Logo (vector mark — crisp at all DPIs, avoids 473KB bundled JPG & adaptive-icon painter crash)
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = Color(0xFFF0F7FF),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.size(116.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            com.hingoli.hub.ui.components.HingoliConnectLogoMark(size = 84.dp)
+                        }
+                    }
                     
                     Spacer(modifier = Modifier.height(12.dp))
                     

@@ -1003,13 +1003,6 @@ fun CategoryScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(if (isMarathi) "प्रमुख स्थानिक व्यवसाय" else "Featured Local Businesses", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary)
-                                            Text(
-                                                text = if (isMarathi) "₹199/महिना बूस्ट" else "Boost ₹199/mo",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = ShodhThemeColor,
-                                                modifier = Modifier.clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) }
-                                            )
                                         }
                                     }
 

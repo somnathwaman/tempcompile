@@ -88,7 +88,6 @@ import com.hingoli.hub.data.model.AppStats
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.ShopProduct
-import com.hingoli.hub.data.settings.AdminProviderRole
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.city.CitySelectionBottomSheet
@@ -142,10 +141,6 @@ fun HomeScreen(
     var showCityPicker by remember { mutableStateOf(false) }
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
-    val isAdminMode by settingsManager?.isAdminModeFlow?.collectAsState(initial = false)
-        ?: remember { mutableStateOf(false) }
-    val adminRole by settingsManager?.adminRoleFlow?.collectAsState(initial = AdminProviderRole.BUSINESS)
-        ?: remember { mutableStateOf(AdminProviderRole.BUSINESS) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
 
     // Pre-fetch user's exact Hingoli city GPS location silently in background while on Home
@@ -469,88 +464,6 @@ fun HomeScreen(
                     onJobsClick = { onSuperAppNavigate(Screen.Jobs.route) },
                     onSuperAppNavigate = onSuperAppNavigate
                 )
-            }
-
-            // Admin / Provider Role Workspace Banner (ONLY visible when Admin Mode ON in Settings)
-            if (isAdminMode) {
-                item(key = "admin_role_workspace") {
-                    val roleTitle = when (adminRole) {
-                        AdminProviderRole.BUSINESS -> if (isMarathi) "व्यवसाय / ट्रॅव्हल एजन्सी डॅशबोर्ड" else "Business & Agency Dashboard"
-                        AdminProviderRole.SERVICE -> if (isMarathi) "सेवा तज्ञ डॅशबोर्ड" else "Service Provider Dashboard"
-                        AdminProviderRole.SHOP -> if (isMarathi) "दुकान / विक्रेता डॅशबोर्ड" else "Shop Seller Dashboard"
-                        AdminProviderRole.AUTO -> if (isMarathi) "ऑटो चालक राईड पॅनेल" else "Auto Driver Panel"
-                        AdminProviderRole.CAR -> if (isMarathi) "कार चालक राईड पॅनेल" else "Car Driver Panel"
-                    }
-                    val roleSub = if (isMarathi) adminRole.subtitleMr else adminRole.subtitleEn
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(Color(0xFF0A4DA2), Color(0xFF1D74D8))
-                                )
-                            )
-                            .clickable { onSuperAppNavigate(Screen.PartnerDashboard.route) }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(Color.White.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.TrendingUp,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = roleTitle,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 13.5.sp,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = roleSub,
-                                    fontSize = 11.sp,
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Open Admin Dashboard",
-                                    tint = Color(0xFF0A4DA2),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
             // Compact Bazaar Hot Deals Strip

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import com.hingoli.hub.R
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.settings.AppLanguage
@@ -836,8 +837,8 @@ private fun SuperSaverFestivalBanner(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                Image(
-                    painter = painterResource(id = R.drawable.img_bazaar_festival_banner),
+                AsyncImage(
+                    model = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/bazaar/img_bazaar_festival_banner.png",
                     contentDescription = "Super Saver Festival",
                     modifier = Modifier
                         .weight(0.95f)
