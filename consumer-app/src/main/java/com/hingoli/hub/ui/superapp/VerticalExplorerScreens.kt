@@ -1055,6 +1055,13 @@ fun CityTransportScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        while (true) {
+            viewModel.loadOnlineCaptains()
+            kotlinx.coroutines.delay(12_000L)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
@@ -1073,6 +1080,18 @@ fun CityTransportScreen(
                         .fillMaxWidth()
                         .height(395.dp)
                 ) {
+                    val liveCaptainMarkers = remember(uiState.onlineCaptains) {
+                        uiState.onlineCaptains.map { c ->
+                            com.hingoli.hub.ui.components.NearbyMapVehicle(
+                                id = "cap_${c.partnerId}",
+                                point = HingoliGeoPoint(c.lat, c.lng, c.name),
+                                isAuto = c.role == "captain_auto",
+                                headingDeg = 0f,
+                                label = c.businessName?.ifBlank { c.name } ?: c.name,
+                                etaLabel = "Live • ${c.vehicleType ?: c.role.removePrefix("captain_").uppercase()} ★${c.rating}"
+                            )
+                        }
+                    }
                     HingoliMapView(
                         modifier = Modifier.fillMaxSize(),
                         centerPoint = if (temporaryFocusPickup) pickupPoint else if (activeField == "drop" && dropPoint != null) dropPoint!! else pickupPoint,
@@ -1091,6 +1110,7 @@ fun CityTransportScreen(
                         mapTypeSatellite = true,
                         enableCenterPinSelection = (dropPoint == null && !isEditingSearch),
                         showNearbyVehicles = true,
+                        liveCaptains = liveCaptainMarkers,
                         pickModeHint = null,
                         onCenterPinSettled = { centerGeo ->
                             if (!isEditingSearch) {
@@ -1474,7 +1494,12 @@ fun CityTransportScreen(
                                         pickupLocation = pickupPoint.label,
                                         dropLocation = dpPt.label,
                                         vehicleType = selectedVehicleKey,
-                                        estimatedAmount = selectedFare
+                                        estimatedAmount = selectedFare,
+                                        pickupLat = pickupPoint.lat,
+                                        pickupLng = pickupPoint.lng,
+                                        dropLat = dpPt.lat,
+                                        dropLng = dpPt.lng,
+                                        distanceKm = distanceKm
                                     )
                                 }
                             },
@@ -1998,6 +2023,22 @@ fun MyBookingsScreen(
                         Text(b.listingTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         b.selectedItems?.let { Text(it, fontSize = 12.sp, color = TextSecondary) }
                         Text("${b.scheduledDate ?: "Today"} • ${b.timeSlot ?: ""} • Pay After Service", fontSize = 11.sp, color = PrimaryDark)
+                        if (!b.ridePin.isNullOrBlank() && b.status in listOf("pending", "confirmed", "accepted")) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFEFF6FF),
+                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.35f))
+                            ) {
+                                Text(
+                                    text = "Ride Start PIN: ${b.ridePin}  (Share with driver)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PrimaryDark,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

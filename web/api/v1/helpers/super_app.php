@@ -39,7 +39,9 @@ function handleSuperAppHub(string $method): void {
 
     $bookings = $db->query("
         SELECT booking_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
-               pickup_location, drop_location, vehicle_type, estimated_amount, payment_mode, status, notes, created_at
+               pickup_location, drop_location, vehicle_type, ride_pin, assigned_partner_id,
+               pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
+               estimated_amount, payment_mode, status, notes, created_at
         FROM service_bookings
         ORDER BY booking_id DESC
         LIMIT 20
@@ -105,6 +107,13 @@ function hingoli_format_booking(array $b): array {
         'pickup_location' => $b['pickup_location'],
         'drop_location' => $b['drop_location'],
         'vehicle_type' => $b['vehicle_type'],
+        'ride_pin' => $b['ride_pin'] ?? null,
+        'assigned_partner_id' => !empty($b['assigned_partner_id']) ? (int)$b['assigned_partner_id'] : null,
+        'pickup_lat' => isset($b['pickup_lat']) && $b['pickup_lat'] !== null ? (float)$b['pickup_lat'] : null,
+        'pickup_lng' => isset($b['pickup_lng']) && $b['pickup_lng'] !== null ? (float)$b['pickup_lng'] : null,
+        'drop_lat' => isset($b['drop_lat']) && $b['drop_lat'] !== null ? (float)$b['drop_lat'] : null,
+        'drop_lng' => isset($b['drop_lng']) && $b['drop_lng'] !== null ? (float)$b['drop_lng'] : null,
+        'distance_km' => isset($b['distance_km']) && $b['distance_km'] !== null ? (float)$b['distance_km'] : null,
         'estimated_amount' => (float)$b['estimated_amount'],
         'payment_mode' => $b['payment_mode'],
         'status' => $b['status'],
@@ -264,20 +273,84 @@ function handleBookings(string $method): void {
         $vehicle = trim((string)($body['vehicle_type'] ?? ''));
         $amount = (float)($body['estimated_amount'] ?? 0);
         $notes = trim((string)($body['notes'] ?? ''));
+        $pickupLat = isset($body['pickup_lat']) && $body['pickup_lat'] !== null ? (float)$body['pickup_lat'] : 19.7173;
+        $pickupLng = isset($body['pickup_lng']) && $body['pickup_lng'] !== null ? (float)$body['pickup_lng'] : 77.1489;
+        $dropLat = isset($body['drop_lat']) && $body['drop_lat'] !== null ? (float)$body['drop_lat'] : null;
+        $dropLng = isset($body['drop_lng']) && $body['drop_lng'] !== null ? (float)$body['drop_lng'] : null;
+        $distanceKm = isset($body['distance_km']) && $body['distance_km'] !== null ? (float)$body['distance_km'] : null;
+
+        // Generate 4-digit Ride Start PIN for transport bookings
+        $ridePin = $bookingType === 'transport' ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
 
         $stmt = $db->prepare("
             INSERT INTO service_bookings
-            (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot, pickup_location, drop_location, vehicle_type, estimated_amount, payment_mode, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pay_after_service', 'confirmed', ?)
+            (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
+             pickup_location, drop_location, vehicle_type, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
+             estimated_amount, payment_mode, status, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pay_after_service', 'confirmed', ?)
         ");
         $stmt->execute([
             $userId, $listingId, $title, $bookingType, $selectedItems ?: null,
             $scheduledDate ?: null, $timeSlot ?: null, $pickup ?: null, $drop ?: null,
-            $vehicle ?: null, $amount, $notes ?: null
+            $vehicle ?: null, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
+            $amount, $notes ?: null
         ]);
         $id = (int)$db->lastInsertId();
+
+        // Dispatch proximity alert (within captain_dispatch_radius_km, default 1.0 km) to online captains
+        $notifiedCount = 0;
+        if ($bookingType === 'transport') {
+            $radiusRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'captain_dispatch_radius_km' LIMIT 1")->fetchColumn();
+            $radiusKm = $radiusRaw !== false ? max(0.5, (float)$radiusRaw) : 1.0;
+            $capStmt = $db->prepare("
+                SELECT partner_id, name, fcm_token,
+                       (6371 * ACOS(LEAST(1, GREATEST(-1,
+                           COS(RADIANS(?)) * COS(RADIANS(last_lat)) * COS(RADIANS(last_lng) - RADIANS(?)) +
+                           SIN(RADIANS(?)) * SIN(RADIANS(last_lat))
+                       )))) AS dist_km
+                FROM partner_profiles
+                WHERE is_online = 1
+                  AND role IN ('captain_auto', 'captain_cab', 'captain_tempo')
+                  AND last_lat IS NOT NULL AND last_lng IS NOT NULL
+                HAVING dist_km <= ?
+                ORDER BY dist_km ASC
+                LIMIT 20
+            ");
+            $capStmt->execute([$pickupLat, $pickupLng, $pickupLat, $radiusKm]);
+            $nearbyCaptains = $capStmt->fetchAll();
+            $notifiedCount = count($nearbyCaptains);
+
+            if (function_exists('sendFcmNotification')) {
+                $fareLabel = '₹' . (int)round($amount);
+                $distLabel = $distanceKm ? sprintf('%.1f km', $distanceKm) : 'Local';
+                $msgTitle = "New Ride Nearby • $fareLabel ($distLabel)";
+                $msgBody = "Pickup: " . ($pickup ?: 'Hingoli') . " → Drop: " . ($drop ?: 'Destination');
+                foreach ($nearbyCaptains as $cap) {
+                    if (!empty($cap['fcm_token'])) {
+                        try {
+                            sendFcmNotification((string)$cap['fcm_token'], $msgTitle, $msgBody, [
+                                'type' => 'new_ride',
+                                'booking_id' => (string)$id,
+                                'fare' => (string)$amount,
+                                'distance_km' => (string)($distanceKm ?? 0),
+                                'pickup' => $pickup,
+                                'drop' => $drop,
+                            ]);
+                        } catch (Throwable $e) {
+                            error_log('Captain FCM dispatch error: ' . $e->getMessage());
+                        }
+                    }
+                }
+            }
+        }
+
         $row = $db->query("SELECT * FROM service_bookings WHERE booking_id = " . $id)->fetch();
-        successResponse(hingoli_format_booking($row), 'Booking confirmed (Pay After Service)', 201);
+        $out = hingoli_format_booking($row);
+        $out['nearby_captains_notified'] = $notifiedCount;
+        $msg = $bookingType === 'transport'
+            ? "Ride confirmed! Share PIN $ridePin with your driver to start."
+            : 'Booking confirmed (Pay After Service)';
+        successResponse($out, $msg, 201);
     } else {
         errorResponse('Method not allowed', 405);
     }

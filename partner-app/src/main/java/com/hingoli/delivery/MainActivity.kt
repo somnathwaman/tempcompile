@@ -1,9 +1,20 @@
 package com.hingoli.delivery
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -50,6 +61,45 @@ fun HingoliPartnerAppRoot(
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    val permLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> /* Permissions evaluated below inside LaunchedEffect */ }
+
+    fun requestCaptainPermissions() {
+        val perms = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permLauncher.launch(perms.toTypedArray())
+    }
+
+    // Live GPS heartbeat + 1 km nearby ride alert polling while logged in as Captain & online
+    @SuppressLint("MissingPermission")
+    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role) {
+        val isCaptain = state.profile?.roleEnum?.isCaptain == true
+        if (!state.isLoggedIn || !isCaptain || state.profile?.isOnline != true) return@LaunchedEffect
+        PartnerRideAlertHelper.ensureChannel(context)
+        val fused = LocationServices.getFusedLocationProviderClient(context)
+        while (true) {
+            val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasLoc) {
+                fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { loc ->
+                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude)
+                    }
+            }
+            viewModel.pollNearbyRides { ride ->
+                PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
+            }
+            delay(10_000L)
+        }
+    }
 
     LaunchedEffect(state.message, state.error) {
         state.message?.let {
@@ -121,7 +171,12 @@ fun HingoliPartnerAppRoot(
             composable(PartnerTab.Home.route) {
                 PartnerHomeScreen(
                     state = state,
-                    onToggleDuty = viewModel::toggleDuty,
+                    onToggleDuty = { online ->
+                        if (online && state.profile?.roleEnum?.isCaptain == true) {
+                            requestCaptainPermissions()
+                        }
+                        viewModel.toggleDuty(online)
+                    },
                     onRefresh = viewModel::refreshAll,
                     onOpenTab = { target ->
                         navController.navigate(target) {
@@ -130,7 +185,12 @@ fun HingoliPartnerAppRoot(
                             restoreState = true
                         }
                     },
-                    onToggleLanguage = viewModel::toggleLanguage
+                    onToggleLanguage = viewModel::toggleLanguage,
+                    onActivatePass = viewModel::activateDailyPass,
+                    onAcceptRide = viewModel::acceptRide,
+                    onStartRide = viewModel::startRideWithPin,
+                    onCompleteRide = viewModel::completeRide,
+                    onRequestPermissions = { requestCaptainPermissions() }
                 )
             }
             composable(PartnerTab.Requests.route) {

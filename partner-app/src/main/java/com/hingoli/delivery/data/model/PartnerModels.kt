@@ -146,10 +146,19 @@ data class PartnerRequestItem(
     @SerializedName("pickup_location") val pickupLocation: String? = null,
     @SerializedName("drop_location") val dropLocation: String? = null,
     @SerializedName("vehicle_type") val vehicleType: String? = null,
+    @SerializedName("assigned_partner_id") val assignedPartnerId: Long? = null,
+    @SerializedName("pickup_lat") val pickupLat: Double? = null,
+    @SerializedName("pickup_lng") val pickupLng: Double? = null,
+    @SerializedName("drop_lat") val dropLat: Double? = null,
+    @SerializedName("drop_lng") val dropLng: Double? = null,
+    @SerializedName("distance_km") val distanceKm: Double? = null,
+    @SerializedName("pickup_distance_km") val pickupDistanceKm: Double? = null,
     @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
     @SerializedName("payment_mode") val paymentMode: String? = null,
     val status: String = "confirmed",
     val notes: String? = null,
+    @SerializedName("ride_started_at") val rideStartedAt: String? = null,
+    @SerializedName("ride_completed_at") val rideCompletedAt: String? = null,
     @SerializedName("created_at") val createdAt: String? = null
 )
 
@@ -285,4 +294,36 @@ data class PartnerReviewItem(
     val content: String = "",
     @SerializedName("seller_response") val sellerResponse: String = "",
     @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerConfigData(
+    @SerializedName("daily_pass_enabled") val dailyPassEnabled: Boolean = false,
+    @SerializedName("daily_pass_amount_inr") val dailyPassAmountInr: Double = 20.0,
+    @SerializedName("dispatch_radius_km") val dispatchRadiusKm: Double = 1.0,
+    @SerializedName("has_active_pass_today") val hasActivePassToday: Boolean = false,
+    @SerializedName("can_go_online") val canGoOnline: Boolean = true
+)
+
+data class PartnerNearbyRidesData(
+    @SerializedName("radius_km") val radiusKm: Double = 1.0,
+    @SerializedName("active_rides") val activeRides: List<PartnerRequestItem> = emptyList(),
+    @SerializedName("nearby_rides") val nearbyRides: List<PartnerRequestItem> = emptyList()
+)
+
+data class PartnerTodayRidesData(
+    @SerializedName("total_rides") val totalRides: Int = 0,
+    @SerializedName("completed_rides") val completedRides: Int = 0,
+    @SerializedName("today_fare_total") val todayFareTotal: Double = 0.0,
+    val rides: List<PartnerRequestItem> = emptyList()
+)
+
+data class PartnerPendingEditItem(
+    @SerializedName("edit_id") val editId: Long,
+    @SerializedName("entity_type") val entityType: String = "",
+    @SerializedName("entity_id") val entityId: Long? = null,
+    val action: String = "update",
+    val status: String = "pending",
+    @SerializedName("review_note") val reviewNote: String? = null,
+    @SerializedName("created_at") val createdAt: String? = null,
+    val payload: Map<String, Any?> = emptyMap()
 )

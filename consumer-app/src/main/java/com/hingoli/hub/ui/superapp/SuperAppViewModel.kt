@@ -37,6 +37,7 @@ data class SuperAppUiState(
     val favoritesCount: Int = 0,
     val travelAgencies: List<TravelAgencyCatalog> = HINGOLI_TRAVEL_AGENCIES,
     val tempoAgencies: List<TravelAgencyCatalog> = HINGOLI_TEMPO_AGENCIES,
+    val onlineCaptains: List<LiveCaptainDto> = emptyList(),
     val partnerSummary: PartnerSummaryResponse? = null,
     val statusMessage: String? = null,
     val error: String? = null
@@ -209,6 +210,19 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
+    fun loadOnlineCaptains() {
+        viewModelScope.launch {
+            try {
+                val res = apiService.getOnlineCaptains()
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(onlineCaptains = res.body()?.data ?: emptyList())
+                }
+            } catch (_: Exception) {
+                // Silent fallback to road-snapped markers when offline
+            }
+        }
+    }
+
     fun createBooking(
         listingId: Long? = null,
         listingTitle: String,
@@ -220,7 +234,12 @@ class SuperAppViewModel @Inject constructor(
         dropLocation: String = "",
         vehicleType: String = "",
         estimatedAmount: Double = 0.0,
-        notes: String = ""
+        notes: String = "",
+        pickupLat: Double? = null,
+        pickupLng: Double? = null,
+        dropLat: Double? = null,
+        dropLng: Double? = null,
+        distanceKm: Double? = null
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true, statusMessage = null)
@@ -236,6 +255,11 @@ class SuperAppViewModel @Inject constructor(
                         pickupLocation = pickupLocation,
                         dropLocation = dropLocation,
                         vehicleType = vehicleType,
+                        pickupLat = pickupLat,
+                        pickupLng = pickupLng,
+                        dropLat = dropLat,
+                        dropLng = dropLng,
+                        distanceKm = distanceKm,
                         estimatedAmount = estimatedAmount,
                         notes = notes
                     )
@@ -243,10 +267,11 @@ class SuperAppViewModel @Inject constructor(
                 if (res.isSuccessful && res.body()?.success == true) {
                     val created = res.body()?.data
                     val updated = if (created != null) listOf(created) + _uiState.value.bookings else _uiState.value.bookings
+                    val pinText = created?.ridePin?.let { " • PIN: $it (share with driver to start)" } ?: ""
                     _uiState.value = _uiState.value.copy(
                         isSubmitting = false,
                         bookings = updated,
-                        statusMessage = res.body()?.message ?: "Booking confirmed (Pay After Service)"
+                        statusMessage = (res.body()?.message ?: "Booking confirmed") + (if (res.body()?.message?.contains("PIN") == true) "" else pinText)
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = "Failed to confirm booking")

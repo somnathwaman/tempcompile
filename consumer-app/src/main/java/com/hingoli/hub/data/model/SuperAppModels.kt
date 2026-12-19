@@ -65,6 +65,13 @@ data class ServiceBooking(
     @SerializedName("pickup_location") val pickupLocation: String? = null,
     @SerializedName("drop_location") val dropLocation: String? = null,
     @SerializedName("vehicle_type") val vehicleType: String? = null,
+    @SerializedName("ride_pin") val ridePin: String? = null,
+    @SerializedName("assigned_partner_id") val assignedPartnerId: Long? = null,
+    @SerializedName("pickup_lat") val pickupLat: Double? = null,
+    @SerializedName("pickup_lng") val pickupLng: Double? = null,
+    @SerializedName("drop_lat") val dropLat: Double? = null,
+    @SerializedName("drop_lng") val dropLng: Double? = null,
+    @SerializedName("distance_km") val distanceKm: Double? = null,
     @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
     @SerializedName("payment_mode") val paymentMode: String = "pay_after_service",
     val status: String = "confirmed",
@@ -82,8 +89,25 @@ data class CreateBookingRequest(
     @SerializedName("pickup_location") val pickupLocation: String = "",
     @SerializedName("drop_location") val dropLocation: String = "",
     @SerializedName("vehicle_type") val vehicleType: String = "",
+    @SerializedName("pickup_lat") val pickupLat: Double? = null,
+    @SerializedName("pickup_lng") val pickupLng: Double? = null,
+    @SerializedName("drop_lat") val dropLat: Double? = null,
+    @SerializedName("drop_lng") val dropLng: Double? = null,
+    @SerializedName("distance_km") val distanceKm: Double? = null,
     @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
     val notes: String = ""
+)
+
+data class LiveCaptainDto(
+    @SerializedName("partner_id") val partnerId: Long,
+    val name: String = "Captain",
+    val role: String = "captain_auto",
+    @SerializedName("business_name") val businessName: String? = null,
+    @SerializedName("vehicle_type") val vehicleType: String? = null,
+    @SerializedName("vehicle_number") val vehicleNumber: String? = null,
+    val lat: Double = 19.7173,
+    val lng: Double = 77.1489,
+    val rating: Double = 4.8
 )
 
 data class NearbyListing(

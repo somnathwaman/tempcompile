@@ -37,7 +37,12 @@ fun PartnerHomeScreen(
     onToggleDuty: (Boolean) -> Unit,
     onRefresh: () -> Unit,
     onOpenTab: (String) -> Unit,
-    onToggleLanguage: () -> Unit
+    onToggleLanguage: () -> Unit,
+    onActivatePass: () -> Unit = {},
+    onAcceptRide: (Long) -> Unit = {},
+    onStartRide: (Long, String) -> Unit = { _, _ -> },
+    onCompleteRide: (Long, Double) -> Unit = { _, _ -> },
+    onRequestPermissions: () -> Unit = {}
 ) {
     val isMr = state.isMarathi
     val profile = state.profile
@@ -153,6 +158,215 @@ fun PartnerHomeScreen(
                                 onCheckedChange = onToggleDuty,
                                 colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PartnerGreen)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // ₹20/day Captain Pass Banner (controlled by backend app_config; FREE during launch)
+        if (role.isCaptain) {
+            item {
+                val cfg = state.config
+                val passAmount = cfg.dailyPassAmountInr.toInt()
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Color(0xFFECFDF5) else Color(0xFFFFF7ED),
+                    border = BorderStroke(
+                        1.dp,
+                        if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Color(0xFF86EFAC) else Color(0xFFFDBA74)
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Icons.Default.Verified else Icons.Default.ConfirmationNumber,
+                            contentDescription = null,
+                            tint = if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) PartnerGreen else PartnerOrange
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    !cfg.dailyPassEnabled -> if (isMr) "नववर्ष मोफत लाँच ऑफर (₹0/दिवस)" else "Free Launch Offer (₹0/day)"
+                                    cfg.hasActivePassToday -> if (isMr) "आजचा ₹$passAmount कॅप्टन पास सक्रिय" else "Today's ₹$passAmount Pass Active"
+                                    else -> if (isMr) "आजसाठी ₹$passAmount कॅप्टन पास घ्या" else "Activate Today's ₹$passAmount Pass"
+                                },
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp,
+                                color = PartnerTextPrimary
+                            )
+                            Text(
+                                text = when {
+                                    !cfg.dailyPassEnabled -> if (isMr) "दररोजचा पास सध्या बंद आहे • सर्व राईड्स मोफत" else "Daily pass disabled by admin • Rides are free"
+                                    cfg.hasActivePassToday -> if (isMr) "1 km मधील सर्व राईड अलर्ट्स सुरू" else "Eligible for all 1 km nearby rides today"
+                                    else -> if (isMr) "ड्युटी सुरू करण्यासाठी आजचा पास सक्रिय करा" else "Required to go online & accept rides today"
+                                },
+                                fontSize = 11.sp,
+                                color = PartnerTextSecondary
+                            )
+                        }
+                        if (cfg.dailyPassEnabled && !cfg.hasActivePassToday) {
+                            Button(
+                                onClick = onActivatePass,
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("Pay ₹$passAmount", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Live GPS Sharing + Today's Rides Summary
+            item {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (state.isGpsSharing) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, if (state.isGpsSharing) PartnerBlue.copy(0.4f) else PartnerBorder),
+                        modifier = Modifier.fillMaxWidth().clickable { onRequestPermissions() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.MyLocation, contentDescription = null, tint = if (state.isGpsSharing) PartnerBlue else PartnerTextSecondary, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (state.isGpsSharing && state.lastLat != null) {
+                                        if (isMr) "लाइव्ह GPS शेअरिंग सुरू (${String.format(Locale.US, "%.4f, %.4f", state.lastLat, state.lastLng ?: 0.0)})"
+                                        else "Live GPS Sharing Active (${String.format(Locale.US, "%.4f, %.4f", state.lastLat, state.lastLng ?: 0.0)})"
+                                    } else {
+                                        if (isMr) "GPS व अलर्ट परवानगी देण्यासाठी टॅप करा" else "Tap to enable Live GPS & Ride Alerts"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PartnerTextPrimary
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KpiCard(
+                            title = if (isMr) "आजच्या राईड्स" else "Today's Rides",
+                            value = "${state.todayRides.completedRides}/${state.todayRides.totalRides}",
+                            color = PartnerBlue,
+                            modifier = Modifier.weight(1f)
+                        )
+                        KpiCard(
+                            title = if (isMr) "आजचे भाडे" else "Today's Ride Fare",
+                            value = "₹${String.format(Locale.US, "%.0f", state.todayRides.todayFareTotal)}",
+                            color = PartnerGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Active Ride Cards (Enter 4-digit PIN to Start -> Mark Completed)
+            if (state.activeRides.isNotEmpty()) {
+                items(state.activeRides, key = { "active_ride_${it.bookingId}" }) { ride ->
+                    var pinInput by remember(ride.bookingId) { mutableStateOf("") }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.5.dp, PartnerBlue),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (ride.status == "in_progress") {
+                                        if (isMr) "चालू राईड #${ride.bookingId}" else "Ride In Progress #${ride.bookingId}"
+                                    } else {
+                                        if (isMr) "स्वीकारलेली राईड #${ride.bookingId}" else "Accepted Ride #${ride.bookingId}"
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = PartnerNavy
+                                )
+                                Text("₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PartnerGreen)
+                            }
+                            Text("Pickup: ${ride.pickupLocation ?: "Hingoli"}", fontSize = 12.sp, color = PartnerTextPrimary)
+                            Text("Drop: ${ride.dropLocation ?: "Destination"}", fontSize = 12.sp, color = PartnerTextPrimary)
+                            ride.distanceKm?.let {
+                                Text("Distance: ${String.format(Locale.US, "%.1f km", it)}", fontSize = 11.5.sp, color = PartnerTextSecondary)
+                            }
+                            if (ride.status == "accepted") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = pinInput,
+                                        onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) pinInput = it },
+                                        label = { Text(if (isMr) "4-अंकी PIN" else "4-digit PIN") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        onClick = { onStartRide(ride.bookingId, pinInput) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue)
+                                    ) {
+                                        Text(if (isMr) "सुरू करा" else "Start Ride")
+                                    }
+                                }
+                            } else {
+                                Button(
+                                    onClick = { onCompleteRide(ride.bookingId, ride.estimatedAmount) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (isMr) "राईड पूर्ण झाल्याची नोंद करा" else "Mark Ride Completed")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Nearby Rides within 1 km
+            if (state.nearbyRides.isNotEmpty()) {
+                item {
+                    Text(
+                        text = if (isMr) "1 km मधील नवीन राईड्स (${state.nearbyRides.size})" else "Nearby Rides within 1 km (${state.nearbyRides.size})",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.5.sp,
+                        color = PartnerTextPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                items(state.nearbyRides, key = { "near_ride_${it.bookingId}" }) { ride ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PartnerOrange.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)} • ${ride.distanceKm?.let { String.format(Locale.US, "%.1f km", it) } ?: "Local"}", fontWeight = FontWeight.ExtraBold, color = PartnerGreen, fontSize = 14.5.sp)
+                                ride.pickupDistanceKm?.let {
+                                    Text("${String.format(Locale.US, "%.1f km away", it)}", fontSize = 11.sp, color = PartnerOrange, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Text("Pickup: ${ride.pickupLocation ?: "Hingoli"}", fontSize = 12.sp, color = PartnerTextPrimary)
+                            Text("Drop: ${ride.dropLocation ?: "Destination"}", fontSize = 12.sp, color = PartnerTextSecondary)
+                            Button(
+                                onClick = { onAcceptRide(ride.bookingId) },
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isMr) "राईड स्वीकारा" else "Accept Ride")
+                            }
                         }
                     }
                 }
@@ -1117,6 +1331,46 @@ fun PartnerAccountScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PartnerTeal),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (isMr) "KYC सबमिट करा" else "Submit KYC") }
+                }
+            }
+        }
+
+        item {
+            if (state.pendingEdits.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFFBEB),
+                    border = BorderStroke(1.dp, Color(0xFFFCD34D)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isMr) "पडताळणी प्रतीक्षा यादी (${state.pendingEdits.size})" else "Verification Queue (${state.pendingEdits.size})",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF92400E)
+                        )
+                        state.pendingEdits.take(6).forEach { edit ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${edit.entityType.uppercase()} • ${edit.action.uppercase()}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PartnerTextPrimary
+                                    )
+                                    edit.reviewNote?.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, fontSize = 10.5.sp, color = PartnerTextSecondary)
+                                    }
+                                }
+                                StatusPill(edit.status)
+                            }
+                        }
+                    }
                 }
             }
         }

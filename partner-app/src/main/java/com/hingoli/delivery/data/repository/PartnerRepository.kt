@@ -444,4 +444,76 @@ class PartnerRepository @Inject constructor(
             else Result.Error(res.body()?.message ?: "Failed to post reply")
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
+
+    suspend fun getConfig(): Result<PartnerConfigData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getConfig()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load config"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun activatePass(paymentRef: String): Result<PartnerConfigData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.activatePass(mapOf("payment_ref" to paymentRef))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Pass activation failed"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun updateLocation(lat: Double, lng: Double): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateLocation(mapOf("lat" to lat, "lng" to lng))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(true)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Location update failed"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getNearbyRides(lat: Double?, lng: Double?): Result<PartnerNearbyRidesData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getNearbyRides(lat, lng)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load nearby rides"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getTodayRides(): Result<PartnerTodayRidesData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getTodayRides()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load today's rides"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun acceptRide(bookingId: Long): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.acceptRide(bookingId)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not accept ride"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun startRideWithPin(bookingId: Long, pin: String): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.startRide(bookingId, mapOf("pin" to pin))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Invalid 4-digit Ride PIN"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun completeRide(bookingId: Long, finalAmount: Double): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.completeRide(bookingId, mapOf("final_amount" to finalAmount))
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not complete ride"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getPendingEdits(): Result<List<PartnerPendingEditItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getPendingEdits()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load verification queue"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
 }

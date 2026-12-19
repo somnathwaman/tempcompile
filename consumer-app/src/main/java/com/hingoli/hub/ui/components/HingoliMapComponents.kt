@@ -778,6 +778,7 @@ fun HingoliMapView(
     mapTypeSatellite: Boolean = false,
     enableCenterPinSelection: Boolean = false,
     showNearbyVehicles: Boolean = false,
+    liveCaptains: List<NearbyMapVehicle> = emptyList(),
     onCenterPinSettled: ((HingoliGeoPoint) -> Unit)? = null,
     onMapCoordinateTap: ((HingoliGeoPoint) -> Unit)? = null,
     onPinClick: ((HingoliMapPin) -> Unit)? = null,
@@ -955,14 +956,15 @@ fun HingoliMapView(
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
                     }
-                    if (showNearbyVehicles && isMapLoaded && onRoadNearbyFleet.isNotEmpty()) {
+                    val vehiclesToShow = if (liveCaptains.isNotEmpty()) liveCaptains else onRoadNearbyFleet
+                    if (showNearbyVehicles && isMapLoaded && vehiclesToShow.isNotEmpty()) {
                         val autoIcon = remember(density.density) {
                             runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap(density.density)) }.getOrNull()
                         }
                         val cabIcon = remember(density.density) {
                             runCatching { BitmapDescriptorFactory.fromBitmap(createCabMarkerBitmap(density.density)) }.getOrNull()
                         }
-                        onRoadNearbyFleet.forEach { v ->
+                        vehiclesToShow.forEach { v ->
                             key(v.id, v.point.lat, v.point.lng) {
                                 Marker(
                                     state = remember(v.id, v.point.lat, v.point.lng) {
@@ -1349,7 +1351,7 @@ fun HingoliMapView(
 
 private fun GeoPointWithFallback(lat: Double, lng: Double): HingoliGeoPoint = resolveNearestLandmark(lat, lng)
 
-private data class NearbyMapVehicle(
+data class NearbyMapVehicle(
     val id: String,
     val isAuto: Boolean,
     val point: HingoliGeoPoint,

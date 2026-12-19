@@ -571,6 +571,11 @@ interface ApiService {
     @GET("partner/summary")
     suspend fun getPartnerSummary(): Response<ApiResponse<PartnerSummaryResponse>>
 
+    @GET("partner/captains/online")
+    suspend fun getOnlineCaptains(
+        @Query("role") role: String? = null
+    ): Response<ApiResponse<List<LiveCaptainDto>>>
+
     @POST("old-products/{id}/bid")
     suspend fun bidOldProductPosition(
         @Path("id") productId: Long,

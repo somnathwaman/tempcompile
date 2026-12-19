@@ -24,6 +24,36 @@ interface PartnerApiService {
     @POST("partner/duty")
     suspend fun updateDuty(@Body request: PartnerDutyRequest): Response<ApiResponse<Map<String, Any>>>
 
+    @POST("partner/location")
+    suspend fun updateLocation(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any>>>
+
+    @GET("partner/config")
+    suspend fun getConfig(): Response<ApiResponse<PartnerConfigData>>
+
+    @POST("partner/pass/activate")
+    suspend fun activatePass(@Body body: Map<String, String>): Response<ApiResponse<PartnerConfigData>>
+
+    @GET("partner/rides/nearby")
+    suspend fun getNearbyRides(
+        @Query("lat") lat: Double? = null,
+        @Query("lng") lng: Double? = null
+    ): Response<ApiResponse<PartnerNearbyRidesData>>
+
+    @GET("partner/rides/today")
+    suspend fun getTodayRides(): Response<ApiResponse<PartnerTodayRidesData>>
+
+    @POST("partner/rides/{id}/accept")
+    suspend fun acceptRide(@Path("id") bookingId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
+
+    @POST("partner/rides/{id}/start")
+    suspend fun startRide(@Path("id") bookingId: Long, @Body body: Map<String, String>): Response<ApiResponse<PartnerRequestItem>>
+
+    @POST("partner/rides/{id}/complete")
+    suspend fun completeRide(@Path("id") bookingId: Long, @Body body: Map<String, @JvmSuppressWildcards Any?> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
+
+    @GET("partner/pending-edits")
+    suspend fun getPendingEdits(): Response<ApiResponse<List<PartnerPendingEditItem>>>
+
     @GET("partner/dashboard")
     suspend fun getDashboard(): Response<ApiResponse<PartnerDashboardData>>
 

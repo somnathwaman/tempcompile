@@ -39,6 +39,14 @@ data class PartnerUiState(
     val listings: List<PartnerListingItem> = emptyList(),
     val jobs: List<PartnerJobItem> = emptyList(),
     val reviews: List<PartnerReviewItem> = emptyList(),
+    val config: PartnerConfigData = PartnerConfigData(),
+    val activeRides: List<PartnerRequestItem> = emptyList(),
+    val nearbyRides: List<PartnerRequestItem> = emptyList(),
+    val todayRides: PartnerTodayRidesData = PartnerTodayRidesData(),
+    val pendingEdits: List<PartnerPendingEditItem> = emptyList(),
+    val lastLat: Double? = null,
+    val lastLng: Double? = null,
+    val isGpsSharing: Boolean = false,
     val error: String? = null,
     val message: String? = null
 )
@@ -309,6 +317,33 @@ class PartnerViewModel @Inject constructor(
                     is Result.Error -> Unit
                 }
             }
+            launch {
+                when (val cfg = repo.getConfig()) {
+                    is Result.Success -> _uiState.update { it.copy(config = cfg.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val tr = repo.getTodayRides()) {
+                    is Result.Success -> _uiState.update { it.copy(todayRides = tr.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                when (val pe = repo.getPendingEdits()) {
+                    is Result.Success -> _uiState.update { it.copy(pendingEdits = pe.data) }
+                    is Result.Error -> Unit
+                }
+            }
+            launch {
+                val s = _uiState.value
+                when (val nr = repo.getNearbyRides(s.lastLat, s.lastLng)) {
+                    is Result.Success -> _uiState.update {
+                        it.copy(activeRides = nr.data.activeRides, nearbyRides = nr.data.nearbyRides)
+                    }
+                    is Result.Error -> Unit
+                }
+            }
             _uiState.update { it.copy(isLoading = false) }
         }
     }
@@ -469,6 +504,108 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.submitKyc(docRef)) {
                 is Result.Success -> {
                     _uiState.update { s -> s.copy(profile = s.profile?.copy(kycStatus = "pending", kycDocRef = docRef), message = r.data) }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun activateDailyPass() {
+        viewModelScope.launch {
+            val ref = "PASS-${System.currentTimeMillis()}"
+            when (val r = repo.activatePass(ref)) {
+                is Result.Success -> _uiState.update {
+                    it.copy(
+                        config = r.data,
+                        message = if (it.isMarathi) "आजचा ₹${r.data.dailyPassAmountInr.toInt()} पास सक्रिय झाला!"
+                        else "Today's ₹${r.data.dailyPassAmountInr.toInt()} Captain Pass activated!"
+                    )
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun pushLiveLocation(lat: Double, lng: Double) {
+        _uiState.update { it.copy(lastLat = lat, lastLng = lng, isGpsSharing = true) }
+        viewModelScope.launch {
+            repo.updateLocation(lat, lng)
+        }
+    }
+
+    private val notifiedRideIds = mutableSetOf<Long>()
+
+    fun pollNearbyRides(onNewRideAlert: (PartnerRequestItem) -> Unit) {
+        val s = _uiState.value
+        if (!s.isLoggedIn) return
+        viewModelScope.launch {
+            when (val r = repo.getNearbyRides(s.lastLat, s.lastLng)) {
+                is Result.Success -> {
+                    r.data.nearbyRides.forEach { ride ->
+                        if (notifiedRideIds.add(ride.bookingId)) {
+                            onNewRideAlert(ride)
+                        }
+                    }
+                    _uiState.update {
+                        it.copy(
+                            activeRides = r.data.activeRides,
+                            nearbyRides = r.data.nearbyRides
+                        )
+                    }
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun acceptRide(bookingId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.acceptRide(bookingId)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            message = if (it.isMarathi) "राईड स्वीकारली! सुरू करण्यासाठी ग्राहकाचा 4-अंकी PIN टाका."
+                            else "Ride accepted! Enter customer's 4-digit PIN to start."
+                        )
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun startRideWithPin(bookingId: Long, pin: String) {
+        if (pin.length != 4 || !pin.all { it.isDigit() }) {
+            _uiState.update {
+                it.copy(error = if (it.isMarathi) "वैध 4-अंकी PIN टाका" else "Enter a valid 4-digit Ride PIN")
+            }
+            return
+        }
+        viewModelScope.launch {
+            when (val r = repo.startRideWithPin(bookingId, pin)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(message = if (it.isMarathi) "राईड सुरक्षितपणे सुरू झाली!" else "Ride started safely!")
+                    }
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun completeRide(bookingId: Long, fareAmount: Double) {
+        viewModelScope.launch {
+            when (val r = repo.completeRide(bookingId, fareAmount)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            message = if (it.isMarathi) "राईड पूर्ण झाली! ₹${fareAmount.toInt()} नोंद झाली."
+                            else "Ride completed! ₹${fareAmount.toInt()} recorded."
+                        )
+                    }
+                    refreshAll()
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }

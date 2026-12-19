@@ -24,8 +24,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.0.1"
+        versionCode = 6
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -126,6 +126,9 @@ dependencies {
     
     // Coil for images
     implementation(libs.coil.compose)
+
+    // Live GPS location for Auto/Cab/Tempo captains
+    implementation("com.google.android.gms:play-services-location:21.1.0")
 
     // Testing
     debugImplementation(libs.androidx.ui.tooling)
