@@ -1,6 +1,7 @@
 [versions]
-agp = "8.7.2"
-kotlin = "2.0.21"
+agp = "9.5.3"
+# Matches AGP 9.5.3 bundled Kotlin compiler (built-in Kotlin enabled by default in AGP 9+)
+kotlin = "2.2.10"
 coreKtx = "1.15.0"
 lifecycleRuntimeKtx = "2.8.7"
 activityCompose = "1.9.3"
@@ -12,12 +13,13 @@ navigationCompose = "2.8.4"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
 room = "2.6.1"
-hilt = "2.52"
+hilt = "2.61"
 hiltNavigationCompose = "1.2.0"
 coil = "2.7.0"
-ksp = "2.0.21-1.0.27"
+ksp = "2.3.16"
 datastore = "1.1.1"
-firebaseBom = "33.7.0"
+firebaseBom = "35.3.0"
+googleServices = "4.6.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -58,15 +60,15 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 # DataStore
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
-# Firebase
+# Firebase (BoM 34+ merged KTX APIs directly into main artifacts)
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
-firebase-database = { group = "com.google.firebase", name = "firebase-database-ktx" }
-firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
+firebase-database = { group = "com.google.firebase", name = "firebase-database" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-jetbrains-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
