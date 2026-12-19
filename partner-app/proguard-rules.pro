@@ -8,9 +8,15 @@
     @retrofit2.http.* <methods>;
 }
 
-# Keep Gson
+# Keep Gson DTOs & @SerializedName annotations (including :core shared DTOs)
 -keep class com.google.gson.** { *; }
 -keep class com.hingoli.delivery.data.model.** { *; }
+-keep class com.hingoli.core.model.** { *; }
+-keep class com.hingoli.core.ads.** { *; }
+-keep class com.hingoli.core.config.** { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 
 # Keep Hilt
 -keep class dagger.hilt.** { *; }

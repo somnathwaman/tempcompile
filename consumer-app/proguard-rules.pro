@@ -22,7 +22,11 @@
 -keep class com.hingoli.hub.data.model.** { *; }
 -keep class com.hingoli.hub.data.api.*Request { *; }
 -keep class com.hingoli.hub.data.api.*Response { *; }
+-keep class com.hingoli.hub.data.api.TokenRefreshData { *; }
+-keep class com.hingoli.hub.ui.old.BazaarDeliveryConfigDto { *; }
 -keep class com.hingoli.core.model.** { *; }
+-keep class com.hingoli.core.ads.** { *; }
+-keep class com.hingoli.core.config.** { *; }
 
 # ==================== RETROFIT ====================
 -dontwarn retrofit2.**
