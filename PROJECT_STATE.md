@@ -13,7 +13,7 @@
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50455432748` (`Build Delivery App APK & AAB`, tag `partner-v2.0.0-live`, commit `d234fe5`, `success` — Partner Production `4 (2.0.0)`) • Main CI `Run #50454139285` (`4b667c0`, `success`) • Consumer Production `Run #50446684673` (`connect-v1.0.9`, `9 (1.0.9)`) |
+| **Latest Green Android CI Run** | `Run #50463435724` (`connect-v1.0.12`, commit `0fdc0b5`, `success`, `16m34s`) • `Run #50463100614` (`partner-v2.2.0-live`, commit `be27bcb`, `success`, `8m09s`) • `Run #50463103005` (`connect-v1.0.11`, `success`, `10m33s`) • Play Production live: Consumer `9 (1.0.9)` + 24 real screenshots (`edit 06455136544257479017`), Partner `4 (2.0.0)` |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
