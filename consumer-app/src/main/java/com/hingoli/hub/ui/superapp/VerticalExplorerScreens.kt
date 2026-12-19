@@ -1156,7 +1156,7 @@ fun CityTransportScreen(
                         cornerRadius = 0.dp,
                         mapContentPadding = PaddingValues(top = 185.dp, bottom = 36.dp),
                         centerPinColor = if (activeField == "drop") ErrorRed else SuccessGreen,
-                        mapTypeSatellite = true,
+                        mapTypeSatellite = false,
                         enableCenterPinSelection = (dropPoint == null && !isEditingSearch),
                         showNearbyVehicles = true,
                         liveCaptains = liveCaptainMarkers,

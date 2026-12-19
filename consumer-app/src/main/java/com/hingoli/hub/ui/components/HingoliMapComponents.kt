@@ -833,7 +833,8 @@ fun HingoliMapView(
                 val mapProperties = remember(mapTypeSatellite, hasLocationPermission) {
                     MapProperties(
                         mapType = if (mapTypeSatellite) MapType.HYBRID else MapType.NORMAL,
-                        isMyLocationEnabled = hasLocationPermission
+                        isMyLocationEnabled = hasLocationPermission,
+                        isTrafficEnabled = true
                     )
                 }
                 val mapUiSettings = remember {
@@ -1887,7 +1888,7 @@ fun HingoliLocationPickerSheet(
                                 accentColor = accentColor,
                                 height = 210.dp,
                                 cornerRadius = 16.dp,
-                                mapTypeSatellite = true,
+                                mapTypeSatellite = false,
                                 enableCenterPinSelection = true,
                                 onCenterPinSettled = { geo ->
                                     val inside = isInsideHingoliCity(geo.lat, geo.lng)
