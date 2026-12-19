@@ -91,13 +91,15 @@ class ChatMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]
         Log.d(TAG, "Notification type: $type")
 
-        // Handle incoming WebRTC voice call from Partner app (dedicated ringtone channel + Accept/Decline!)
+        // Handle incoming WebRTC voice call from Partner app
+        // Foreground -> show ONLY the in-app popup overlay (no duplicate top banner!)
+        // Background/killed -> show single ringtone call notification with Accept/Decline
         if (type == "incoming_call") {
             val callId = message.data["call_id"]?.toLongOrNull() ?: 0L
             val callerName = message.data["caller_name"] ?: title
             val contextTitle = message.data["listing_title"] ?: body
             com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, callerName, contextTitle)
-            if (callId > 0L) {
+            if (callId > 0L && !isAppInForeground()) {
                 showIncomingCallNotification(callId, callerName, contextTitle)
             }
             return
@@ -137,6 +139,19 @@ class ChatMessagingService : FirebaseMessagingService() {
         showGroupedChatNotification(title, body, conversationId, senderId)
     }
     
+    private fun isAppInForeground(): Boolean {
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val procs = am.runningAppProcesses ?: return false
+            procs.any {
+                it.processName == packageName &&
+                    it.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun showIncomingCallNotification(
         callId: Long,
         callerName: String,
@@ -192,6 +207,7 @@ class ChatMessagingService : FirebaseMessagingService() {
             .setContentText(contextTitle.ifBlank { "Hingoli Connect In-App Voice Call" })
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(false)
             .setOngoing(true)
             .setFullScreenIntent(contentPi, true)

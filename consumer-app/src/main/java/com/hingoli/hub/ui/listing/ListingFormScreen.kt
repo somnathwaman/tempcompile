@@ -219,13 +219,14 @@ fun ListingFormScreen(
                                     else -> uiState.listingType
                                 }
                                 
+                                val monCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization
                                 FormDropdownField(
                                     label = "Listing Type *",
                                     selectedValue = displayValue,
                                     options = listOf(
-                                        "services" to "🔧 Services (₹199/mo)",
-                                        "selling_old" to "♻️ Sell Old Product (₹99 Fee)",
-                                        "business" to "🏪 Business (₹199/mo)",
+                                        "services" to "🔧 Services (₹${monCfg.planMonthlyInr}/mo)",
+                                        "selling_old" to "♻️ Sell Old Product (₹${monCfg.oldListingFeeInr} Fee)",
+                                        "business" to "🏪 Business (₹${monCfg.planMonthlyInr}/mo)",
                                         "jobs" to "💼 Jobs"
                                     ),
                                     onValueSelected = { viewModel.onListingTypeChange(it) }
@@ -269,7 +270,7 @@ fun ListingFormScreen(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "One-time ₹99 listing fee • Reach Hingoli buyers directly",
+                                        text = "One-time ₹${com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr} listing fee • Reach Hingoli buyers directly",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFFB45309),
                                         fontWeight = FontWeight.SemiBold
@@ -688,7 +689,7 @@ fun ListingFormScreen(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = "♻️ Second-Hand / Old Product • Paid Listing Fee ₹99",
+                                        text = "♻️ Second-Hand / Old Product • Paid Listing Fee ₹${com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr}",
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         fontWeight = FontWeight.Medium,
                                         color = Color(0xFFB45309)

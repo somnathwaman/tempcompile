@@ -731,10 +731,11 @@ class ListingFormViewModel @Inject constructor(
                     val oldRes = apiService.createOldProduct(oldMap, oldImagePart)
                     if (oldRes.isSuccessful && oldRes.body()?.success == true) {
                         sharedDataRepository.refreshAll()
+                        val oldFee = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             isSuccess = true,
-                            successMessage = "Old item listed! ₹99 ad fee applied\nतुमची जुनी वस्तू ₹99 जाहिरात शुल्कासह प्रकाशित झाली आहे"
+                            successMessage = "Old item listed! ₹$oldFee ad fee applied\nतुमची जुनी वस्तू ₹$oldFee जाहिरात शुल्कासह प्रकाशित झाली आहे"
                         )
                     } else {
                         val err = oldRes.body()?.message ?: oldRes.errorBody()?.string() ?: "Failed to publish old item"

@@ -772,15 +772,16 @@ fun CityTransportScreen(
 
     val remoteCfgForTempo by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
     val tempoOptions = remember(remoteCfgForTempo.transportCatalog) {
+        val base = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
         val remoteTempos = remoteCfgForTempo.transportCatalog.filter { it.catalogType == "tempo" }
         if (remoteTempos.isNotEmpty()) {
             remoteTempos.map { item ->
-                val fallbackDrawable = when (item.code) {
-                    "TataAce" -> R.drawable.img_tempo_ace
-                    "BoleroPickup" -> R.drawable.img_tempo_pickup
-                    "Eicher" -> R.drawable.img_tempo_eicher
-                    "CargoAuto" -> R.drawable.img_tempo_cargo_auto
-                    else -> R.drawable.img_tempo_ace
+                val fallbackUrl = when (item.code) {
+                    "TataAce" -> "${base}tempo_ace.png"
+                    "BoleroPickup" -> "${base}tempo_pickup.png"
+                    "Eicher" -> "${base}tempo_eicher.png"
+                    "CargoAuto" -> "${base}tempo_cargo_auto.png"
+                    else -> "${base}tempo_ace.png"
                 }
                 TransportCatalogOption(
                     key = item.code,
@@ -790,15 +791,15 @@ fun CityTransportScreen(
                     subtitleEn = item.subtitleEn,
                     priceTag = item.flatPriceLabel.ifBlank { item.acRatePerKm?.let { "₹${it.toInt()}/km" } ?: "Call" },
                     bookingType = item.catalogType,
-                    imageRes = fallbackDrawable
+                    imageUrl = item.imageUrl?.takeIf { it.isNotBlank() } ?: fallbackUrl
                 )
             }
         } else {
             listOf(
-                TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", R.drawable.img_tempo_ace),
-                TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", R.drawable.img_tempo_pickup),
-                TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", R.drawable.img_tempo_eicher),
-                TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", R.drawable.img_tempo_cargo_auto)
+                TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", "${base}tempo_ace.png"),
+                TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", "${base}tempo_pickup.png"),
+                TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", "${base}tempo_eicher.png"),
+                TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", "${base}tempo_cargo_auto.png")
             )
         }
     }
@@ -850,8 +851,8 @@ fun CityTransportScreen(
             onDismissRequest = { selectedCatalogBooking = null },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Image(
-                        painter = painterResource(id = itemOpt.imageRes),
+                    AsyncImage(
+                        model = itemOpt.imageUrl,
                         contentDescription = null,
                         modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
                         contentScale = ContentScale.Fit
@@ -2313,7 +2314,7 @@ private data class TransportCatalogOption(
     val subtitleEn: String,
     val priceTag: String,
     val bookingType: String,
-    val imageRes: Int
+    val imageUrl: String
 )
 
 @Composable
@@ -2359,8 +2360,8 @@ private fun TransportServiceCarousel(
                                 .background(Color.White),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = opt.imageRes),
+                            AsyncImage(
+                                model = opt.imageUrl,
                                 contentDescription = if (isMarathi) opt.titleMr else opt.titleEn,
                                 modifier = Modifier
                                     .fillMaxSize()

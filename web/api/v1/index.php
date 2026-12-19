@@ -85,11 +85,10 @@ try {
     routeRequest($requestMethod, $segments);
 } catch (PDOException $e) {
     error_log("Database error: " . $e->getMessage());
-    // Temporarily show actual error for debugging
-    errorResponse('Database error: ' . $e->getMessage(), 500);
+    errorResponse('Database error occurred. Please try again.', 500);
 } catch (Exception $e) {
     error_log("Error: " . $e->getMessage());
-    errorResponse('Error: ' . $e->getMessage(), 500);
+    errorResponse('Internal server error. Please try again.', 500);
 }
 
 /**
@@ -1704,9 +1703,8 @@ function getCities(): void {
 function handleUser(string $method, array $segments): void {
     $action = $segments[0] ?? '';
     
-    // Allow open-login fallback to Hingoli actor user while login is disabled
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     
     switch ($action) {
         case 'profile':
@@ -3596,7 +3594,7 @@ function getListingCompetitors(int $listingId): void {
  */
 function subscribeListing(int $listingId): void {
     $db = getDB();
-    $authUser = getAuthUser();
+    $authUser = requireAuth();
 
     $stmt = $db->prepare("SELECT listing_id, user_id, title FROM listings WHERE listing_id = ?");
     $stmt->execute([$listingId]);
@@ -3605,11 +3603,12 @@ function subscribeListing(int $listingId): void {
     if (!$listing) {
         errorResponse('Listing not found', 404);
     }
-    if ($authUser !== null && (int)$authUser['user_id'] !== (int)$listing['user_id']) {
+    if ((int)$authUser['user_id'] !== (int)$listing['user_id']) {
         errorResponse('Not authorized for this listing', 403);
     }
 
-    $monthlyFee = 199.00;
+    $cfgMap = hc_load_app_config_map($db);
+    $monthlyFee = max(1.0, (float)($cfgMap['plan_monthly_inr'] ?? 199));
     $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
     $actorUserId = $authUser !== null ? (int)$authUser['user_id'] : (int)$listing['user_id'];
 
@@ -3641,7 +3640,7 @@ function subscribeListing(int $listingId): void {
  */
 function bidListingPosition(int $listingId): void {
     $db = getDB();
-    $authUser = getAuthUser();
+    $authUser = requireAuth();
     $body = getJsonBody();
     $positionsUp = max(1, (int)($body['positions_up'] ?? 1));
 
@@ -3652,7 +3651,7 @@ function bidListingPosition(int $listingId): void {
     if (!$target) {
         errorResponse('Listing not found', 404);
     }
-    if ($authUser !== null && (int)$authUser['user_id'] !== (int)$target['user_id']) {
+    if ((int)$authUser['user_id'] !== (int)$target['user_id']) {
         errorResponse('Not authorized for this listing', 403);
     }
 
@@ -3667,13 +3666,15 @@ function bidListingPosition(int $listingId): void {
     $competitorAtTarget = $competitors[$targetRank - 1] ?? null;
     $targetCompetitorBid = $competitorAtTarget ? (float)$competitorAtTarget['bid_amount'] : 0.0;
 
+    $cfgMap = hc_load_app_config_map($db);
+    $stepFee = max(1.0, (float)($cfgMap['bid_step_inr'] ?? 99));
     $currentBid = (float)$target['bid_amount'];
-    $baseStepCharge = $positionsUp * 99.0;
-    // Ensure bid exceeds target competitor slot while charging ₹99 per position moved up
-    $newBidAmount = max($currentBid + $baseStepCharge, $targetCompetitorBid + 99.0);
+    $baseStepCharge = $positionsUp * $stepFee;
+    // Ensure bid exceeds target competitor slot while charging configured step fee per position moved up
+    $newBidAmount = max($currentBid + $baseStepCharge, $targetCompetitorBid + $stepFee);
     $chargedAmount = max($baseStepCharge, $newBidAmount - $currentBid);
     $newTotalPositions = (int)$target['bid_positions'] + $positionsUp;
-    $actorUserId = $authUser !== null ? (int)$authUser['user_id'] : (int)$target['user_id'];
+    $actorUserId = (int)$authUser['user_id'];
 
     $db->prepare("
         UPDATE listings
@@ -3757,9 +3758,8 @@ function getListingReviews(int $listingId): void {
  * Add a review to a listing (POST /listings/{id}/reviews)
  */
 function addListingReview(int $listingId): void {
-    // Allow open-login fallback while auth is temporarily disabled
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     
     $db = getDB();
     
@@ -4354,8 +4354,8 @@ function getNotificationSettings(): void {
  * Uses user_notifications table for per-user notifications with read status
  */
 function getNotificationHistory(): void {
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     $page = max(1, (int)($_GET['page'] ?? 1));
     $limit = min(50, max(1, (int)($_GET['limit'] ?? 20)));
     $offset = ($page - 1) * $limit;
@@ -4450,12 +4450,6 @@ function markNotificationsRead(): void {
  */
 function handleBanners(string $method, array $segments): void {
     $db = getDB();  // Get database connection directly
-    
-    // Debug: If ?debug=1, output debug info
-    if (isset($_GET['debug'])) {
-        error_reporting(E_ALL);
-        ini_set('display_errors', 1);
-    }
     
     if ($method !== 'GET') {
         errorResponse('Method not allowed', 405);

@@ -258,9 +258,10 @@ class ListingDetailViewModel @Inject constructor(
             try {
                 val res = apiService.subscribeListing(listingId)
                 if (res.isSuccessful && res.body()?.success == true) {
+                    val planFee = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.planMonthlyInr
                     _uiState.value = _uiState.value.copy(
                         isSubmittingBoost = false,
-                        boostMessage = "₹199/month subscription activated!"
+                        boostMessage = "₹$planFee/month subscription activated!"
                     )
                     openBoostSheet()
                     loadListing(listingId)

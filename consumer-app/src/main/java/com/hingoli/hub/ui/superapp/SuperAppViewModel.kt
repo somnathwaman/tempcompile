@@ -798,7 +798,7 @@ class SuperAppViewModel @Inject constructor(
                             isPremiumChoice = item.isPopular,
                             imageRes = fallbackVeh?.imageRes ?: inferVehicleDrawable(item.itemName, isTempo),
                             flatPriceLabel = if (isTempo) (flatMatch ?: fallbackVeh?.flatPriceLabel ?: "₹${acRate * 15}+") else null,
-                            imageUrl = item.imageUrl ?: fallbackVeh?.imageUrl
+                            imageUrl = item.imageUrl ?: fallbackVeh?.imageUrl ?: inferVehicleImageUrl(item.serviceName, isTempo)
                         )
                     }
                 } else {
@@ -831,7 +831,7 @@ class SuperAppViewModel @Inject constructor(
                     rating = if (listing.avgRating > 0.0) listing.avgRating else (fallback?.rating ?: 4.8),
                     reviewCount = if (listing.reviewCount > 0) listing.reviewCount else (fallback?.reviewCount ?: 20),
                     isTempoAgency = isTempo,
-                    bannerRes = fallback?.bannerRes ?: R.drawable.img_travel_agency_banner,
+                    bannerRes = fallback?.bannerRes ?: 0,
                     popularRoutesMr = fallback?.popularRoutesMr ?: listOf(listing.description ?: "हिंगोली शहर व बाहेरगाव"),
                     popularRoutesEn = fallback?.popularRoutesEn ?: listOf(listing.description ?: "Hingoli Local & Outstation"),
                     vehicles = vehicles,
@@ -845,21 +845,22 @@ class SuperAppViewModel @Inject constructor(
             .sortedBy { ag -> baseList.indexOfFirst { it.listingId == ag.listingId }.let { if (it >= 0) it else 999 } }
     }
 
-    private fun inferVehicleDrawable(name: String, isTempo: Boolean): Int {
+    private fun inferVehicleImageUrl(name: String, isTempo: Boolean): String {
+        val base = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
         val n = name.lowercase()
         return when {
-            isTempo && (n.contains("ace") || n.contains("हत्ती")) -> R.drawable.img_tempo_ace
-            isTempo && n.contains("bolero") || n.contains("pik") -> R.drawable.img_tempo_pickup
-            isTempo && n.contains("eicher") || n.contains("आयशर") -> R.drawable.img_tempo_eicher
-            isTempo -> R.drawable.img_tempo_cargo_auto
-            n.contains("ertiga") -> R.drawable.img_car_ertiga
-            n.contains("carens") -> R.drawable.img_car_carens
-            n.contains("scorpio") -> R.drawable.img_car_scorpio
-            n.contains("cruiser") -> R.drawable.img_car_cruiser
-            n.contains("traveller") -> R.drawable.img_car_traveller
-            n.contains("urbania") -> R.drawable.img_car_urbania
-            n.contains("creta") -> R.drawable.img_car_creta
-            else -> R.drawable.img_car_dzire
+            isTempo && (n.contains("ace") || n.contains("हत्ती")) -> "${base}tempo_ace.png"
+            isTempo && n.contains("bolero") || n.contains("pik") -> "${base}tempo_pickup.png"
+            isTempo && n.contains("eicher") || n.contains("आयशर") -> "${base}tempo_eicher.png"
+            isTempo -> "${base}tempo_cargo_auto.png"
+            n.contains("ertiga") -> "${base}car_ertiga.png"
+            n.contains("carens") -> "${base}car_carens.png"
+            n.contains("scorpio") -> "${base}car_scorpio.png"
+            n.contains("cruiser") -> "${base}car_cruiser.png"
+            n.contains("traveller") -> "${base}car_traveller.png"
+            n.contains("urbania") -> "${base}car_urbania.png"
+            n.contains("creta") -> "${base}car_creta.png"
+            else -> "${base}car_dzire.png"
         }
     }
 }

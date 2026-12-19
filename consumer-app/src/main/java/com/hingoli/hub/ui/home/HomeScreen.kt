@@ -1810,7 +1810,7 @@ private data class HomeServicePhotoItem(
     val routeId: Int,
     val titleMr: String,
     val titleEn: String,
-    val imageRes: Int
+    val imageUrl: String
 )
 
 @Composable
@@ -1830,10 +1830,10 @@ private fun SuperAppServiceGrid(
 
     val homeServiceCards = remember {
         listOf(
-            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", R.drawable.img_home_svc_ac),
-            HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", R.drawable.img_home_svc_painter),
-            HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", R.drawable.img_home_svc_pest),
-            HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", R.drawable.img_home_svc_plumber)
+            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_1b8af5904d64f7.jpg"),
+            HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/painter.jpg"),
+            HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_bf6691d48e9878.jpg"),
+            HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/plumber.jpg")
         )
     }
 
@@ -1940,10 +1940,12 @@ private fun SuperAppServiceGrid(
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { onServiceCardClick(card.routeId, singleLineTitle) }
                 ) {
-                    Image(
-                        painter = painterResource(id = card.imageRes),
+                    AsyncImage(
+                        model = card.imageUrl,
                         contentDescription = singleLineTitle,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFFE2E8F0)),
                         contentScale = ContentScale.Crop
                     )
                     Box(

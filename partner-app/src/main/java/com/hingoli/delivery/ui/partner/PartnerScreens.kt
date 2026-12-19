@@ -1804,6 +1804,61 @@ fun PartnerAccountScreen(
                 }
             }
 
+            // 4b. Support & Legal Links (Backend-driven from HingoliRemoteConfigStore)
+            item {
+                val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
+                val legalCtx = androidx.compose.ui.platform.LocalContext.current
+                val openExternalUrl: (String) -> Unit = { url ->
+                    runCatching {
+                        legalCtx.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("मदत व नियम (Support & Legal)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PartnerNavy)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { openExternalUrl("tel:${supportCfg.phone}") },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("कॉल: ${supportCfg.phone}", fontSize = 11.5.sp, maxLines = 1) }
+                            OutlinedButton(
+                                onClick = { openExternalUrl(supportCfg.whatsappUrl("Hingoli%20Connect%20Partner")) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("WhatsApp", fontSize = 11.5.sp, maxLines = 1) }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.PRIVACY_POLICY_URL) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Privacy", fontSize = 12.sp) }
+                            TextButton(
+                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.TERMS_OF_SERVICE_URL) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Terms", fontSize = 12.sp) }
+                            TextButton(
+                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.DELETE_ACCOUNT_URL) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Delete Acc", fontSize = 11.5.sp, color = PartnerRed) }
+                        }
+                    }
+                }
+            }
+
             // 5. Full-width Logout button (English switch removed everywhere!)
             item {
                 Button(

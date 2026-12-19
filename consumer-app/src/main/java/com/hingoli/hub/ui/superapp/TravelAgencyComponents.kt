@@ -115,7 +115,7 @@ data class TravelVehicleRate(
     val acRatePerKm: Int,
     val minKmPerDay: Int = 300,
     val isPremiumChoice: Boolean = false,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int = 0,
     val flatPriceLabel: String? = null,
     val imageUrl: String? = null
 )
@@ -140,7 +140,7 @@ data class TravelAgencyCatalog(
     val rating: Double,
     val reviewCount: Int,
     val isTempoAgency: Boolean = false,
-    @DrawableRes val bannerRes: Int = R.drawable.img_travel_agency_banner,
+    @DrawableRes val bannerRes: Int = 0,
     val popularRoutesMr: List<String>,
     val popularRoutesEn: List<String>,
     val vehicles: List<TravelVehicleRate>,
@@ -171,13 +171,13 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई", "औंढा नागनाथ व परळी वैजनाथ दर्शन", "नांदेड विमानतळ पिकअप व ड्रॉप"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai", "Aundha Nagnath & Parli Vaijnath Darshan", "Nanded Airport Pickup & Drop"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
-            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
+            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("t1", "Sarang Sethiya", 5, "Tuljai travels is highly recommended cab service for tours within Maharashtra. Clean car, polite & punctual service for Aundha Nagnath and Parli Vaijnath darshan.", "2 months ago"),
@@ -206,10 +206,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / छत्रपती संभाजीनगर", "फॅमिली व बिझनेस कॅब बुकिंग"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Chh. Sambhajinagar", "Family & Corporate Cab Rental"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("ak1", "gajanan jadhav", 5, "New car, clean interior, good services and experienced driver.", "Google Review")
@@ -231,11 +231,11 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई / नागपूर", "ग्रुप ट्रिप व लग्न कार्य ट्रॅव्हलर"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai / Nagpur", "Group Tours & Wedding Traveller"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("am1", "Sagar Wankhede", 5, "Had a great pleasure traveling with Amol Tours and Travels, highly recommended!", "Google Review"),
@@ -261,10 +261,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ अकोला / वाशिम / नागपूर", "सर्व प्रकारच्या गाड्या उपलब्ध"),
         popularRoutesEn = listOf("Hingoli ↔ Akola / Washim / Nagpur", "All Types of Rental Cars"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("nk1", "Nitin Pawar", 5, "Very reliable person for travel bookings in Hingoli.", "2 months ago"),
@@ -292,11 +292,11 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("२४ तास आउटस्टेशन कॅब सेवा", "ज्योतिर्लिंग दर्शन व एअरपोर्ट ड्रॉप"),
         popularRoutesEn = listOf("24 Hours Outstation Cab Service", "Jyotirlinga Tours & Airport Drop"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, R.drawable.img_car_carens, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png"),
-            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, R.drawable.img_car_traveller, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("os1", "ankush jadhav", 5, "Scorpio condition is very good and comfortable, driver is very knowledgeable and experienced.", "Google Review"),
@@ -324,10 +324,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ नांदेड / हैदराबाद / मुंबई", "वेळेवर पिकअप व आरामदायी प्रवास"),
         popularRoutesEn = listOf("Hingoli ↔ Nanded / Hyderabad / Mumbai", "Punctual Pickup & Safe Travel"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, R.drawable.img_car_scorpio, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, R.drawable.img_car_urbania, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
+            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("ss1", "Pitar Swami", 5, "Reliable travel agency in Hingoli city, qualified drivers and punctual schedule.", "Google Review"),
@@ -355,10 +355,10 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली शहर व महाराष्ट्रात सर्वत्र प्रवास", "स्वच्छ गाड्या व अनुभवी ड्रायव्हर"),
         popularRoutesEn = listOf("Hingoli City & All Maharashtra Tours", "Clean Vehicles & Experienced Drivers"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, R.drawable.img_car_dzire, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, R.drawable.img_car_ertiga, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, R.drawable.img_car_cruiser, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, R.drawable.img_car_creta, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
+            TravelVehicleRate(3, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("vn1", "Vinod Bhagat", 5, "Nice ride and amazing journey!", "1 month ago"),
@@ -383,10 +383,10 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("शहर घर शिफ्टिंग व सामान वाहतूक", "हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक", "शेतमाल व होलसेल लोडिंग"),
         popularRoutesEn = listOf("City House Shifting & Goods Transport", "Hingoli ↔ Nanded / Parbhani / Akola Cargo", "Farm & Wholesale Loading"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹250+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹450+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹900+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png"),
-            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹180+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, 0, flatPriceLabel = "₹250+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, 0, flatPriceLabel = "₹450+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, 0, flatPriceLabel = "₹900+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png"),
+            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, 0, flatPriceLabel = "₹180+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("b1", "गणेश शिंदे", 5, "घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.", "3 दिवसांपूर्वी"),
@@ -408,9 +408,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("दुकान डिलिव्हरी व पॅकिंग", "हिंगोली ↔ वसमत / कळमनुरी मालवाहतूक"),
         popularRoutesEn = listOf("Shop Delivery & Packing", "Hingoli ↔ Vasmat / Kalamnuri Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹240+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹420+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, R.drawable.img_tempo_cargo_auto, flatPriceLabel = "₹170+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, 0, flatPriceLabel = "₹240+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, 0, flatPriceLabel = "₹420+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, 0, flatPriceLabel = "₹170+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("mt1", "विशाल मोरे", 5, "किराणा माल वाहतुकीसाठी अतिशय स्वस्त आणि जलद सेवा.", "6 दिवसांपूर्वी")
@@ -431,9 +431,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("बांधकाम साहित्य व सिमेंट लोडिंग", "हिंगोली ↔ नांदेड / परभणी कंटेनर"),
         popularRoutesEn = listOf("Hardware & Cement Shifting", "Hingoli ↔ Nanded / Parbhani Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, R.drawable.img_tempo_ace, flatPriceLabel = "₹260+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, R.drawable.img_tempo_pickup, flatPriceLabel = "₹460+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, R.drawable.img_tempo_eicher, flatPriceLabel = "₹850+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, 0, flatPriceLabel = "₹260+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, 0, flatPriceLabel = "₹460+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, 0, flatPriceLabel = "₹850+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png")
         ),
         initialReviews = listOf(
             TravelAgencyReview("st1", "सुनील जाधव", 5, "आयशर टेम्पो परभणी ट्रिपसाठी उत्कृष्ट रेट आणि सुरक्षित सर्व्हिस.", "5 दिवसांपूर्वी")
@@ -630,7 +630,7 @@ private fun VehicleFirstCatalogSection(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             CarIconFallbackImage(
-                                                model = vehicle.imageUrl ?: vehicle.imageRes,
+                                                model = vehicle.imageUrl?.takeIf { it.isNotBlank() } ?: vehicle.imageRes.takeIf { it != 0 },
                                                 contentDescription = vehicle.name,
                                                 modifier = Modifier.fillMaxSize(),
                                                 imageModifier = Modifier.graphicsLayer(
@@ -1173,7 +1173,7 @@ fun TravelVehicleCatalogCard(
                 contentAlignment = Alignment.Center
             ) {
                 CarIconFallbackImage(
-                    model = vehicle.imageUrl ?: vehicle.imageRes,
+                    model = vehicle.imageUrl?.takeIf { it.isNotBlank() } ?: vehicle.imageRes.takeIf { it != 0 },
                     contentDescription = vehicle.name,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
@@ -1646,7 +1646,7 @@ fun TravelAgencyDetailSubScreen(
                                         ) {
                                             Column {
                                                 CarIconFallbackImage(
-                                                    model = v.imageUrl ?: v.imageRes,
+                                                    model = v.imageUrl?.takeIf { it.isNotBlank() } ?: v.imageRes.takeIf { it != 0 },
                                                     contentDescription = "${v.name} $caption",
                                                     modifier = Modifier.fillMaxWidth().height(102.dp),
                                                     imageModifier = Modifier.padding(10.dp),
@@ -1795,7 +1795,7 @@ fun TravelAgencyDetailSubScreen(
             title = { Text(caption, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TravelNavy) },
             text = {
                 CarIconFallbackImage(
-                    model = imgUrl ?: imgRes,
+                    model = imgUrl?.takeIf { it.isNotBlank() } ?: imgRes.takeIf { it != 0 },
                     contentDescription = caption,
                     modifier = Modifier.fillMaxWidth().height(200.dp),
                     contentScale = ContentScale.Fit,
