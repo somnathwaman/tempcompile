@@ -15,6 +15,7 @@
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
 | **Latest Green Android CI Run** | `Run #50475242332` (`partner-v2.8.1-debug`, `d47fcfa`, `success`, `4m35s`) • `Run #50475029342` (`connect-v1.0.16-debug`, `745cf02`, `success`, asset live) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
+| **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |

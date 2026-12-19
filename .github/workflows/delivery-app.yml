@@ -68,10 +68,13 @@ jobs:
     - name: Rename build outputs with version
       run: |
         VER="${{ steps.mode.outputs.VERSION }}"
-        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk "partner-app/build/outputs/apk/debug/HingoliConnectPartner-${VER}-debug.apk"
+        BASE_VER="${VER%-debug}"
+        BASE_VER="${BASE_VER%-release}"
+        BASE_VER="${BASE_VER%-prod}"
+        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk "partner-app/build/outputs/apk/debug/HingoliConnectPartner-${BASE_VER}-debug.apk"
         if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
-          mv partner-app/build/outputs/apk/release/partner-app-release.apk "partner-app/build/outputs/apk/release/HingoliConnectPartner-${VER}-release.apk"
-          mv partner-app/build/outputs/bundle/release/partner-app-release.aab "partner-app/build/outputs/bundle/release/HingoliConnectPartner-${VER}-release.aab"
+          mv partner-app/build/outputs/apk/release/partner-app-release.apk "partner-app/build/outputs/apk/release/HingoliConnectPartner-${BASE_VER}-release.apk"
+          mv partner-app/build/outputs/bundle/release/partner-app-release.aab "partner-app/build/outputs/bundle/release/HingoliConnectPartner-${BASE_VER}-release.aab"
         fi
 
     - name: Create Debug Release
@@ -82,7 +85,7 @@ jobs:
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: true
-        files: partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-debug.apk
+        files: partner-app/build/outputs/apk/debug/HingoliConnectPartner-*-debug.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -95,9 +98,9 @@ jobs:
         draft: false
         prerelease: false
         files: |
-          partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-debug.apk
-          partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-release.apk
-          partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-release.aab
+          partner-app/build/outputs/apk/debug/HingoliConnectPartner-*-debug.apk
+          partner-app/build/outputs/apk/release/HingoliConnectPartner-*-release.apk
+          partner-app/build/outputs/bundle/release/HingoliConnectPartner-*-release.aab
         generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

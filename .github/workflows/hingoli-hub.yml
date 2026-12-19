@@ -68,10 +68,13 @@ jobs:
     - name: Rename build outputs with version
       run: |
         VER="${{ steps.mode.outputs.VERSION }}"
-        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "consumer-app/build/outputs/apk/debug/HingoliConnect-${VER}-debug.apk"
+        BASE_VER="${VER%-debug}"
+        BASE_VER="${BASE_VER%-release}"
+        BASE_VER="${BASE_VER%-prod}"
+        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "consumer-app/build/outputs/apk/debug/HingoliConnect-${BASE_VER}-debug.apk"
         if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
-          mv consumer-app/build/outputs/apk/release/consumer-app-release.apk "consumer-app/build/outputs/apk/release/HingoliConnect-${VER}-release.apk"
-          mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab "consumer-app/build/outputs/bundle/release/HingoliConnect-${VER}-release.aab"
+          mv consumer-app/build/outputs/apk/release/consumer-app-release.apk "consumer-app/build/outputs/apk/release/HingoliConnect-${BASE_VER}-release.apk"
+          mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab "consumer-app/build/outputs/bundle/release/HingoliConnect-${BASE_VER}-release.aab"
         fi
 
     - name: Create Debug Release
@@ -82,7 +85,7 @@ jobs:
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: true
-        files: consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.mode.outputs.VERSION }}-debug.apk
+        files: consumer-app/build/outputs/apk/debug/HingoliConnect-*-debug.apk
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -95,9 +98,9 @@ jobs:
         draft: false
         prerelease: false
         files: |
-          consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.mode.outputs.VERSION }}-debug.apk
-          consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.mode.outputs.VERSION }}-release.apk
-          consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.mode.outputs.VERSION }}-release.aab
+          consumer-app/build/outputs/apk/debug/HingoliConnect-*-debug.apk
+          consumer-app/build/outputs/apk/release/HingoliConnect-*-release.apk
+          consumer-app/build/outputs/bundle/release/HingoliConnect-*-release.aab
         generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
