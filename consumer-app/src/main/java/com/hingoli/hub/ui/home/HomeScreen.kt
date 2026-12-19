@@ -168,12 +168,14 @@ fun HomeScreen(
                 pickupLocation = homePickupHint,
                 dropLocation = "Outstation / Hingoli",
                 vehicleType = vehicle.name,
-                estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
+                estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble(),
+                sendChatEnquiry = false
             )
             superAppViewModel.startAgencyOwnerChat(
                 ownerUserId = targetAgency.ownerUserId,
                 listingId = targetAgency.listingId,
-                agencyName = agencyTitle
+                agencyName = agencyTitle,
+                initialMessage = "Book Now: $agencyTitle • ${vehicle.name} ($modeStr, $fareSummary)"
             ) { convId, chatTitle ->
                 activeTravelAgencyDetail = null
                 onOpenChat(convId, chatTitle)

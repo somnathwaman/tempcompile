@@ -275,10 +275,25 @@ function hc_admin_categories(string $method, ?string $idSeg): void {
             if ($newParentId === $catId) {
                 errorResponse('Category cannot be its own parent', 400);
             }
+            $newDepth = 0;
+            $newPath = (string)$catId;
+            if ($newParentId !== null) {
+                $pStmt = $db->prepare('SELECT depth, path FROM categories WHERE category_id = ? LIMIT 1');
+                $pStmt->execute([$newParentId]);
+                $parentRow = $pStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$parentRow) {
+                    errorResponse('Parent category not found', 404);
+                }
+                $newDepth = ((int)$parentRow['depth']) + 1;
+                $parentPath = (string)($parentRow['path'] ?: $newParentId);
+                $newPath = $parentPath . '/' . $catId;
+            }
             $fields[] = 'parent_id = ?';
             $params[] = $newParentId;
             $fields[] = 'depth = ?';
-            $params[] = $newParentId === null ? 0 : 1;
+            $params[] = $newDepth;
+            $fields[] = 'path = ?';
+            $params[] = $newPath;
         }
 
         if (empty($fields)) {
@@ -439,13 +454,12 @@ function hc_admin_listings(string $method, ?string $idSeg): void {
                 ]);
             } elseif ($listingType === 'business') {
                 $db->prepare("
-                    INSERT INTO business_listings (listing_id, business_name, business_phone, business_address)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO business_listings (listing_id, business_name, business_phone)
+                    VALUES (?, ?, ?)
                 ")->execute([
                     $newId,
                     $title,
                     trim((string)($body['phone'] ?? '')),
-                    $location,
                 ]);
             }
 

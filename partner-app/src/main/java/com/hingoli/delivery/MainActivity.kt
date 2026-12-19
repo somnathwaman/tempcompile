@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     private val pendingAcceptCallId = mutableStateOf<Long?>(null)
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
+    private val pendingChatThreadId = mutableStateOf<Long?>(null)
 
     private fun extractCallAction(intent: android.content.Intent?) {
         val action = intent?.getStringExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
@@ -76,6 +78,12 @@ class MainActivity : ComponentActivity() {
             PartnerRideAlertHelper.cancelIncomingCallNotification(this, cid)
             pendingAcceptCallId.value = cid
             intent?.removeExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
+        }
+        val chatTid = intent?.getLongExtra(PartnerRideAlertHelper.EXTRA_CHAT_THREAD_ID, 0L) ?: 0L
+        if (chatTid > 0L) {
+            PartnerRideAlertHelper.cancelChatNotification(this, chatTid)
+            pendingChatThreadId.value = chatTid
+            intent?.removeExtra(PartnerRideAlertHelper.EXTRA_CHAT_THREAD_ID)
         }
         val deepUri = intent?.dataString ?: intent?.getStringExtra("deepLink")
         if (!deepUri.isNullOrBlank()) {
@@ -113,6 +121,8 @@ class MainActivity : ComponentActivity() {
                     popupAdManager = popupAdManager,
                     pendingAcceptCallId = pendingAcceptCallId.value,
                     onConsumePendingAcceptCall = { pendingAcceptCallId.value = null },
+                    pendingChatThreadId = pendingChatThreadId.value,
+                    onConsumePendingChatThread = { pendingChatThreadId.value = null },
                     pendingDeepLinkUri = pendingDeepLinkUri.value,
                     onConsumeDeepLink = { pendingDeepLinkUri.value = null }
                 )
@@ -131,7 +141,7 @@ sealed class PartnerTab(val route: String, val labelEn: String, val labelMr: Str
     data object Home : PartnerTab("home", "Home", "होम", Icons.Default.Dashboard)
     data object Requests : PartnerTab("requests", "Orders", "ऑर्डर्स", Icons.Default.Assignment)
     data object Manage : PartnerTab("manage", "Manage", "व्यवस्थापन", Icons.Default.Storefront)
-    data object Inbox : PartnerTab("inbox", "Inbox", "चॅट", Icons.Default.Chat)
+    data object Inbox : PartnerTab("inbox", "Chat", "चॅट", Icons.Default.Chat)
     data object Account : PartnerTab("account", "Account", "खाते", Icons.Default.Person)
 }
 
@@ -141,6 +151,8 @@ fun HingoliPartnerAppRoot(
     popupAdManager: com.hingoli.delivery.ui.ads.PartnerPopupAdManager,
     pendingAcceptCallId: Long? = null,
     onConsumePendingAcceptCall: () -> Unit = {},
+    pendingChatThreadId: Long? = null,
+    onConsumePendingChatThread: () -> Unit = {},
     pendingDeepLinkUri: String? = null,
     onConsumeDeepLink: () -> Unit = {}
 ) {
@@ -268,18 +280,29 @@ fun HingoliPartnerAppRoot(
     fun requestCaptainPermissions() {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.RECORD_AUDIO
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        permLauncher.launch(perms.toTypedArray())
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            permLauncher.launch(missing.toTypedArray())
+        }
     }
 
-    // Register FCM token on login & listen for token refreshes (enables ZERO idle call/chat polling!)
+    // Register FCM token on login & request essential permissions once (Mic + Notifications + Location)
     LaunchedEffect(state.isLoggedIn) {
         if (!state.isLoggedIn) return@LaunchedEffect
         PartnerRideAlertHelper.ensureChannel(context)
+        val permPrefs = context.getSharedPreferences("hc_partner_perms", android.content.Context.MODE_PRIVATE)
+        if (!permPrefs.getBoolean("initial_perms_requested", false)) {
+            permPrefs.edit().putBoolean("initial_perms_requested", true).apply()
+            requestCaptainPermissions()
+        }
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { tok -> if (!tok.isNullOrBlank()) viewModel.registerFcmToken(tok) }
@@ -346,11 +369,26 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Gentle fallback ONLY while visibly inside an open chat thread (15s instead of 3s; FCM refreshes instantly!)
+    // Open the exact chat thread tapped from notification
+    LaunchedEffect(pendingChatThreadId, state.isLoggedIn, state.chatThreads.size) {
+        val targetTid = pendingChatThreadId ?: return@LaunchedEffect
+        if (!state.isLoggedIn) return@LaunchedEffect
+        val match = state.chatThreads.firstOrNull { it.threadId == targetTid }
+        if (match != null) {
+            PartnerRideAlertHelper.cancelChatNotification(context, targetTid)
+            viewModel.openChatThread(match)
+            onConsumePendingChatThread()
+        } else {
+            viewModel.pollChatThreads {}
+        }
+    }
+
+    // Gentle fallback ONLY while visibly inside an open chat thread (8s; FCM refreshes instantly!)
     LaunchedEffect(state.activeChatThread?.threadId) {
-        if (state.activeChatThread == null) return@LaunchedEffect
+        val openTid = state.activeChatThread?.threadId ?: return@LaunchedEffect
+        PartnerRideAlertHelper.cancelChatNotification(context, openTid)
         while (true) {
-            delay(15_000L)
+            delay(8_000L)
             viewModel.refreshActiveChatMessages()
         }
     }
@@ -601,7 +639,7 @@ fun HingoliPartnerAppRoot(
                 onSelectRole = viewModel::selectJoinRole,
                 onRegisterClick = { viewModel.setAuthMode(PartnerAuthMode.REGISTER) },
                 onLoginClick = { viewModel.setAuthMode(PartnerAuthMode.LOGIN) },
-                onReviewerLogin = viewModel::loginAsReviewer,
+                onReviewerLogin = { roleCode -> viewModel.loginAsReviewer(roleCode) },
                 onToggleLanguage = viewModel::toggleLanguage
             )
             PartnerAuthMode.REGISTER -> PartnerRegisterKycScreen(
@@ -621,7 +659,7 @@ fun HingoliPartnerAppRoot(
                 onLogin = viewModel::loginWithPassword,
                 onToggleLanguage = viewModel::toggleLanguage,
                 onBack = { viewModel.setAuthMode(PartnerAuthMode.JOIN_AS) },
-                onReviewerLogin = viewModel::loginAsReviewer
+                onReviewerLogin = { viewModel.loginAsReviewer(state.joinRole.code) }
             )
         }
         return
@@ -739,7 +777,11 @@ fun HingoliPartnerAppRoot(
         if (!raw.isNullOrBlank()) {
             val parsed = com.hingoli.core.deeplink.HingoliDeepLink.parse(raw)
             val destRoute = when (parsed) {
-                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerRequests -> PartnerTab.Requests.route
+                is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerRequests ->
+                    if (role.isRider || role.isDeliveryBoy || role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER)
+                        PartnerTab.Requests.route
+                    else
+                        PartnerTab.Inbox.route
                 is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerManage -> PartnerTab.Manage.route
                 is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerInbox -> PartnerTab.Inbox.route
                 is com.hingoli.core.deeplink.HingoliDeepLinkTarget.PartnerAccount -> PartnerTab.Account.route
@@ -762,12 +804,18 @@ fun HingoliPartnerAppRoot(
     }
 
     // Strictly isolated bottom tabs per single role!
+    // Non-shop, non-captain partners handle bookings directly in Chat (no separate Bookings tab).
     val tabs = remember(role) {
         when {
             role.isRider -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
             role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
-            else -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
+            role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER ->
+                listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
+            else -> listOf(PartnerTab.Home, PartnerTab.Inbox, PartnerTab.Manage, PartnerTab.Account)
         }
+    }
+    val unreadChatCount = remember(state.chatThreads) {
+        state.chatThreads.sumOf { it.unreadPartner }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -811,7 +859,7 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> PartnerIndigo
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
                             tab == PartnerTab.Manage -> PartnerTeal
-                            tab == PartnerTab.Inbox -> Color(0xFF1E293B)
+                            tab == PartnerTab.Inbox -> Color(0xFF0284C7)
                             else -> PartnerBlueDark
                         }
                         val drawableRes = when {
@@ -826,7 +874,7 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.BUSINESS_DIRECTORY -> R.drawable.ic_partner_shop
                             tab == PartnerTab.Manage -> R.drawable.ic_partner_electrician
-                            tab == PartnerTab.Inbox -> R.drawable.ic_color_shodh
+                            tab == PartnerTab.Inbox -> R.drawable.ic_color_message
                             else -> R.drawable.ic_color_account
                         }
                         val label = when {
@@ -876,6 +924,25 @@ fun HingoliPartnerAppRoot(
                                     contentDescription = label,
                                     modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
                                 )
+                                if (tab == PartnerTab.Inbox && unreadChatCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-3).dp, y = 1.dp)
+                                            .sizeIn(minWidth = 15.dp, minHeight = 15.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFEF4444))
+                                            .padding(horizontal = 3.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (unreadChatCount > 9) "9+" else unreadChatCount.toString(),
+                                            color = Color.White,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -937,16 +1004,18 @@ fun HingoliPartnerAppRoot(
                     )
                 }
             }
-            composable(PartnerTab.Requests.route) {
-                when {
-                    role.isRider -> RiderHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
-                    role.isDeliveryBoy -> DeliveryHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
-                    else -> PartnerRequestsScreen(
-                        state = state,
-                        onUpdateRequestStatus = viewModel::updateRequestStatus,
-                        onUpdateOrderStatus = viewModel::updateOrderStatus,
-                        onRefresh = viewModel::refreshAll
-                    )
+            if (role.isRider || role.isDeliveryBoy || role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER) {
+                composable(PartnerTab.Requests.route) {
+                    when {
+                        role.isRider -> RiderHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
+                        role.isDeliveryBoy -> DeliveryHistoryScreen(state = state, onRefresh = viewModel::refreshAll)
+                        else -> PartnerRequestsScreen(
+                            state = state,
+                            onUpdateRequestStatus = viewModel::updateRequestStatus,
+                            onUpdateOrderStatus = viewModel::updateOrderStatus,
+                            onRefresh = viewModel::refreshAll
+                        )
+                    }
                 }
             }
             if (!role.isRider && !role.isDeliveryBoy) {
@@ -1019,7 +1088,14 @@ fun HingoliPartnerAppRoot(
     // Full-screen 2-way Real-time Chat Overlay
     } // end root Box for Scaffold + top-50% offer overlay
     state.activeChatThread?.let { thread ->
+        androidx.activity.compose.BackHandler { viewModel.closeChatThread() }
         var draft by remember(thread.threadId) { mutableStateOf("") }
+        val chatListState = rememberLazyListState()
+        LaunchedEffect(state.activeChatMessages.size) {
+            if (state.activeChatMessages.isNotEmpty()) {
+                chatListState.animateScrollToItem(state.activeChatMessages.size - 1)
+            }
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
             Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Surface(color = PartnerNavy, modifier = Modifier.fillMaxWidth()) {
@@ -1039,6 +1115,7 @@ fun HingoliPartnerAppRoot(
                     }
                 }
                 LazyColumn(
+                    state = chatListState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1190,87 +1267,97 @@ fun HingoliPartnerAppRoot(
     }
 
     if (incoming != null && activeCall == null) {
-        // Punchy TOP floating incoming call popup with 2 buttons (leaves screen visible below!)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            contentAlignment = Alignment.TopCenter
+        // Guaranteed top-layer Dialog above Google Maps, Scaffold, Chat & Popup Ads!
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            )
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = PartnerNavy,
-                shadowElevation = 18.dp,
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = PartnerNavy,
+                    shadowElevation = 18.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(PartnerGreen.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(26.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
+                                    .background(PartnerGreen.copy(alpha = 0.22f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(26.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "इनकमिंग कॉल (In-App Audio)",
+                                    color = Color(0xFF86EFAC),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = incoming.callerName,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = incoming.listingTitle ?: "Hingoli Connect कॉल",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 12.sp,
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "इनकमिंग कॉल (In-App Audio)",
-                                color = Color(0xFF86EFAC),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = incoming.callerName,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = incoming.listingTitle ?: "Hingoli Connect कॉल",
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                PartnerRideAlertHelper.cancelIncomingCallNotification(context, incoming.callId)
-                                viewModel.endCallRemote(incoming.callId, "rejected")
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("नाकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
-                        }
-                        Button(
-                            onClick = { answerIncomingCall(incoming) },
-                            colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1.25f).height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("स्वीकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Color.White)
+                            Button(
+                                onClick = {
+                                    PartnerRideAlertHelper.cancelIncomingCallNotification(context, incoming.callId)
+                                    viewModel.endCallRemote(incoming.callId, "rejected")
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("नाकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
+                            }
+                            Button(
+                                onClick = { answerIncomingCall(incoming) },
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1.25f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("स्वीकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Color.White)
+                            }
                         }
                     }
                 }

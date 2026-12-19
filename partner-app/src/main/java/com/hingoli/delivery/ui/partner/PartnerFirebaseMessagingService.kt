@@ -15,6 +15,9 @@ data class PartnerPushEvent(
  * Lets Partner app run with ZERO idle call/chat polling and minimal ride fallback polling.
  */
 object PartnerPushBus {
+    @Volatile
+    var activeChatThreadId: Long = 0L
+
     private val _events = MutableSharedFlow<PartnerPushEvent>(extraBufferCapacity = 16)
     val events = _events.asSharedFlow()
 
@@ -47,7 +50,9 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                 val callId = data["call_id"]?.toLongOrNull() ?: 0L
                 val caller = data["caller_name"] ?: "Hingoli Customer"
                 val title = data["listing_title"]
-                PartnerRideAlertHelper.showIncomingCallNotification(this, callId, caller, title)
+                if (!isAppInForeground()) {
+                    PartnerRideAlertHelper.showIncomingCallNotification(this, callId, caller, title)
+                }
             }
             "call_ended" -> {
                 val callId = data["call_id"]?.toLongOrNull() ?: 0L
@@ -58,7 +63,10 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                 val sender = data["sender_name"] ?: "Hingoli Customer"
                 val listing = data["listing_title"]
                 val text = data["message_text"] ?: data["body"] ?: "New message"
-                PartnerRideAlertHelper.showNewChatNotification(this, threadId, sender, listing, text)
+                // Suppress top notification if Partner already has this exact chat thread open!
+                if (threadId <= 0L || threadId != PartnerPushBus.activeChatThreadId) {
+                    PartnerRideAlertHelper.showNewChatNotification(this, threadId, sender, listing, text)
+                }
             }
             "new_delivery" -> {
                 val orderId = data["order_id"]?.toLongOrNull() ?: 0L
@@ -87,5 +95,18 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
         }
         // Always notify foreground UI so it fetches the fresh event immediately
         PartnerPushBus.emit(type, data)
+    }
+
+    private fun isAppInForeground(): Boolean {
+        return try {
+            val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val procs = am.runningAppProcesses ?: return false
+            procs.any {
+                it.processName == packageName &&
+                    it.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 }

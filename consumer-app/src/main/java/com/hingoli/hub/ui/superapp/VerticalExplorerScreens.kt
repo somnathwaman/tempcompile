@@ -651,6 +651,30 @@ fun CityTransportScreen(
     var validationTip by remember { mutableStateOf<String?>(null) }
 
     val coroutineScope = rememberCoroutineScope()
+    val autoContext = androidx.compose.ui.platform.LocalContext.current
+    val autoPermsLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> /* Location tracker picks up granted permissions on next resume/focus */ }
+    LaunchedEffect(Unit) {
+        val prefs = autoContext.getSharedPreferences("hc_feature_perms", android.content.Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("auto_perms_prompted", false)) {
+            val needed = mutableListOf(
+                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.RECORD_AUDIO
+            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            val missing = needed.filter {
+                androidx.core.content.ContextCompat.checkSelfPermission(autoContext, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            prefs.edit().putBoolean("auto_perms_prompted", true).apply()
+            if (missing.isNotEmpty()) {
+                autoPermsLauncher.launch(missing.toTypedArray())
+            }
+        }
+    }
     var driverInAppCall by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
 
     driverInAppCall?.let { (bookingId, driverName, partnerId) ->
@@ -822,12 +846,14 @@ fun CityTransportScreen(
             pickupLocation = pickupText.ifBlank { pickupPoint.label },
             dropLocation = dropText.ifBlank { "Outstation / Hingoli" },
             vehicleType = vehicle.name,
-            estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble()
+            estimatedAmount = (vehicle.acRatePerKm * vehicle.minKmPerDay).toDouble(),
+            sendChatEnquiry = false
         )
         viewModel.startAgencyOwnerChat(
             ownerUserId = targetAgency.ownerUserId,
             listingId = targetAgency.listingId,
-            agencyName = agencyTitle
+            agencyName = agencyTitle,
+            initialMessage = "Book Now: $agencyTitle • ${vehicle.name} ($modeStr, $fareSummary)"
         ) { convId, chatTitle ->
             activeTravelAgencyDetail = null
             onOpenChat(convId, chatTitle)

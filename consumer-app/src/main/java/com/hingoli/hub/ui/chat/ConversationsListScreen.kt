@@ -2,7 +2,9 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -47,19 +49,36 @@ fun ConversationsListScreen(
     val superState by superAppViewModel.uiState.collectAsState()
     
     // Refresh both legacy RTDB conversations & live MySQL Partner chat threads
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.refresh()
         superAppViewModel.loadCustomerChatThreads()
+        // Instant FCM push listener so incoming replies refresh list & open overlay immediately
+        com.hingoli.hub.service.ConsumerChatBus.events.collect { data ->
+            if (data["type"] == "new_chat") {
+                superAppViewModel.loadCustomerChatThreads()
+                superAppViewModel.refreshCustomerChatMessages()
+            }
+        }
     }
     LaunchedEffect(superState.activeCustomerThread?.threadId) {
-        if (superState.activeCustomerThread == null) return@LaunchedEffect
+        val activeTid = superState.activeCustomerThread?.threadId ?: return@LaunchedEffect
+        com.hingoli.hub.service.ChatMessagingService.cancelChatNotification(context, activeTid)
         while (true) {
-            kotlinx.coroutines.delay(10_000L)
+            kotlinx.coroutines.delay(8_000L)
             superAppViewModel.refreshCustomerChatMessages()
         }
     }
     
     var selectedFilter by remember { mutableStateOf("All") }
+    val filteredRtcThreads = remember(superState.customerChatThreads, selectedFilter) {
+        if (selectedFilter == "All") superState.customerChatThreads
+        else superState.customerChatThreads.filter { classifyRtcThread(it) == selectedFilter }
+    }
+    val filteredLegacyConversations = remember(uiState.conversations, selectedFilter) {
+        if (selectedFilter == "All") uiState.conversations
+        else uiState.conversations.filter { classifyLegacyConversation(it) == selectedFilter }
+    }
 
     Scaffold(
         topBar = {
@@ -79,7 +98,7 @@ fun ConversationsListScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "OLX Offers • B2B Quotes • Service Booking Updates",
+                                text = "Services • Shopping • Ride • Support",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.8f)
                             )
@@ -102,14 +121,21 @@ fun ConversationsListScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("All", "Buying", "Selling", "Services").forEach { tab ->
+                    listOf("All", "Services", "Shopping", "Ride", "Support").forEach { tab ->
                         FilterChip(
                             selected = selectedFilter == tab,
                             onClick = { selectedFilter = tab },
-                            label = { Text(tab, style = MaterialTheme.typography.labelSmall) },
+                            label = {
+                                Text(
+                                    text = if (tab == "All" && uiState.isMarathi) "सर्व" else tab,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color.White,
                                 selectedLabelColor = PrimaryDark,
@@ -138,17 +164,21 @@ fun ConversationsListScreen(
                         superAppViewModel.loadCustomerChatThreads()
                     }
                 )
-                uiState.conversations.isEmpty() && superState.customerChatThreads.isEmpty() -> EmptyView(
-                    message = "No conversations yet.\nStart chatting from a listing!"
+                filteredRtcThreads.isEmpty() && filteredLegacyConversations.isEmpty() -> EmptyView(
+                    message = if (selectedFilter == "All") {
+                        "No conversations yet.\nStart chatting from a listing!"
+                    } else {
+                        "No $selectedFilter chats yet."
+                    }
                 )
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (superState.customerChatThreads.isNotEmpty()) {
+                        if (filteredRtcThreads.isNotEmpty()) {
                             item(key = "partner_threads_hdr") {
                                 Text(
-                                    text = "Direct Business Chats (${superState.customerChatThreads.size})",
+                                    text = "Direct Business Chats (${filteredRtcThreads.size})",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.sp,
                                     color = Primary,
@@ -156,7 +186,7 @@ fun ConversationsListScreen(
                                 )
                             }
                             items(
-                                items = superState.customerChatThreads,
+                                items = filteredRtcThreads,
                                 key = { "rtc_${it.threadId}" }
                             ) { thread ->
                                 Row(
@@ -216,7 +246,7 @@ fun ConversationsListScreen(
                             }
                         }
                         items(
-                            items = uiState.conversations,
+                            items = filteredLegacyConversations,
                             key = { it.conversationId }
                         ) { conversation ->
                             ConversationItem(
@@ -238,7 +268,14 @@ fun ConversationsListScreen(
 
     // Live 2-Way MySQL Partner Chat Overlay
     superState.activeCustomerThread?.let { thread ->
+        androidx.activity.compose.BackHandler { superAppViewModel.closeCustomerChatThread() }
         var draft by remember(thread.threadId) { mutableStateOf("") }
+        val overlayListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(superState.activeCustomerMessages.size) {
+            if (superState.activeCustomerMessages.isNotEmpty()) {
+                overlayListState.animateScrollToItem(superState.activeCustomerMessages.size - 1)
+            }
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF1F5F9)) {
             Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Surface(color = PrimaryDark, modifier = Modifier.fillMaxWidth()) {
@@ -264,6 +301,7 @@ fun ConversationsListScreen(
                     }
                 }
                 LazyColumn(
+                    state = overlayListState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -443,4 +481,47 @@ private fun ConversationItem(
         modifier = Modifier.padding(start = 84.dp),
         color = CardBorder.copy(alpha = 0.5f)
     )
+}
+
+private fun classifyRtcThread(thread: com.hingoli.hub.data.model.CustomerRtcThreadDto): String {
+    val hay = listOfNotNull(
+        thread.listingTitle,
+        thread.partnerBusinessName,
+        thread.partnerName,
+        thread.lastMessage
+    ).joinToString(" ").lowercase()
+
+    return when {
+        hay.contains("support") || hay.contains("help") || hay.contains("सपोर्ट") || hay.contains("मदत") -> "Support"
+        hay.contains("ride booked") || hay.contains("auto ride") || hay.contains("cab ride") ||
+            hay.contains("रिक्षा") || hay.contains("ऑटो") -> "Ride"
+        // Tours, travels, car/tempo rental & booking chats belong under Services
+        hay.contains("tour") || hay.contains("travel") || hay.contains("ट्रॅव्हल्स") || hay.contains("टूर्स") ||
+            hay.contains("tempo") || hay.contains("टेम्पो") || hay.contains("dzire") || hay.contains("ertiga") ||
+            hay.contains("innova") || hay.contains("swift") || hay.contains("service") || hay.contains("सेवा") ||
+            hay.contains("electrician") || hay.contains("plumber") || hay.contains("salon") ||
+            hay.contains("clinic") || hay.contains("doctor") || hay.contains("ac ") -> "Services"
+        hay.contains("shop") || hay.contains("bazaar") || hay.contains("store") || hay.contains("mart") ||
+            hay.contains("order") || hay.contains("product") || hay.contains("किराणा") || hay.contains("दुकान") ||
+            hay.contains("ऑर्डर") -> "Shopping"
+        else -> "Services"
+    }
+}
+
+private fun classifyLegacyConversation(conv: Conversation): String {
+    val hay = listOf(conv.listingTitle, conv.otherUserName, conv.lastMessage)
+        .joinToString(" ")
+        .lowercase()
+    val isAdminSupport = conv.participantIds.contains(450002L)
+    return when {
+        isAdminSupport || hay.contains("support") || hay.contains("help") || hay.contains("सपोर्ट") || hay.contains("मदत") -> "Support"
+        hay.contains("ride booked") || hay.contains("auto ride") || hay.contains("cab ride") ||
+            hay.contains("रिक्षा") || hay.contains("ऑटो") -> "Ride"
+        hay.contains("tour") || hay.contains("travel") || hay.contains("ट्रॅव्हल्स") || hay.contains("टूर्स") ||
+            hay.contains("tempo") || hay.contains("टेम्पो") || hay.contains("dzire") || hay.contains("ertiga") ||
+            hay.contains("innova") || hay.contains("swift") || hay.contains("service") ||
+            hay.contains("i want your service") || hay.contains("सेवा") ||
+            hay.contains("doctor") || hay.contains("clinic") -> "Services"
+        else -> "Shopping"
+    }
 }

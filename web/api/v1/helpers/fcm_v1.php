@@ -6,11 +6,12 @@ declare(strict_types=1);
  * Sends high-priority data/notification pushes via Google Firebase Cloud Messaging v1
  * so both apps operate with near-zero background polling.
  *
- * Service Account path: /var/www/hingoliconnect/firebase-service-account.json (OUTSIDE web root, 0640).
+ * Service Account path: /etc/hingoliconnect/firebase-service-account.json (OUTSIDE web root, 0640).
  */
 
 function hc_fcm_access_token(): ?array {
-    $saPath = '/var/www/hingoliconnect/firebase-service-account.json';
+    $secrets = function_exists('hingoli_load_raw_secrets') ? hingoli_load_raw_secrets() : [];
+    $saPath = (string)($secrets['firebase_sa_path'] ?? '/etc/hingoliconnect/firebase-service-account.json');
     if (!is_readable($saPath)) {
         error_log("FCM v1: service account unreadable at $saPath");
         return null;
@@ -109,7 +110,8 @@ function sendFcmNotification(string $fcmToken, string $title, string $body, arra
     ];
     if (!$dataOnly) {
         $message['notification'] = ['title' => $title, 'body' => $body];
-        $message['android']['notification'] = ['sound' => 'default', 'channel_id' => 'hc_partner_ride_alerts'];
+        $chId = (string)($data['channel_id'] ?? 'chat_notifications');
+        $message['android']['notification'] = ['sound' => 'default', 'channel_id' => $chId];
     }
 
     $url = 'https://fcm.googleapis.com/v1/projects/' . $auth['project_id'] . '/messages:send';
@@ -117,8 +119,8 @@ function sendFcmNotification(string $fcmToken, string $title, string $body, arra
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_TIMEOUT => 3,
+        CURLOPT_CONNECTTIMEOUT => 1,
+        CURLOPT_TIMEOUT => 2,
         CURLOPT_HTTPHEADER => [
             'Authorization: Bearer ' . $auth['token'],
             'Content-Type: application/json',

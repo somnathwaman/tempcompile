@@ -470,51 +470,78 @@ fun PartnerHomeScreen(
                     fontSize = 15.sp,
                     color = PartnerTextPrimary
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickActionTile(
-                        title = if (role.isCaptain) (if (isMr) "राईड्स व डिलिव्हरी" else "Rides & Orders")
-                        else (if (isMr) "बुकिंग विनंत्या" else "Bookings"),
-                        subtitle = "${state.requests.size + state.orders.size} active",
-                        icon = Icons.Default.Assignment,
-                        color = PartnerBlue,
-                        onClick = { onOpenTab("requests") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        title = when (role) {
-                            PartnerRole.SHOP_SELLER -> if (isMr) "वस्तू व स्टॉक" else "Products & Stock"
-                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "गाड्या व दर" else "Fleet & Rates"
-                            PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "व्यवसाय व जॉब्स" else "Business & Jobs"
-                            else -> if (isMr) "सेवा रेट कार्ड" else "Rate Catalog"
-                        },
-                        subtitle = when (role) {
-                            PartnerRole.SHOP_SELLER -> "${state.products.size} items"
-                            PartnerRole.TRAVEL_AGENCY -> "${state.fleet.size} vehicles"
-                            PartnerRole.BUSINESS_DIRECTORY -> "${state.jobs.size} jobs"
-                            else -> "${state.rateCard.size} services"
-                        },
-                        icon = Icons.Default.Inventory2,
-                        color = PartnerTeal,
-                        onClick = { onOpenTab("manage") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickActionTile(
-                        title = if (isMr) "ग्राहक चॅट व चौकशी" else "Customer Inbox",
-                        subtitle = "${state.inbox?.enquiries?.size ?: 0} inquiries",
-                        icon = Icons.Default.Chat,
-                        color = PartnerOrange,
-                        onClick = { onOpenTab("inbox") },
-                        modifier = Modifier.weight(1f)
-                    )
+                if (role == PartnerRole.SHOP_SELLER || role.isCaptain) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        QuickActionTile(
+                            title = if (role.isCaptain) (if (isMr) "राईड्स व डिलिव्हरी" else "Rides & Orders")
+                            else (if (isMr) "ऑर्डर्स" else "Orders"),
+                            subtitle = "${state.orders.size + state.requests.size} active",
+                            icon = Icons.Default.Assignment,
+                            color = PartnerBlue,
+                            onClick = { onOpenTab("requests") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionTile(
+                            title = if (isMr) "वस्तू व स्टॉक" else "Products & Stock",
+                            subtitle = "${state.products.size} items",
+                            icon = Icons.Default.Inventory2,
+                            color = PartnerTeal,
+                            onClick = { onOpenTab("manage") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        QuickActionTile(
+                            title = if (isMr) "ग्राहक चॅट व चौकशी" else "Customer Chat",
+                            subtitle = "${state.chatThreads.size} chats",
+                            icon = Icons.Default.Chat,
+                            color = PartnerOrange,
+                            onClick = { onOpenTab("inbox") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionTile(
+                            title = if (isMr) "कमाई व खाते" else "Earnings & KYC",
+                            subtitle = "₹${String.format(Locale.US, "%.0f", dash?.totalEarnings ?: 0.0)}",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            color = PartnerGreen,
+                            onClick = { onOpenTab("account") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        QuickActionTile(
+                            title = if (isMr) "ग्राहक चॅट व चौकशी" else "Customer Chat",
+                            subtitle = "${state.chatThreads.size} chats",
+                            icon = Icons.Default.Chat,
+                            color = PartnerBlue,
+                            onClick = { onOpenTab("inbox") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionTile(
+                            title = when (role) {
+                                PartnerRole.TRAVEL_AGENCY -> if (isMr) "गाड्या व दर" else "Fleet & Rates"
+                                PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "व्यवसाय व जॉब्स" else "Business & Jobs"
+                                else -> if (isMr) "सेवा रेट कार्ड" else "Rate Catalog"
+                            },
+                            subtitle = when (role) {
+                                PartnerRole.TRAVEL_AGENCY -> "${state.fleet.size} vehicles"
+                                PartnerRole.BUSINESS_DIRECTORY -> "${state.jobs.size} jobs"
+                                else -> "${state.rateCard.size} services"
+                            },
+                            icon = Icons.Default.Inventory2,
+                            color = PartnerTeal,
+                            onClick = { onOpenTab("manage") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     QuickActionTile(
                         title = if (isMr) "कमाई व खाते" else "Earnings & KYC",
                         subtitle = "₹${String.format(Locale.US, "%.0f", dash?.totalEarnings ?: 0.0)}",
                         icon = Icons.Default.AccountBalanceWallet,
                         color = PartnerGreen,
                         onClick = { onOpenTab("account") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

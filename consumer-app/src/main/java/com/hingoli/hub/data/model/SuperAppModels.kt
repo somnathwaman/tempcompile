@@ -174,6 +174,7 @@ data class CustomerRtcMessageDto(
     @SerializedName("sender_type") val senderType: String = "customer",
     @SerializedName("sender_name") val senderName: String = "",
     @SerializedName("message_text") val messageText: String = "",
+    @SerializedName("is_read") val isRead: Int = 0,
     @SerializedName("created_at") val createdAt: String? = null
 )
 

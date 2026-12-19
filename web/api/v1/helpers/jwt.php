@@ -68,6 +68,9 @@ function validateJWT(string $token): ?array {
     }
     
     $payload = json_decode(base64url_decode($payloadEncoded), true);
+    if (!is_array($payload)) {
+        return null;
+    }
     
     // Check expiration
     if (!isset($payload['exp']) || $payload['exp'] < time()) {
@@ -93,23 +96,33 @@ function decodeJWT(string $token): array {
  * Get user from Authorization header
  */
 function getAuthUser(): ?array {
-    $headers = getallheaders();
-    $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $authHeader = $headers['Authorization']
+        ?? $headers['authorization']
+        ?? $_SERVER['HTTP_AUTHORIZATION']
+        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+        ?? '';
     
-    if (empty($authHeader) || !preg_match('/Bearer\s+(.+)/', $authHeader, $matches)) {
+    if (empty($authHeader) || !preg_match('/Bearer\s+(.+)/i', $authHeader, $matches)) {
         return null;
     }
     
-    return validateJWT($matches[1]);
+    return validateJWT(trim($matches[1]));
 }
 
 /**
- * Require authentication
+ * Require authentication (consumer access token only; rejects refresh & partner tokens)
  */
 function requireAuth(): array {
     $user = getAuthUser();
     
-    if ($user === null) {
+    if (
+        $user === null
+        || ($user['type'] ?? 'access') === 'refresh'
+        || ($user['type'] ?? '') === 'delivery_access'
+        || ($user['scope'] ?? '') === 'partner'
+        || empty($user['user_id'])
+    ) {
         http_response_code(401);
         echo json_encode([
             'success' => false,

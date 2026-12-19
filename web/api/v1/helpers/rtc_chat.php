@@ -49,18 +49,18 @@ function hc_resolve_call_mode(string $method): void {
 
     $callMode = 'direct';
     $ownerName = 'Business Owner';
-    $resolvedPartnerId = $partner ? (int)$partner['partner_id'] : 1;
+    $resolvedPartnerId = $partner ? (int)$partner['partner_id'] : 0;
 
     if ($partner) {
         $callMode = ($partner['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct';
         $ownerName = (string)($partner['business_name'] ?: $partner['name']);
-    }
-    if ($ownerUserId && $ownerUserId > 0) {
+    } elseif ($ownerUserId && $ownerUserId > 0) {
         $uStmt = $db->prepare("SELECT call_mode, username FROM users WHERE user_id = ? LIMIT 1");
         $uStmt->execute([$ownerUserId]);
         $u = $uStmt->fetch();
         if ($u && ($u['call_mode'] ?? 'direct') === 'inapp') {
             $callMode = 'inapp';
+            $ownerName = (string)($u['username'] ?: $ownerName);
         }
     }
 
@@ -92,7 +92,8 @@ function handleRtcChatApi(string $method, array $segments): void {
                 $stmt->execute([$pid]);
                 $rows = $stmt->fetchAll();
             } else {
-                $uid = (int)(getQueryParam('user_id') ?: hingoli_actor_user_id());
+                $authUser = requireAuth();
+                $uid = (int)$authUser['user_id'];
                 $stmt = $db->prepare("
                     SELECT t.*, p.name AS partner_name, p.business_name AS partner_business_name, p.phone AS partner_phone
                     FROM partner_chat_threads t
@@ -128,16 +129,17 @@ function handleRtcChatApi(string $method, array $segments): void {
                 $thread = $chk->fetch();
                 if (!$thread) errorResponse('Thread not found', 404);
             } else {
-                // Customer / Book Now message
-                $uid = !empty($body['user_id']) ? (int)$body['user_id'] : hingoli_actor_user_id();
+                // Customer / Book Now message (require verified consumer JWT!)
+                $authUser = requireAuth();
+                $uid = (int)$authUser['user_id'];
                 $custName = trim((string)($body['customer_name'] ?? $senderName));
                 $custPhone = trim((string)($body['customer_phone'] ?? ''));
-                if ($custName === '' || $custName === 'Hingoli Customer') {
+                if ($custName === '' || $custName === 'Hingoli Customer' || $custPhone === '') {
                     $uStmt = $db->prepare("SELECT username, phone FROM users WHERE user_id = ? LIMIT 1");
                     $uStmt->execute([$uid]);
                     $uRow = $uStmt->fetch();
                     if ($uRow) {
-                        if ($custName === '' && !empty($uRow['username'])) $custName = (string)$uRow['username'];
+                        if (($custName === '' || $custName === 'Hingoli Customer') && !empty($uRow['username'])) $custName = (string)$uRow['username'];
                         if ($custPhone === '' && !empty($uRow['phone'])) $custPhone = (string)$uRow['phone'];
                     }
                 }
@@ -145,9 +147,10 @@ function handleRtcChatApi(string $method, array $segments): void {
                 $senderName = $custName;
 
                 if ($threadId > 0) {
-                    $chk = $db->prepare("SELECT * FROM partner_chat_threads WHERE thread_id = ? LIMIT 1");
-                    $chk->execute([$threadId]);
+                    $chk = $db->prepare("SELECT * FROM partner_chat_threads WHERE thread_id = ? AND user_id = ? LIMIT 1");
+                    $chk->execute([$threadId, $uid]);
                     $thread = $chk->fetch();
+                    if (!$thread) errorResponse('Thread not found', 404);
                 } else {
                     $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
                     $listingTitle = trim((string)($body['listing_title'] ?? 'Direct Booking'));
@@ -226,6 +229,7 @@ function handleRtcChatApi(string $method, array $segments): void {
                 ")->execute([mb_substr($text, 0, 480), $threadId]);
                 if (function_exists('hc_push_to_user')) {
                     $targetUid = (int)($thread['user_id'] ?? 0);
+                    $lt = (string)($thread['listing_title'] ?? '');
                     hc_push_to_user(
                         $db,
                         $targetUid,
@@ -234,9 +238,12 @@ function handleRtcChatApi(string $method, array $segments): void {
                         [
                             'type' => 'new_chat',
                             'thread_id' => $threadId,
+                            'conversationId' => 'rtc_' . $threadId,
                             'sender_name' => $senderName,
+                            'listing_title' => $lt,
+                            'message_text' => mb_substr($text, 0, 200),
                         ],
-                        false
+                        true
                     );
                 }
             }
@@ -255,6 +262,19 @@ function handleRtcChatApi(string $method, array $segments): void {
             $tid = (int)$sub;
             $afterId = isset($_GET['after_id']) ? (int)$_GET['after_id'] : 0;
             $role = getQueryParam('role') ?: 'partner';
+
+            if ($role === 'partner') {
+                $partner = hc_partner_auth();
+                $chk = $db->prepare("SELECT thread_id FROM partner_chat_threads WHERE thread_id = ? AND partner_id = ? LIMIT 1");
+                $chk->execute([$tid, (int)$partner['partner_id']]);
+            } else {
+                $authUser = requireAuth();
+                $chk = $db->prepare("SELECT thread_id FROM partner_chat_threads WHERE thread_id = ? AND user_id = ? LIMIT 1");
+                $chk->execute([$tid, (int)$authUser['user_id']]);
+            }
+            if (!$chk->fetchColumn()) {
+                errorResponse('Thread not found', 404);
+            }
 
             $stmt = $db->prepare("
                 SELECT message_id, thread_id, sender_type, sender_name, message_text, is_read, created_at
@@ -294,8 +314,15 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         $calleeType = in_array(($body['callee_type'] ?? ($callerType === 'partner' ? 'customer' : 'partner')), ['customer', 'partner'], true)
             ? ($body['callee_type'] ?? ($callerType === 'partner' ? 'customer' : 'partner'))
             : 'partner';
-        $callerId = !empty($body['caller_id']) ? (int)$body['caller_id'] : hingoli_actor_user_id();
-        $callerName = trim((string)($body['caller_name'] ?? ($callerType === 'partner' ? 'Hingoli Partner' : 'Hingoli Customer')));
+        if ($callerType === 'partner') {
+            $callerPartner = hc_partner_auth();
+            $callerId = (int)$callerPartner['partner_id'];
+            $callerName = trim((string)($body['caller_name'] ?? ($callerPartner['business_name'] ?: $callerPartner['name'])));
+        } else {
+            $callerUser = requireAuth();
+            $callerId = (int)$callerUser['user_id'];
+            $callerName = trim((string)($body['caller_name'] ?? ($callerUser['username'] ?? 'Hingoli Customer')));
+        }
         $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
         $listingTitle = trim((string)($body['listing_title'] ?? 'Direct Call'));
         $sdpOffer = (string)($body['sdp_offer'] ?? '');
@@ -420,7 +447,8 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         // Expire stale ringing calls older than 90 seconds
         $db->exec("UPDATE webrtc_calls SET status = 'missed', ended_at = NOW() WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)");
         if ((getQueryParam('for') ?: '') === 'customer') {
-            $uid = isset($_GET['user_id']) ? (int)$_GET['user_id'] : hingoli_actor_user_id();
+            $authUser = requireAuth();
+            $uid = (int)$authUser['user_id'];
             $stmt = $db->prepare("
                 SELECT call_id, caller_type, caller_id, caller_name, callee_id, callee_name,
                        listing_id, listing_title, status, sdp_offer, created_at
@@ -450,6 +478,27 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
 
     if (ctype_digit($action)) {
         $callId = (int)$action;
+        $jwt = getAuthUser();
+        if (!$jwt) {
+            errorResponse('Unauthorized', 401);
+        }
+        $isPartnerJwt = ($jwt['scope'] ?? '') === 'partner';
+        $actorType = $isPartnerJwt ? 'partner' : 'customer';
+        $actorId = $isPartnerJwt ? (int)($jwt['partner_id'] ?? 0) : (int)($jwt['user_id'] ?? 0);
+        if ($actorId <= 0 || ($jwt['type'] ?? 'access') === 'refresh') {
+            errorResponse('Unauthorized', 401);
+        }
+        $ownStmt = $db->prepare("SELECT * FROM webrtc_calls WHERE call_id = ? LIMIT 1");
+        $ownStmt->execute([$callId]);
+        $callRow = $ownStmt->fetch();
+        if (!$callRow) {
+            errorResponse('Call not found', 404);
+        }
+        $isCaller = ($callRow['caller_type'] === $actorType && (int)$callRow['caller_id'] === $actorId);
+        $isCallee = ($callRow['callee_type'] === $actorType && (int)$callRow['callee_id'] === $actorId);
+        if (!$isCaller && !$isCallee) {
+            errorResponse('Not authorized for this call', 403);
+        }
 
         // POST /calls/{id}/answer
         if ($sub === 'answer' && $method === 'POST') {
@@ -464,7 +513,7 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         // POST /calls/{id}/ice
         if ($sub === 'ice' && $method === 'POST') {
             $body = getJsonBody();
-            $side = in_array(($body['sender_side'] ?? 'caller'), ['caller', 'callee'], true) ? $body['sender_side'] : 'caller';
+            $side = $isCallee ? 'callee' : 'caller';
             $cand = (string)($body['candidate_sdp'] ?? '');
             if ($cand === '') errorResponse('candidate_sdp required', 400);
             $db->prepare("
@@ -477,14 +526,9 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
 
         // GET /calls/{id}/state?for_side=caller|callee&after_ice_id=0
         if ($sub === 'state' && $method === 'GET') {
-            $forSide = getQueryParam('for_side') === 'callee' ? 'callee' : 'caller';
+            $forSide = $isCallee ? 'callee' : 'caller';
             $peerSide = $forSide === 'caller' ? 'callee' : 'caller';
             $afterIce = isset($_GET['after_ice_id']) ? (int)$_GET['after_ice_id'] : 0;
-
-            $cStmt = $db->prepare("SELECT call_id, status, sdp_offer, sdp_answer, caller_name, callee_name, listing_title FROM webrtc_calls WHERE call_id = ? LIMIT 1");
-            $cStmt->execute([$callId]);
-            $call = $cStmt->fetch();
-            if (!$call) errorResponse('Call not found', 404);
 
             $iStmt = $db->prepare("
                 SELECT candidate_id, sdp_mid, sdp_mline_index, candidate_sdp
@@ -497,29 +541,33 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $ice = $iStmt->fetchAll();
 
             successResponse([
-                'call_id' => (int)$call['call_id'],
-                'status' => (string)$call['status'],
-                'sdp_offer' => $call['sdp_offer'],
-                'sdp_answer' => $call['sdp_answer'],
-                'caller_name' => $call['caller_name'],
-                'callee_name' => $call['callee_name'],
-                'listing_title' => $call['listing_title'],
+                'call_id' => (int)$callRow['call_id'],
+                'status' => (string)$callRow['status'],
+                'sdp_offer' => $callRow['sdp_offer'],
+                'sdp_answer' => $callRow['sdp_answer'],
+                'caller_name' => $callRow['caller_name'],
+                'callee_name' => $callRow['callee_name'],
+                'listing_title' => $callRow['listing_title'],
                 'peer_ice' => $ice,
             ]);
             return;
         }
 
-        // POST /calls/{id}/end
+        // POST /calls/{id}/end (routes call_ended push cleanly in BOTH customer->partner and partner->customer directions!)
         if ($sub === 'end' && $method === 'POST') {
             $body = getJsonBody();
             $endStatus = in_array(($body['status'] ?? 'ended'), ['ended', 'rejected', 'missed'], true) ? $body['status'] : 'ended';
-            $cRow = $db->query("SELECT caller_id, callee_id, caller_name FROM webrtc_calls WHERE call_id = $callId LIMIT 1")->fetch();
             $db->prepare("UPDATE webrtc_calls SET status = ?, ended_at = NOW() WHERE call_id = ?")->execute([$endStatus, $callId]);
-            if ($cRow && function_exists('hc_push_to_partner')) {
-                hc_push_to_partner($db, (int)$cRow['callee_id'], 'Call ended', '', ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus], true);
+            $endData = ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus];
+            if ($callRow['callee_type'] === 'partner' && function_exists('hc_push_to_partner')) {
+                hc_push_to_partner($db, (int)$callRow['callee_id'], 'Call ended', '', $endData, true);
+            } elseif ($callRow['callee_type'] === 'customer' && function_exists('hc_push_to_user')) {
+                hc_push_to_user($db, (int)$callRow['callee_id'], 'Call ended', '', $endData, true);
             }
-            if ($cRow && function_exists('hc_push_to_user')) {
-                hc_push_to_user($db, (int)$cRow['caller_id'], 'Call ended', '', ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus], true);
+            if ($callRow['caller_type'] === 'partner' && function_exists('hc_push_to_partner')) {
+                hc_push_to_partner($db, (int)$callRow['caller_id'], 'Call ended', '', $endData, true);
+            } elseif ($callRow['caller_type'] === 'customer' && function_exists('hc_push_to_user')) {
+                hc_push_to_user($db, (int)$callRow['caller_id'], 'Call ended', '', $endData, true);
             }
             successResponse(['call_id' => $callId, 'status' => $endStatus], 'Call ended');
             return;

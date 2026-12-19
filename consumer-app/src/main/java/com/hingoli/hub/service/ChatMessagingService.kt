@@ -16,8 +16,26 @@ import com.hingoli.hub.MainActivity
 import com.hingoli.hub.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+
+/**
+ * In-process event bus so open Connect chat screens refresh immediately when a
+ * Partner reply FCM arrives — and suppress duplicate top notifications for the open thread.
+ */
+object ConsumerChatBus {
+    @Volatile
+    var activeThreadId: Long = 0L
+
+    private val _events = MutableSharedFlow<Map<String, String>>(extraBufferCapacity = 16)
+    val events = _events.asSharedFlow()
+
+    fun emit(data: Map<String, String>) {
+        _events.tryEmit(data)
+    }
+}
 
 class ChatMessagingService : FirebaseMessagingService() {
     
@@ -33,6 +51,13 @@ class ChatMessagingService : FirebaseMessagingService() {
         fun cancelIncomingCallNotification(context: Context, callId: Long) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel((40_000L + callId).toInt())
+        }
+
+        fun cancelChatNotification(context: Context, threadId: Long) {
+            if (threadId <= 0L) return
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel((50_000L + threadId).toInt())
+            pendingMessages.remove("rtc_$threadId")
         }
         
         // Track active conversation to suppress notifications
@@ -110,6 +135,12 @@ class ChatMessagingService : FirebaseMessagingService() {
             com.hingoli.hub.ui.call.ConsumerCallBus.clear()
             return
         }
+
+        // Handle live ride lifecycle alerts (never group them into chat notifications!)
+        if (type == "ride_cancelled" || type == "ride_accepted" || type == "ride_started" || type == "ride_completed") {
+            showNotification(title, body, null, null, null, type)
+            return
+        }
         
         // Handle listing/broadcast notifications with deep linking
         if (type == "listing_approved" || type == "admin_broadcast") {
@@ -129,14 +160,37 @@ class ChatMessagingService : FirebaseMessagingService() {
         }
         
         // CHAT MESSAGE HANDLING
-        // Check if user is currently viewing this conversation - suppress notification
-        if (conversationId != null && conversationId == activeConversationId) {
-            Log.d(TAG, "User is viewing this conversation - suppressing notification")
+        val threadId = message.data["thread_id"]?.toLongOrNull() ?: 0L
+        val effectiveConvId = conversationId ?: if (threadId > 0L) "rtc_$threadId" else null
+        val chatBody = message.data["message_text"]?.takeIf { it.isNotBlank() } ?: body
+        val senderName = message.data["sender_name"]?.takeIf { it.isNotBlank() }
+        val listingTitle = message.data["listing_title"]?.takeIf { it.isNotBlank() }
+        val chatTitle = when {
+            type == "new_chat" && senderName != null && listingTitle != null -> "$senderName • $listingTitle"
+            type == "new_chat" && senderName != null -> senderName
+            else -> title
+        }
+
+        // Always notify open chat UI immediately so messages appear promptly
+        ConsumerChatBus.emit(message.data)
+
+        // Check if user is currently viewing this exact conversation/thread - suppress top banner!
+        val viewingThisRtcThread = threadId > 0L && threadId == ConsumerChatBus.activeThreadId
+        val viewingThisConv = effectiveConvId != null && effectiveConvId == activeConversationId
+        if (viewingThisRtcThread || viewingThisConv) {
+            Log.d(TAG, "User is viewing this chat ($effectiveConvId / thread=$threadId) - suppressing notification")
             return
         }
-        
+
         // Show chat notification with grouping
-        showGroupedChatNotification(title, body, conversationId, senderId)
+        showGroupedChatNotification(
+            title = chatTitle,
+            body = chatBody,
+            conversationId = effectiveConvId,
+            senderId = effectiveConvId ?: senderId,
+            threadId = threadId,
+            senderName = senderName ?: chatTitle
+        )
     }
     
     private fun isAppInForeground(): Boolean {
@@ -222,23 +276,31 @@ class ChatMessagingService : FirebaseMessagingService() {
         title: String,
         body: String,
         conversationId: String?,
-        senderId: String?
+        senderId: String?,
+        threadId: Long = 0L,
+        senderName: String? = null
     ) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         
         // Use senderId or conversationId as the group key
-        val groupKey = "chat_$senderId"
-        val notificationId = (senderId ?: conversationId ?: System.currentTimeMillis().toString()).hashCode()
+        val groupKey = "chat_${senderId ?: conversationId ?: "general"}"
+        val notificationId = if (threadId > 0L) {
+            (50_000L + threadId).toInt()
+        } else {
+            (senderId ?: conversationId ?: System.currentTimeMillis().toString()).hashCode()
+        }
         
         // Add message to pending list for this sender
-        val senderKey = senderId ?: "unknown"
+        val senderKey = if (threadId > 0L) "rtc_$threadId" else (senderId ?: "unknown")
         val messages = pendingMessages.getOrPut(senderKey) { mutableListOf() }
         messages.add(body)
         
-        // Create intent to open chat
+        // Create intent to open the exact chat thread cleanly without destroying backstack
         val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             conversationId?.let { putExtra("conversationId", it) }
+            if (threadId > 0L) putExtra("thread_id", threadId)
+            senderName?.let { putExtra("sender_name", it) }
         }
         
         val pendingIntent = PendingIntent.getActivity(

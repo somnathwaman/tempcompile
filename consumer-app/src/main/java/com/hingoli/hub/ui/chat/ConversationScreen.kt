@@ -38,6 +38,14 @@ fun ConversationScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Cancel any stale top banner for this thread when chat opens
+    LaunchedEffect(viewModel.rtcThreadId) {
+        viewModel.rtcThreadId?.let { tid ->
+            com.hingoli.hub.service.ChatMessagingService.cancelChatNotification(context, tid)
+        }
+    }
     
     // Scroll to bottom when new messages arrive
     LaunchedEffect(uiState.messages.size) {

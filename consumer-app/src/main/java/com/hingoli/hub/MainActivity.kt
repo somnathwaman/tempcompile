@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     lateinit var notificationRepository: com.hingoli.hub.data.repository.NotificationRepository
 
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
+    private val pendingChatTarget = mutableStateOf<Pair<String, String>?>(null)
 
     private fun extractIncomingCallIntent(intent: Intent?) {
         val type = intent?.getStringExtra("notificationType")
@@ -108,10 +109,31 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         }
     }
 
+    private fun extractChatIntent(intent: Intent?): Pair<String, String>? {
+        if (intent == null) return null
+        val threadId = intent.getLongExtra("thread_id", 0L)
+            .takeIf { it > 0L }
+            ?: intent.getStringExtra("thread_id")?.toLongOrNull()?.takeIf { it > 0L }
+            ?: 0L
+        val rawConvId = intent.getStringExtra("conversationId")
+        val convId = when {
+            !rawConvId.isNullOrBlank() -> rawConvId
+            threadId > 0L -> "rtc_$threadId"
+            else -> null
+        } ?: return null
+        val title = intent.getStringExtra("sender_name")?.takeIf { it.isNotBlank() } ?: "Chat"
+        return convId to title
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         extractIncomingCallIntent(intent)
+        extractChatIntent(intent)?.let { target ->
+            pendingChatTarget.value = target
+            intent.removeExtra("thread_id")
+            intent.removeExtra("conversationId")
+        }
         val uriStr = intent.dataString ?: intent.getStringExtra("deepLink")
         if (!uriStr.isNullOrBlank()) {
             pendingDeepLinkUri.value = uriStr
@@ -162,7 +184,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         
         // Get deep link extras from notification or VIEW intent
         val listingId = intent?.getStringExtra("listingId")?.toLongOrNull()
-        val conversationId = intent?.getStringExtra("conversationId")
+        val initialChat = extractChatIntent(intent)
+        val conversationId = initialChat?.first
+        val initialChatTitle = initialChat?.second ?: "Chat"
         val deepLink = intent?.dataString ?: intent?.getStringExtra("deepLink")
         val notificationType = intent?.getStringExtra("notificationType")
         if (!deepLink.isNullOrBlank()) {
@@ -257,6 +281,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     popupAdManager = popupAdManager,
                     initialListingId = listingId,
                     initialConversationId = conversationId,
+                    initialChatTitle = initialChatTitle,
+                    liveChatTarget = pendingChatTarget.value,
+                    onConsumeLiveChatTarget = { pendingChatTarget.value = null },
                     initialDeepLink = deepLink,
                     liveDeepLinkUri = pendingDeepLinkUri.value,
                     onConsumeLiveDeepLink = { pendingDeepLinkUri.value = null },
@@ -359,6 +386,9 @@ fun MainScreen(
     popupAdManager: com.hingoli.hub.ui.ads.PopupAdManager,
     initialListingId: Long? = null,
     initialConversationId: String? = null,
+    initialChatTitle: String = "Chat",
+    liveChatTarget: Pair<String, String>? = null,
+    onConsumeLiveChatTarget: () -> Unit = {},
     initialDeepLink: String? = null,
     liveDeepLinkUri: String? = null,
     onConsumeLiveDeepLink: () -> Unit = {},
@@ -507,11 +537,19 @@ fun MainScreen(
             navController.navigate(Screen.Notifications.route)
         }
         initialListingId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
-        initialConversationId?.let { navController.navigate(Screen.Conversation.createRoute(it, "Chat")) }
+        initialConversationId?.let { navController.navigate(Screen.Conversation.createRoute(it, initialChatTitle)) }
         initialReelId?.let { reelId ->
             Log.d("DeepLink", "Opening reel: $reelId")
             navController.navigate(Screen.Reels.route)
         }
+    }
+
+    LaunchedEffect(liveChatTarget) {
+        val target = liveChatTarget ?: return@LaunchedEffect
+        navController.navigate(Screen.Conversation.createRoute(target.first, target.second)) {
+            launchSingleTop = true
+        }
+        onConsumeLiveChatTarget()
     }
 
     LaunchedEffect(liveDeepLinkUri) {

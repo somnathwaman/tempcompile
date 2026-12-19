@@ -89,9 +89,8 @@ function getReviewsFor(string $type, int $entityId): void {
  * @param int $entityId Listing ID, Product ID, or Old Product ID
  */
 function addReviewFor(string $type, int $entityId): void {
-    // Allow open-login fallback while auth is disabled
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : (function_exists('hingoli_actor_user_id') ? hingoli_actor_user_id() : 1);
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     
     $db = getDB();
     
@@ -166,15 +165,16 @@ function addReviewFor(string $type, int $entityId): void {
         errorResponse('Rating must be between 1 and 5', 400);
     }
     
-    // Check for verified purchase (for products with orders)
-    // Note: old_products don't have order tracking, so verified purchase only for shop_products
+    // Check for verified purchase (for shop products using real order_items.listing_id & orders.order_status)
     $isVerifiedPurchase = false;
     if ($type === 'product') {
         $stmt = $db->prepare("
-            SELECT oi.order_item_id 
-            FROM order_items oi 
-            JOIN orders o ON oi.order_id = o.order_id 
-            WHERE oi.product_id = ? AND o.user_id = ? AND o.status IN ('delivered', 'completed')
+            SELECT oi.order_item_id
+            FROM order_items oi
+            JOIN orders o ON oi.order_id = o.order_id
+            JOIN shop_products sp ON sp.listing_id = oi.listing_id
+            WHERE sp.product_id = ? AND o.user_id = ? AND o.order_status IN ('delivered', 'completed')
+            LIMIT 1
         ");
         $stmt->execute([$entityId, $userId]);
         $isVerifiedPurchase = (bool)$stmt->fetch();
@@ -189,17 +189,16 @@ function addReviewFor(string $type, int $entityId): void {
         $stmt->execute([$entityId, $userId, $rating, $title, $content, $isVerifiedPurchase ? 1 : 0]);
         $reviewId = (int)$db->lastInsertId();
         
-        // Update entity rating (with exclusion conditions to count only correct review type)
-        $ratingColumn = $type === 'product' ? 'avg_rating' : 'rating';
-        $countColumn = 'review_count';
-        
-        $stmt = $db->prepare("
-            UPDATE $table SET 
-                $ratingColumn = (SELECT AVG(rating) FROM reviews WHERE $column = ? AND is_approved = 1 $exclusionCondition),
-                $countColumn = (SELECT COUNT(*) FROM reviews WHERE $column = ? AND is_approved = 1 $exclusionCondition)
-            WHERE $idColumn = ?
-        ");
-        $stmt->execute([$entityId, $entityId, $entityId]);
+        // Only `listings` has avg_rating and review_count columns (shop_products & old_products do not)
+        if ($type === 'listing') {
+            $stmt = $db->prepare("
+                UPDATE listings SET
+                    avg_rating = (SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE listing_id = ? AND is_approved = 1 AND product_id IS NULL AND old_product_id IS NULL),
+                    review_count = (SELECT COUNT(*) FROM reviews WHERE listing_id = ? AND is_approved = 1 AND product_id IS NULL AND old_product_id IS NULL)
+                WHERE listing_id = ?
+            ");
+            $stmt->execute([$entityId, $entityId, $entityId]);
+        }
         
         successResponse([
             'review_id' => $reviewId,

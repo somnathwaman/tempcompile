@@ -53,9 +53,9 @@ class PartnerRepository @Inject constructor(
         }
     }
 
-    suspend fun loginAsReviewer(): Result<PartnerAuthResponse> = withContext(Dispatchers.IO) {
+    suspend fun loginAsReviewer(roleCode: String = "auto_rider"): Result<PartnerAuthResponse> = withContext(Dispatchers.IO) {
         try {
-            val res = api.reviewerLogin()
+            val res = api.reviewerLogin(mapOf("role" to roleCode))
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
                 val auth = res.body()!!.data!!
                 tokenManager.saveTokens(auth.accessToken, auth.refreshToken)

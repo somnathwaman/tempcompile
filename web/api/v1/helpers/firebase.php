@@ -17,8 +17,8 @@ function getFirebaseAccessToken(): ?string {
         return $cachedToken;
     }
     
-    // Load service account (in parent apiv5/ directory)
-    $serviceAccountPath = __DIR__ . '/../firebase-service-account.json';
+    // Load service account from outside web root (/etc/hingoliconnect/firebase-service-account.json)
+    $serviceAccountPath = '/etc/hingoliconnect/firebase-service-account.json';
     if (!file_exists($serviceAccountPath)) {
         error_log("Firebase service account not found at: $serviceAccountPath");
         return null;

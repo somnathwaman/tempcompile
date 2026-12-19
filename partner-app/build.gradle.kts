@@ -25,8 +25,8 @@ android {
         applicationId = "com.hellohingoli.info"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "2.10.6"
+        versionCode = 26
+        versionName = "2.10.7"
 
         val localPropsFile = rootProject.file("local.properties")
         val localMapsApiKey = if (localPropsFile.exists()) {
@@ -135,6 +135,9 @@ dependencies {
     // Google Maps (live Rider & Delivery Boy pickup/drop screens)
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.google.maps.android:maps-compose:6.1.2")
+
+    // Google Identity Phone Number Hint API (zero-permission Dual-SIM selector)
+    implementation("com.google.android.gms:play-services-auth:21.0.0")
 
     // Firebase Cloud Messaging (zero-polling instant call, ride, delivery & chat pushes)
     implementation(platform(libs.firebase.bom))

@@ -22,6 +22,7 @@ object PartnerRideAlertHelper {
     private const val CHANNEL_NAME = "Nearby Ride Alerts (1 km)"
     private const val CALL_CHANNEL_ID = "hc_partner_incoming_calls"
     private const val CALL_CHANNEL_NAME = "Incoming In-App Calls"
+    const val EXTRA_CHAT_THREAD_ID = "chat_thread_id"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -62,6 +63,11 @@ object PartnerRideAlertHelper {
         NotificationManagerCompat.from(context).cancel((20_000L + callId).toInt())
     }
 
+    fun cancelChatNotification(context: Context, threadId: Long) {
+        if (threadId <= 0L) return
+        NotificationManagerCompat.from(context).cancel((10_000L + threadId).toInt())
+    }
+
     fun showNearbyRideNotification(context: Context, ride: PartnerRequestItem) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -80,7 +86,8 @@ object PartnerRideAlertHelper {
         val drop = ride.dropLocation?.ifBlank { "Destination" } ?: "Destination"
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (threadId > 0L) putExtra(EXTRA_CHAT_THREAD_ID, threadId)
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -128,7 +135,8 @@ object PartnerRideAlertHelper {
         }
         ensureChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (threadId > 0L) putExtra(EXTRA_CHAT_THREAD_ID, threadId)
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -164,7 +172,8 @@ object PartnerRideAlertHelper {
         }
         ensureChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (threadId > 0L) putExtra(EXTRA_CHAT_THREAD_ID, threadId)
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -235,6 +244,7 @@ object PartnerRideAlertHelper {
             .setContentText(listingTitle ?: "Hingoli Connect इन-ॲप व्हॉइस कॉल")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(false)
             .setOngoing(true)
             .setFullScreenIntent(contentPi, true)

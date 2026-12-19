@@ -1,12 +1,20 @@
 ﻿package com.hingoli.hub.ui.auth
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
+import com.google.android.gms.auth.api.identity.GetPhoneNumberHintIntentRequest
+import com.google.android.gms.auth.api.identity.Identity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,10 +31,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,6 +85,8 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     var holdProgress by remember { mutableFloatStateOf(0f) }
     var isHoldingLogo by remember { mutableStateOf(false) }
+    var isSimLocked by rememberSaveable { mutableStateOf(false) }
+    var hintError by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Navigate on successful login
     LaunchedEffect(uiState.isLoggedIn) {
@@ -292,7 +306,14 @@ fun LoginScreen(
                             )
                             else -> PhoneInputStep(
                                 uiState = uiState,
-                                onPhoneChange = viewModel::updatePhone,
+                                isSimLocked = isSimLocked,
+                                hintError = hintError,
+                                onSimPhoneSelected = { digits ->
+                                    viewModel.updatePhone(digits)
+                                    isSimLocked = true
+                                    hintError = null
+                                },
+                                onHintError = { msg -> hintError = msg },
                                 onContinue = viewModel::continueWithPhone
                             )
                         }
@@ -339,12 +360,77 @@ private fun HeroFeatureChip(
     }
 }
 
+private tailrec fun Context.findActivityForSimHint(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivityForSimHint()
+    else -> null
+}
+
 @Composable
 private fun PhoneInputStep(
     uiState: LoginUiState,
-    onPhoneChange: (String) -> Unit,
+    isSimLocked: Boolean,
+    hintError: String?,
+    onSimPhoneSelected: (String) -> Unit,
+    onHintError: (String?) -> Unit,
     onContinue: () -> Unit
 ) {
+    val context = LocalContext.current
+    var autoLaunched by rememberSaveable { mutableStateOf(false) }
+
+    val phoneHintLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            runCatching {
+                val rawPhone = Identity.getSignInClient(context).getPhoneNumberFromIntent(result.data)
+                val digits = rawPhone.filter { it.isDigit() }.takeLast(10)
+                if (digits.length == 10) {
+                    onSimPhoneSelected(digits)
+                } else {
+                    onHintError("वैध सिम नंबर सापडला नाही. कृपया पुन्हा टॅप करा.")
+                }
+            }.onFailure {
+                onHintError("सिम नंबर निवडताना अडचण आली. कृपया पुन्हा टॅप करा.")
+            }
+        } else if (!isSimLocked) {
+            onHintError("पुढे जाण्यासाठी कृपया तुमचा सिम नंबर निवडा.")
+        }
+    }
+
+    val launchSimHint: () -> Unit = {
+        if (!isSimLocked) {
+            val activity = context.findActivityForSimHint()
+            if (activity == null) {
+                onHintError("सिम निवडक उपलब्ध नाही.")
+            } else {
+                val request = GetPhoneNumberHintIntentRequest.builder().build()
+                Identity.getSignInClient(activity)
+                    .getPhoneNumberHintIntent(request)
+                    .addOnSuccessListener { pendingIntent ->
+                        runCatching {
+                            phoneHintLauncher.launch(
+                                IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                            )
+                        }.onFailure {
+                            onHintError("सिम निवडक सुरू होऊ शकला नाही. कृपया पुन्हा टॅप करा.")
+                        }
+                    }
+                    .addOnFailureListener {
+                        onHintError("या डिव्हाइसवर सिम नंबर उपलब्ध नाही. सिम तपासा व पुन्हा टॅप करा.")
+                    }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!autoLaunched && !isSimLocked && uiState.phone.length != 10) {
+            autoLaunched = true
+            delay(250)
+            launchSimHint()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -358,7 +444,11 @@ private fun PhoneInputStep(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "तुमच्या 10 अंकी मोबाईल नंबरवर झटपट OTP लॉगिन करा.",
+            text = if (isSimLocked) {
+                "तुमचा सिम नंबर सुरक्षितपणे निवडला गेला आहे."
+            } else {
+                "कृपया तुमच्या मोबाईलमधील सिम कार्ड नंबर निवडा."
+            },
             fontSize = 13.sp,
             color = LoginMuted,
             lineHeight = 18.sp
@@ -366,84 +456,162 @@ private fun PhoneInputStep(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        Text(
-            text = "मोबाईल नंबर",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = LoginSlate
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "सिम मोबाईल नंबर",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = LoginSlate
+            )
+            if (isSimLocked) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = LoginGreen,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(7.dp))
 
-        OutlinedTextField(
-            value = uiState.phone,
-            onValueChange = onPhoneChange,
-            placeholder = { Text("9XXXXXXXXX", color = Color(0xFF94A3B8), fontWeight = FontWeight.Medium) },
-            leadingIcon = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 12.dp, end = 6.dp)
-                ) {
-                    Text(text = "🇮🇳", fontSize = 19.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
+        // Strictly read-only SIM selector field — NO manual typing allowed!
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = uiState.phone,
+                onValueChange = {},
+                readOnly = true,
+                placeholder = {
                     Text(
-                        text = "+91",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = LoginSlate,
-                        fontSize = 15.sp
+                        "सिम नंबर निवडण्यासाठी टॅप करा",
+                        color = Color(0xFF64748B),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(24.dp)
-                            .background(Color(0xFFCBD5E1))
+                },
+                leadingIcon = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 12.dp, end = 6.dp)
+                    ) {
+                        Text(text = "🇮🇳", fontSize = 19.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "+91",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = LoginSlate,
+                            fontSize = 15.sp
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(24.dp)
+                                .background(Color(0xFFCBD5E1))
+                        )
+                    }
+                },
+                trailingIcon = {
+                    Icon(
+                        imageVector = if (isSimLocked) Icons.Default.CheckCircle else Icons.Default.SimCard,
+                        contentDescription = null,
+                        tint = if (isSimLocked) LoginGreen else LoginBrandBlue,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                textStyle = LocalTextStyle.current.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = LoginSlate
+                ),
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = if (isSimLocked) LoginGreen else LoginBrandBlue,
+                    unfocusedBorderColor = if (isSimLocked) LoginGreen else Color(0xFFCBD5E1),
+                    focusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color(0xFFF0F9FF),
+                    unfocusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color(0xFFF8FAFC)
+                )
+            )
+            // Intercept taps: open SIM picker when not yet locked; ignore all taps once locked!
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(enabled = !isSimLocked) { launchSimHint() }
+            )
+        }
+
+        if (isSimLocked) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFECFDF5),
+                border = BorderStroke(1.dp, Color(0xFF6EE7B7))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = LoginGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "सिम नंबर निवडले • SIM Verified",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF065F46)
                     )
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            textStyle = LocalTextStyle.current.copy(
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = LoginSlate
-            ),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Phone,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(onDone = { onContinue() }),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = LoginBrandBlue,
-                unfocusedBorderColor = Color(0xFFCBD5E1),
-                focusedContainerColor = Color(0xFFF0F9FF),
-                unfocusedContainerColor = Color(0xFFF8FAFC)
+            }
+        } else if (!hintError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = hintError,
+                fontSize = 12.sp,
+                color = AccentRed,
+                fontWeight = FontWeight.Medium
             )
-        )
+        }
 
         ErrorMessage(uiState.error)
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Punchy Gradient Continue Button
+        // Punchy Gradient Continue Button (waits for user tap after SIM is selected)
+        val canProceed = !uiState.isLoading && isSimLocked && uiState.phone.length == 10
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
                 .shadow(
-                    elevation = if (!uiState.isLoading) 10.dp else 0.dp,
+                    elevation = if (canProceed) 10.dp else 0.dp,
                     shape = RoundedCornerShape(16.dp),
                     ambientColor = LoginBrandBlue,
                     spotColor = LoginSkyBlue
                 )
                 .clip(RoundedCornerShape(16.dp))
                 .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(LoginBrandBlue, LoginSkyBlue)
-                    )
+                    if (canProceed || uiState.isLoading) {
+                        Brush.horizontalGradient(colors = listOf(LoginBrandBlue, LoginSkyBlue))
+                    } else {
+                        Brush.horizontalGradient(colors = listOf(Color(0xFF94A3B8), Color(0xFF94A3B8)))
+                    }
                 )
-                .clickable(enabled = !uiState.isLoading) { onContinue() },
+                .clickable(enabled = !uiState.isLoading) {
+                    if (isSimLocked && uiState.phone.length == 10) {
+                        onContinue()
+                    } else {
+                        launchSimHint()
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
             if (uiState.isLoading) {
@@ -458,13 +626,13 @@ private fun PhoneInputStep(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "OTP मिळवा व पुढे जा",
+                        text = if (isSimLocked) "OTP मिळवा व पुढे जा" else "सिम नंबर निवडा",
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = if (isSimLocked) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.SimCard,
                         contentDescription = null,
                         tint = LoginAmberBright,
                         modifier = Modifier.size(20.dp)

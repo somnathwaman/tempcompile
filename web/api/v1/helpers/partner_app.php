@@ -24,7 +24,7 @@ const HC_PRICE_UNITS = [
 
 function hc_partner_auth(): array {
     $payload = getAuthUser();
-    if (!$payload) {
+    if (!$payload || ($payload['scope'] ?? '') !== 'partner' || ($payload['type'] ?? 'access') === 'refresh') {
         errorResponse('Unauthorized. Please log in with Mobile Number and Password.', 401);
     }
     $db = getDB();
@@ -33,13 +33,12 @@ function hc_partner_auth(): array {
         $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE partner_id = ? LIMIT 1");
         $stmt->execute([$partnerId]);
         $row = $stmt->fetch();
-        if ($row) return $row;
-    }
-    if (!empty($payload['user_id'])) {
-        $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE user_id = ? LIMIT 1");
-        $stmt->execute([(int)$payload['user_id']]);
-        $row = $stmt->fetch();
-        if ($row) return $row;
+        if ($row) {
+            if (strtolower((string)($row['kyc_status'] ?? '')) === 'rejected') {
+                errorResponse('Your partner account has been suspended or KYC was rejected. Contact support.', 403);
+            }
+            return $row;
+        }
     }
     errorResponse('Partner profile not found. Please contact Hingoli Connect team.', 401);
 }
@@ -349,10 +348,11 @@ function hc_partner_login(): void {
 
     $accessToken = generateJWT([
         'partner_id' => (int)$partner['partner_id'],
-        'user_id' => $partner['user_id'] ? (int)$partner['user_id'] : (int)$partner['partner_id'],
+        'user_id' => $partner['user_id'] ? (int)$partner['user_id'] : null,
         'phone' => $phone,
         'role' => $partner['role'],
         'scope' => 'partner',
+        'type' => 'access',
     ]);
     $refreshToken = generateJWT([
         'partner_id' => (int)$partner['partner_id'],
@@ -413,7 +413,7 @@ function hc_partner_register(): void {
     if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
         errorResponse('Please enter a valid vehicle number (e.g. MH-38-AB-1234).', 400);
     }
-    if ($password !== '' && strlen($password) < 4) {
+    if (strlen($password) < 4) {
         errorResponse('Password must be at least 4 characters.', 400);
     }
 
@@ -422,8 +422,16 @@ function hc_partner_register(): void {
     $existing->execute([$phone]);
     $row = $existing->fetch();
 
-    if ($row && strtolower((string)$row['kyc_status']) === 'verified') {
-        errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
+    if ($row) {
+        $st = strtolower((string)$row['kyc_status']);
+        if ($st === 'verified') {
+            errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
+        }
+        // Prevent unauthenticated overwrite of an existing pending registration's password/KYC
+        $oldHash = (string)($row['password_hash'] ?? '');
+        if ($oldHash === '' || !password_verify($password, $oldHash)) {
+            errorResponse('This mobile number is already registered (KYC pending). Please login with your password or contact support.', 409);
+        }
     }
 
     $saveKycImage = function (string $b64, string $tag) use ($phone): string {
@@ -458,9 +466,7 @@ function hc_partner_register(): void {
         'submitted_at' => date('c'),
     ], JSON_UNESCAPED_UNICODE);
 
-    $pwHash = $password !== ''
-        ? password_hash($password, PASSWORD_DEFAULT)
-        : (($row && !empty($row['password_hash'])) ? (string)$row['password_hash'] : password_hash($phone, PASSWORD_DEFAULT));
+    $pwHash = password_hash($password, PASSWORD_DEFAULT);
 
     if ($row) {
         $pid = (int)$row['partner_id'];
@@ -495,21 +501,44 @@ function hc_partner_register(): void {
 }
 
 function hc_partner_reviewer_login(): void {
-    // Strictly scoped to the dedicated NON-ADMIN Play Store reviewer profile (user_id IS NULL)
+    // Strictly scoped to dedicated NON-ADMIN synthetic Play Store reviewer demo accounts (user_id IS NULL)
+    $body = getJsonBody();
+    $roleRaw = strtolower(trim((string)($body['role'] ?? 'auto_rider')));
+    $rolePhoneMap = [
+        'auto' => '9999999999',
+        'auto_driver' => '9999999999',
+        'auto_rider' => '9999999999',
+        'cab' => '9000000002',
+        'cab_driver' => '9000000002',
+        'cab_rider' => '9000000002',
+        'tempo' => '9000000003',
+        'tempo_driver' => '9000000003',
+        'service' => '9000000004',
+        'service_provider' => '9000000004',
+        'shop' => '9000000005',
+        'shop_seller' => '9000000005',
+        'business' => '9000000006',
+        'business_directory' => '9000000006',
+        'delivery' => '9000000007',
+        'delivery_boy' => '9000000007',
+    ];
+    $targetPhone = $rolePhoneMap[$roleRaw] ?? '9999999999';
+
     $db = getDB();
-    $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE phone = '9999999999' AND user_id IS NULL LIMIT 1");
-    $stmt->execute();
+    $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE phone = ? AND user_id IS NULL LIMIT 1");
+    $stmt->execute([$targetPhone]);
     $partner = $stmt->fetch();
     if (!$partner) {
-        errorResponse('Reviewer demo account is not configured.', 404);
+        errorResponse('Reviewer demo account is not configured for this role.', 404);
     }
 
     $accessToken = generateJWT([
         'partner_id' => (int)$partner['partner_id'],
-        'user_id' => (int)$partner['partner_id'],
-        'phone' => '9999999999',
+        'user_id' => null,
+        'phone' => $targetPhone,
         'role' => (string)$partner['role'],
         'scope' => 'partner',
+        'type' => 'access',
     ]);
     $refreshToken = generateJWT([
         'partner_id' => (int)$partner['partner_id'],
@@ -542,7 +571,7 @@ function hc_partner_config_data(PDO $db, int $pid): array {
     $enabledRaw = strtolower(hc_partner_get_flag($db, 'captain_daily_pass_enabled', 'false'));
     $passEnabled = in_array($enabledRaw, ['1', 'true', 'yes', 'on'], true);
     $passAmount = (float)hc_partner_get_flag($db, 'captain_daily_pass_amount_inr', '20');
-    $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '1.0'));
+    $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '3.0'));
     $hasPass = hc_partner_has_active_pass($db, $pid);
     return [
         'daily_pass_enabled' => $passEnabled,
@@ -626,7 +655,7 @@ function hc_partner_update_location(array $partner): void {
     $pid = (int)$partner['partner_id'];
     $lat = isset($body['lat']) ? (float)$body['lat'] : null;
     $lng = isset($body['lng']) ? (float)$body['lng'] : null;
-    if ($lat === null || $lng === null || $lat == 0.0 || $lng == 0.0) {
+    if ($lat === null || $lng === null || $lat == 0.0 || $lng == 0.0 || $lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
         errorResponse('Valid lat and lng required', 400);
     }
     $fcm = trim((string)($body['fcm_token'] ?? ''));
@@ -648,7 +677,7 @@ function hc_partner_rides_nearby(array $partner): void {
     $vehCat = hc_rider_vehicle_category((string)$partner['role']);
     $lat = isset($_GET['lat']) ? (float)$_GET['lat'] : (float)($partner['last_lat'] ?? 19.7157);
     $lng = isset($_GET['lng']) ? (float)$_GET['lng'] : (float)($partner['last_lng'] ?? 77.1494);
-    $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '1.0'));
+    $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '3.0'));
 
     // Auto-expire unassigned rides whose 90s TTL has passed
     $db->exec("
@@ -796,12 +825,22 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
     if ($upd->rowCount() === 0) {
         errorResponse('Ride expired, wrong vehicle type, or already accepted by another rider.', 409);
     }
-    $row = $db->query("
+    $fetchStmt = $db->prepare("
         SELECT sb.*, u.username AS customer_name, u.phone AS customer_phone
         FROM service_bookings sb
         LEFT JOIN users u ON sb.user_id = u.user_id
-        WHERE sb.booking_id = " . $bookingId . " LIMIT 1
-    ")->fetch();
+        WHERE sb.booking_id = ? LIMIT 1
+    ");
+    $fetchStmt->execute([$bookingId]);
+    $row = $fetchStmt->fetch();
+    if ($row && !empty($row['user_id']) && function_exists('hc_push_to_user')) {
+        try {
+            hc_push_to_user($db, (int)$row['user_id'], 'Driver Accepted Your Ride', ($partner['name'] ?? 'Captain') . ' is heading to your pickup.', [
+                'type' => 'ride_accepted',
+                'booking_id' => $bookingId,
+            ], true);
+        } catch (Throwable $ignore) {}
+    }
     successResponse(hc_format_partner_ride($row), 'Ride accepted! Head to pickup and ask for the 4-digit PIN.');
 }
 
@@ -840,6 +879,14 @@ function hc_partner_ride_start(array $partner, int $bookingId): void {
     }
     $db->prepare("UPDATE service_bookings SET status = 'in_progress', ride_started_at = NOW() WHERE booking_id = ?")
         ->execute([$bookingId]);
+    if (!empty($row['user_id']) && function_exists('hc_push_to_user')) {
+        try {
+            hc_push_to_user($db, (int)$row['user_id'], 'Ride Started', 'Have a safe ride with Hingoli Connect!', [
+                'type' => 'ride_started',
+                'booking_id' => $bookingId,
+            ], true);
+        } catch (Throwable $ignore) {}
+    }
     $stmt->execute([$bookingId]);
     successResponse(hc_format_partner_ride($stmt->fetch()), 'Ride started safely!');
 }
@@ -858,20 +905,47 @@ function hc_partner_ride_complete(array $partner, int $bookingId): void {
     if ($row['status'] !== 'in_progress') {
         errorResponse('Verify the 4-digit Ride PIN to start the ride before marking it completed.', 400);
     }
-    $amount = (float)($body['final_amount'] ?? $row['estimated_amount'] ?? 0);
-    if ($amount <= 0) $amount = 50.0;
+    $dbAmt = max(0.0, (float)($row['estimated_amount'] ?? 0));
+    $rawAmt = isset($body['final_amount']) ? (float)$body['final_amount'] : $dbAmt;
+    $maxAllowed = max(5000.0, $dbAmt * 2.0);
+    $amount = ($rawAmt > 0.0 && $rawAmt <= $maxAllowed) ? round($rawAmt, 2) : ($dbAmt > 0.0 ? $dbAmt : 50.0);
 
     $rewardAmt = max(0.0, (float)hc_partner_get_flag($db, 'rider_reward_per_ride_inr', '5'));
 
-    $db->prepare("UPDATE service_bookings SET status = 'completed', ride_completed_at = NOW() WHERE booking_id = ?")
-        ->execute([$bookingId]);
-    $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'ride', ?, ?, ?, 'completed')")
-        ->execute([$pid, $bookingId, (string)$row['listing_title'], $amount]);
-    $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ?, wallet_balance = wallet_balance + ? WHERE partner_id = ?")
-        ->execute([$amount, $rewardAmt, $pid]);
-    if ($rewardAmt > 0) {
-        $db->prepare("INSERT INTO partner_wallet_transactions (partner_id, tx_type, amount, reference_id, description, status) VALUES (?, 'reward', ?, ?, ?, 'completed')")
-            ->execute([$pid, $rewardAmt, $bookingId, 'Ride #' . $bookingId . ' reward']);
+    // Atomic transition inside transaction prevents double-tap reward/earnings double-credit!
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare("
+            UPDATE service_bookings
+            SET status = 'completed', ride_completed_at = NOW(), estimated_amount = ?
+            WHERE booking_id = ? AND assigned_partner_id = ? AND status = 'in_progress'
+        ");
+        $upd->execute([$amount, $bookingId, $pid]);
+        if ($upd->rowCount() !== 1) {
+            $db->rollBack();
+            errorResponse('Ride is already completed or not in progress.', 409);
+        }
+        $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'ride', ?, ?, ?, 'completed')")
+            ->execute([$pid, $bookingId, (string)$row['listing_title'], $amount]);
+        $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ?, wallet_balance = wallet_balance + ? WHERE partner_id = ?")
+            ->execute([$amount, $rewardAmt, $pid]);
+        if ($rewardAmt > 0) {
+            $db->prepare("INSERT INTO partner_wallet_transactions (partner_id, tx_type, amount, reference_id, description, status) VALUES (?, 'reward', ?, ?, ?, 'completed')")
+                ->execute([$pid, $rewardAmt, $bookingId, 'Ride #' . $bookingId . ' reward']);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        errorResponse('Could not complete ride. Please try again.', 500);
+    }
+
+    if (!empty($row['user_id']) && function_exists('hc_push_to_user')) {
+        try {
+            hc_push_to_user($db, (int)$row['user_id'], 'Ride Completed', 'Thank you for riding with Hingoli Connect!', [
+                'type' => 'ride_completed',
+                'booking_id' => $bookingId,
+            ], true);
+        } catch (Throwable $ignore) {}
     }
 
     $stmt->execute([$bookingId]);
@@ -1046,7 +1120,9 @@ function hc_partner_deliveries_nearby(array $partner): void {
     // 1. Active deliveries assigned to this delivery boy
     $mineStmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
-               a.address_line1, a.city, a.postal_code,
+               a.address_line1, a.city, a.pincode AS postal_code,
+               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
+               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
                COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count,
                0 AS seconds_remaining
         FROM orders o
@@ -1061,7 +1137,9 @@ function hc_partner_deliveries_nearby(array $partner): void {
     // 2. Unassigned packed Bazaar shopping orders not dismissed by this delivery boy
     $openStmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
-               a.address_line1, a.city, a.postal_code,
+               a.address_line1, a.city, a.pincode AS postal_code,
+               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
+               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
                COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count,
                LEAST(30, GREATEST(0, COALESCE(TIMESTAMPDIFF(SECOND, NOW(), o.delivery_offer_expires_at), 30))) AS seconds_remaining
         FROM orders o
@@ -1091,7 +1169,9 @@ function hc_partner_deliveries_history(array $partner): void {
     $pid = (int)$partner['partner_id'];
     $stmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
-               a.address_line1, a.city, a.postal_code,
+               a.address_line1, a.city, a.pincode AS postal_code,
+               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
+               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
                COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
@@ -1128,7 +1208,9 @@ function hc_partner_delivery_accept(array $partner, int $orderId): void {
     }
     $stmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
-               a.address_line1, a.city, a.postal_code,
+               a.address_line1, a.city, a.pincode AS postal_code,
+               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
+               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
                COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
@@ -1180,11 +1262,27 @@ function hc_partner_delivery_complete(array $partner, int $orderId): void {
         errorResponse('Mark order as picked up before completing delivery.', 400);
     }
     $fee = (float)($o['delivery_earnings'] ?: 40.0);
-    $db->prepare("UPDATE orders SET order_status = 'delivered', delivered_at = NOW() WHERE order_id = ?")->execute([$orderId]);
-    $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'order', ?, ?, ?, 'completed')")
-        ->execute([$pid, $orderId, 'Delivery #' . $o['order_number'], $fee]);
-    $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
-        ->execute([$fee, $pid]);
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare("
+            UPDATE orders
+            SET order_status = 'delivered', delivered_at = NOW()
+            WHERE order_id = ? AND delivery_partner_id = ? AND order_status = 'out_for_delivery'
+        ");
+        $upd->execute([$orderId, $pid]);
+        if ($upd->rowCount() !== 1) {
+            $db->rollBack();
+            errorResponse('Order already delivered or invalid state.', 409);
+        }
+        $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'order', ?, ?, ?, 'completed')")
+            ->execute([$pid, $orderId, 'Delivery #' . $o['order_number'], $fee]);
+        $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
+            ->execute([$fee, $pid]);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        errorResponse('Could not complete delivery. Please try again.', 500);
+    }
     successResponse(['order_id' => $orderId, 'order_status' => 'delivered', 'earned' => $fee], 'Delivered! ₹' . (int)round($fee) . ' added to earnings.');
 }
 
@@ -1257,7 +1355,9 @@ function hc_partner_online_captains(): void {
     ];
     $sql = "SELECT partner_id, name, role, business_name, vehicle_type, vehicle_number, last_lat, last_lng, rating
             FROM partner_profiles
-            WHERE is_online = 1 AND role IN ('auto_rider', 'cab_rider', 'tempo_driver')";
+            WHERE is_online = 1
+              AND role IN ('auto_rider', 'cab_rider', 'tempo_driver')
+              AND (last_loc_at IS NOT NULL AND last_loc_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE))";
     $params = [];
     if ($type && isset($aliasMap[$type])) {
         $sql .= " AND role = ?";
@@ -1312,8 +1412,7 @@ function hc_partner_dashboard(array $partner): void {
         $os = $db->prepare("
             SELECT COUNT(DISTINCT o.order_id) FROM orders o
             JOIN order_items oi ON oi.order_id = o.order_id
-            JOIN shop_products sp ON sp.product_id = oi.product_id
-            WHERE sp.listing_id = ? AND o.order_status IN ('pending','confirmed','processing','packed')
+            WHERE oi.listing_id = ? AND o.order_status IN ('pending','confirmed','processing','packed')
         ");
         $os->execute([$linkedId]);
         $pendingOrders = (int)$os->fetchColumn();
@@ -1409,16 +1508,39 @@ function hc_partner_update_request_status(array $partner, int $bookingId): void 
         errorResponse('This booking does not belong to your listing.', 403);
     }
 
-    $db->prepare("UPDATE service_bookings SET status = ? WHERE booking_id = ?")->execute([$status, $bookingId]);
+    $curStatus = (string)$row['status'];
+    $validTransitions = [
+        'pending' => ['accepted', 'cancelled'],
+        'confirmed' => ['accepted', 'in_progress', 'cancelled'],
+        'accepted' => ['in_progress', 'completed', 'cancelled'],
+        'in_progress' => ['completed', 'cancelled'],
+    ];
+    if (!isset($validTransitions[$curStatus]) || !in_array($status, $validTransitions[$curStatus], true)) {
+        errorResponse("Cannot transition booking from '$curStatus' to '$status'.", 409);
+    }
 
     $pid = (int)$partner['partner_id'];
-    if ($status === 'completed' && $row['status'] !== 'completed') {
-        $amount = (float)($body['final_amount'] ?? $row['estimated_amount'] ?? 0);
-        if ($amount <= 0) $amount = 150.0;
-        $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'booking', ?, ?, ?, 'completed')")
-            ->execute([$pid, $bookingId, (string)$row['listing_title'], $amount]);
-        $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
-            ->execute([$amount, $pid]);
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare("UPDATE service_bookings SET status = ? WHERE booking_id = ? AND status = ?");
+        $upd->execute([$status, $bookingId, $curStatus]);
+        if ($upd->rowCount() !== 1) {
+            $db->rollBack();
+            errorResponse('Booking status was changed concurrently. Please refresh.', 409);
+        }
+        if ($status === 'completed') {
+            $dbAmt = max(0.0, (float)($row['estimated_amount'] ?? 0));
+            $rawAmt = isset($body['final_amount']) ? (float)$body['final_amount'] : $dbAmt;
+            $amount = ($rawAmt > 0.0 && $rawAmt <= max(10000.0, $dbAmt * 2.0)) ? round($rawAmt, 2) : ($dbAmt > 0.0 ? $dbAmt : 150.0);
+            $db->prepare("INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status) VALUES (?, 'booking', ?, ?, ?, 'completed')")
+                ->execute([$pid, $bookingId, (string)$row['listing_title'], $amount]);
+            $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
+                ->execute([$amount, $pid]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        errorResponse('Failed to update booking status.', 500);
     }
     $stmt->execute([$bookingId]);
     successResponse(hc_format_partner_ride($stmt->fetch()), 'Status updated to ' . $status);
@@ -1461,16 +1583,17 @@ function hc_partner_catalog_products(string $method, array $partner, string $idS
         ], $rows));
     } elseif ($method === 'PUT' && ctype_digit($idStr) && $subAction === 'availability') {
         // Immediate operational toggle: in-stock / out-of-stock
+        if ($linkedId <= 0) {
+            errorResponse('No shop listing is linked to your account.', 403);
+        }
         $prodId = (int)$idStr;
         $body = getJsonBody();
         $isActive = !empty($body['is_active']) ? 1 : 0;
-        $upd = $db->prepare("UPDATE shop_products SET is_active = ? WHERE product_id = ? AND listing_id = ?");
-        $upd->execute([$isActive, $prodId, $linkedId]);
-        if ($upd->rowCount() === 0 && $linkedId > 0) {
-            $chk = $db->prepare("SELECT 1 FROM shop_products WHERE product_id = ? AND listing_id = ?");
-            $chk->execute([$prodId, $linkedId]);
-            if (!$chk->fetchColumn()) errorResponse('Product does not belong to your shop.', 403);
-        }
+        $chk = $db->prepare("SELECT 1 FROM shop_products WHERE product_id = ? AND listing_id = ?");
+        $chk->execute([$prodId, $linkedId]);
+        if (!$chk->fetchColumn()) errorResponse('Product does not belong to your shop.', 403);
+        $db->prepare("UPDATE shop_products SET is_active = ? WHERE product_id = ? AND listing_id = ?")
+            ->execute([$isActive, $prodId, $linkedId]);
         successResponse(['product_id' => $prodId, 'is_active' => (bool)$isActive], $isActive ? 'Product marked In Stock' : 'Product paused');
     } elseif ($method === 'POST' && $idStr === '') {
         $body = getJsonBody();
@@ -1665,13 +1788,12 @@ function hc_partner_get_orders(array $partner): void {
         SELECT DISTINCT o.order_id, o.order_number, o.total_amount, o.payment_method, o.payment_status,
                o.order_status, o.delivery_earnings, o.delivery_partner_id, o.created_at,
                u.username AS customer_name, u.phone AS customer_phone,
-               a.address_line1, a.city, a.postal_code
+               a.address_line1, a.city, a.pincode AS postal_code
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.order_id
-        JOIN shop_products sp ON sp.product_id = oi.product_id
         LEFT JOIN users u ON o.user_id = u.user_id
         LEFT JOIN user_addresses a ON o.address_id = a.address_id
-        WHERE sp.listing_id = ?
+        WHERE oi.listing_id = ?
         ORDER BY o.order_id DESC
         LIMIT 40
     ");
@@ -1708,24 +1830,37 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
         SELECT o.order_id, o.order_status
         FROM orders o
         JOIN order_items oi ON oi.order_id = o.order_id
-        JOIN shop_products sp ON sp.product_id = oi.product_id
-        WHERE o.order_id = ? AND sp.listing_id = ?
+        WHERE o.order_id = ? AND oi.listing_id = ?
         LIMIT 1
     ");
     $own->execute([$orderId, $linkedId]);
-    if (!$own->fetch()) {
+    $ordRow = $own->fetch();
+    if (!$ordRow) {
         errorResponse('This order does not belong to your shop.', 403);
+    }
+
+    $curOrdStatus = (string)$ordRow['order_status'];
+    $validOrderTransitions = [
+        'pending' => ['confirmed', 'packed', 'cancelled'],
+        'confirmed' => ['packed', 'cancelled'],
+        'processing' => ['packed', 'cancelled'],
+        'packed' => ['cancelled'],
+    ];
+    if (!isset($validOrderTransitions[$curOrdStatus]) || !in_array($status, $validOrderTransitions[$curOrdStatus], true)) {
+        errorResponse("Cannot transition order from '$curOrdStatus' to '$status'.", 409);
     }
 
     if ($status === 'packed') {
         $db->prepare("UPDATE orders SET order_status = 'packed', delivery_offer_expires_at = DATE_ADD(NOW(), INTERVAL 90 SECOND) WHERE order_id = ?")
             ->execute([$orderId]);
-        // Push instant FCM delivery offer to all online delivery_boy devices (zero polling!)
+        // Push instant FCM delivery offer to online delivery_boy devices (capped + fast timeouts)
         if (function_exists('sendFcmNotification')) {
-            $ord = $db->query("SELECT order_number, delivery_earnings FROM orders WHERE order_id = $orderId LIMIT 1")->fetch();
-            $boys = $db->query("SELECT fcm_token FROM partner_profiles WHERE role = 'delivery_boy' AND is_online = 1 AND fcm_token IS NOT NULL AND fcm_token != '' LIMIT 30")->fetchAll(PDO::FETCH_COLUMN);
-            $fee = (int)round((float)($ord['delivery_earnings'] ?? 40));
-            $onum = (string)($ord['order_number'] ?? $orderId);
+            $ord = $db->prepare("SELECT order_number, delivery_earnings FROM orders WHERE order_id = ? LIMIT 1");
+            $ord->execute([$orderId]);
+            $ordData = $ord->fetch();
+            $boys = $db->query("SELECT fcm_token FROM partner_profiles WHERE role = 'delivery_boy' AND is_online = 1 AND fcm_token IS NOT NULL AND fcm_token != '' LIMIT 15")->fetchAll(PDO::FETCH_COLUMN);
+            $fee = (int)round((float)($ordData['delivery_earnings'] ?? 40));
+            $onum = (string)($ordData['order_number'] ?? $orderId);
             foreach ($boys as $tok) {
                 sendFcmNotification((string)$tok, "New Delivery #$onum • ₹$fee", "Ready for pickup at Hingoli Bazaar shop", [
                     'type' => 'new_delivery',
@@ -1775,8 +1910,21 @@ function hc_partner_submit_kyc(array $partner): void {
     if ($docRef === '') errorResponse('Document number or proof reference is required', 400);
     $db = getDB();
     $pid = (int)$partner['partner_id'];
-    $db->prepare("UPDATE partner_profiles SET kyc_doc_ref = ?, kyc_status = 'pending' WHERE partner_id = ?")->execute([$docRef, $pid]);
-    successResponse(['kyc_status' => 'pending', 'kyc_doc_ref' => $docRef], 'KYC submitted for Hingoli Connect verification');
+    $existingRaw = (string)($partner['kyc_doc_ref'] ?? '');
+    $existingJson = json_decode($existingRaw, true);
+    if (is_array($existingJson)) {
+        $existingJson['manual_doc_ref'] = $docRef;
+        $existingJson['resubmitted_at'] = date('c');
+        $storedRef = json_encode($existingJson, JSON_UNESCAPED_UNICODE);
+    } else {
+        $storedRef = json_encode([
+            'identity_type' => 'manual',
+            'identity_number' => substr($docRef, 0, 64),
+            'submitted_at' => date('c'),
+        ], JSON_UNESCAPED_UNICODE);
+    }
+    $db->prepare("UPDATE partner_profiles SET kyc_doc_ref = ?, kyc_status = 'pending' WHERE partner_id = ?")->execute([$storedRef, $pid]);
+    successResponse(['kyc_status' => 'pending', 'kyc_doc_ref' => $storedRef], 'KYC submitted for Hingoli Connect verification');
 }
 
 // ---------- STRICTLY SCOPED INBOX, LISTINGS, JOBS, REVIEWS ----------
@@ -1955,6 +2103,7 @@ function hc_partner_jobs(string $method, array $partner, string $idStr): void {
         if ($title === '') errorResponse('Job title is required', 400);
         $payload = [
             'title' => $title,
+            'listing_type' => 'jobs',
             'description' => trim((string)($body['description'] ?? '')),
             'location' => trim((string)($body['location'] ?? ($partner['address'] ?: 'Hingoli'))),
             'employment_type' => trim((string)($body['employment_type'] ?? 'full_time')),

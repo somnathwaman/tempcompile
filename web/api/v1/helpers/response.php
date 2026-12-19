@@ -92,7 +92,8 @@ function validateRequired(array $data, array $fields): ?array {
     $errors = [];
     
     foreach ($fields as $field) {
-        if (!isset($data[$field]) || trim($data[$field]) === '') {
+        $val = $data[$field] ?? null;
+        if ($val === null || (is_array($val) ? empty($val) : trim((string)$val) === '')) {
             $errors[$field] = ucfirst(str_replace('_', ' ', $field)) . ' is required';
         }
     }

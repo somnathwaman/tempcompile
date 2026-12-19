@@ -113,3 +113,17 @@ function sendOtpToPhone(string $phone, string $purpose = 'signup', int $expiryMi
         'otp_length' => defined('OTP_LENGTH') ? OTP_LENGTH : 6
     ];
 }
+
+if (!function_exists('sendOtpViaGateway')) {
+    /**
+     * Safe fallback stub until Jio TrueConnect DLT SMS gateway is approved & wired.
+     * Prevents Fatal Error when sms_dlt_bypass_login is turned off.
+     */
+    function sendOtpViaGateway(string $phone, string $otp): array {
+        error_log('sendOtpViaGateway called before SMS gateway integration is configured.');
+        return [
+            'success' => false,
+            'message' => 'SMS OTP gateway is not configured yet (DLT approval pending).'
+        ];
+    }
+}

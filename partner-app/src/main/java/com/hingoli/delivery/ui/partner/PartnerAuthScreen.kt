@@ -1,12 +1,18 @@
 package com.hingoli.delivery.ui.partner
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.google.android.gms.auth.api.identity.GetPhoneNumberHintIntentRequest
+import com.google.android.gms.auth.api.identity.Identity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -332,10 +338,14 @@ fun PartnerJoinAsLandingScreen(
     onSelectRole: (PartnerRole) -> Unit,
     onRegisterClick: () -> Unit,
     onLoginClick: () -> Unit,
-    onReviewerLogin: () -> Unit,
+    onReviewerLogin: (String?) -> Unit,
     onToggleLanguage: () -> Unit
 ) {
     val isMr = state.isMarathi
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    var holdingRole by remember { mutableStateOf<PartnerRole?>(null) }
+    var holdingRoleProgress by remember { mutableFloatStateOf(0f) }
     val cards = remember {
         listOf(
             JoinRoleCardSpec(
@@ -422,7 +432,7 @@ fun PartnerJoinAsLandingScreen(
                         PartnerReviewerHoldLogo(
                             size = 32.dp,
                             enabled = !state.isLoading,
-                            onReviewerLogin = onReviewerLogin
+                            onReviewerLogin = { onReviewerLogin(null) }
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -519,18 +529,64 @@ fun PartnerJoinAsLandingScreen(
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(13.dp),
-                                                color = card.bgTint,
-                                                modifier = Modifier.size(52.dp)
+                                            val isHoldingThis = holdingRole == card.role
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .size(58.dp)
+                                                    .pointerInput(card.role, state.isLoading, state.isLoggedIn) {
+                                                        detectTapGestures(
+                                                            onTap = { onSelectRole(card.role) },
+                                                            onPress = {
+                                                                if (state.isLoading || state.isLoggedIn) return@detectTapGestures
+                                                                holdingRole = card.role
+                                                                holdingRoleProgress = 0f
+                                                                val job = scope.launch {
+                                                                    val totalMs = 10_000L
+                                                                    val stepMs = 100L
+                                                                    var elapsed = 0L
+                                                                    while (elapsed < totalMs) {
+                                                                        delay(stepMs)
+                                                                        elapsed += stepMs
+                                                                        holdingRoleProgress = (elapsed.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+                                                                    }
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                    holdingRole = null
+                                                                    holdingRoleProgress = 0f
+                                                                    onReviewerLogin(card.role.code)
+                                                                }
+                                                                tryAwaitRelease()
+                                                                job.cancel()
+                                                                if (holdingRole == card.role) {
+                                                                    holdingRole = null
+                                                                    holdingRoleProgress = 0f
+                                                                }
+                                                            }
+                                                        )
+                                                    }
                                             ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Image(
-                                                        painter = painterResource(id = card.drawableRes),
-                                                        contentDescription = card.titleEn,
-                                                        contentScale = ContentScale.Fit,
-                                                        modifier = Modifier.size(44.dp)
+                                                if (isHoldingThis && holdingRoleProgress >= 0.10f) {
+                                                    CircularProgressIndicator(
+                                                        progress = { holdingRoleProgress },
+                                                        color = card.accent,
+                                                        trackColor = card.accent.copy(alpha = 0.2f),
+                                                        strokeWidth = 3.dp,
+                                                        modifier = Modifier.size(58.dp)
                                                     )
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(13.dp),
+                                                    color = card.bgTint,
+                                                    modifier = Modifier.size(52.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Image(
+                                                            painter = painterResource(id = card.drawableRes),
+                                                            contentDescription = card.titleEn,
+                                                            contentScale = ContentScale.Fit,
+                                                            modifier = Modifier.size(44.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                             Text(
@@ -754,7 +810,10 @@ fun PartnerRegisterKycScreen(
     val needsBusinessName = !role.isRider && !role.isDeliveryBoy
 
     var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf(state.phone) }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var isSimLocked by rememberSaveable { mutableStateOf(false) }
+    var autoLaunchedSimHint by rememberSaveable { mutableStateOf(false) }
+    var simHintError by rememberSaveable { mutableStateOf<String?>(null) }
     var address by remember { mutableStateOf("") }
     var businessName by remember { mutableStateOf("") }
     var vehicleType by remember {
@@ -836,6 +895,60 @@ fun PartnerRegisterKycScreen(
         else localError = "लाईव्ह सेल्फीसाठी Camera परवानगी आवश्यक आहे."
     }
 
+    val simHintLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            runCatching {
+                val rawPhone = Identity.getSignInClient(context).getPhoneNumberFromIntent(result.data)
+                val digits = rawPhone.filter { it.isDigit() }.takeLast(10)
+                if (digits.length == 10) {
+                    phone = digits
+                    isSimLocked = true
+                    simHintError = null
+                    localError = null
+                } else {
+                    simHintError = "वैध सिम नंबर सापडला नाही. कृपया पुन्हा टॅप करा."
+                }
+            }.onFailure {
+                simHintError = "सिम नंबर निवडताना अडचण आली. कृपया पुन्हा टॅप करा."
+            }
+        } else if (!isSimLocked) {
+            simHintError = "नोंदणीसाठी कृपया तुमचा सिम नंबर निवडा."
+        }
+    }
+
+    val launchPartnerSimHint: () -> Unit = {
+        if (!isSimLocked) {
+            val activity = context.findPartnerActivity()
+            if (activity == null) {
+                simHintError = "सिम निवडक उपलब्ध नाही."
+            } else {
+                val req = GetPhoneNumberHintIntentRequest.builder().build()
+                Identity.getSignInClient(activity)
+                    .getPhoneNumberHintIntent(req)
+                    .addOnSuccessListener { pi ->
+                        runCatching {
+                            simHintLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                        }.onFailure {
+                            simHintError = "सिम निवडक सुरू होऊ शकला नाही. कृपया पुन्हा टॅप करा."
+                        }
+                    }
+                    .addOnFailureListener {
+                        simHintError = "या डिव्हाइसवर सिम नंबर उपलब्ध नाही. सिम तपासा व पुन्हा टॅप करा."
+                    }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!autoLaunchedSimHint && !isSimLocked && phone.length != 10) {
+            autoLaunchedSimHint = true
+            delay(250)
+            launchPartnerSimHint()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -892,15 +1005,53 @@ fun PartnerRegisterKycScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = { if (it.length <= 10 && it.all { c -> c.isDigit() }) { phone = it; localError = null } },
-                            label = { Text(if (isMr) "10-अंकी मोबाईल नंबर *" else "10-Digit Mobile Number *") },
-                            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        // Strictly read-only SIM selector field — NO manual typing allowed!
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = phone,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(if (isMr) "सिम मोबाईल नंबर *" else "SIM Mobile Number *") },
+                                placeholder = { Text(if (isMr) "सिम निवडण्यासाठी टॅप करा" else "Tap to select SIM number") },
+                                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = if (isSimLocked) Icons.Default.CheckCircle else Icons.Default.SimCard,
+                                        contentDescription = null,
+                                        tint = if (isSimLocked) PartnerGreen else accent
+                                    )
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = if (isSimLocked) PartnerGreen else accent,
+                                    unfocusedBorderColor = if (isSimLocked) PartnerGreen else PartnerBorder,
+                                    focusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color.Transparent,
+                                    unfocusedContainerColor = if (isSimLocked) Color(0xFFECFDF5) else Color.Transparent
+                                )
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable(enabled = !isSimLocked) { launchPartnerSimHint() }
+                            )
+                        }
+                        if (isSimLocked) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = if (isMr) "सिम नंबर निवडले • SIM Verified (बदलता येणार नाही)" else "SIM Verified (locked)",
+                                    color = Color(0xFF065F46),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (!simHintError.isNullOrBlank()) {
+                            Text(simHintError!!, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
                         OutlinedTextField(
                             value = address,
                             onValueChange = { address = it },
@@ -1094,7 +1245,10 @@ fun PartnerRegisterKycScreen(
                         val cleanId = identityNumber.uppercase().replace(Regex("[^A-Z0-9]"), "").trim()
                         when {
                             cleanName.length < 3 -> localError = "कृपया किमान 3 अक्षरांचे पूर्ण नाव टाका."
-                            phone.length != 10 -> localError = "कृपया वैध 10-अंकी मोबाईल नंबर टाका."
+                            !isSimLocked || phone.length != 10 -> {
+                                localError = "कृपया सिम निवडकमधून तुमचा 10-अंकी मोबाईल नंबर निवडा."
+                                launchPartnerSimHint()
+                            }
                             password.length < 4 -> localError = "पासवर्ड किमान 4 अक्षरांचा ठेवा."
                             role.isRider && cleanVeh.length < 6 -> localError = "कृपया वैध वाहन नंबर टाका (उदा. MH-38-AB-1234)."
                             needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
@@ -1504,4 +1658,10 @@ fun PartnerLoginScreen(
             }
         }
     }
+}
+
+private tailrec fun Context.findPartnerActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findPartnerActivity()
+    else -> null
 }

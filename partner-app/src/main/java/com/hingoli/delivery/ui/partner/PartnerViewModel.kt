@@ -169,11 +169,12 @@ class PartnerViewModel @Inject constructor(
         _uiState.update { it.copy(joinRole = role, selectedRole = role, error = null) }
     }
 
-    fun loginAsReviewer() {
+    fun loginAsReviewer(roleCode: String? = null) {
         if (_uiState.value.isLoading || _uiState.value.isLoggedIn) return
+        val targetRole = roleCode ?: _uiState.value.joinRole.code
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
-            when (val r = repo.loginAsReviewer()) {
+            when (val r = repo.loginAsReviewer(targetRole)) {
                 is Result.Success -> {
                     _uiState.update {
                         it.copy(
@@ -755,9 +756,10 @@ class PartnerViewModel @Inject constructor(
                     r.data.forEach { t ->
                         val snap = "${t.lastSender}:${t.lastMessage}:${t.unreadPartner}"
                         val prev = notifiedChatSnapshots[t.threadId]
-                        if (prev != null && prev != snap && t.lastSender == "customer" && t.unreadPartner > 0) {
+                        val isOpenNow = t.threadId == _uiState.value.activeChatThread?.threadId
+                        if (!isOpenNow && prev != null && prev != snap && t.lastSender == "customer" && t.unreadPartner > 0) {
                             onNewMessage(t)
-                        } else if (prev == null && t.lastSender == "customer" && t.unreadPartner > 0) {
+                        } else if (!isOpenNow && prev == null && t.lastSender == "customer" && t.unreadPartner > 0) {
                             onNewMessage(t)
                         }
                         notifiedChatSnapshots[t.threadId] = snap
@@ -770,12 +772,34 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun openChatThread(thread: RtcChatThread) {
-        _uiState.update { it.copy(activeChatThread = thread, activeChatMessages = emptyList()) }
+        PartnerPushBus.activeChatThreadId = thread.threadId
+        _uiState.update { s ->
+            s.copy(
+                activeChatThread = thread,
+                activeChatMessages = emptyList(),
+                chatThreads = s.chatThreads.map {
+                    if (it.threadId == thread.threadId) it.copy(unreadPartner = 0) else it
+                }
+            )
+        }
         refreshActiveChatMessages()
     }
 
     fun closeChatThread() {
+        val prevId = _uiState.value.activeChatThread?.threadId ?: 0L
+        if (prevId > 0L && PartnerPushBus.activeChatThreadId == prevId) {
+            PartnerPushBus.activeChatThreadId = 0L
+        }
         _uiState.update { it.copy(activeChatThread = null, activeChatMessages = emptyList()) }
+        pollChatThreads {}
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        val prevId = _uiState.value.activeChatThread?.threadId ?: 0L
+        if (prevId > 0L && PartnerPushBus.activeChatThreadId == prevId) {
+            PartnerPushBus.activeChatThreadId = 0L
+        }
     }
 
     fun refreshActiveChatMessages() {
@@ -1142,6 +1166,7 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun logout() {
+        PartnerPushBus.activeChatThreadId = 0L
         viewModelScope.launch {
             repo.logout()
             _uiState.update { PartnerUiState(isCheckingAuth = false, isMarathi = it.isMarathi) }

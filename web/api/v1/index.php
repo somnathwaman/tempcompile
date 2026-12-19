@@ -66,8 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
-// Get request info
-$requestMethod = $_SERVER['REQUEST_METHOD'];
+// Get request info (support HEAD as read-only GET so health/cache probes never return 405)
+$requestMethod = ($_SERVER['REQUEST_METHOD'] === 'HEAD') ? 'GET' : $_SERVER['REQUEST_METHOD'];
 $requestUri = $_SERVER['REQUEST_URI'];
 
 // Remove query string and base path
@@ -300,7 +300,8 @@ function routeRequest(string $method, array $segments): void {
             break;
             
         case 'test-notification':
-            // Debug endpoint to test Firebase notification - returns detailed errors
+            // Admin-only debug endpoint to test Firebase notification
+            hc_require_admin_key();
             $userId = $_GET['user_id'] ?? null;
             if (!$userId) {
                 errorResponse('user_id required', 400);
@@ -310,9 +311,11 @@ function routeRequest(string $method, array $segments): void {
             $accessToken = getFirebaseAccessToken();
             
             if (!$accessToken) {
+                $secrets = hingoli_load_raw_secrets();
+                $saPath = (string)($secrets['firebase_sa_path'] ?? '/etc/hingoliconnect/firebase-service-account.json');
                 successResponse([
                     'error' => 'Failed to get Firebase access token',
-                    'service_account_exists' => file_exists(__DIR__ . '/firebase-service-account.json'),
+                    'service_account_exists' => is_readable($saPath),
                     'user_id' => (int)$userId
                 ], 'Firebase authentication failed');
             } else {
@@ -489,6 +492,7 @@ function handleConsumerReviewerLogin(): void {
         'username' => (string)$user['username'],
         'email' => (string)$user['email'],
         'phone' => (string)$user['phone'],
+        'type' => 'access',
     ], 86400 * 30);
     $refreshToken = generateJWT([
         'user_id' => $uid,
@@ -563,22 +567,26 @@ function handleSendOTP(): void {
                 'is_active' => 1,
             ];
         }
+        if (!$user['is_active']) {
+            errorResponse('Account is deactivated', 403);
+        }
         $uid = (int)$user['user_id'];
         $accessToken = generateJWT([
             'user_id' => $uid,
             'username' => $user['username'],
             'email' => $user['email'],
             'phone' => $user['phone'],
+            'type' => 'access',
         ], 86400 * 30);
         $refreshToken = generateJWT([
             'user_id' => $uid,
             'type' => 'refresh',
         ], 86400 * 90);
 
-        // Save FCM token right away if sent during login
+        // Save FCM token right away if sent during login (real column is device_info, NOT device_type!)
         $fcmTok = trim((string)($data['fcm_token'] ?? ''));
         if ($fcmTok !== '') {
-            $db->prepare("INSERT INTO user_fcm_tokens (user_id, fcm_token, device_type, updated_at) VALUES (?, ?, 'android', NOW()) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), updated_at = NOW()")
+            $db->prepare("INSERT INTO user_fcm_tokens (user_id, fcm_token, device_info, updated_at) VALUES (?, ?, 'android', NOW()) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), device_info = VALUES(device_info), updated_at = NOW()")
                ->execute([$uid, $fcmTok]);
         }
 
@@ -1127,13 +1135,19 @@ function handleOldProducts(string $method, array $segments): void {
     // Handle sub-resources (reviews, bid)
     if ($productId !== null && $subResource !== null) {
         if ($subResource === 'bid' && $method === 'POST') {
+            $authUser = requireAuth();
             $db = getDB();
-            $body = getJsonBody();
-            $positionsUp = max(1, (int)($body['positions_up'] ?? 1));
-            $fee = $positionsUp * 99.0;
-            $db->prepare("UPDATE old_products SET bid_amount = COALESCE(bid_amount, 0) + ?, bid_positions = COALESCE(bid_positions, 0) + ?, is_featured = 1 WHERE product_id = ?")
-                ->execute([$fee, $positionsUp, (int)$productId]);
-            successResponse(['product_id' => (int)$productId, 'charged_amount' => $fee, 'positions_up' => $positionsUp], "Old product boosted by $positionsUp position(s)");
+            $chk = $db->prepare("SELECT product_id, user_id FROM old_products WHERE product_id = ? LIMIT 1");
+            $chk->execute([(int)$productId]);
+            $prod = $chk->fetch();
+            if (!$prod) {
+                errorResponse('Product not found', 404);
+            }
+            if ((int)$prod['user_id'] !== (int)$authUser['user_id']) {
+                errorResponse('Not authorized to boost this product', 403);
+            }
+            // Prevent unpaid boosting until Razorpay payment verification is wired
+            errorResponse('Paid boost verification is not enabled yet. Please contact Hingoli Connect support.', 402);
             return;
         }
         if ($subResource === 'reviews') {
@@ -1411,8 +1425,8 @@ function getOldProductById(int $productId): void {
  * Create new old product listing
  */
 function createOldProduct(): void {
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : 2;
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     $db = getDB();
     
     // Handle multipart form data or JSON
@@ -1438,10 +1452,10 @@ function createOldProduct(): void {
         errorResponse('Category is required', 400);
     }
     
-    // Handle image upload
+    // Handle image upload (use uploadImageToR2 — uploadImage() was undefined!)
     $imageUrl = null;
     if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $imageUrl = uploadImage($_FILES['image'], 'old_products');
+        $imageUrl = uploadImageToR2($_FILES['image'], 'old_products');
     }
     
     $subcategoryId = isset($data['subcategory_id']) && $data['subcategory_id'] > 0 
@@ -1583,11 +1597,13 @@ function updateOldProduct(int $productId): void {
         $params[] = $data['category_id'];
     }
     
-    // Handle image upload
+    // Handle image upload (use uploadImageToR2 — uploadImage() was undefined!)
     if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $imageUrl = uploadImage($_FILES['image'], 'old_products');
-        $updates[] = "image_url = ?";
-        $params[] = $imageUrl;
+        $imageUrl = uploadImageToR2($_FILES['image'], 'old_products');
+        if ($imageUrl) {
+            $updates[] = "image_url = ?";
+            $params[] = $imageUrl;
+        }
     }
     
     if (empty($updates)) {
@@ -2381,8 +2397,7 @@ function createListing(): void {
     } catch (Exception $e) {
         $db->rollBack();
         error_log("Create listing error: " . $e->getMessage());
-        // Return detailed error for debugging (remove in production)
-        errorResponse('Failed to create listing: ' . $e->getMessage(), 500);
+        errorResponse('Failed to create listing. Please try again.', 500);
     }
 }
 
@@ -2678,8 +2693,7 @@ function updateListing(int $listingId): void {
         $db->rollBack();
         error_log("Update listing error: " . $e->getMessage());
         error_log("Update listing trace: " . $e->getTraceAsString());
-        // Include error details in response for debugging
-        errorResponse('Failed to update listing: ' . $e->getMessage(), 500);
+        errorResponse('Failed to update listing. Please try again.', 500);
     }
 }
 
@@ -2952,9 +2966,16 @@ function uploadImageToR2(array $file, string $folder = 'listings'): ?string {
         return null;
     }
     
-    // Generate unique filename with folder
-    $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-    $filename = $folder . '/' . uniqid($folder . '_') . '_' . time() . '.' . $extension;
+    // Generate unique filename with folder using MIME-derived extension (never trust client filename!)
+    $extension = match ($mimeType) {
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        default => 'jpg',
+    };
+    $safeFolder = preg_replace('/[^a-zA-Z0-9_-]/', '', $folder) ?: 'listings';
+    $filename = $safeFolder . '/' . uniqid($safeFolder . '_') . '_' . time() . '.' . $extension;
     
     // Read file content
     $fileContent = file_get_contents($file['tmp_name']);
@@ -2976,15 +2997,15 @@ function uploadImageToR2(array $file, string $folder = 'listings'): ?string {
         return $r2Config['publicUrl'] . '/' . $filename;
     }
     
-    // Fallback to local upload if R2 fails
-    $uploadDir = __DIR__ . '/uploads/';
-    if (!is_dir($uploadDir . $folder . '/')) {
-        mkdir($uploadDir . $folder . '/', 0755, true);
+    // Fallback to local upload outside api/v1/ (/var/www/hingoliconnect/uploads/)
+    $uploadDir = '/var/www/hingoliconnect/uploads/';
+    if (!is_dir($uploadDir . $safeFolder . '/')) {
+        @mkdir($uploadDir . $safeFolder . '/', 0755, true);
     }
     
     $localPath = $uploadDir . $filename;
     if (move_uploaded_file($file['tmp_name'], $localPath)) {
-        return '/hingoliconnect/api/v1/uploads/' . $filename;
+        return 'https://hingoliconnect.in/uploads/' . $filename;
     }
     
     return null;
@@ -3379,10 +3400,14 @@ function getListingById(int $listingId): void {
             $typeData = $result ?: null;
             break;
         case 'selling':
-            $stmt = $db->prepare("SELECT * FROM selling_listings WHERE listing_id = ?");
-            $stmt->execute([$listingId]);
-            $result = $stmt->fetch();
-            $typeData = $result ?: null;
+            try {
+                $stmt = $db->prepare("SELECT * FROM selling_listings WHERE listing_id = ?");
+                $stmt->execute([$listingId]);
+                $result = $stmt->fetch();
+                $typeData = $result ?: null;
+            } catch (Throwable $ignore) {
+                $typeData = null;
+            }
             break;
         case 'business':
             $stmt = $db->prepare("SELECT * FROM business_listings WHERE listing_id = ?");
@@ -3993,6 +4018,7 @@ function addProductReview(int $productId): void {
  * Debug endpoint - DELETE IN PRODUCTION
  */
 function handleDebug(): void {
+    hc_require_admin_key();
     $result = [
         'php_version' => PHP_VERSION,
         'timestamp' => date('Y-m-d H:i:s'),
@@ -4001,35 +4027,11 @@ function handleDebug(): void {
     try {
         $db = getDB();
         $result['database'] = 'Connected successfully';
-        
-        // Debug Categories
-        $stmt = $db->query("SELECT category_id, name, slug, listing_type, parent_id FROM categories ORDER BY listing_type, name");
-        $categories = $stmt->fetchAll();
-        $result['categories'] = $categories;
-        
-        // Check users table
-        $stmt = $db->query("SELECT user_id, username, phone, LEFT(password_hash, 30) as hash_preview, is_active FROM users LIMIT 5");
-        $users = $stmt->fetchAll();
-        $result['users'] = $users;
-        $result['user_count'] = count($users);
-        
-        // Test password verification with a known hash
-        $testHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
-        $result['password_verify_test'] = password_verify('password', $testHash) ? 'PASS' : 'FAIL';
-        
-        // If there's a user, test their password hash
-        if (!empty($users)) {
-            $stmt = $db->query("SELECT password_hash FROM users WHERE user_id = 1");
-            $user = $stmt->fetch();
-            if ($user) {
-                $result['user1_hash_length'] = strlen($user['password_hash']);
-                $result['user1_hash_valid_format'] = preg_match('/^\$2[ayb]\$/', $user['password_hash']) ? 'YES' : 'NO';
-                $result['user1_password_test'] = password_verify('password', $user['password_hash']) ? 'PASS' : 'FAIL';
-            }
-        }
-        
+        $result['category_count'] = (int)$db->query("SELECT COUNT(*) FROM categories")->fetchColumn();
+        $result['user_count'] = (int)$db->query("SELECT COUNT(*) FROM users")->fetchColumn();
     } catch (Exception $e) {
-        $result['database'] = 'Connection failed: ' . $e->getMessage();
+        error_log("Debug DB error: " . $e->getMessage());
+        $result['database'] = 'Connection failed';
     }
     
     successResponse($result);
@@ -4061,7 +4063,7 @@ function handleAppConfig(string $method, array $segments): void {
     
     $minVersion = $configs['min_version'] ?? '1.0.0';
     $latestVersion = $configs['latest_version'] ?? '1.0.0';
-    $forceUpdate = ($configs['force_update'] ?? 'false') === 'true';
+    $forceUpdate = in_array(strtolower(trim((string)($configs['force_update'] ?? 'false'))), ['1', 'true', 'yes', 'on'], true);
     $updateMessage = $configs['update_message'] ?? 'Please update the app';
     $updateMessageMr = $configs['update_message_mr'] ?? 'कृपया अॅप अपडेट करा';
     $playStoreUrl = $configs['play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hingoli.hub';
@@ -4069,7 +4071,7 @@ function handleAppConfig(string $method, array $segments): void {
     // Call service timing (admin-controlled hours when calls are allowed)
     $callStartHour = (int)($configs['call_start_hour'] ?? 8);  // Default 8 AM
     $callEndHour = (int)($configs['call_end_hour'] ?? 22);     // Default 10 PM
-    $callTimingEnabled = ($configs['call_timing_enabled'] ?? 'true') === 'true';
+    $callTimingEnabled = in_array(strtolower(trim((string)($configs['call_timing_enabled'] ?? 'true'))), ['1', 'true', 'yes', 'on'], true);
     $callTimingMessage = $configs['call_timing_message'] ?? 'Call service available from 8 AM to 10 PM';
     $callTimingMessageMr = $configs['call_timing_message_mr'] ?? 'कॉल सेवा सकाळी 8 ते रात्री 10 वाजेपर्यंत उपलब्ध';
     
@@ -4175,6 +4177,8 @@ function handleNotifications(string $method, array $segments): void {
  * Register FCM token for push notifications
  */
 function registerFcmToken(): void {
+    $auth = requireAuth();
+    $userId = (int)$auth['user_id'];
     $data = getJsonBody();
     
     $errors = validateRequired($data, ['fcm_token']);
@@ -4182,29 +4186,12 @@ function registerFcmToken(): void {
         errorResponse('Validation failed', 422, $errors);
     }
     
-    // Get user from token (optional - can also receive user_id in body)
-    $userId = $data['user_id'] ?? null;
-    
-    // Try to get from auth header
-    if (!$userId) {
-        $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-        if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
-            $token = $matches[1];
-            $payload = decodeJWT($token);
-            $userId = $payload['sub'] ?? null;
-        }
-    }
-    
-    if (!$userId) {
-        errorResponse('User ID required', 400);
-    }
-    
-    $fcmToken = trim($data['fcm_token']);
-    $deviceInfo = $data['device_info'] ?? null;
+    $fcmToken = trim((string)$data['fcm_token']);
+    $deviceInfo = isset($data['device_info']) ? substr(trim((string)$data['device_info']), 0, 255) : null;
     
     $db = getDB();
     
-    // Insert or update token
+    // Insert or update token scoped strictly to authenticated user_id
     $stmt = $db->prepare("
         INSERT INTO user_fcm_tokens (user_id, fcm_token, device_info)
         VALUES (?, ?, ?)
@@ -4219,10 +4206,10 @@ function registerFcmToken(): void {
 }
 
 /**
- * Send notification to all users (admin only) via Firebase
- * Uses existing Cloud Function at /notifications/{userId}
+ * Send notification to all users (admin only)
  */
 function sendNotification(): void {
+    hc_require_admin_key();
     $data = getJsonBody();
     
     $errors = validateRequired($data, ['title', 'body']);
@@ -4297,7 +4284,8 @@ function sendNotification(): void {
  * This triggers the existing sendChatNotification Cloud Function
  */
 function sendNotificationToUser(int $userId, string $title, string $body, string $type, ?int $listingId, ?string $deepLink): array {
-    $firebaseUrl = "https://hellohingoli-default-rtdb.firebaseio.com/notifications/$userId.json";
+    $firebaseUrl = "https://hellohingoliapp-default-rtdb.asia-southeast1.firebasedatabase.app/notifications/$userId.json";
+    $accessToken = getFirebaseAccessToken();
     
     $notificationData = [
         'title' => $title,
@@ -4308,12 +4296,20 @@ function sendNotificationToUser(int $userId, string $title, string $body, string
         'timestamp' => time() * 1000, // milliseconds
     ];
     
+    $headers = ['Content-Type: application/json'];
+    if ($accessToken) {
+        $headers[] = 'Authorization: Bearer ' . $accessToken;
+    }
+    
     $ch = curl_init($firebaseUrl);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($notificationData));
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($notificationData),
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 4,
+    ]);
     
     $response = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -4396,8 +4392,8 @@ function getNotificationHistory(): void {
  * Get unread notification and chat counts for badges
  */
 function getUnreadCount(): void {
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     $db = getDB();
     
     // Get unread notifications count
@@ -4419,23 +4415,24 @@ function getUnreadCount(): void {
  * Mark notifications as read
  */
 function markNotificationsRead(): void {
-    $user = getAuthUser();
-    $userId = $user ? (int)$user['user_id'] : hingoli_actor_user_id();
+    $user = requireAuth();
+    $userId = (int)$user['user_id'];
     $data = getJsonBody();
     
     $db = getDB();
     
-    // If specific IDs provided, mark only those
+    // If specific IDs provided, mark only those (guard empty array to avoid invalid SQL IN ())
     if (isset($data['notification_ids']) && is_array($data['notification_ids'])) {
-        $ids = array_map('intval', $data['notification_ids']);
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        
-        $stmt = $db->prepare("
-            UPDATE user_notifications 
-            SET is_read = TRUE 
-            WHERE user_id = ? AND id IN ($placeholders)
-        ");
-        $stmt->execute(array_merge([$userId], $ids));
+        $ids = array_values(array_filter(array_map('intval', $data['notification_ids']), fn($v) => $v > 0));
+        if (!empty($ids)) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $stmt = $db->prepare("
+                UPDATE user_notifications 
+                SET is_read = TRUE 
+                WHERE user_id = ? AND id IN ($placeholders)
+            ");
+            $stmt->execute(array_merge([$userId], $ids));
+        }
     } else {
         // Mark all as read
         $stmt = $db->prepare("UPDATE user_notifications SET is_read = TRUE WHERE user_id = ?");
@@ -4495,7 +4492,8 @@ function handleBanners(string $method, array $segments): void {
         
         successResponse($banners);
     } catch (Exception $e) {
-        errorResponse('Failed to fetch banners: ' . $e->getMessage(), 500);
+        error_log('Failed to fetch banners: ' . $e->getMessage());
+        errorResponse('Failed to fetch banners. Please try again.', 500);
     }
 }
 
@@ -4829,7 +4827,8 @@ function handlePrefetch(string $method): void {
         successResponse($result);
         
     } catch (Exception $e) {
-        errorResponse('Failed to prefetch data: ' . $e->getMessage(), 500);
+        error_log('Failed to prefetch data: ' . $e->getMessage());
+        errorResponse('Failed to prefetch data. Please try again.', 500);
     }
 }
 
@@ -4875,7 +4874,9 @@ function getCartItems(int $userId): void {
     // First get shop products in cart
     $stmt = $db->prepare("
         SELECT ci.cart_item_id, ci.quantity, ci.created_at, ci.product_id, ci.listing_id,
-               sp.product_name as title, sp.price, sp.image_url as main_image_url, sp.min_qty,
+               sp.product_name as title,
+               COALESCE(NULLIF(sp.discounted_price, 0), sp.price) as price,
+               sp.image_url as main_image_url, sp.min_qty,
                l.user_id as seller_id, u.username as seller_name,
                'product' as item_type
         FROM cart_items ci
@@ -5311,7 +5312,10 @@ function createOrder(int $userId): void {
     // First, get shop product items
     $stmt = $db->prepare("
         SELECT ci.cart_item_id, ci.quantity, ci.product_id, ci.listing_id,
-               sp.product_name as title, sp.price, sp.listing_id as business_listing_id,
+               sp.product_name as title,
+               COALESCE(NULLIF(sp.discounted_price, 0), sp.price) as price,
+               sp.stock_qty,
+               sp.listing_id as business_listing_id,
                l.user_id as seller_id, 'product' as item_type
         FROM cart_items ci
         JOIN shop_products sp ON ci.product_id = sp.product_id
@@ -5321,22 +5325,18 @@ function createOrder(int $userId): void {
     $stmt->execute([$userId]);
     $productItems = $stmt->fetchAll();
     
-    // Then, get legacy listing items (if any)
-    $stmt = $db->prepare("
-        SELECT ci.cart_item_id, ci.quantity, ci.product_id, ci.listing_id,
-               l.title, 0 as price, ci.listing_id as business_listing_id,
-               l.user_id as seller_id, 'listing' as item_type
-        FROM cart_items ci
-        JOIN listings l ON ci.listing_id = l.listing_id
-        WHERE ci.user_id = ? AND ci.product_id IS NULL AND ci.listing_id IS NOT NULL AND l.status = 'active'
-    ");
-    $stmt->execute([$userId]);
-    $listingItems = $stmt->fetchAll();
-    
-    $cartItems = array_merge($productItems, $listingItems);
+    $cartItems = $productItems;
     
     if (empty($cartItems)) {
         errorResponse('Cart is empty', 400);
+    }
+    foreach ($cartItems as $item) {
+        if ($item['stock_qty'] !== null && (int)$item['stock_qty'] < (int)$item['quantity']) {
+            errorResponse('Insufficient stock for ' . $item['title'], 409);
+        }
+        if ((float)$item['price'] <= 0) {
+            errorResponse('Invalid product price for ' . $item['title'], 400);
+        }
     }
     
     // Calculate delivery estimate from pincode
@@ -5368,19 +5368,27 @@ function createOrder(int $userId): void {
         ]);
         $orderId = (int)$db->lastInsertId();
         
-        // Create order items
+        // Create order items and atomically decrement stock where tracked
         $stmt = $db->prepare("
             INSERT INTO order_items (order_id, listing_id, seller_id, quantity, price)
             VALUES (?, ?, ?, ?, ?)
         ");
+        $stockStmt = $db->prepare("
+            UPDATE shop_products
+            SET stock_qty = stock_qty - ?
+            WHERE product_id = ? AND stock_qty IS NOT NULL AND stock_qty >= ?
+        ");
         foreach ($cartItems as $item) {
-            // For product items, use business_listing_id as the listing_id
-            $listingId = $item['item_type'] === 'product' 
-                ? (int)$item['business_listing_id'] 
-                : (int)$item['listing_id'];
+            if ($item['stock_qty'] !== null) {
+                $stockStmt->execute([(int)$item['quantity'], (int)$item['product_id'], (int)$item['quantity']]);
+                if ($stockStmt->rowCount() !== 1) {
+                    $db->rollBack();
+                    errorResponse('Item just went out of stock: ' . $item['title'], 409);
+                }
+            }
             $stmt->execute([
                 $orderId,
-                $listingId,
+                (int)$item['business_listing_id'],
                 (int)$item['seller_id'],
                 (int)$item['quantity'],
                 (float)$item['price']
@@ -5422,16 +5430,21 @@ function createOrder(int $userId): void {
         
     } catch (Exception $e) {
         $db->rollBack();
-        errorResponse('Failed to create order: ' . $e->getMessage(), 500);
+        error_log("Create order failed: " . $e->getMessage());
+        errorResponse('Failed to create order. Please try again.', 500);
     }
 }
 
 function createRazorpayOrder(int $orderId, float $amount): array {
-    // Razorpay API credentials
-    $keyId = 'rzp_live_RrqH1rKPqejvOQ';
-    $keySecret = 'n25EPEXV9V6N5hMgb5tcgdXV';
+    // Load Razorpay credentials from /var/www/hingoliconnect/secrets.php (never hardcode in Git!)
+    $secrets = hingoli_load_raw_secrets();
+    $keyId = trim((string)($secrets['razorpay_key_id'] ?? getenv('RAZORPAY_KEY_ID') ?: ''));
+    $keySecret = trim((string)($secrets['razorpay_key_secret'] ?? getenv('RAZORPAY_KEY_SECRET') ?: ''));
+    if ($keyId === '' || $keySecret === '') {
+        return ['id' => null, 'error' => 'Payment gateway is not configured'];
+    }
     
-    $amountInPaise = (int)($amount * 100);
+    $amountInPaise = (int)round($amount * 100);
     
     // Razorpay has a minimum amount of 100 paise (₹1)
     if ($amountInPaise < 100) {
@@ -5509,11 +5522,20 @@ function verifyPayment(int $userId, int $orderId): void {
         errorResponse('Order not found', 404);
     }
     
-    // Verify signature
-    $keySecret = 'n25EPEXV9V6N5hMgb5tcgdXV';
+    if (($order['payment_status'] ?? '') === 'paid') {
+        successResponse(['message' => 'Payment already verified', 'order_status' => $order['order_status']]);
+        return;
+    }
+
+    // Load secret from /var/www/hingoliconnect/secrets.php & verify with constant-time hash_equals()
+    $secrets = hingoli_load_raw_secrets();
+    $keySecret = trim((string)($secrets['razorpay_key_secret'] ?? getenv('RAZORPAY_KEY_SECRET') ?: ''));
+    if ($keySecret === '') {
+        errorResponse('Payment verification is not configured', 503);
+    }
     $expectedSignature = hash_hmac('sha256', $order['razorpay_order_id'] . '|' . $data['razorpay_payment_id'], $keySecret);
     
-    if ($expectedSignature === $data['razorpay_signature']) {
+    if (hash_equals($expectedSignature, (string)$data['razorpay_signature'])) {
         // Payment verified
         $stmt = $db->prepare("
             UPDATE orders 
@@ -5900,7 +5922,7 @@ function getServiceablePincodes(): void {
     $db = getDB();
     
     $stmt = $db->query("
-        SELECT pincode, city_name, delivery_days, delivery_time, shipping_fee
+        SELECT pincode, city_name, delivery_days, delivery_time
         FROM service_pincodes 
         WHERE is_serviceable = 1
         ORDER BY delivery_days, city_name
@@ -5919,7 +5941,7 @@ function getServiceablePincodes(): void {
             'pincode' => $p['pincode'],
             'city_name' => $p['city_name'],
             'delivery_time' => $p['delivery_time'],
-            'shipping_fee' => (float)$p['shipping_fee']
+            'shipping_fee' => 0.0
         ];
         
         if ((int)$p['delivery_days'] === 0) {
@@ -5952,16 +5974,25 @@ function calculateDeliveryEstimate(string $pincode): array {
     if ($pincodeData) {
         $deliveryDays = (int)$pincodeData['delivery_days'];
         $deliveryTime = $pincodeData['delivery_time'];
-        $cutoffHour = (int)$pincodeData['cutoff_hour'];
-        $shippingFee = (float)$pincodeData['shipping_fee'];
-        
-        // If past cutoff, add 1 day
-        if ((int)date('H') >= $cutoffHour) {
+        // service_pincodes has no shipping_fee / cutoff_hour columns — derive from IST bazaar delivery config
+        $shippingFee = 0.0;
+        $cutoffHour = 17;
+        if (function_exists('hc_get_bazaar_delivery_config')) {
+            $bCfg = hc_get_bazaar_delivery_config();
+            $ct = (string)($bCfg['cutoff_time'] ?? '17:00');
+            if (preg_match('/^(\d{1,2}):/', $ct, $m)) {
+                $cutoffHour = (int)$m[1];
+            }
+        }
+        $nowIst = new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata'));
+        if ((int)$nowIst->format('G') >= $cutoffHour) {
             $deliveryDays++;
         }
+        $estimatedDate = $nowIst->modify("+{$deliveryDays} days")->format('Y-m-d');
+    } else {
+        $nowIst = new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata'));
+        $estimatedDate = $nowIst->modify("+{$deliveryDays} days")->format('Y-m-d');
     }
-    
-    $estimatedDate = date('Y-m-d', strtotime("+{$deliveryDays} days"));
     
     return [
         'estimated_date' => $estimatedDate,
@@ -6171,15 +6202,21 @@ function handleRazorpayWebhook(): void {
     // Get webhook signature from header
     $signature = $_SERVER['HTTP_X_RAZORPAY_SIGNATURE'] ?? '';
     
-    // Razorpay webhook secret (set this in Razorpay Dashboard > Webhooks)
-    // TODO: Move this to config file
-    $webhookSecret = 'hellohingoli_webhook_secret_2024'; 
+    // Load Razorpay webhook secret from /var/www/hingoliconnect/secrets.php
+    $secrets = hingoli_load_raw_secrets();
+    $webhookSecret = trim((string)($secrets['razorpay_webhook_secret'] ?? getenv('RAZORPAY_WEBHOOK_SECRET') ?: ''));
+    if ($webhookSecret === '') {
+        error_log("Razorpay webhook: secret not configured");
+        http_response_code(503);
+        echo json_encode(['success' => false, 'error' => 'Webhook not configured']);
+        exit;
+    }
     
-    // Verify signature
+    // Verify signature (never log expected HMAC signature!)
     $expectedSignature = hash_hmac('sha256', $payload, $webhookSecret);
     
     if (!hash_equals($expectedSignature, $signature)) {
-        error_log("Razorpay webhook: Invalid signature. Expected: $expectedSignature, Got: $signature");
+        error_log("Razorpay webhook: Invalid signature");
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Invalid signature']);
         exit;
@@ -6724,8 +6761,8 @@ function sendDisputeNotification(int $userId, int $orderId, string $orderNumber,
     }
     
     $stmt = $db->prepare("
-        INSERT INTO notification_history (user_id, title, body, type, deep_link)
-        VALUES (?, ?, ?, 'dispute', ?)
+        INSERT INTO user_notifications (user_id, title, body, type, deep_link, is_read)
+        VALUES (?, ?, ?, 'dispute', ?, 0)
     ");
     $stmt->execute([$userId, $title, $body, "order/$orderId"]);
 }
@@ -8787,10 +8824,11 @@ function getFirebaseAccessToken(): ?string {
         return $cachedToken;
     }
     
-    // Load service account
-    $serviceAccountPath = __DIR__ . '/firebase-service-account.json';
-    if (!file_exists($serviceAccountPath)) {
-        error_log("Firebase service account not found at: $serviceAccountPath");
+    // Load service account from outside web root (/etc/hingoliconnect/firebase-service-account.json)
+    $secrets = hingoli_load_raw_secrets();
+    $serviceAccountPath = (string)($secrets['firebase_sa_path'] ?? '/etc/hingoliconnect/firebase-service-account.json');
+    if (!is_readable($serviceAccountPath)) {
+        error_log("Firebase service account not readable at: $serviceAccountPath");
         return null;
     }
     

@@ -59,6 +59,7 @@ class SuperAppViewModel @Inject constructor(
         ownerUserId: Long,
         listingId: Long,
         agencyName: String,
+        initialMessage: String? = null,
         onReady: (conversationId: String, title: String) -> Unit
     ) {
         startProviderChat(
@@ -66,6 +67,7 @@ class SuperAppViewModel @Inject constructor(
             listingId = listingId,
             providerTitle = agencyName,
             listingImage = null,
+            initialMessage = initialMessage,
             onReady = onReady
         )
     }
@@ -84,10 +86,10 @@ class SuperAppViewModel @Inject constructor(
                 val myId = tokenManager.getOrCreateEffectiveUserId()
                 val myName = tokenManager.getEffectiveUserName()
                 val resolvedOwnerId = if (ownerUserId > 0L) ownerUserId else (90000L + listingId)
-                // Fire backend Partner Chat Inbox mirror + FCM push in PARALLEL (never block UI navigation!)
-                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                // Prefer the live MySQL 2-way Partner Chat thread so BOTH enquiry & ALL follow-up replies stay synced!
+                val rtcThreadId = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
-                        apiService.sendPartnerChatMessage(
+                        val res = apiService.sendPartnerChatMessage(
                             mapOf(
                                 "sender_type" to "customer",
                                 "user_id" to myId,
@@ -98,8 +100,19 @@ class SuperAppViewModel @Inject constructor(
                                 "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
                             )
                         )
-                    }
+                        if (res.isSuccessful && res.body()?.success == true) {
+                            (res.body()?.data?.get("thread_id") as? Number)?.toLong()
+                        } else {
+                            null
+                        }
+                    }.getOrNull()
                 }
+                if (rtcThreadId != null && rtcThreadId > 0L) {
+                    _uiState.value = _uiState.value.copy(isSubmitting = false)
+                    onReady("rtc_$rtcThreadId", providerTitle)
+                    return@launch
+                }
+                // Fallback to legacy Firebase chat only when listing owner isn't on Partner app yet
                 val convId = chatRepository.getOrCreateConversation(
                     currentUserId = myId,
                     otherUserId = resolvedOwnerId,
@@ -318,7 +331,8 @@ class SuperAppViewModel @Inject constructor(
         pickupLng: Double? = null,
         dropLat: Double? = null,
         dropLng: Double? = null,
-        distanceKm: Double? = null
+        distanceKm: Double? = null,
+        sendChatEnquiry: Boolean = true
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true, statusMessage = null)
@@ -345,25 +359,27 @@ class SuperAppViewModel @Inject constructor(
                 )
                 if (res.isSuccessful && res.body()?.success == true) {
                     val created = res.body()?.data
-                    // Notify Partner App live chat inbox with customer's real name on every Book Now / booking
-                    runCatching {
-                        val myId = tokenManager.getOrCreateEffectiveUserId()
-                        val myName = tokenManager.getEffectiveUserName()
-                        val summary = if (bookingType == "transport") {
-                            "Ride Booked: $listingTitle • ₹${estimatedAmount.toInt()} ($pickupLocation → $dropLocation)"
-                        } else {
-                            "Book Now: $listingTitle • $selectedItems"
-                        }
-                        apiService.sendPartnerChatMessage(
-                            mapOf(
-                                "sender_type" to "customer",
-                                "user_id" to myId,
-                                "listing_id" to listingId,
-                                "listing_title" to listingTitle,
-                                "customer_name" to myName,
-                                "message_text" to summary
+                    // Notify Partner App live chat inbox with customer's real name (skip when caller opens chat immediately)
+                    if (sendChatEnquiry) {
+                        runCatching {
+                            val myId = tokenManager.getOrCreateEffectiveUserId()
+                            val myName = tokenManager.getEffectiveUserName()
+                            val summary = if (bookingType == "transport") {
+                                "Ride Booked: $listingTitle • ₹${estimatedAmount.toInt()} ($pickupLocation → $dropLocation)"
+                            } else {
+                                "Book Now: $listingTitle • $selectedItems"
+                            }
+                            apiService.sendPartnerChatMessage(
+                                mapOf(
+                                    "sender_type" to "customer",
+                                    "user_id" to myId,
+                                    "listing_id" to listingId,
+                                    "listing_title" to listingTitle,
+                                    "customer_name" to myName,
+                                    "message_text" to summary
+                                )
                             )
-                        )
+                        }
                     }
                     val updated = if (created != null) listOf(created) + _uiState.value.bookings else _uiState.value.bookings
                     val msg = if (bookingType == "transport") {
@@ -478,12 +494,36 @@ class SuperAppViewModel @Inject constructor(
     }
 
     fun openCustomerChatThread(thread: CustomerRtcThreadDto) {
-        _uiState.value = _uiState.value.copy(activeCustomerThread = thread, activeCustomerMessages = emptyList())
+        com.hingoli.hub.service.ConsumerChatBus.activeThreadId = thread.threadId
+        com.hingoli.hub.service.ChatMessagingService.setActiveConversation("rtc_${thread.threadId}")
+        _uiState.value = _uiState.value.copy(
+            activeCustomerThread = thread,
+            activeCustomerMessages = emptyList(),
+            customerChatThreads = _uiState.value.customerChatThreads.map {
+                if (it.threadId == thread.threadId) it.copy(unreadUser = 0) else it
+            }
+        )
         refreshCustomerChatMessages()
     }
 
     fun closeCustomerChatThread() {
+        val prevId = _uiState.value.activeCustomerThread?.threadId ?: 0L
+        if (prevId > 0L && com.hingoli.hub.service.ConsumerChatBus.activeThreadId == prevId) {
+            com.hingoli.hub.service.ConsumerChatBus.activeThreadId = 0L
+        }
+        if (prevId > 0L && com.hingoli.hub.service.ChatMessagingService.activeConversationId == "rtc_$prevId") {
+            com.hingoli.hub.service.ChatMessagingService.setActiveConversation(null)
+        }
         _uiState.value = _uiState.value.copy(activeCustomerThread = null, activeCustomerMessages = emptyList())
+        loadCustomerChatThreads()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        val prevId = _uiState.value.activeCustomerThread?.threadId ?: 0L
+        if (prevId > 0L && com.hingoli.hub.service.ConsumerChatBus.activeThreadId == prevId) {
+            com.hingoli.hub.service.ConsumerChatBus.activeThreadId = 0L
+        }
     }
 
     fun refreshCustomerChatMessages() {

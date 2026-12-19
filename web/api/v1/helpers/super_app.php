@@ -20,7 +20,8 @@ function handleSuperAppHub(string $method): void {
         errorResponse('Method not allowed', 405);
     }
     $db = getDB();
-    $userId = hingoli_actor_user_id();
+    $auth = function_exists('getAuthUser') ? getAuthUser() : null;
+    $authUserId = ($auth && ($auth['scope'] ?? '') !== 'partner' && !empty($auth['user_id'])) ? (int)$auth['user_id'] : 0;
 
     $notices = $db->query("
         SELECT notice_id, category, title, title_mr, subtitle, body, contact_number, badge_text, is_pinned, created_at
@@ -37,15 +38,27 @@ function handleSuperAppHub(string $method): void {
         LIMIT 15
     ")->fetchAll();
 
-    $bookings = $db->query("
-        SELECT booking_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
-               pickup_location, drop_location, vehicle_type, ride_pin, assigned_partner_id,
-               pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
-               estimated_amount, payment_mode, status, notes, created_at
-        FROM service_bookings
-        ORDER BY booking_id DESC
-        LIMIT 20
-    ")->fetchAll();
+    // Only return the authenticated user's own bookings (never expose other users' rides/PINs!)
+    $bookings = [];
+    $favCount = 0;
+    if ($authUserId > 0) {
+        $bStmt = $db->prepare("
+            SELECT booking_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
+                   pickup_location, drop_location, vehicle_type, ride_pin, assigned_partner_id,
+                   pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
+                   estimated_amount, payment_mode, status, notes, created_at
+            FROM service_bookings
+            WHERE user_id = ?
+            ORDER BY booking_id DESC
+            LIMIT 20
+        ");
+        $bStmt->execute([$authUserId]);
+        $bookings = $bStmt->fetchAll();
+
+        $fStmt = $db->prepare("SELECT COUNT(*) FROM favorites WHERE user_id = ?");
+        $fStmt->execute([$authUserId]);
+        $favCount = (int)$fStmt->fetchColumn();
+    }
 
     $complaints = $db->query("
         SELECT complaint_id, category, title, locality, description, status, created_at
@@ -53,8 +66,6 @@ function handleSuperAppHub(string $method): void {
         ORDER BY complaint_id DESC
         LIMIT 15
     ")->fetchAll();
-
-    $favCount = (int)$db->query("SELECT COUNT(*) FROM favorites WHERE user_id = " . (int)$userId)->fetchColumn();
 
     successResponse([
         'notices' => array_map(fn($n) => [
@@ -108,7 +119,10 @@ function hingoli_format_booking(array $b): array {
         'drop_location' => $b['drop_location'],
         'vehicle_type' => $b['vehicle_type'],
         'vehicle_category' => $b['vehicle_category'] ?? null,
-        'ride_pin' => $b['ride_pin'] ?? null,
+        'ride_pin' => (
+            ($b['booking_type'] ?? '') === 'transport'
+            && !in_array((string)($b['status'] ?? ''), ['accepted', 'in_progress', 'completed'], true)
+        ) ? null : ($b['ride_pin'] ?? null),
         'assigned_partner_id' => !empty($b['assigned_partner_id']) ? (int)$b['assigned_partner_id'] : null,
         'pickup_lat' => isset($b['pickup_lat']) && $b['pickup_lat'] !== null ? (float)$b['pickup_lat'] : null,
         'pickup_lng' => isset($b['pickup_lng']) && $b['pickup_lng'] !== null ? (float)$b['pickup_lng'] : null,
@@ -178,7 +192,8 @@ function handleCivicComplaints(string $method): void {
         if ($title === '') {
             errorResponse('Complaint title is required', 400);
         }
-        $userId = hingoli_actor_user_id();
+        $user = requireAuth();
+        $userId = (int)$user['user_id'];
         $stmt = $db->prepare("INSERT INTO civic_complaints (user_id, category, title, locality, description, status) VALUES (?, ?, ?, ?, ?, 'submitted')");
         $stmt->execute([$userId, $category, $title, $locality, $description]);
         $id = (int)$db->lastInsertId();
@@ -222,7 +237,8 @@ function handleB2bRequirements(string $method): void {
         if ($title === '') {
             errorResponse('Requirement title is required', 400);
         }
-        $userId = hingoli_actor_user_id();
+        $user = requireAuth();
+        $userId = (int)$user['user_id'];
         $stmt = $db->prepare("INSERT INTO b2b_requirements (user_id, category_name, title, quantity_text, budget_text, locality, contact_phone, status, quotes_count) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', 0)");
         $stmt->execute([$userId, $cat, $title, $qty, $budget, $locality, $phone]);
         $id = (int)$db->lastInsertId();
@@ -297,8 +313,9 @@ function hc_calculate_dynamic_fare(
 
     $extraKm = max(0.0, $distanceKm - $baseDist);
     $fare = $baseFare + ($extraKm * $perKm);
-    $hour = (int)date('G');
-    if ($nightMult > 1.0 && ($hour >= 23 || $hour < 5)) {
+    // Explicitly evaluate night hours in IST (Asia/Kolkata), NOT server UTC!
+    $hourIst = (int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('G');
+    if ($nightMult > 1.0 && ($hourIst >= 23 || $hourIst < 5)) {
         $fare *= $nightMult;
     }
     $fare = max($minFare, $fare);
@@ -371,14 +388,19 @@ function handleBookings(string $method, array $subSegments = []): void {
     $subAction = $subSegments[1] ?? '';
 
     if ($method === 'POST' && ctype_digit($subId) && $subAction === 'cancel') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
         $bid = (int)$subId;
         $body = getJsonBody();
         $reason = trim((string)($body['reason'] ?? 'Cancelled by customer'));
         if ($reason === '') $reason = 'Cancelled by customer';
-        $stmt = $db->prepare("SELECT booking_id, status, assigned_partner_id, pickup_location, drop_location FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $stmt = $db->prepare("SELECT booking_id, user_id, status, assigned_partner_id, pickup_location, drop_location FROM service_bookings WHERE booking_id = ? LIMIT 1");
         $stmt->execute([$bid]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('Booking not found', 404);
+        if ((int)$row['user_id'] !== $uid) {
+            errorResponse('You are not authorized to cancel this booking.', 403);
+        }
         if (!in_array((string)$row['status'], ['pending', 'confirmed', 'accepted', 'in_progress'], true)) {
             errorResponse('This booking cannot be cancelled now.', 400);
         }
@@ -418,8 +440,10 @@ function handleBookings(string $method, array $subSegments = []): void {
     }
 
     if ($method === 'GET' && ctype_digit($subId)) {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
         // Auto-expire stale unassigned ride before returning detail
-        $db->exec("UPDATE service_bookings SET status = 'expired' WHERE booking_id = " . (int)$subId . " AND booking_type = 'transport' AND assigned_partner_id IS NULL AND status IN ('pending','confirmed') AND offer_expires_at IS NOT NULL AND offer_expires_at < NOW()");
+        $db->prepare("UPDATE service_bookings SET status = 'expired' WHERE booking_id = ? AND booking_type = 'transport' AND assigned_partner_id IS NULL AND status IN ('pending','confirmed') AND offer_expires_at IS NOT NULL AND offer_expires_at < NOW()")->execute([(int)$subId]);
         $stmt = $db->prepare("
             SELECT sb.*, p.name AS driver_name, p.phone AS driver_phone, p.vehicle_type AS driver_vehicle,
                    p.vehicle_number AS driver_vehicle_number, p.last_lat AS driver_lat, p.last_lng AS driver_lng, p.rating AS driver_rating
@@ -430,6 +454,9 @@ function handleBookings(string $method, array $subSegments = []): void {
         $stmt->execute([(int)$subId]);
         $row = $stmt->fetch();
         if (!$row) errorResponse('Booking not found', 404);
+        if ((int)$row['user_id'] !== $uid) {
+            errorResponse('You are not authorized to view this booking.', 403);
+        }
         $out = hingoli_format_booking($row);
         // Only reveal Ride Start PIN once a driver has accepted!
         if ($row['booking_type'] === 'transport' && !in_array($row['status'], ['accepted', 'in_progress', 'completed'], true)) {
@@ -449,14 +476,16 @@ function handleBookings(string $method, array $subSegments = []): void {
     }
 
     if ($method === 'GET') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
         $type = getQueryParam('type');
         // Auto-expire stale unassigned transport rides before returning list
         $db->exec("UPDATE service_bookings SET status = 'expired' WHERE booking_type IN ('transport','car_rental','tempo_rental') AND assigned_partner_id IS NULL AND status IN ('pending','confirmed') AND offer_expires_at IS NOT NULL AND offer_expires_at < NOW()");
 
-        $sql = "SELECT * FROM service_bookings";
-        $params = [];
+        $sql = "SELECT * FROM service_bookings WHERE user_id = ?";
+        $params = [$uid];
         if ($type) {
-            $sql .= " WHERE booking_type = ?";
+            $sql .= " AND booking_type = ?";
             $params[] = $type;
         }
         $sql .= " ORDER BY booking_id DESC LIMIT 40";
@@ -465,13 +494,21 @@ function handleBookings(string $method, array $subSegments = []): void {
         $rows = $stmt->fetchAll();
         successResponse(array_map('hingoli_format_booking', $rows));
     } elseif ($method === 'POST') {
+        $authUser = requireAuth();
+        $userId = (int)$authUser['user_id'];
         $body = getJsonBody();
         $title = trim((string)($body['listing_title'] ?? ''));
         if ($title === '') {
             errorResponse('Title is required', 400);
         }
-        $userId = hingoli_actor_user_id();
         $listingId = !empty($body['listing_id']) ? (int)$body['listing_id'] : null;
+        if ($listingId !== null) {
+            $lChk = $db->prepare("SELECT 1 FROM listings WHERE listing_id = ? LIMIT 1");
+            $lChk->execute([$listingId]);
+            if (!$lChk->fetchColumn()) {
+                $listingId = null;
+            }
+        }
         $bookingType = in_array(($body['booking_type'] ?? 'service'), ['service', 'doctor', 'transport', 'car_rental', 'tempo_rental', 'quote'], true)
             ? $body['booking_type'] : 'service';
         $selectedItems = trim((string)($body['selected_items'] ?? ''));
@@ -480,10 +517,12 @@ function handleBookings(string $method, array $subSegments = []): void {
         $pickup = trim((string)($body['pickup_location'] ?? ''));
         $drop = trim((string)($body['drop_location'] ?? ''));
         $vehicle = trim((string)($body['vehicle_type'] ?? ''));
-        $amount = (float)($body['estimated_amount'] ?? 0);
+        $amount = max(0.0, (float)($body['estimated_amount'] ?? 0));
         $notes = trim((string)($body['notes'] ?? ''));
-        $pickupLat = isset($body['pickup_lat']) && $body['pickup_lat'] !== null ? (float)$body['pickup_lat'] : 19.7173;
-        $pickupLng = isset($body['pickup_lng']) && $body['pickup_lng'] !== null ? (float)$body['pickup_lng'] : 77.1489;
+        $rawPLat = isset($body['pickup_lat']) && $body['pickup_lat'] !== null ? (float)$body['pickup_lat'] : 0.0;
+        $rawPLng = isset($body['pickup_lng']) && $body['pickup_lng'] !== null ? (float)$body['pickup_lng'] : 0.0;
+        $pickupLat = ($rawPLat >= -90.0 && $rawPLat <= 90.0 && $rawPLat != 0.0) ? $rawPLat : 19.7173;
+        $pickupLng = ($rawPLng >= -180.0 && $rawPLng <= 180.0 && $rawPLng != 0.0) ? $rawPLng : 77.1489;
         $dropLat = isset($body['drop_lat']) && $body['drop_lat'] !== null ? (float)$body['drop_lat'] : null;
         $dropLng = isset($body['drop_lng']) && $body['drop_lng'] !== null ? (float)$body['drop_lng'] : null;
         $distanceKm = isset($body['distance_km']) && $body['distance_km'] !== null ? (float)$body['distance_km'] : null;
@@ -540,7 +579,7 @@ function handleBookings(string $method, array $subSegments = []): void {
         $notifiedCount = 0;
         if ($isLiveRide) {
             $radiusRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'captain_dispatch_radius_km' LIMIT 1")->fetchColumn();
-            $radiusKm = $radiusRaw !== false ? max(1.0, (float)$radiusRaw) : 3.0;
+            $radiusKm = $radiusRaw !== false ? max(0.5, (float)$radiusRaw) : 3.0;
             $capStmt = $db->prepare("
                 SELECT partner_id, name, fcm_token,
                        (6371 * ACOS(LEAST(1, GREATEST(-1,
@@ -553,7 +592,7 @@ function handleBookings(string $method, array $subSegments = []): void {
                   AND last_lat IS NOT NULL AND last_lng IS NOT NULL
                 HAVING dist_km <= ?
                 ORDER BY dist_km ASC
-                LIMIT 20
+                LIMIT 10
             ");
             $capStmt->execute([$pickupLat, $pickupLng, $pickupLat, $targetRiderRole, $radiusKm]);
             $nearbyCaptains = $capStmt->fetchAll();
@@ -697,7 +736,8 @@ function handleNearby(string $method): void {
 
 function handleFavorites(string $method, array $segments): void {
     $db = getDB();
-    $userId = hingoli_actor_user_id();
+    $authUser = requireAuth();
+    $userId = (int)$authUser['user_id'];
     $action = $segments[0] ?? '';
 
     if ($method === 'GET') {
@@ -760,6 +800,8 @@ function handlePartnerDashboard(string $method): void {
     if ($method !== 'GET') {
         errorResponse('Method not allowed', 405);
     }
+    $authUser = requireAuth();
+    $authUid = (int)$authUser['user_id'];
     $db = getDB();
     $activePlans = (int)$db->query("SELECT COUNT(*) FROM listings WHERE subscription_status = 'active' AND status = 'active'")->fetchColumn();
     $boostedCount = (int)$db->query("SELECT COUNT(*) FROM listings WHERE bid_amount > 0 AND status = 'active'")->fetchColumn();
@@ -782,7 +824,10 @@ function handlePartnerDashboard(string $method): void {
         LIMIT 20
     ")->fetchAll();
 
-    $recentBookings = $db->query("SELECT * FROM service_bookings ORDER BY booking_id DESC LIMIT 10")->fetchAll();
+    // Only include the authenticated user's own bookings (never leak others' bookings or Ride PINs!)
+    $rbStmt = $db->prepare("SELECT * FROM service_bookings WHERE user_id = ? ORDER BY booking_id DESC LIMIT 10");
+    $rbStmt->execute([$authUid]);
+    $recentBookings = $rbStmt->fetchAll();
 
     $formattedListings = [];
     foreach ($listings as $idx => $l) {

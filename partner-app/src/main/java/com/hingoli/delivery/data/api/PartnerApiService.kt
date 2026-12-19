@@ -13,7 +13,7 @@ interface PartnerApiService {
     suspend fun registerPartner(@Body request: PartnerRegisterRequest): Response<ApiResponse<PartnerRegisterResponse>>
 
     @POST("partner/auth/reviewer-login")
-    suspend fun reviewerLogin(): Response<ApiResponse<PartnerAuthResponse>>
+    suspend fun reviewerLogin(@Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerAuthResponse>>
 
     @POST("partner/auth/send-otp")
     suspend fun sendOtp(@Body request: PartnerSendOtpRequest): Response<ApiResponse<PartnerSendOtpResponse>>
