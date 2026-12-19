@@ -8,18 +8,18 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.12` (`versionCode = 12`, customer-only — General/Admin switch & Partner links removed, `LoginScreen` vector mark, Bazaar festival banner served from Cloudflare R2; top bar `Hingoli Connect`, real-time Book Now chat + WebRTC voice calling + per-user `call_mode` switch + live captains map + Ride PIN) |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.2.0` (`versionCode = 7`, real-time 2-way chat with notifications, incoming WebRTC voice calls, live GPS, 1 km ride alerts, 4-digit PIN start, Today's Rides, toggleable ₹20/day pass OFF by default, `partner_pending_edits` verification queue) |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • `v1.0.13` (`versionCode = 13`, customer-only, `price_unit` & offer-price badges on service rate cards, `auto_rider`/`cab_rider`/`tempo_driver` live map markers; top bar `Hingoli Connect`, real-time Book Now chat + WebRTC voice calling) |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • `v2.3.0` (`versionCode = 8`, strict **8 immutable single roles** incl. `delivery_boy`, zero role switcher, per-role tabs & RBAC `HTTP 403`, full-screen 30s Ride & Delivery offers with permanent decline/timeout, Google Maps live pickup/drop screens, rich unit-priced Service Rate Catalog, split moderation) |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette` — root Gradle workspace `HingoliConnect`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50463435724` (`connect-v1.0.12`, commit `0fdc0b5`, `success`, `16m34s`) • `Run #50463100614` (`partner-v2.2.0-live`, commit `be27bcb`, `success`, `8m09s`) • `Run #50463103005` (`connect-v1.0.11`, `success`, `10m33s`) • Play Production live: Consumer `9 (1.0.9)` + 24 real screenshots (`edit 06455136544257479017`), Partner `4 (2.0.0)` |
+| **Latest Green Android CI Run** | `Run #50466438532` (`connect-v1.0.13`, `9a6658e`, `success`, `16m12s`) • `Run #50466438258` (`partner-v2.3.0-live`, `9a6658e`, `success`, `11m03s`) • Play Production live: Consumer `9 (1.0.9)` + 24 real screenshots, Partner `4 (2.0.0)` |
 | **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Delivery / Web API Base** | `https://hingoliconnect.in/api/v1/` (`delivery-app/`, `website/js/api.js`, `website/*.html`) |
-| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **55 tables** active (`008` password auth, `009` captain dispatch & `partner_pending_edits`, `010` real-time chat & WebRTC signaling + `call_mode`, `011` dropped 7 duplicate TiDB indexes + `ANALYZE TABLE` all 55 tables) |
+| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **57 tables** active (`012` strict 8-role enum, `ride_offer_dismissals`, `delivery_offer_dismissals`, `orders.delivery_partner_id`, `listing_price_list.price_unit`) |
 | **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
 ---
