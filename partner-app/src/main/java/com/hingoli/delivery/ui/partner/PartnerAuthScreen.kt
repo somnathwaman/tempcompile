@@ -234,26 +234,49 @@ fun PartnerLoginScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            if (state.isNewPartner) {
-                                OutlinedTextField(
-                                    value = state.regName,
-                                    onValueChange = onNameChange,
-                                    label = { Text(if (isMr) "तुमचे पूर्ण नाव" else "Your Full Name") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = state.regBusinessName,
-                                    onValueChange = onBusinessChange,
-                                    label = { Text(if (isMr) "दुकान / ट्रॅव्हल्स / सेवा नाव (ऐच्छिक)" else "Shop / Agency Name (Optional)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
                         }
 
-                        state.error?.let {
-                            Text(it, color = PartnerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        if (state.showUnregisteredWarning) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFEF2F2),
+                                border = BorderStroke(1.dp, PartnerRed.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.WarningAmber,
+                                        contentDescription = null,
+                                        tint = PartnerRed,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = if (isMr) {
+                                                "तुमची नोंदणी झालेली नाही. कृपया हिंगोली कनेक्ट टीमशी संपर्क साधा."
+                                            } else {
+                                                "You are not registered. Please contact Hingoli Connect team."
+                                            },
+                                            color = Color(0xFF991B1B),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL,
+                                            color = PartnerTextSecondary,
+                                            fontSize = 11.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            state.error?.let {
+                                Text(it, color = PartnerRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
 
                         Button(

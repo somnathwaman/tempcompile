@@ -190,17 +190,19 @@ function hc_partner_send_otp(): void {
     $chk->execute([$phone]);
     $existing = $chk->fetch();
 
-    $otp = generateOtpCode(6);
-    storeOtp('partner_' . $phone, $otp, 'login', 10);
-
-    // Best-effort real SMS dispatch via configured gateway
+    // Only dispatch real SMS OTP for registered partners (avoids SMS spend on unregistered numbers)
     $smsDispatched = false;
-    if (function_exists('sendOtpSms')) {
-        try {
-            $smsRes = sendOtpSms($phone, $otp);
-            $smsDispatched = (bool)($smsRes['success'] ?? false);
-        } catch (Throwable $e) {
-            error_log('Partner OTP SMS error: ' . $e->getMessage());
+    if ($existing) {
+        $otp = generateOtpCode(6);
+        storeOtp('partner_' . $phone, $otp, 'login', 10);
+
+        if (function_exists('sendOtpSms')) {
+            try {
+                $smsRes = sendOtpSms($phone, $otp);
+                $smsDispatched = (bool)($smsRes['success'] ?? false);
+            } catch (Throwable $e) {
+                error_log('Partner OTP SMS error: ' . $e->getMessage());
+            }
         }
     }
 
@@ -227,38 +229,20 @@ function hc_partner_verify_otp(): void {
         $role = 'service';
     }
 
-    $verify = verifyOtp('partner_' . $phone, $otp);
-    if (!$verify['valid']) {
-        errorResponse($verify['error'] ?? 'Invalid or expired OTP', 401);
-    }
-
     $db = getDB();
     $stmt = $db->prepare("SELECT * FROM partner_profiles WHERE phone = ? LIMIT 1");
     $stmt->execute([$phone]);
     $partner = $stmt->fetch();
-    $isNew = false;
 
     if (!$partner) {
-        $isNew = true;
-        $uStmt = $db->prepare("SELECT user_id FROM users WHERE RIGHT(REPLACE(REPLACE(phone, ' ', ''), '+91', ''), 10) = ? LIMIT 1");
-        $uStmt->execute([$phone]);
-        $linkedUserId = $uStmt->fetchColumn() ?: null;
-
-        $ins = $db->prepare("
-            INSERT INTO partner_profiles (user_id, phone, name, role, business_name, city, is_online, kyc_status)
-            VALUES (?, ?, ?, ?, ?, 'Hingoli', 1, 'pending')
-        ");
-        $ins->execute([
-            $linkedUserId ? (int)$linkedUserId : null,
-            $phone,
-            $name !== '' ? $name : 'Hingoli Partner',
-            $role,
-            $businessName !== '' ? $businessName : null,
-        ]);
-        $pid = (int)$db->lastInsertId();
-        $stmt->execute([$phone]);
-        $partner = $stmt->fetch();
+        errorResponse('You are not registered. Please contact Hingoli Connect team.', 403);
     }
+
+    $verify = verifyOtp('partner_' . $phone, $otp);
+    if (!$verify['valid']) {
+        errorResponse($verify['error'] ?? 'Invalid or expired OTP', 401);
+    }
+    $isNew = false;
 
     $accessToken = generateJWT([
         'partner_id' => (int)$partner['partner_id'],

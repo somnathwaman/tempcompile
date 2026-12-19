@@ -5,6 +5,8 @@ import com.hingoli.delivery.data.model.*
 import com.hingoli.delivery.di.TokenManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import retrofit2.Response
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,13 +21,31 @@ class PartnerRepository @Inject constructor(
     suspend fun getSavedRole(): String = tokenManager.getRole()
     suspend fun logout() = tokenManager.clearTokens()
 
+    private fun extractErrorMessage(res: Response<*>, fallback: String): String {
+        return try {
+            val raw = res.errorBody()?.string()
+            if (!raw.isNullOrBlank()) {
+                val msg = JSONObject(raw).optString("message")
+                if (msg.isNotBlank()) return msg
+            }
+            res.body()?.let { body ->
+                if (body is com.hingoli.delivery.data.model.PartnerApiResponse<*> && !body.message.isNullOrBlank()) {
+                    return body.message
+                }
+            }
+            fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
     suspend fun sendOtp(phone: String): Result<PartnerSendOtpResponse> = withContext(Dispatchers.IO) {
         try {
             val res = api.sendOtp(PartnerSendOtpRequest(phone))
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
                 Result.Success(res.body()!!.data!!)
             } else {
-                Result.Error(res.body()?.message ?: "Failed to send OTP")
+                Result.Error(extractErrorMessage(res, "Failed to send OTP"))
             }
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")
@@ -55,7 +75,7 @@ class PartnerRepository @Inject constructor(
                 tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
                 Result.Success(auth)
             } else {
-                Result.Error(res.body()?.message ?: "Invalid OTP")
+                Result.Error(extractErrorMessage(res, "Invalid OTP"))
             }
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")

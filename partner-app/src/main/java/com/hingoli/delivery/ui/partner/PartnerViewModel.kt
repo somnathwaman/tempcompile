@@ -25,6 +25,7 @@ data class PartnerUiState(
     val selectedRole: PartnerRole = PartnerRole.SERVICE,
     val isOtpSent: Boolean = false,
     val isNewPartner: Boolean = false,
+    val showUnregisteredWarning: Boolean = false,
     val profile: PartnerProfile? = null,
     val dashboard: PartnerDashboardData? = null,
     val requests: List<PartnerRequestItem> = emptyList(),
@@ -79,13 +80,22 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun updateOtp(v: String) {
-        if (v.length <= 6 && v.all { it.isDigit() }) _uiState.update { it.copy(otp = v, error = null) }
+        if (v.length <= 6 && v.all { it.isDigit() }) {
+            _uiState.update { state ->
+                val warn = state.isNewPartner && v.isNotEmpty()
+                state.copy(
+                    otp = v,
+                    error = null,
+                    showUnregisteredWarning = warn
+                )
+            }
+        }
     }
 
     fun updateRegName(v: String) = _uiState.update { it.copy(regName = v) }
     fun updateRegBusinessName(v: String) = _uiState.update { it.copy(regBusinessName = v) }
     fun selectRole(role: PartnerRole) = _uiState.update { it.copy(selectedRole = role) }
-    fun resetOtp() = _uiState.update { it.copy(isOtpSent = false, otp = "", error = null) }
+    fun resetOtp() = _uiState.update { it.copy(isOtpSent = false, otp = "", isNewPartner = false, showUnregisteredWarning = false, error = null) }
     fun clearToast() = _uiState.update { it.copy(error = null, message = null) }
 
     fun sendOtp() {
@@ -95,13 +105,14 @@ class PartnerViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.sendOtp(phone)) {
                 is Result.Success -> _uiState.update {
                     it.copy(
                         isLoading = false,
                         isOtpSent = true,
                         isNewPartner = r.data.isNewPartner,
+                        showUnregisteredWarning = false,
                         selectedRole = r.data.existingRole?.let { code -> PartnerRole.fromCode(code) } ?: it.selectedRole,
                         message = "OTP sent to +91 $phone"
                     )
@@ -117,8 +128,22 @@ class PartnerViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Enter 6-digit OTP") }
             return
         }
+        if (s.isNewPartner) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    showUnregisteredWarning = true,
+                    error = if (it.isMarathi) {
+                        "तुमची नोंदणी झालेली नाही. कृपया हिंगोली कनेक्ट टीमशी संपर्क साधा."
+                    } else {
+                        "You are not registered. Please contact Hingoli Connect team."
+                    }
+                )
+            }
+            return
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.verifyOtp(s.phone, s.otp, s.regName, s.selectedRole, s.regBusinessName)) {
                 is Result.Success -> {
                     _uiState.update {
@@ -127,12 +152,26 @@ class PartnerViewModel @Inject constructor(
                             isLoggedIn = true,
                             profile = r.data.partner,
                             selectedRole = r.data.partner.roleEnum,
+                            showUnregisteredWarning = false,
                             message = "Welcome to Hingoli Connect Partner!"
                         )
                     }
                     refreshAll()
                 }
-                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+                is Result.Error -> {
+                    val notRegistered = r.message.contains("not registered", ignoreCase = true)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            showUnregisteredWarning = notRegistered,
+                            error = if (notRegistered && it.isMarathi) {
+                                "तुमची नोंदणी झालेली नाही. कृपया हिंगोली कनेक्ट टीमशी संपर्क साधा."
+                            } else {
+                                r.message
+                            }
+                        )
+                    }
+                }
             }
         }
     }
