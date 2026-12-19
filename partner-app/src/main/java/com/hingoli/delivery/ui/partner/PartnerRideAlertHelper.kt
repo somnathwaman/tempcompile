@@ -87,7 +87,6 @@ object PartnerRideAlertHelper {
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (threadId > 0L) putExtra(EXTRA_CHAT_THREAD_ID, threadId)
         }
         val pi = PendingIntent.getActivity(
             context,
@@ -136,7 +135,6 @@ object PartnerRideAlertHelper {
         ensureChannel(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (threadId > 0L) putExtra(EXTRA_CHAT_THREAD_ID, threadId)
         }
         val pi = PendingIntent.getActivity(
             context,
