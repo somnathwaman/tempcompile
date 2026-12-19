@@ -14,7 +14,7 @@
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
 | **Latest Green Android CI Run** | `Run #50468507266` (`connect-v1.0.14`, `536070c`, `success`, `17m36s`) • `Run #50468507267` (`partner-v2.4.0-live`, `536070c`, `success`, `9m23s`) • FCM HTTP v1 live (`/var/www/hingoliconnect/firebase-service-account.json`, outside web root) |
-| **Debug APK Release Tag** | `connect-debug-latest` (GitHub Pre-release auto-updated on every `main` CI run) |
+| **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |

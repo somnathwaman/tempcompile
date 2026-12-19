@@ -1,6 +1,12 @@
 name: Build Delivery App APK & AAB
 
 on:
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build signed Release APK + AAB (slow R8/ProGuard). Leave false for fast Debug APK only.'
+        type: boolean
+        default: false
   push:
     tags:
       - 'delivery-v*'
@@ -9,68 +15,89 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-    
+
+    - name: Determine build mode
+      id: mode
+      run: |
+        REF="${GITHUB_REF#refs/tags/}"
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          BUILD_REL="${{ inputs.build_release }}"
+        elif [[ "$REF" == *-release || "$REF" == *-prod ]]; then
+          BUILD_REL="true"
+        else
+          # Default to FAST Debug APK only until explicit release/prod tag
+          BUILD_REL="false"
+        fi
+        RAW="${REF#partner-}"
+        RAW="${RAW#delivery-}"
+        echo "build_release=${BUILD_REL}" >> "$GITHUB_OUTPUT"
+        echo "VERSION=${RAW}" >> "$GITHUB_OUTPUT"
+        echo "Build mode: build_release=${BUILD_REL} version=${RAW}"
+
     - name: Set up JDK 25
       uses: actions/setup-java@v5
       with:
         java-version: '25'
         distribution: 'temurin'
         cache: gradle
-    
+
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    
-    - name: Build Debug APK
+
+    - name: Build Debug APK (Fast)
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:assembleDebug
-    
+      run: ./gradlew :partner-app:assembleDebug --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
+
     - name: Build Signed Release APK
+      if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:assembleRelease
-    
+      run: ./gradlew :partner-app:assembleRelease --build-cache --parallel
+
     - name: Build Signed Release AAB (App Bundle)
+      if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :partner-app:bundleRelease
-    
-    - name: Get version name
-      id: get_version
-      run: |
-        RAW="${GITHUB_REF#refs/tags/}"
-        RAW="${RAW#partner-}"
-        RAW="${RAW#delivery-}"
-        echo "VERSION=${RAW}" >> $GITHUB_OUTPUT
-    
+      run: ./gradlew :partner-app:bundleRelease --build-cache --parallel
+
     - name: Rename build outputs with version
       run: |
-        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk
-        mv partner-app/build/outputs/apk/release/partner-app-release.apk partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk
-        mv partner-app/build/outputs/bundle/release/partner-app-release.aab partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab
-    
-    - name: Create Release
+        VER="${{ steps.mode.outputs.VERSION }}"
+        mv partner-app/build/outputs/apk/debug/partner-app-debug.apk "partner-app/build/outputs/apk/debug/HingoliConnectPartner-${VER}-debug.apk"
+        if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
+          mv partner-app/build/outputs/apk/release/partner-app-release.apk "partner-app/build/outputs/apk/release/HingoliConnectPartner-${VER}-release.apk"
+          mv partner-app/build/outputs/bundle/release/partner-app-release.aab "partner-app/build/outputs/bundle/release/HingoliConnectPartner-${VER}-release.aab"
+        fi
+
+    - name: Create Debug Release
+      if: steps.mode.outputs.build_release != 'true' && startsWith(github.ref, 'refs/tags/')
       uses: softprops/action-gh-release@v1
       with:
-        name: Hingoli Connect Partner ${{ steps.get_version.outputs.VERSION }}
+        name: Hingoli Connect Partner ${{ steps.mode.outputs.VERSION }} (Debug)
+        tag_name: ${{ github.ref_name }}
+        draft: false
+        prerelease: true
+        files: partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-debug.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Create Production Release
+      if: steps.mode.outputs.build_release == 'true' && startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        name: Hingoli Connect Partner ${{ steps.mode.outputs.VERSION }}
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: false
         files: |
-          partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk
-          partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk
-          partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab
+          partner-app/build/outputs/apk/debug/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-debug.apk
+          partner-app/build/outputs/apk/release/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-release.apk
+          partner-app/build/outputs/bundle/release/HingoliConnectPartner-${{ steps.mode.outputs.VERSION }}-release.aab
         generate_release_notes: true
-        body: |
-          ## Hingoli Connect Partner ${{ steps.get_version.outputs.VERSION }}
-          
-          ### Downloads
-          - **Release APK** (Signed, for direct install): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.apk`
-          - **Release AAB** (Signed, for Play Store): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-release.aab`
-          - **Debug APK** (For testing): `HingoliConnectPartner-${{ steps.get_version.outputs.VERSION }}-debug.apk`
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

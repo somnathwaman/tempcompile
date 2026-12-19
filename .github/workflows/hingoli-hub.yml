@@ -1,6 +1,12 @@
 name: Build Hingoli Connect APK & AAB
 
 on:
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build signed Release APK + AAB (slow R8/ProGuard). Leave false for fast Debug APK only.'
+        type: boolean
+        default: false
   push:
     tags:
       - 'connect-v*'
@@ -9,68 +15,89 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-    
+
+    - name: Determine build mode
+      id: mode
+      run: |
+        REF="${GITHUB_REF#refs/tags/}"
+        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          BUILD_REL="${{ inputs.build_release }}"
+        elif [[ "$REF" == *-release || "$REF" == *-prod ]]; then
+          BUILD_REL="true"
+        else
+          # Default to FAST Debug APK only until explicit release/prod tag
+          BUILD_REL="false"
+        fi
+        RAW="${REF#connect-}"
+        RAW="${RAW#hub-}"
+        echo "build_release=${BUILD_REL}" >> "$GITHUB_OUTPUT"
+        echo "VERSION=${RAW}" >> "$GITHUB_OUTPUT"
+        echo "Build mode: build_release=${BUILD_REL} version=${RAW}"
+
     - name: Set up JDK 25
       uses: actions/setup-java@v5
       with:
         java-version: '25'
         distribution: 'temurin'
         cache: gradle
-    
+
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
-    
-    - name: Build Debug APK
+
+    - name: Build Debug APK (Fast)
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:assembleDebug
-    
+      run: ./gradlew :consumer-app:assembleDebug --build-cache --parallel --configuration-cache-problems=warn -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
+
     - name: Build Signed Release APK
+      if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:assembleRelease
-    
+      run: ./gradlew :consumer-app:assembleRelease --build-cache --parallel
+
     - name: Build Signed Release AAB (App Bundle)
+      if: steps.mode.outputs.build_release == 'true'
       env:
         MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      run: ./gradlew :consumer-app:bundleRelease
-    
-    - name: Get version name
-      id: get_version
-      run: |
-        RAW="${GITHUB_REF#refs/tags/}"
-        RAW="${RAW#connect-}"
-        RAW="${RAW#hub-}"
-        echo "VERSION=${RAW}" >> $GITHUB_OUTPUT
-    
+      run: ./gradlew :consumer-app:bundleRelease --build-cache --parallel
+
     - name: Rename build outputs with version
       run: |
-        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
-        mv consumer-app/build/outputs/apk/release/consumer-app-release.apk consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
-        mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
-    
-    - name: Create Release
+        VER="${{ steps.mode.outputs.VERSION }}"
+        mv consumer-app/build/outputs/apk/debug/consumer-app-debug.apk "consumer-app/build/outputs/apk/debug/HingoliConnect-${VER}-debug.apk"
+        if [ "${{ steps.mode.outputs.build_release }}" = "true" ]; then
+          mv consumer-app/build/outputs/apk/release/consumer-app-release.apk "consumer-app/build/outputs/apk/release/HingoliConnect-${VER}-release.apk"
+          mv consumer-app/build/outputs/bundle/release/consumer-app-release.aab "consumer-app/build/outputs/bundle/release/HingoliConnect-${VER}-release.aab"
+        fi
+
+    - name: Create Debug Release
+      if: steps.mode.outputs.build_release != 'true' && startsWith(github.ref, 'refs/tags/')
       uses: softprops/action-gh-release@v1
       with:
-        name: Hingoli Connect ${{ steps.get_version.outputs.VERSION }}
+        name: Hingoli Connect ${{ steps.mode.outputs.VERSION }} (Debug)
+        tag_name: ${{ github.ref_name }}
+        draft: false
+        prerelease: true
+        files: consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.mode.outputs.VERSION }}-debug.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Create Production Release
+      if: steps.mode.outputs.build_release == 'true' && startsWith(github.ref, 'refs/tags/')
+      uses: softprops/action-gh-release@v1
+      with:
+        name: Hingoli Connect ${{ steps.mode.outputs.VERSION }}
         tag_name: ${{ github.ref_name }}
         draft: false
         prerelease: false
         files: |
-          consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk
-          consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk
-          consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab
+          consumer-app/build/outputs/apk/debug/HingoliConnect-${{ steps.mode.outputs.VERSION }}-debug.apk
+          consumer-app/build/outputs/apk/release/HingoliConnect-${{ steps.mode.outputs.VERSION }}-release.apk
+          consumer-app/build/outputs/bundle/release/HingoliConnect-${{ steps.mode.outputs.VERSION }}-release.aab
         generate_release_notes: true
-        body: |
-          ## Hingoli Connect ${{ steps.get_version.outputs.VERSION }}
-          
-          ### Downloads
-          - **Release APK** (Signed, for direct install): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.apk`
-          - **Release AAB** (Signed, for Play Store): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-release.aab`
-          - **Debug APK** (For testing): `HingoliConnect-${{ steps.get_version.outputs.VERSION }}-debug.apk`
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
