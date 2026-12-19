@@ -127,7 +127,7 @@ fun RiderHomeScreen(
             onRefresh = onRefresh,
             trailing = {
                 TextButton(onClick = onToggleLanguage) {
-                    Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (isMr) "EN" else "मराठी", color = PartnerBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             },
             bottomContent = {
@@ -1362,7 +1362,7 @@ fun DeliveryHomeScreen(
             onRefresh = onRefresh,
             trailing = {
                 TextButton(onClick = onToggleLanguage) {
-                    Text(if (isMr) "EN" else "मराठी", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (isMr) "EN" else "मराठी", color = PartnerBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             },
             bottomContent = {

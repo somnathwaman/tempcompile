@@ -99,8 +99,8 @@ fun roleColor(role: PartnerRole): Color = when (role) {
 }
 
 /**
- * Dynamic role-colored rounded gradient top bar matching the main Hingoli Connect super app.
- * Reused across EVERY screen in Partner app for a unified, punchy, polished look.
+ * Clean default Material-style Top Bar sitting directly beneath a transparent status bar.
+ * No heavy gradient or oversized bottom curve — crisp white surface + subtle hairline divider.
  */
 @Composable
 fun PartnerDynamicTopBar(
@@ -112,17 +112,20 @@ fun PartnerDynamicTopBar(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     bottomContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-            .background(Brush.verticalGradient(listOf(PartnerNavy, accent)))
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+    Surface(
+        color = Color.White,
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -132,12 +135,12 @@ fun PartnerDynamicTopBar(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.16f),
-                        modifier = Modifier.size(38.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        color = accent.copy(alpha = 0.12f),
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            HingoliPartnerLogoMark(size = 28.dp)
+                            HingoliPartnerLogoMark(size = 24.dp)
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -147,9 +150,9 @@ fun PartnerDynamicTopBar(
                         ) {
                             Text(
                                 text = title,
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                color = PartnerTextPrimary,
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -158,34 +161,52 @@ fun PartnerDynamicTopBar(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (isOnline) Color(0xFF4ADE80) else Color(0xFFFCA5A5))
+                                    .background(if (isOnline) PartnerGreen else PartnerRed)
                             )
                         }
-                        Text(
-                            text = subtitle,
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                color = PartnerTextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    if (trailing != null) trailing()
+                    if (trailing != null) {
+                        CompositionLocalProvider(LocalContentColor provides accent) {
+                            trailing()
+                        }
+                    }
                     if (onRefresh != null) {
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
+                        IconButton(onClick = onRefresh, modifier = Modifier.size(38.dp)) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Refresh",
+                                tint = PartnerTextPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
             }
             if (bottomContent != null) {
-                bottomContent()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                ) {
+                    bottomContent()
+                }
             }
+            HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
         }
     }
 }

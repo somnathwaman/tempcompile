@@ -793,7 +793,7 @@ fun PartnerManageScreen(
                             else -> showAddJob = true
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = roleColor(role)),
+                    colors = ButtonDefaults.buttonColors(containerColor = roleColor(role), contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(50)
                 ) {
@@ -811,10 +811,10 @@ fun PartnerManageScreen(
                             onClick = { manageTab = tabId },
                             label = { Text(label, fontSize = 11.5.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color.White,
-                                selectedLabelColor = PartnerNavy,
-                                containerColor = Color.White.copy(alpha = 0.16f),
-                                labelColor = Color.White
+                                selectedContainerColor = roleColor(role),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFFF1F5F9),
+                                labelColor = PartnerTextPrimary
                             ),
                             border = null
                         )
@@ -1255,10 +1255,10 @@ fun PartnerInboxScreen(
                         onClick = { inboxTab = 0 },
                         label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads", fontSize = 11.5.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color.White,
-                            selectedLabelColor = PartnerNavy,
-                            containerColor = Color.White.copy(alpha = 0.16f),
-                            labelColor = Color.White
+                            selectedContainerColor = roleColor(role),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color(0xFFF1F5F9),
+                            labelColor = PartnerTextPrimary
                         ),
                         border = null
                     )
@@ -1267,10 +1267,10 @@ fun PartnerInboxScreen(
                         onClick = { inboxTab = 1 },
                         label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})", fontSize = 11.5.sp) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color.White,
-                            selectedLabelColor = PartnerNavy,
-                            containerColor = Color.White.copy(alpha = 0.16f),
-                            labelColor = Color.White
+                            selectedContainerColor = roleColor(role),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color(0xFFF1F5F9),
+                            labelColor = PartnerTextPrimary
                         ),
                         border = null
                     )
@@ -1449,12 +1449,12 @@ fun PartnerAccountScreen(
             trailing = {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Color.White.copy(alpha = 0.2f),
+                    color = roleColor(role).copy(alpha = 0.12f),
                     modifier = Modifier.clickable(onClick = onToggleLanguage)
                 ) {
                     Text(
                         text = if (isMr) "EN" else "मराठी",
-                        color = Color.White,
+                        color = roleColor(role),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
