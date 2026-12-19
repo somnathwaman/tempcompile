@@ -439,6 +439,7 @@ fun PartnerJoinAsLandingScreen(
                             )
                         }
                     }
+                }
                 HorizontalDivider(thickness = 1.dp, color = PartnerBorder)
             }
         }

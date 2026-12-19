@@ -1418,7 +1418,6 @@ fun PartnerInboxScreen(
     }
 }
 
-@Composable
 private data class ParsedKycInfo(
     val idType: String = "",
     val maskedNumber: String = "",

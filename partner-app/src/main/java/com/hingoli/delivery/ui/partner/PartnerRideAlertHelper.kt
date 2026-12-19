@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -18,12 +20,13 @@ import java.util.Locale
 object PartnerRideAlertHelper {
     private const val CHANNEL_ID = "hc_partner_ride_alerts"
     private const val CHANNEL_NAME = "Nearby Ride Alerts (1 km)"
+    private const val CALL_CHANNEL_ID = "hc_partner_incoming_calls"
+    private const val CALL_CHANNEL_NAME = "Incoming In-App Calls"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val existing = nm.getNotificationChannel(CHANNEL_ID)
-            if (existing == null) {
+            if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
                     CHANNEL_NAME,
@@ -34,7 +37,29 @@ object PartnerRideAlertHelper {
                 }
                 nm.createNotificationChannel(ch)
             }
+            if (nm.getNotificationChannel(CALL_CHANNEL_ID) == null) {
+                val ringUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val callCh = NotificationChannel(
+                    CALL_CHANNEL_ID,
+                    CALL_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Incoming Hingoli Connect in-app voice calls."
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+                    setSound(ringUri, attrs)
+                }
+                nm.createNotificationChannel(callCh)
+            }
         }
+    }
+
+    fun cancelIncomingCallNotification(context: Context, callId: Long) {
+        NotificationManagerCompat.from(context).cancel((20_000L + callId).toInt())
     }
 
     fun showNearbyRideNotification(context: Context, ride: PartnerRequestItem) {
@@ -172,28 +197,53 @@ object PartnerRideAlertHelper {
             if (!granted) return
         }
         ensureChannel(context)
+        val notifId = (20_000L + callId).toInt()
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(PartnerCallActionReceiver.EXTRA_CALL_ID, callId)
         }
-        val pi = PendingIntent.getActivity(
+        val contentPi = PendingIntent.getActivity(
             context,
-            (20_000L + callId).toInt(),
+            notifId,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif = NotificationCompat.Builder(context, CHANNEL_ID)
+        val acceptIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(PartnerCallActionReceiver.EXTRA_CALL_ID, callId)
+            putExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION, "accept")
+        }
+        val acceptPi = PendingIntent.getActivity(
+            context,
+            notifId + 1000,
+            acceptIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val declineIntent = Intent(context, PartnerCallActionReceiver::class.java).apply {
+            action = PartnerCallActionReceiver.ACTION_DECLINE_CALL
+            putExtra(PartnerCallActionReceiver.EXTRA_CALL_ID, callId)
+        }
+        val declinePi = PendingIntent.getBroadcast(
+            context,
+            notifId + 2000,
+            declineIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(context, CALL_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_call)
-            .setContentTitle("Incoming Call: $callerName")
-            .setContentText(listingTitle ?: "Hingoli Connect in-app voice call")
+            .setContentTitle("इनकमिंग कॉल: $callerName")
+            .setContentText(listingTitle ?: "Hingoli Connect इन-ॲप व्हॉइस कॉल")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setAutoCancel(true)
+            .setAutoCancel(false)
             .setOngoing(true)
-            .setFullScreenIntent(pi, true)
-            .setContentIntent(pi)
+            .setFullScreenIntent(contentPi, true)
+            .setContentIntent(contentPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "नाकारा", declinePi)
+            .addAction(android.R.drawable.ic_menu_call, "स्वीकारा", acceptPi)
             .build()
         try {
-            NotificationManagerCompat.from(context).notify((20_000L + callId).toInt(), notif)
+            NotificationManagerCompat.from(context).notify(notifId, notif)
         } catch (_: SecurityException) {}
     }
 }

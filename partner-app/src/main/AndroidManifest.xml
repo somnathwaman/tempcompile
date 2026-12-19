@@ -38,6 +38,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.DeliveryApp">
             <intent-filter>
@@ -52,6 +53,10 @@
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize" />
+
+        <receiver
+            android:name=".ui.partner.PartnerCallActionReceiver"
+            android:exported="false" />
 
         <service
             android:name=".ui.partner.PartnerFirebaseMessagingService"

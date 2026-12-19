@@ -49,6 +49,10 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                 val title = data["listing_title"]
                 PartnerRideAlertHelper.showIncomingCallNotification(this, callId, caller, title)
             }
+            "call_ended" -> {
+                val callId = data["call_id"]?.toLongOrNull() ?: 0L
+                if (callId > 0L) PartnerRideAlertHelper.cancelIncomingCallNotification(this, callId)
+            }
             "new_chat" -> {
                 val threadId = data["thread_id"]?.toLongOrNull() ?: 0L
                 val sender = data["sender_name"] ?: "Hingoli Customer"

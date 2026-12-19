@@ -53,8 +53,21 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val pendingAcceptCallId = mutableStateOf<Long?>(null)
+
+    private fun extractCallAction(intent: android.content.Intent?) {
+        val action = intent?.getStringExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
+        val cid = intent?.getLongExtra(PartnerCallActionReceiver.EXTRA_CALL_ID, 0L) ?: 0L
+        if (action == "accept" && cid > 0L) {
+            PartnerRideAlertHelper.cancelIncomingCallNotification(this, cid)
+            pendingAcceptCallId.value = cid
+            intent?.removeExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        extractCallAction(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -67,9 +80,18 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             HingoliPartnerTheme {
-                HingoliPartnerAppRoot()
+                HingoliPartnerAppRoot(
+                    pendingAcceptCallId = pendingAcceptCallId.value,
+                    onConsumePendingAcceptCall = { pendingAcceptCallId.value = null }
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractCallAction(intent)
     }
 }
 
@@ -83,7 +105,9 @@ sealed class PartnerTab(val route: String, val labelEn: String, val labelMr: Str
 
 @Composable
 fun HingoliPartnerAppRoot(
-    viewModel: PartnerViewModel = hiltViewModel()
+    viewModel: PartnerViewModel = hiltViewModel(),
+    pendingAcceptCallId: Long? = null,
+    onConsumePendingAcceptCall: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -715,12 +739,145 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Full-screen Incoming / Active WebRTC Voice Call Overlay
+    // Top Popup for Incoming WebRTC Call (Accept / Decline) + Full-screen Active Call UI
     val incoming = state.incomingCall
     val activeCall = state.activeCall
-    if (incoming != null || activeCall != null) {
-        val displayCall = activeCall ?: incoming!!
-        val isRinging = activeCall == null
+
+    val answerIncomingCall: (com.hingoli.delivery.data.model.WebRtcCallInfo) -> Unit = { callToAnswer ->
+        PartnerRideAlertHelper.cancelIncomingCallNotification(context, callToAnswer.callId)
+        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        }
+        viewModel.setActiveCall(callToAnswer, "कनेक्ट होत आहे...")
+        val mgr = PartnerWebRtcAudioManager(
+            context = context,
+            onLocalIceCandidate = { mid, idx, sdp ->
+                scope.launch { viewModel.sendIce(callToAnswer.callId, "callee", mid, idx, sdp) }
+            },
+            onConnected = { viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)") },
+            onDisconnected = {
+                viewModel.updateCallStatus("कॉल समाप्त")
+                viewModel.endCallRemote(callToAnswer.callId, "ended")
+            }
+        )
+        rtcManager.value = mgr
+        val offer = callToAnswer.sdpOffer
+        if (!offer.isNullOrBlank()) {
+            mgr.answerOffer(
+                remoteOfferSdp = offer,
+                onAnswerReady = { answerSdp ->
+                    scope.launch {
+                        viewModel.answerCallSdp(callToAnswer.callId, answerSdp)
+                        viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)")
+                    }
+                },
+                onError = { err -> viewModel.updateCallStatus("Error: $err") }
+            )
+        }
+    }
+
+    // Auto-answer immediately when user taps "स्वीकारा" (Accept) right on the Android notification!
+    LaunchedEffect(pendingAcceptCallId, incoming?.callId, state.isLoggedIn) {
+        val targetId = pendingAcceptCallId ?: return@LaunchedEffect
+        if (!state.isLoggedIn) return@LaunchedEffect
+        if (incoming != null && incoming.callId == targetId) {
+            onConsumePendingAcceptCall()
+            answerIncomingCall(incoming)
+        } else {
+            viewModel.pollIncomingCalls {}
+        }
+    }
+
+    if (incoming != null && activeCall == null) {
+        // Punchy TOP floating incoming call popup with 2 buttons (leaves screen visible below!)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = PartnerNavy,
+                shadowElevation = 18.dp,
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(PartnerGreen.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(26.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "इनकमिंग कॉल (In-App Audio)",
+                                color = Color(0xFF86EFAC),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = incoming.callerName,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = incoming.listingTitle ?: "Hingoli Connect कॉल",
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                PartnerRideAlertHelper.cancelIncomingCallNotification(context, incoming.callId)
+                                viewModel.endCallRemote(incoming.callId, "rejected")
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("नाकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
+                        }
+                        Button(
+                            onClick = { answerIncomingCall(incoming) },
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1.25f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("स्वीकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    } else if (activeCall != null) {
+        val displayCall = activeCall
         Surface(modifier = Modifier.fillMaxSize(), color = PartnerNavy) {
             Column(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
@@ -730,7 +887,7 @@ fun HingoliPartnerAppRoot(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(48.dp))
                     Text(
-                        text = if (isRinging) "Incoming Voice Call" else state.callStatusText.ifBlank { "Connected" },
+                        text = state.callStatusText.ifBlank { "कनेक्ट झाले" },
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 14.sp
                     )
@@ -744,87 +901,39 @@ fun HingoliPartnerAppRoot(
                     Spacer(modifier = Modifier.height(18.dp))
                     Text(displayCall.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(displayCall.listingTitle ?: "Hingoli Connect Call", color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp)
+                    Text(displayCall.listingTitle ?: "Hingoli Connect कॉल", color = Color.White.copy(alpha = 0.82f), fontSize = 14.sp)
                 }
 
-                if (isRinging) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(36.dp), modifier = Modifier.navigationBarsPadding().padding(bottom = 56.dp)) {
-                        FloatingActionButton(
-                            onClick = { viewModel.endCallRemote(displayCall.callId, "rejected") },
-                            containerColor = PartnerRed
-                        ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = "Decline", tint = Color.White)
-                        }
-                        FloatingActionButton(
-                            onClick = {
-                                val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                                if (!hasMic) {
-                                    permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                                }
-                                viewModel.setActiveCall(displayCall, "Connecting...")
-                                val mgr = PartnerWebRtcAudioManager(
-                                    context = context,
-                                    onLocalIceCandidate = { mid, idx, sdp ->
-                                        scope.launch { viewModel.sendIce(displayCall.callId, "callee", mid, idx, sdp) }
-                                    },
-                                    onConnected = { viewModel.updateCallStatus("Connected (In-App Audio)") },
-                                    onDisconnected = {
-                                        viewModel.updateCallStatus("Call ended")
-                                        viewModel.endCallRemote(displayCall.callId, "ended")
-                                    }
-                                )
-                                rtcManager.value = mgr
-                                val offer = displayCall.sdpOffer
-                                if (!offer.isNullOrBlank()) {
-                                    mgr.answerOffer(
-                                        remoteOfferSdp = offer,
-                                        onAnswerReady = { answerSdp ->
-                                            scope.launch {
-                                                viewModel.answerCallSdp(displayCall.callId, answerSdp)
-                                                viewModel.updateCallStatus("Connected (In-App Audio)")
-                                            }
-                                        },
-                                        onError = { err -> viewModel.updateCallStatus("Error: $err") }
-                                    )
-                                }
-                            },
-                            containerColor = PartnerGreen
-                        ) {
-                            Icon(Icons.Default.Call, contentDescription = "Answer", tint = Color.White)
-                        }
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.navigationBarsPadding().padding(bottom = 56.dp)) {
+                    FloatingActionButton(
+                        onClick = {
+                            val next = !state.isCallMuted
+                            viewModel.setCallMuted(next)
+                            rtcManager.value?.setMuted(next)
+                        },
+                        containerColor = if (state.isCallMuted) PartnerOrange else Color.White.copy(alpha = 0.2f)
+                    ) {
+                        Icon(if (state.isCallMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
                     }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.navigationBarsPadding().padding(bottom = 56.dp)) {
-                        FloatingActionButton(
-                            onClick = {
-                                val next = !state.isCallMuted
-                                viewModel.setCallMuted(next)
-                                rtcManager.value?.setMuted(next)
-                            },
-                            containerColor = if (state.isCallMuted) PartnerOrange else Color.White.copy(alpha = 0.2f)
-                        ) {
-                            Icon(if (state.isCallMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
-                        }
-                        FloatingActionButton(
-                            onClick = {
-                                val next = !state.isCallSpeaker
-                                viewModel.setCallSpeaker(next)
-                                rtcManager.value?.setSpeaker(next)
-                            },
-                            containerColor = if (state.isCallSpeaker) PartnerBlue else Color.White.copy(alpha = 0.2f)
-                        ) {
-                            Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
-                        }
-                        FloatingActionButton(
-                            onClick = {
-                                rtcManager.value?.release()
-                                rtcManager.value = null
-                                viewModel.endCallRemote(displayCall.callId, "ended")
-                            },
-                            containerColor = PartnerRed
-                        ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = "End Call", tint = Color.White)
-                        }
+                    FloatingActionButton(
+                        onClick = {
+                            val next = !state.isCallSpeaker
+                            viewModel.setCallSpeaker(next)
+                            rtcManager.value?.setSpeaker(next)
+                        },
+                        containerColor = if (state.isCallSpeaker) PartnerBlue else Color.White.copy(alpha = 0.2f)
+                    ) {
+                        Icon(Icons.Default.VolumeUp, contentDescription = "Speaker", tint = Color.White)
+                    }
+                    FloatingActionButton(
+                        onClick = {
+                            rtcManager.value?.release()
+                            rtcManager.value = null
+                            viewModel.endCallRemote(displayCall.callId, "ended")
+                        },
+                        containerColor = PartnerRed
+                    ) {
+                        Icon(Icons.Default.CallEnd, contentDescription = "End Call", tint = Color.White)
                     }
                 }
             }
