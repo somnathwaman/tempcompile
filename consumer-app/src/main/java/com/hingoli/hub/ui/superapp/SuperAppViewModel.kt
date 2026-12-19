@@ -375,7 +375,7 @@ class SuperAppViewModel @Inject constructor(
                         isSubmitting = false,
                         bookings = updated,
                         activeRideBooking = if (bookingType == "transport") created else _uiState.value.activeRideBooking,
-                        statusMessage = msg
+                        statusMessage = if (bookingType == "transport") null else msg
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = "Failed to confirm booking")
@@ -394,7 +394,8 @@ class SuperAppViewModel @Inject constructor(
                     val fresh = res.body()!!.data!!
                     _uiState.value = _uiState.value.copy(
                         activeRideBooking = fresh,
-                        bookings = _uiState.value.bookings.map { if (it.bookingId == bookingId) fresh else it }
+                        bookings = _uiState.value.bookings.map { if (it.bookingId == bookingId) fresh else it },
+                        statusMessage = if (fresh.status in listOf("accepted", "in_progress", "completed", "cancelled", "rejected")) null else _uiState.value.statusMessage
                     )
                 }
             }
@@ -402,7 +403,7 @@ class SuperAppViewModel @Inject constructor(
     }
 
     fun clearActiveRideBooking() {
-        _uiState.value = _uiState.value.copy(activeRideBooking = null)
+        _uiState.value = _uiState.value.copy(activeRideBooking = null, statusMessage = null)
     }
 
     fun loadRideFareConfig() {

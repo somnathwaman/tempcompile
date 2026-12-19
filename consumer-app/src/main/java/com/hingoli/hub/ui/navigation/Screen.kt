@@ -191,11 +191,4 @@ data class DrawerMenuItem(
     val icon: ImageVector
 )
 
-val drawerMenuItems = listOf(
-    DrawerMenuItem(
-        title = "Jobs",
-        titleMr = "नोकरी",
-        screen = Screen.Jobs,
-        icon = Icons.Filled.BusinessCenter
-    )
-)
+val drawerMenuItems = emptyList<DrawerMenuItem>()

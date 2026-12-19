@@ -3,7 +3,8 @@
 // =====================================================
 
 const CONFIG = {
-    SUPPORT_PHONE: '9595340263',
+    SUPPORT_PHONE: '02456796460',
+    SUPPORT_WHATSAPP: '912456796460',
     WHATSAPP_MESSAGE: (title) => `Hi, I'm interested in "${title}" on Hingoli Connect - Super app.`,
     LIVE_CHAT_ENABLED: false
 };
@@ -363,10 +364,10 @@ const app = {
     },
 
     openLiveChat() { this.openWhatsApp('General Support Inquiry'); },
-    callSupport() { window.location.href = `tel:+91${CONFIG.SUPPORT_PHONE}`; },
+    callSupport() { window.location.href = `tel:${CONFIG.SUPPORT_PHONE}`; },
     openWhatsApp(title = '') {
         const msg = CONFIG.WHATSAPP_MESSAGE(title || 'Hingoli Connect - Super app');
-        window.open(`https://wa.me/91${CONFIG.SUPPORT_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+        window.open(`https://wa.me/${CONFIG.SUPPORT_WHATSAPP}?text=${encodeURIComponent(msg)}`, '_blank');
     },
 
     performSearch(query, category = '') {

@@ -73,7 +73,10 @@ data class PartnerUiState(
     val isCallSpeaker: Boolean = false,
     val lastLat: Double? = null,
     val lastLng: Double? = null,
+    val lastBearing: Float? = null,
+    val lastSpeedMps: Float? = null,
     val isGpsSharing: Boolean = false,
+    val pinError: String? = null,
     val error: String? = null,
     val message: String? = null
 )
@@ -704,8 +707,22 @@ class PartnerViewModel @Inject constructor(
         viewModelScope.launch { repo.registerFcmToken(token) }
     }
 
-    fun pushLiveLocation(lat: Double, lng: Double, forceIntervalMs: Long = 30_000L) {
-        _uiState.update { it.copy(lastLat = lat, lastLng = lng, isGpsSharing = true) }
+    fun pushLiveLocation(
+        lat: Double,
+        lng: Double,
+        forceIntervalMs: Long = 30_000L,
+        bearing: Float? = null,
+        speedMps: Float? = null
+    ) {
+        _uiState.update {
+            it.copy(
+                lastLat = lat,
+                lastLng = lng,
+                lastBearing = bearing ?: it.lastBearing,
+                lastSpeedMps = speedMps ?: it.lastSpeedMps,
+                isGpsSharing = true
+            )
+        }
         val now = System.currentTimeMillis()
         val prevLat = lastUploadedLat
         val prevLng = lastUploadedLng
@@ -714,8 +731,9 @@ class PartnerViewModel @Inject constructor(
             android.location.Location.distanceBetween(prevLat, prevLng, lat, lng, results)
             results[0]
         } else 999f
-        // Only hit server when moved >= 50m OR heartbeat interval elapsed (cuts GPS writes ~80%!)
-        if (movedMeters >= 50f || now - lastUploadAtMs >= forceIntervalMs) {
+        val uploadThresholdMeters = if (forceIntervalMs <= 10_000L) 20f else 50f
+        // Instant local UI updates (1s), while server uploads stay throttled to cut DB load
+        if (movedMeters >= uploadThresholdMeters || now - lastUploadAtMs >= forceIntervalMs) {
             lastUploadedLat = lat
             lastUploadedLng = lng
             lastUploadAtMs = now
@@ -982,22 +1000,33 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
+    fun clearPinError() {
+        _uiState.update { it.copy(pinError = null) }
+    }
+
     fun startRideWithPin(bookingId: Long, pin: String) {
         if (pin.length != 4 || !pin.all { it.isDigit() }) {
-            _uiState.update {
-                it.copy(error = if (it.isMarathi) "वैध 4-अंकी PIN टाका" else "Enter a valid 4-digit Ride PIN")
-            }
+            val msg = if (_uiState.value.isMarathi) "वैध 4-अंकी PIN टाका" else "Enter a valid 4-digit Ride PIN"
+            _uiState.update { it.copy(pinError = msg) }
             return
         }
+        _uiState.update { it.copy(pinError = null) }
         viewModelScope.launch {
             when (val r = repo.startRideWithPin(bookingId, pin)) {
                 is Result.Success -> {
                     _uiState.update {
-                        it.copy(message = if (it.isMarathi) "राईड सुरक्षितपणे सुरू झाली!" else "Ride started safely!")
+                        it.copy(
+                            pinError = null,
+                            message = if (it.isMarathi) "राईड सुरक्षितपणे सुरू झाली!" else "Ride started safely!"
+                        )
                     }
                     refreshAll()
                 }
-                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+                is Result.Error -> _uiState.update {
+                    it.copy(
+                        pinError = if (it.isMarathi) "चुकीचा PIN! कृपया ग्राहकाचा अचूक 4-अंकी PIN तपासा." else "Wrong PIN! Please check customer's 4-digit PIN."
+                    )
+                }
             }
         }
     }

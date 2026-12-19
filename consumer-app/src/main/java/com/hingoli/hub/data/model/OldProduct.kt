@@ -92,6 +92,16 @@ data class OldProduct(
     
     @SerializedName("delivery_by")
     val deliveryBy: Int = 3,
+    @SerializedName("delivery_eta_en")
+    val deliveryEtaEn: String? = null,
+    @SerializedName("delivery_eta_mr")
+    val deliveryEtaMr: String? = null,
+    @SerializedName("delivery_cutoff_time")
+    val deliveryCutoffTime: String? = null,
+    @SerializedName("delivery_label_en")
+    val deliveryLabelEn: String? = null,
+    @SerializedName("delivery_label_mr")
+    val deliveryLabelMr: String? = null,
     
     @SerializedName("created_at")
     val createdAt: String? = null

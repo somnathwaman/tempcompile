@@ -1351,7 +1351,10 @@ fun CityTransportScreen(
                         }
 
                         if (activeRide == null) {
-                            (uiState.statusMessage ?: validationTip)?.let { msg ->
+                            val cleanStatus = uiState.statusMessage?.takeUnless {
+                                it.contains("Searching for", ignoreCase = true) || it.contains("drivers alerted", ignoreCase = true)
+                            }
+                            (cleanStatus ?: validationTip)?.let { msg ->
                                 Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFECFDF5), modifier = Modifier.fillMaxWidth()) {
                                     Text(msg, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Color(0xFF065F46), fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
                                 }
@@ -1605,122 +1608,237 @@ private fun InlineRideBookingStatusView(
 
     if (showCancelDialog) {
         val reasons = listOf(
-            "Booked by mistake" to "चुकून बुक झाले",
-            "Driver taking too long" to "ड्रायव्हरला खूप वेळ लागत आहे",
-            "Changed my plan" to "माझा प्लॅन बदलला",
-            "Wrong pickup / drop" to "चुकीचे पिकअप / ड्रॉप ठिकाण",
-            "Driver asked to cancel" to "ड्रायव्हरने रद्द करण्यास सांगितले",
-            "Other" to "इतर कारण"
+            Triple("Booked by mistake", "चुकून बुक झाले", Icons.Default.Replay),
+            Triple("Driver taking too long", "ड्रायव्हरला खूप वेळ लागत आहे", Icons.Default.Schedule),
+            Triple("Changed my plan", "माझा प्लॅन बदलला", Icons.Default.EventBusy),
+            Triple("Wrong pickup / drop", "चुकीचे पिकअप / ड्रॉप ठिकाण", Icons.Default.WrongLocation),
+            Triple("Driver asked to cancel", "ड्रायव्हरने रद्द करण्यास सांगितले", Icons.Default.PhoneDisabled),
+            Triple("Other", "इतर कारण", Icons.Default.EditNote)
         )
         var selectedReason by remember { mutableStateOf(reasons.first().first) }
         var customNote by remember { mutableStateOf("") }
         val isStarted = ride.status == "in_progress"
 
-        AlertDialog(
+        androidx.compose.ui.window.Dialog(
             onDismissRequest = { showCancelDialog = false },
-            title = {
-                Text(
-                    text = if (isMarathi) "राईड रद्द करायची का?" else "Cancel Trip?",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 17.sp,
-                    color = DarkSlate
-                )
-            },
-            text = {
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                shadowElevation = 16.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = 20.dp)
+            ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.verticalScroll(rememberScrollState())
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (isStarted) {
+                    // Punchy Header with Red Warning Icon Badge + Close X
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFEF3C7),
-                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFEE2E2),
+                            modifier = Modifier.size(44.dp)
                         ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Cancel,
+                                    contentDescription = null,
+                                    tint = Color(0xFFDC2626),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isMarathi) {
-                                    "ही राईड सुरू झालेली आहे. रद्द केल्यास ड्रायव्हरला लगेच सूचना जाईल."
-                                } else {
-                                    "This trip has already started. Cancelling will notify the driver immediately."
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF92400E),
-                                modifier = Modifier.padding(10.dp)
+                                text = if (isMarathi) "राईड रद्द करायची का?" else "Cancel this trip?",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 17.sp,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                text = if (isMarathi) "तुमचे कारण निवडून रद्द करा" else "Pick a quick reason below",
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                        IconButton(
+                            onClick = { showCancelDialog = false },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-                    Text(
-                        text = if (isMarathi) "कृपया रद्द करण्याचे कारण निवडा:" else "Please select a reason:",
-                        fontSize = 12.5.sp,
-                        color = TextSecondary
-                    )
-                    reasons.forEach { (en, mr) ->
-                        val active = selectedReason == en
+
+                    if (isStarted) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
-                            border = BorderStroke(
-                                if (active) 1.5.dp else 1.dp,
-                                if (active) Color(0xFFDC2626) else Color(0xFFE2E8F0)
-                            ),
-                            modifier = Modifier.fillMaxWidth().clickable { selectedReason = en }
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = BorderStroke(1.dp, Color(0xFFFCD34D)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = if (isMarathi) mr else en,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) Color(0xFF991B1B) else DarkSlate
+                                    text = if (isMarathi) {
+                                        "ही राईड सुरू आहे — रद्द केल्यास ड्रायव्हरला लगेच सूचना जाईल."
+                                    } else {
+                                        "Trip is in progress — driver will be notified instantly."
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF92400E)
                                 )
-                                if (active) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = Color(0xFFDC2626),
-                                        modifier = Modifier.size(17.dp)
+                            }
+                        }
+                    }
+
+                    // Clean Selectable Reason Cards
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        reasons.forEach { (en, mr, icon) ->
+                            val active = selectedReason == en
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (active) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                                border = BorderStroke(
+                                    width = if (active) 1.5.dp else 1.dp,
+                                    color = if (active) Color(0xFFDC2626) else Color(0xFFE2E8F0)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedReason = en }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (active) Color(0xFFFEE2E2) else Color(0xFFE2E8F0).copy(alpha = 0.65f),
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (active) Color(0xFFDC2626) else Color(0xFF475569),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (isMarathi) mr else en,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) Color(0xFF991B1B) else Color(0xFF1E293B),
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(if (active) Color(0xFFDC2626) else Color.Transparent)
+                                            .border(
+                                                width = if (active) 0.dp else 1.5.dp,
+                                                color = if (active) Color.Transparent else Color(0xFFCBD5E1),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (active) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+
                     if (selectedReason == "Other") {
                         OutlinedTextField(
                             value = customNote,
                             onValueChange = { customNote = it },
-                            placeholder = { Text(if (isMarathi) "तुमचे कारण लिहा (ऐच्छिक)" else "Write reason (optional)", fontSize = 12.sp) },
+                            placeholder = {
+                                Text(
+                                    text = if (isMarathi) "तुमचे कारण लिहा (ऐच्छिक)" else "Write reason (optional)",
+                                    fontSize = 12.5.sp
+                                )
+                            },
                             singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val finalReason = if (selectedReason == "Other" && customNote.isNotBlank()) {
-                            "Other: ${customNote.trim()}"
-                        } else selectedReason
-                        showCancelDialog = false
-                        onCancelWithReason(finalReason)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(if (isMarathi) "रद्द करा" else "Confirm Cancel", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCancelDialog = false }) {
-                    Text(if (isMarathi) "नाही, सुरू ठेवा" else "Keep Trip", color = DarkSlate)
+
+                    // Bold Side-by-Side Footer Buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showCancelDialog = false },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, Color(0xFFCBD5E1)),
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) {
+                            Text(
+                                text = if (isMarathi) "सुरू ठेवा" else "Keep Trip",
+                                color = Color(0xFF0F172A),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val finalReason = if (selectedReason == "Other" && customNote.isNotBlank()) {
+                                    "Other: ${customNote.trim()}"
+                                } else selectedReason
+                                showCancelDialog = false
+                                onCancelWithReason(finalReason)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            modifier = Modifier.weight(1f).height(46.dp)
+                        ) {
+                            Text(
+                                text = if (isMarathi) "रद्द करा" else "Cancel Ride",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     when (ride.status) {

@@ -319,18 +319,14 @@ fun AppNavigation(
             )
         }
 
-        // Jobs Screen - Direct listings with filter chips (no category selection)
+        // Jobs route disabled — redirects safely to Home if opened via old link
         composable(Screen.Jobs.route) {
-            com.hingoli.hub.ui.jobs.JobsScreen(
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
-                },
-                onBackClick = { navController.popBackStack() },
-                onPostClick = {
-                    navController.navigate(Screen.PostListing.createRoute("jobs"))
-                },
-                settingsManager = settingsManager
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.Jobs.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
         
         // Listings Screen
@@ -634,17 +630,14 @@ fun AppNavigation(
 
         // ==================== HINGOLI SUPER APP SCREENS ====================
 
+        // CityHub route removed — redirect safely to Home
         composable(Screen.CityHub.route) {
-            CityHubScreen(
-                onMenuClick = onMenuClick,
-                onPostClick = {
-                    navController.navigate(Screen.PostListing.createRouteWithCondition("selling", "old"))
-                },
-                onSuperAppNavigate = { route ->
-                    navController.navigate(route)
-                },
-                settingsManager = settingsManager
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(Screen.CityHub.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
         }
 
         composable(Screen.B2bWholesale.route) {
@@ -722,13 +715,14 @@ fun AppNavigation(
             )
         }
 
+        // SavedFavorites route removed — redirect safely to Account
         composable(Screen.SavedFavorites.route) {
-            SavedFavoritesScreen(
-                onBackClick = { navController.popBackStack() },
-                onListingClick = { listingId ->
-                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+            LaunchedEffect(Unit) {
+                navController.navigate(Screen.Account.route) {
+                    popUpTo(Screen.SavedFavorites.route) { inclusive = true }
+                    launchSingleTop = true
                 }
-            )
+            }
         }
     }
 }

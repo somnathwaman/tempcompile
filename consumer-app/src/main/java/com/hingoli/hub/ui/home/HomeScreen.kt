@@ -1396,7 +1396,7 @@ private fun SocialMediaFooter(
     val instagramUrl = "https://www.instagram.com/hingolihub"
     val facebookUrl = "https://www.facebook.com/hingolihub"
     val playStoreUrl = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
-    val whatsappUrl = "https://wa.me/?text=Hingoli%20Connect"
+    val whatsappUrl = "https://wa.me/912456796460?text=Hingoli%20Connect"
 
     Column(
         modifier = Modifier

@@ -115,19 +115,20 @@ fun BazaarCartScreen(
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
+                        val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
                         Text(
-                            text = if (isMarathi) "⚡ १२ मिनिटांत डिलिव्हरी • फक्त ऑनलाइन पेमेंट" else "⚡ 12 Mins Delivery • Online Payment Only",
+                            text = "⚡ ${deliveryCfg.displayLabel(isMarathi)}",
                             color = Color.White.copy(alpha = 0.92f),
                             fontSize = 11.sp
                         )
                     }
                     if (cartItems.isNotEmpty()) {
-                        TextButton(onClick = viewModel::clearCart) {
-                            Text(
-                                text = if (isMarathi) "रिकामी करा" else "Clear",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp
+                        IconButton(onClick = viewModel::clearCart) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = if (isMarathi) "कार्ट रिकामी करा" else "Clear Cart",
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -194,9 +195,9 @@ fun BazaarCartScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (isMarathi) {
-                                        "Razorpay ने पैसे भरा • ₹${String.format("%,.0f", totalSelling)}"
+                                        "ऑर्डर करा • ₹${String.format("%,.0f", totalSelling)}"
                                     } else {
-                                        "Pay Online via Razorpay • ₹${String.format("%,.0f", totalSelling)}"
+                                        "Pay Now • ₹${String.format("%,.0f", totalSelling)}"
                                     },
                                     color = Color.White,
                                     fontWeight = FontWeight.ExtraBold,
@@ -237,7 +238,7 @@ fun BazaarCartScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = if (isMarathi) "बाजारातून आवडत्या वस्तू निवडा आणि सुरक्षित Razorpay ऑनलाइन पेमेंटने ऑर्डर करा." else "Add products from Hingoli Bazaar and pay securely online via Razorpay.",
+                    text = if (isMarathi) "बाजारातून आवडत्या वस्तू निवडा आणि ऑर्डर करा." else "Add products from Hingoli Bazaar to place your order.",
                     fontSize = 12.5.sp,
                     color = TextSecondary
                 )
@@ -449,7 +450,7 @@ fun BazaarCartScreen(
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(if (isMarathi) "पेमेंट पद्धत" else "Payment Mode", fontSize = 12.5.sp, color = TextSecondary)
-                                Text("Razorpay Online (UPI / Card)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = BazaarOrangeDark)
+                                Text(if (isMarathi) "ऑनलाइन पेमेंट (UPI / Card)" else "Online Payment (UPI / Card)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = BazaarOrangeDark)
                             }
                             HorizontalDivider(color = BazaarOrange.copy(alpha = 0.2f), modifier = Modifier.padding(vertical = 3.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

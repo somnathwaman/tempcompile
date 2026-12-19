@@ -522,7 +522,7 @@ fun CategoryScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = if (isMarathi) "हिंगोली नकाशा, व्यवसाय व शहर माहिती" else "Hingoli Map, Directory & Info",
+                                        text = if (isMarathi) "हिंगोली नकाशा व व्यवसाय निर्देशिका" else "Hingoli Map & Directory",
                                         color = Color.White.copy(alpha = 0.85f),
                                         fontSize = 10.5.sp,
                                         maxLines = 1,

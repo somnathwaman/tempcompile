@@ -68,7 +68,14 @@ class EditProfileViewModel @Inject constructor(
         }
     }
     
-    fun updateProfile(username: String, email: String?, gender: String?, dateOfBirth: String?, password: String? = null) {
+    fun updateProfile(
+        username: String,
+        email: String?,
+        gender: String?,
+        dateOfBirth: String?,
+        password: String? = null,
+        avatarBase64: String? = null
+    ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSaving = true, error = null, saveSuccess = false)
             try {
@@ -77,7 +84,8 @@ class EditProfileViewModel @Inject constructor(
                     email = email?.takeIf { it.isNotBlank() },
                     gender = gender?.takeIf { it.isNotBlank() },
                     dateOfBirth = dateOfBirth?.takeIf { it.isNotBlank() },
-                    password = password?.takeIf { it.isNotBlank() }
+                    password = password?.takeIf { it.isNotBlank() },
+                    avatarBase64 = avatarBase64?.takeIf { it.isNotBlank() }
                 )
                 val response = apiService.updateProfile(request)
                 if (response.isSuccessful && response.body()?.data != null) {
@@ -104,6 +112,31 @@ class EditProfileViewModel @Inject constructor(
         }
     }
     
+    fun uploadAvatarOnly(avatarBase64: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isSaving = true, error = null)
+            try {
+                val response = apiService.updateProfile(UpdateProfileRequest(avatarBase64 = avatarBase64))
+                if (response.isSuccessful && response.body()?.data != null) {
+                    _uiState.value = _uiState.value.copy(
+                        isSaving = false,
+                        profile = response.body()!!.data
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isSaving = false,
+                        error = response.body()?.message ?: "Photo upload failed"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSaving = false,
+                    error = e.message ?: "Photo upload failed"
+                )
+            }
+        }
+    }
+
     fun clearSaveSuccess() {
         _uiState.value = _uiState.value.copy(saveSuccess = false)
     }

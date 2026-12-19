@@ -167,7 +167,7 @@ fun FullScreenDrawerContent(
         
         Spacer(modifier = Modifier.height(24.dp))
         
-        // Quick Action Buttons (Home & Jobs)
+        // Quick Action Button (Home only — Jobs removed)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -176,14 +176,6 @@ fun FullScreenDrawerContent(
                 icon = Icons.Default.Home,
                 label = if (selectedLanguage == AppLanguage.MARATHI) "होम" else "Home",
                 onClick = onHomeClick,
-                borderColor = cardBorderColor,
-                textColor = textColor,
-                modifier = Modifier.weight(1f)
-            )
-            QuickActionButton(
-                icon = Icons.Default.BusinessCenter,
-                label = if (selectedLanguage == AppLanguage.MARATHI) "नोकरी" else "Jobs",
-                onClick = onJobsClick,
                 borderColor = cardBorderColor,
                 textColor = textColor,
                 modifier = Modifier.weight(1f)
@@ -234,15 +226,6 @@ fun FullScreenDrawerContent(
             subtitleColor = subtitleColor
         )
 
-        // Saved Favorites
-        DrawerMenuRow(
-            icon = Icons.Default.Bookmark,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "जतन केलेले व्यवसाय" else "Saved Businesses",
-            onClick = onSavedFavoritesClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-
         // My Listings (to see existing listings) - styled differently
         DrawerMenuRow(
             icon = Icons.Default.Inventory2,
@@ -279,14 +262,6 @@ fun FullScreenDrawerContent(
         
         // Menu Items
         DrawerMenuRow(
-            icon = Icons.AutoMirrored.Filled.Help,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "मदत आणि समर्थन" else "Help & Support",
-            onClick = onHelpClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-        
-        DrawerMenuRow(
             icon = Icons.Default.Star,
             title = if (selectedLanguage == AppLanguage.MARATHI) "आम्हाला रेट करा" else "Rate Us",
             onClick = onRateUsClick,
@@ -314,14 +289,6 @@ fun FullScreenDrawerContent(
             icon = Icons.Default.Description,
             title = if (selectedLanguage == AppLanguage.MARATHI) "सेवा अटी" else "Terms of Service",
             onClick = onTermsClick,
-            textColor = textColor,
-            subtitleColor = subtitleColor
-        )
-        
-        DrawerMenuRow(
-            icon = Icons.Default.Info,
-            title = if (selectedLanguage == AppLanguage.MARATHI) "अ‍ॅप माहिती" else "About App",
-            onClick = onAboutClick,
             textColor = textColor,
             subtitleColor = subtitleColor
         )

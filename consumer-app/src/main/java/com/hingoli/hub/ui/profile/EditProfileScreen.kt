@@ -1,8 +1,16 @@
 ﻿package com.hingoli.hub.ui.profile
 
 import android.app.DatePickerDialog
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,9 +20,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,6 +59,31 @@ fun EditProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pickedAvatarUri by remember { mutableStateOf<Uri?>(null) }
+    var pickedAvatarBase64 by remember { mutableStateOf<String?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            pickedAvatarUri = uri
+            scope.launch {
+                val b64 = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+                        val maxDim = 512
+                        val scale = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
+                        val resized = if (scale < 1f) {
+                            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                        } else bmp
+                        val out = ByteArrayOutputStream()
+                        resized.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                    }.getOrNull()
+                }
+                pickedAvatarBase64 = b64
+            }
+        }
+    }
     
     // Helper: detect auto-generated email
     fun isSystemGeneratedEmail(email: String?) =
@@ -143,32 +181,28 @@ fun EditProfileScreen(
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                         
-                        // Avatar
+                        // Avatar with pencil edit icon right on the picture
                         Box(
-                            modifier = Modifier.size(100.dp),
+                            modifier = Modifier
+                                .size(108.dp)
+                                .clickable { avatarPicker.launch("image/*") },
                             contentAlignment = Alignment.Center
                         ) {
-                            if (uiState.profile?.avatarUrl != null) {
+                            val avatarModel: Any? = pickedAvatarUri ?: uiState.profile?.avatarUrl?.takeIf { it.isNotBlank() }
+                            if (avatarModel != null) {
                                 AsyncImage(
-                                    model = uiState.profile?.avatarUrl,
+                                    model = avatarModel,
                                     contentDescription = "Profile",
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                    placeholder = coil.compose.rememberAsyncImagePainter(
-                                        model = null
-                                    ),
-                                    error = coil.compose.rememberAsyncImagePainter(
-                                        model = null
-                                    )
+                                        .size(100.dp)
+                                        .clip(CircleShape)
+                                        .border(2.dp, PrimaryBlue.copy(alpha = 0.3f), CircleShape),
+                                    contentScale = ContentScale.Crop
                                 )
-                            }
-                            // Always show Person icon as fallback/placeholder
-                            if (uiState.profile?.avatarUrl == null) {
+                            } else {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
+                                        .size(100.dp)
                                         .clip(CircleShape)
                                         .background(Color(0xFFE0E7FF)),
                                     contentAlignment = Alignment.Center
@@ -177,7 +211,26 @@ fun EditProfileScreen(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = "User placeholder",
                                         tint = PrimaryBlue,
-                                        modifier = Modifier.size(50.dp)
+                                        modifier = Modifier.size(52.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = PrimaryBlue,
+                                shadowElevation = 3.dp,
+                                border = BorderStroke(2.dp, Color.White),
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .align(Alignment.BottomEnd)
+                                    .offset(x = (-2).dp, y = (-2).dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Change photo",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -400,7 +453,8 @@ fun EditProfileScreen(
                                     email = email.takeIf { it.isNotBlank() },
                                     gender = gender.takeIf { it.isNotBlank() },
                                     dateOfBirth = dateOfBirth.takeIf { it.isNotBlank() },
-                                    password = password.takeIf { it.isNotBlank() }
+                                    password = password.takeIf { it.isNotBlank() },
+                                    avatarBase64 = pickedAvatarBase64
                                 )
                             },
                             modifier = Modifier

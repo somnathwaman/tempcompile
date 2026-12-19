@@ -27,6 +27,13 @@ class ChatMessagingService : FirebaseMessagingService() {
         const val CHANNEL_NAME = "Chat Messages"
         const val LISTING_CHANNEL_ID = "listing_notifications"  // Must match admin.php channel_id
         const val LISTING_CHANNEL_NAME = "New Listings"
+        const val CALL_CHANNEL_ID = "hc_consumer_incoming_calls"
+        const val CALL_CHANNEL_NAME = "Incoming In-App Calls"
+
+        fun cancelIncomingCallNotification(context: Context, callId: Long) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel((40_000L + callId).toInt())
+        }
         
         // Track active conversation to suppress notifications
         @Volatile
@@ -84,16 +91,20 @@ class ChatMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]
         Log.d(TAG, "Notification type: $type")
 
-        // Handle incoming WebRTC voice call from Partner app
+        // Handle incoming WebRTC voice call from Partner app (dedicated ringtone channel + Accept/Decline!)
         if (type == "incoming_call") {
             val callId = message.data["call_id"]?.toLongOrNull() ?: 0L
             val callerName = message.data["caller_name"] ?: title
             val contextTitle = message.data["listing_title"] ?: body
             com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, callerName, contextTitle)
-            showNotification("Incoming Call: $callerName", contextTitle, null, null, null, "incoming_call")
+            if (callId > 0L) {
+                showIncomingCallNotification(callId, callerName, contextTitle)
+            }
             return
         }
         if (type == "call_ended") {
+            val endedId = message.data["call_id"]?.toLongOrNull() ?: 0L
+            if (endedId > 0L) cancelIncomingCallNotification(this, endedId)
             com.hingoli.hub.ui.call.ConsumerCallBus.clear()
             return
         }
@@ -126,6 +137,71 @@ class ChatMessagingService : FirebaseMessagingService() {
         showGroupedChatNotification(title, body, conversationId, senderId)
     }
     
+    private fun showIncomingCallNotification(
+        callId: Long,
+        callerName: String,
+        contextTitle: String
+    ) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CALL_CHANNEL_ID) == null) {
+            val ringUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val ch = NotificationChannel(
+                CALL_CHANNEL_ID,
+                CALL_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Incoming Hingoli Connect voice calls"
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+                setSound(ringUri, attrs)
+            }
+            nm.createNotificationChannel(ch)
+        }
+
+        val notifId = (40_000L + callId).toInt()
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("notificationType", "incoming_call")
+            putExtra("call_id", callId)
+            putExtra("caller_name", callerName)
+            putExtra("listing_title", contextTitle)
+        }
+        val contentPi = PendingIntent.getActivity(
+            this, notifId, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val acceptIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("notificationType", "incoming_call")
+            putExtra("call_id", callId)
+            putExtra("caller_name", callerName)
+            putExtra("listing_title", contextTitle)
+            putExtra("call_action", "accept")
+        }
+        val acceptPi = PendingIntent.getActivity(
+            this, notifId + 1000, acceptIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notif = NotificationCompat.Builder(this, CALL_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Incoming Call: $callerName")
+            .setContentText(contextTitle.ifBlank { "Hingoli Connect In-App Voice Call" })
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setFullScreenIntent(contentPi, true)
+            .setContentIntent(contentPi)
+            .addAction(android.R.drawable.ic_menu_call, "Accept", acceptPi)
+            .build()
+
+        runCatching { nm.notify(notifId, notif) }
+    }
+
     private fun showGroupedChatNotification(
         title: String,
         body: String,

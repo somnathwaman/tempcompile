@@ -3,7 +3,14 @@ package com.hingoli.hub.ui.call
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -28,10 +35,33 @@ import com.hingoli.hub.ui.superapp.SuperAppViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.webrtc.*
+import org.webrtc.audio.JavaAudioDeviceModule
+
+private object ConsumerWebRtcRuntime {
+    @Volatile
+    var initialized = false
+
+    fun ensureInitialized(appContext: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val opts = PeerConnectionFactory.InitializationOptions.builder(appContext)
+                .setEnableInternalTracer(false)
+                .createInitializationOptions()
+            PeerConnectionFactory.initialize(opts)
+            initialized = true
+        }
+    }
+}
 
 /**
- * Clean peer-to-peer WebRTC voice caller using Google STUN.
- * Uses io.getstream:stream-webrtc-android:1.3.10 (16 KB page-size aligned).
+ * Production-grade 2-way WebRTC voice engine compatible with Android 8 (API 26) through Android 16 (API 36).
+ *  - Guarded one-time factory init + JavaAudioDeviceModule
+ *  - Google/Cloudflare STUN + OpenRelay TURN (UDP & TCP 443) for Indian Jio/Airtel CGNAT
+ *  - Local & remote ICE buffering (zero lost candidates)
+ *  - Main-thread callback dispatch (zero Compose/native thread crashes)
+ *  - 6s grace window on transient DISCONNECTED before ending call
+ *  - API 31+ setCommunicationDevice() + AudioFocusRequest
  */
 class ConsumerWebRtcAudioManager(
     private val context: Context,
@@ -39,86 +69,148 @@ class ConsumerWebRtcAudioManager(
     private val onConnected: () -> Unit,
     private val onDisconnected: () -> Unit
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var factory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
     private var audioSource: AudioSource? = null
     private var localAudioTrack: AudioTrack? = null
+    private var audioDeviceModule: JavaAudioDeviceModule? = null
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var remoteDescSet = false
+    private var focusRequest: AudioFocusRequest? = null
+    @Volatile private var remoteDescSet = false
     private val pendingRemoteIce = mutableListOf<IceCandidate>()
-    private var disposed = false
+    @Volatile private var disposed = false
+    private var disconnectGraceRunnable: Runnable? = null
 
     private fun ensurePeerConnection(): PeerConnection? {
         if (disposed) return null
+        val appCtx = context.applicationContext
+        ConsumerWebRtcRuntime.ensureInitialized(appCtx)
         if (factory == null) {
-            val opts = PeerConnectionFactory.InitializationOptions.builder(context.applicationContext)
-                .setEnableInternalTracer(false)
-                .createInitializationOptions()
-            PeerConnectionFactory.initialize(opts)
-            factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
+            val adm = runCatching {
+                JavaAudioDeviceModule.builder(appCtx)
+                    .setUseHardwareAcousticEchoCanceler(true)
+                    .setUseHardwareNoiseSuppressor(true)
+                    .createAudioDeviceModule()
+            }.getOrNull()
+            audioDeviceModule = adm
+            factory = PeerConnectionFactory.builder()
+                .apply { if (adm != null) setAudioDeviceModule(adm) }
+                .createPeerConnectionFactory()
         }
         peerConnection?.let { return it }
+
         val iceServers = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
+            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:80")
+                .setUsername("openrelayproject")
+                .setPassword("openrelayproject")
+                .createIceServer(),
+            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443")
+                .setUsername("openrelayproject")
+                .setPassword("openrelayproject")
+                .createIceServer(),
+            PeerConnection.IceServer.builder("turn:openrelay.metered.ca:443?transport=tcp")
+                .setUsername("openrelayproject")
+                .setPassword("openrelayproject")
+                .createIceServer()
         )
         val config = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
         }
         val pc = factory?.createPeerConnection(config, object : PeerConnection.Observer {
-            override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
+            override fun onSignalingChange(state: PeerConnection.SignalingState?) {
+                Log.d("ConsumerWebRTC", "signaling=$state")
+            }
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                when (state) {
-                    PeerConnection.IceConnectionState.CONNECTED,
-                    PeerConnection.IceConnectionState.COMPLETED -> onConnected()
-                    PeerConnection.IceConnectionState.DISCONNECTED,
-                    PeerConnection.IceConnectionState.FAILED,
-                    PeerConnection.IceConnectionState.CLOSED -> onDisconnected()
-                    else -> Unit
+                Log.d("ConsumerWebRTC", "ice=$state")
+                mainHandler.post {
+                    if (disposed) return@post
+                    when (state) {
+                        PeerConnection.IceConnectionState.CONNECTED,
+                        PeerConnection.IceConnectionState.COMPLETED -> {
+                            disconnectGraceRunnable?.let { mainHandler.removeCallbacks(it) }
+                            disconnectGraceRunnable = null
+                            onConnected()
+                        }
+                        PeerConnection.IceConnectionState.DISCONNECTED -> {
+                            if (disconnectGraceRunnable == null) {
+                                val r = Runnable {
+                                    disconnectGraceRunnable = null
+                                    if (!disposed) onDisconnected()
+                                }
+                                disconnectGraceRunnable = r
+                                mainHandler.postDelayed(r, 6_000L)
+                            }
+                        }
+                        PeerConnection.IceConnectionState.FAILED,
+                        PeerConnection.IceConnectionState.CLOSED -> {
+                            disconnectGraceRunnable?.let { mainHandler.removeCallbacks(it) }
+                            disconnectGraceRunnable = null
+                            onDisconnected()
+                        }
+                        else -> Unit
+                    }
                 }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
             override fun onIceCandidate(candidate: IceCandidate?) {
-                candidate?.let { onLocalIceCandidate(it.sdpMid, it.sdpMLineIndex, it.sdp) }
+                candidate ?: return
+                mainHandler.post {
+                    if (!disposed) onLocalIceCandidate(candidate.sdpMid, candidate.sdpMLineIndex, candidate.sdp)
+                }
             }
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
             override fun onAddStream(stream: MediaStream?) {}
             override fun onRemoveStream(stream: MediaStream?) {}
             override fun onDataChannel(dc: DataChannel?) {}
             override fun onRenegotiationNeeded() {}
-            override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {}
+            override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {
+                Log.d("ConsumerWebRTC", "Remote audio track received!")
+            }
         }) ?: return null
 
-        audioSource = factory?.createAudioSource(MediaConstraints())
+        val constraints = MediaConstraints().apply {
+            mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+        }
+        audioSource = factory?.createAudioSource(constraints)
         localAudioTrack = factory?.createAudioTrack("HC_CONSUMER_AUDIO", audioSource)
         localAudioTrack?.setEnabled(true)
         localAudioTrack?.let { pc.addTrack(it, listOf("HC_STREAM")) }
 
-        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-        audioManager.isSpeakerphoneOn = false
+        activateVoiceAudioMode(speaker = false)
         peerConnection = pc
         return pc
     }
 
-    fun createOffer(onOfferReady: (String) -> Unit, onError: (String) -> Unit) {
-        val pc = ensurePeerConnection() ?: return onError("WebRTC unavailable")
-        val constraints = MediaConstraints().apply {
-            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-        }
-        pc.createOffer(object : SimpleSdpObserver() {
-            override fun onCreateSuccess(desc: SessionDescription?) {
-                desc ?: return onError("Empty SDP offer")
-                pc.setLocalDescription(object : SimpleSdpObserver() {
-                    override fun onSetSuccess() = onOfferReady(desc.description)
-                    override fun onSetFailure(err: String?) = onError(err ?: "Set local offer failed")
-                }, desc)
+    private fun activateVoiceAudioMode(speaker: Boolean) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener {}
+                    .build()
+                focusRequest = req
+                audioManager.requestAudioFocus(req)
             }
-            override fun onCreateFailure(err: String?) = onError(err ?: "Create offer failed")
-        }, constraints)
+            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            setSpeaker(speaker)
+        }
+    }
+
+    private fun sdpAudioConstraints() = MediaConstraints().apply {
+        mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
     }
 
     private fun flushPendingRemoteIce() {
@@ -129,6 +221,42 @@ class ConsumerWebRtcAudioManager(
             c
         }
         copy.forEach { runCatching { pc.addIceCandidate(it) } }
+    }
+
+    fun createOffer(onOfferReady: (String) -> Unit, onError: (String) -> Unit) {
+        val pc = ensurePeerConnection() ?: return mainHandler.post { onError("WebRTC unavailable") }
+        pc.createOffer(object : SimpleSdpObserver() {
+            override fun onCreateSuccess(desc: SessionDescription?) {
+                desc ?: return mainHandler.post { onError("Empty SDP offer") }
+                pc.setLocalDescription(object : SimpleSdpObserver() {
+                    override fun onSetSuccess() { mainHandler.post { if (!disposed) onOfferReady(desc.description) } }
+                    override fun onSetFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Set local offer failed") } }
+                }, desc)
+            }
+            override fun onCreateFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Create offer failed") } }
+        }, sdpAudioConstraints())
+    }
+
+    fun answerOffer(remoteOfferSdp: String, onAnswerReady: (String) -> Unit, onError: (String) -> Unit) {
+        val pc = ensurePeerConnection() ?: return mainHandler.post { onError("WebRTC unavailable") }
+        val offer = SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp)
+        pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                remoteDescSet = true
+                flushPendingRemoteIce()
+                pc.createAnswer(object : SimpleSdpObserver() {
+                    override fun onCreateSuccess(answerDesc: SessionDescription?) {
+                        answerDesc ?: return mainHandler.post { onError("Empty SDP answer") }
+                        pc.setLocalDescription(object : SimpleSdpObserver() {
+                            override fun onSetSuccess() { mainHandler.post { if (!disposed) onAnswerReady(answerDesc.description) } }
+                            override fun onSetFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Set local answer failed") } }
+                        }, answerDesc)
+                    }
+                    override fun onCreateFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Create answer failed") } }
+                }, sdpAudioConstraints())
+            }
+            override fun onSetFailure(err: String?) { mainHandler.post { if (!disposed) onError(err ?: "Set remote offer failed") } }
+        }, offer)
     }
 
     fun setRemoteAnswer(sdpAnswer: String) {
@@ -142,29 +270,8 @@ class ConsumerWebRtcAudioManager(
         }, answer)
     }
 
-    fun answerOffer(remoteOfferSdp: String, onAnswerReady: (String) -> Unit, onError: (String) -> Unit) {
-        val pc = ensurePeerConnection() ?: return onError("WebRTC unavailable")
-        val offer = SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp)
-        pc.setRemoteDescription(object : SimpleSdpObserver() {
-            override fun onSetSuccess() {
-                remoteDescSet = true
-                flushPendingRemoteIce()
-                pc.createAnswer(object : SimpleSdpObserver() {
-                    override fun onCreateSuccess(answerDesc: SessionDescription?) {
-                        answerDesc ?: return onError("Empty SDP answer")
-                        pc.setLocalDescription(object : SimpleSdpObserver() {
-                            override fun onSetSuccess() = onAnswerReady(answerDesc.description)
-                            override fun onSetFailure(err: String?) = onError(err ?: "Set local answer failed")
-                        }, answerDesc)
-                    }
-                    override fun onCreateFailure(err: String?) = onError(err ?: "Create answer failed")
-                }, MediaConstraints())
-            }
-            override fun onSetFailure(err: String?) = onError(err ?: "Set remote offer failed")
-        }, offer)
-    }
-
     fun addRemoteIce(sdpMid: String?, mLineIndex: Int, candidateSdp: String) {
+        if (disposed) return
         val candidate = IceCandidate(sdpMid, mLineIndex, candidateSdp)
         val pc = peerConnection
         if (pc != null && remoteDescSet) {
@@ -175,28 +282,61 @@ class ConsumerWebRtcAudioManager(
     }
 
     fun setMuted(muted: Boolean) {
-        localAudioTrack?.setEnabled(!muted)
+        runCatching { localAudioTrack?.setEnabled(!muted) }
     }
 
     fun setSpeaker(enabled: Boolean) {
-        runCatching { audioManager.isSpeakerphoneOn = enabled }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val targetType = if (enabled) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                val dev = audioManager.availableCommunicationDevices.firstOrNull { it.type == targetType }
+                if (dev != null) audioManager.setCommunicationDevice(dev)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = enabled
+            }
+        }
     }
 
     fun release() {
+        if (disposed) return
         disposed = true
         remoteDescSet = false
+        disconnectGraceRunnable?.let { mainHandler.removeCallbacks(it) }
+        disconnectGraceRunnable = null
         synchronized(pendingRemoteIce) { pendingRemoteIce.clear() }
-        runCatching {
-            peerConnection?.close()
-            peerConnection?.dispose()
-            localAudioTrack?.dispose()
-            audioSource?.dispose()
-            audioManager.mode = AudioManager.MODE_NORMAL
-            audioManager.isSpeakerphoneOn = false
-        }
+        val pc = peerConnection
+        val track = localAudioTrack
+        val src = audioSource
+        val adm = audioDeviceModule
+        val fac = factory
+        val focus = focusRequest
         peerConnection = null
         localAudioTrack = null
         audioSource = null
+        audioDeviceModule = null
+        factory = null
+        focusRequest = null
+        mainHandler.post {
+            runCatching { pc?.close() }
+            runCatching { pc?.dispose() }
+            runCatching { track?.dispose() }
+            runCatching { src?.dispose() }
+            runCatching { adm?.release() }
+            runCatching { fac?.dispose() }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    audioManager.clearCommunicationDevice()
+                } else {
+                    @Suppress("DEPRECATION")
+                    audioManager.isSpeakerphoneOn = false
+                }
+                audioManager.mode = AudioManager.MODE_NORMAL
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focus != null) {
+                    audioManager.abandonAudioFocusRequest(focus)
+                }
+            }
+        }
     }
 
     private open class SimpleSdpObserver : SdpObserver {
@@ -230,18 +370,14 @@ fun WebRtcOutgoingCallDialog(
         )
     }
 
-    val mgr = remember {
-        mutableStateOf<ConsumerWebRtcAudioManager?>(null)
-    }
+    val mgr = remember { mutableStateOf<ConsumerWebRtcAudioManager?>(null) }
     val pendingLocalIce = remember { mutableListOf<Triple<String?, Int, String>>() }
 
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasMicPerm = granted
-        if (!granted) {
-            statusText = "Microphone permission required"
-        }
+        if (!granted) statusText = "Microphone permission required"
     }
 
     LaunchedEffect(hasMicPerm) {
@@ -275,7 +411,6 @@ fun WebRtcOutgoingCallDialog(
                     if (createdId != null) {
                         callId = createdId
                         statusText = "Ringing $calleeName..."
-                        // Flush ALL ICE candidates gathered while callId was null!
                         val buffered = synchronized(pendingLocalIce) {
                             val c = pendingLocalIce.toList()
                             pendingLocalIce.clear()
@@ -296,13 +431,12 @@ fun WebRtcOutgoingCallDialog(
     LaunchedEffect(callId) {
         val cid = callId ?: return@LaunchedEffect
         var attempts = 0
-        while (attempts < 60) {
+        while (attempts < 80) {
             attempts++
-            // Once SDP answer applied & P2P audio is flowing, relax polling 10x (pure P2P audio!)
             val pollIntervalMs = if (remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)) {
-                15_000L
+                12_000L
             } else {
-                2_000L
+                1_500L
             }
             val st = superAppViewModel.pollWebRtcCallState(cid, lastIceId)
             if (st != null) {
@@ -318,7 +452,7 @@ fun WebRtcOutgoingCallDialog(
                 if (st.status in listOf("ended", "rejected", "missed")) {
                     statusText = "Call ${st.status}"
                     mgr.value?.release()
-                    delay(800)
+                    delay(700)
                     onDismiss()
                     break
                 }
@@ -381,7 +515,7 @@ fun WebRtcOutgoingCallDialog(
                             isMuted = !isMuted
                             mgr.value?.setMuted(isMuted)
                         },
-                        containerColor = if (isMuted) Color(0xFFEA580C) else Color.White.copy(alpha = 0.2f)
+                        containerColor = if (isMuted) Color(0xFFF59E0B) else Color.White.copy(alpha = 0.2f)
                     ) {
                         Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mute", tint = Color.White)
                     }
@@ -400,7 +534,7 @@ fun WebRtcOutgoingCallDialog(
                             mgr.value?.release()
                             onDismiss()
                         },
-                        containerColor = Color(0xFFDC2626)
+                        containerColor = Color(0xFFEF4444)
                     ) {
                         Icon(Icons.Default.CallEnd, contentDescription = "End Call", tint = Color.White)
                     }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,11 +92,27 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     @Inject
     lateinit var popupAdManager: com.hingoli.hub.ui.ads.PopupAdManager
 
+    @Inject
+    lateinit var notificationRepository: com.hingoli.hub.data.repository.NotificationRepository
+
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
+
+    private fun extractIncomingCallIntent(intent: Intent?) {
+        val type = intent?.getStringExtra("notificationType")
+        val callId = intent?.getLongExtra("call_id", 0L) ?: 0L
+        if (type == "incoming_call" && callId > 0L) {
+            val caller = intent.getStringExtra("caller_name") ?: "Hingoli Partner"
+            val title = intent.getStringExtra("listing_title") ?: "In-App Voice Call"
+            val autoAccept = intent.getStringExtra("call_action") == "accept"
+            com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, caller, title, autoAccept)
+            intent.removeExtra("call_action")
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        extractIncomingCallIntent(intent)
         val uriStr = intent.dataString ?: intent.getStringExtra("deepLink")
         if (!uriStr.isNullOrBlank()) {
             pendingDeepLinkUri.value = uriStr
@@ -156,11 +173,56 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         // Parse reel deep link from URL
         val reelId = parseReelDeepLink(intent)
 
+        // Extract incoming call action if launched from notification
+        extractIncomingCallIntent(intent)
+
         // Prefetch popup ads in background immediately on launch
         popupAdManager.fetchAndPrefetch()
         
         setContent {
             HingoliConnectTheme {
+                // Keep consumer FCM token fresh & check for any ringing incoming call on launch + resume
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                LaunchedEffect(Unit) {
+                    launch { com.hingoli.hub.ui.old.BazaarDeliveryConfigStore.refresh(apiService) }
+                    val uid = authRepository.getCurrentUserId()
+                    if (uid != null && uid > 0L) {
+                        runCatching { notificationRepository.registerFcmToken(uid) }
+                        runCatching {
+                            val resp = apiService.getIncomingCustomerCalls(userId = uid)
+                            val call = resp.body()?.data?.firstOrNull()
+                            if (call != null && call.callId > 0L && com.hingoli.hub.ui.call.ConsumerCallBus.incoming.value == null) {
+                                com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(
+                                    call.callId,
+                                    call.callerName ?: "Hingoli Partner",
+                                    call.listingTitle ?: "In-App Voice Call"
+                                )
+                            }
+                        }
+                    }
+                }
+                DisposableEffect(lifecycleOwner) {
+                    val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+                        if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                val uid = authRepository.getCurrentUserId() ?: return@launch
+                                runCatching {
+                                    val resp = apiService.getIncomingCustomerCalls(userId = uid)
+                                    val call = resp.body()?.data?.firstOrNull()
+                                    if (call != null && call.callId > 0L && com.hingoli.hub.ui.call.ConsumerCallBus.incoming.value == null) {
+                                        com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(
+                                            call.callId,
+                                            call.callerName ?: "Hingoli Partner",
+                                            call.listingTitle ?: "In-App Voice Call"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(obs)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                }
                 LaunchedEffect(Unit) {
                     if (BuildConfig.MAPS_API_KEY.isNotBlank()) {
                         kotlinx.coroutines.delay(900)
@@ -661,23 +723,29 @@ private fun MainScaffold(
             }
         }
     ) { innerPadding ->
-        AppNavigation(
-            navController = navController,
-            startDestination = startDestination,
-            settingsManager = settingsManager,
-            authRepository = authRepository,
-            userName = userName,
-            userPhone = userPhone,
-            onLogoutClick = onLogoutClick,
-            sellingCondition = sellingCondition,
-            sevaFilter = sevaFilter,
-            onConsumeSevaFilter = onConsumeSevaFilter,
-            bazaarFilter = bazaarFilter,
-            onConsumeBazaarFilter = onConsumeBazaarFilter,
-            shodhMode = shodhMode,
-            onConsumeShodhMode = onConsumeShodhMode,
-            onSwitchMiniAppTab = onSwitchMiniAppTab
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+        ) {
+            AppNavigation(
+                navController = navController,
+                startDestination = startDestination,
+                settingsManager = settingsManager,
+                authRepository = authRepository,
+                userName = userName,
+                userPhone = userPhone,
+                onLogoutClick = onLogoutClick,
+                sellingCondition = sellingCondition,
+                sevaFilter = sevaFilter,
+                onConsumeSevaFilter = onConsumeSevaFilter,
+                bazaarFilter = bazaarFilter,
+                onConsumeBazaarFilter = onConsumeBazaarFilter,
+                shodhMode = shodhMode,
+                onConsumeShodhMode = onConsumeShodhMode,
+                onSwitchMiniAppTab = onSwitchMiniAppTab
+            )
+        }
     }
 }
 

@@ -9,6 +9,9 @@ object HingoliConfig {
     const val WEBSITE_URL = "https://hingoliconnect.in/"
     const val CDN_BASE_URL = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/"
     const val SUPPORT_EMAIL = "support@hingoliconnect.in"
+    const val SUPPORT_PHONE = "02456796460"
+    const val SUPPORT_WHATSAPP_NUMBER = "+912456796460"
+    const val SUPPORT_WHATSAPP_URL = "https://wa.me/912456796460"
 
     const val PRIVACY_POLICY_URL = "${API_BASE_URL}privacy-policy.html"
     const val TERMS_OF_SERVICE_URL = "${API_BASE_URL}terms-of-service.html"

@@ -66,7 +66,9 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
@@ -74,8 +76,9 @@ fun LoginScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.48f)
-                    .background(Color.White),
+                    .heightIn(min = 210.dp)
+                    .background(Color.White)
+                    .padding(vertical = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -156,7 +159,7 @@ fun LoginScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.52f),
+                    .heightIn(min = 320.dp),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)

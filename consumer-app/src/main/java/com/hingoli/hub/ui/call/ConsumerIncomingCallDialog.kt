@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.hingoli.hub.data.api.ApiService
+import com.hingoli.hub.service.ChatMessagingService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,16 +34,22 @@ import kotlinx.coroutines.launch
 data class ConsumerIncomingCall(
     val callId: Long,
     val callerName: String,
-    val contextTitle: String
+    val contextTitle: String,
+    val autoAccept: Boolean = false
 )
 
 object ConsumerCallBus {
     private val _incoming = MutableStateFlow<ConsumerIncomingCall?>(null)
     val incoming: StateFlow<ConsumerIncomingCall?> = _incoming.asStateFlow()
 
-    fun notifyIncoming(callId: Long, callerName: String, contextTitle: String) {
+    fun notifyIncoming(callId: Long, callerName: String, contextTitle: String, autoAccept: Boolean = false) {
         if (callId > 0L) {
-            _incoming.value = ConsumerIncomingCall(callId, callerName.ifBlank { "Hingoli Partner" }, contextTitle.ifBlank { "In-App Voice Call" })
+            _incoming.value = ConsumerIncomingCall(
+                callId = callId,
+                callerName = callerName.ifBlank { "Hingoli Partner" },
+                contextTitle = contextTitle.ifBlank { "In-App Voice Call" },
+                autoAccept = autoAccept
+            )
         }
     }
 
@@ -60,6 +67,7 @@ fun ConsumerIncomingCallOverlay(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var accepted by remember(call.callId) { mutableStateOf(false) }
+    var pendingAutoAnswer by remember(call.callId) { mutableStateOf(call.autoAccept) }
     var statusText by remember(call.callId) { mutableStateOf("Incoming In-App Call") }
     var isMuted by remember { mutableStateOf(false) }
     var isSpeaker by remember { mutableStateOf(false) }
@@ -71,17 +79,11 @@ fun ConsumerIncomingCallOverlay(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         )
     }
-    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasMic = granted
-    }
 
-    fun startAnswer() {
-        if (!hasMic) {
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            statusText = "Allow microphone & tap Accept"
-            return
-        }
+    fun beginAnswering() {
+        if (accepted) return
         accepted = true
+        ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
         statusText = "Connecting audio..."
         val engine = ConsumerWebRtcAudioManager(
             context = context,
@@ -110,27 +112,57 @@ fun ConsumerIncomingCallOverlay(
                     remoteOfferSdp = offerSdp,
                     onAnswerReady = { answerSdp ->
                         scope.launch {
-                            runCatching {
+                            val ans = runCatching {
                                 apiService.answerWebRtcCall(call.callId, mapOf("sdp_answer" to answerSdp))
+                            }.getOrNull()
+                            if (ans?.isSuccessful != true) {
+                                statusText = "Answer failed — retry"
                             }
                         }
                     },
                     onError = { err -> statusText = "Error: $err" }
                 )
             } else {
-                statusText = "Call unavailable"
+                statusText = "Call ended or unavailable"
                 delay(900)
                 onDismiss()
             }
         }
     }
 
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasMic = granted
+        if (granted && pendingAutoAnswer) {
+            pendingAutoAnswer = false
+            beginAnswering()
+        } else if (!granted) {
+            statusText = "Allow microphone to answer call"
+        }
+    }
+
+    fun startAnswer() {
+        if (!hasMic) {
+            pendingAutoAnswer = true
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            statusText = "Allow microphone permission..."
+            return
+        }
+        beginAnswering()
+    }
+
+    // Automatically answer immediately if opened via the notification "Accept" button
+    LaunchedEffect(call.callId, call.autoAccept) {
+        if (call.autoAccept && !accepted) {
+            startAnswer()
+        }
+    }
+
     LaunchedEffect(accepted, call.callId) {
         if (!accepted) return@LaunchedEffect
         var attempts = 0
-        while (attempts < 60) {
+        while (attempts < 80) {
             attempts++
-            val pollMs = if (statusText.contains("Connected", ignoreCase = true)) 15_000L else 1_800L
+            val pollMs = if (statusText.contains("Connected", ignoreCase = true)) 12_000L else 1_500L
             val resp = runCatching { apiService.getWebRtcCallState(call.callId, "callee", lastIceId) }.getOrNull()
             val data = resp?.body()?.data
             if (data != null) {
@@ -149,7 +181,10 @@ fun ConsumerIncomingCallOverlay(
     }
 
     DisposableEffect(call.callId) {
-        onDispose { mgr.value?.release() }
+        onDispose {
+            ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
+            mgr.value?.release()
+        }
     }
 
     Dialog(
@@ -195,6 +230,7 @@ fun ConsumerIncomingCallOverlay(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = {
+                                    ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
                                     scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "rejected")) } }
                                     onDismiss()
                                 },
@@ -259,6 +295,7 @@ fun ConsumerIncomingCallOverlay(
                         }
                         FloatingActionButton(
                             onClick = {
+                                ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
                                 scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "ended")) } }
                                 mgr.value?.release()
                                 onDismiss()

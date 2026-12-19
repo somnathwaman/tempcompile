@@ -277,6 +277,11 @@ class OldProductListViewModel @Inject constructor(
             city = city,
             userId = userId,
             deliveryBy = deliveryBy,
+            deliveryEtaEn = deliveryEtaEn,
+            deliveryEtaMr = deliveryEtaMr,
+            deliveryCutoffTime = deliveryCutoffTime,
+            deliveryLabelEn = deliveryLabelEn,
+            deliveryLabelMr = deliveryLabelMr,
             createdAt = createdAt
         )
     }

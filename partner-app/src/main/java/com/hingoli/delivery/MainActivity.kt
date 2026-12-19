@@ -15,8 +15,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import android.os.Looper
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -192,6 +196,50 @@ fun HingoliPartnerAppRoot(
         }
     }
 
+    val pendingAnswerCallRef = remember { mutableStateOf<com.hingoli.delivery.data.model.WebRtcCallInfo?>(null) }
+    val micPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingAnswerCallRef.value
+        if (granted && pending != null) {
+            pendingAnswerCallRef.value = null
+            isOutgoingWebRtcCall = false
+            outgoingAnswerApplied = false
+            viewModel.setActiveCall(pending, "कनेक्ट होत आहे...")
+            val mgr = PartnerWebRtcAudioManager(
+                context = context,
+                onLocalIceCandidate = { mid, idx, sdp ->
+                    scope.launch { viewModel.sendIce(pending.callId, "callee", mid, idx, sdp) }
+                },
+                onConnected = { viewModel.updateCallStatus("कनेक्ट झाले (In-App Audio)") },
+                onDisconnected = {
+                    viewModel.updateCallStatus("कॉल समाप्त")
+                    rtcManager.value?.release()
+                    rtcManager.value = null
+                    viewModel.endCallRemote(pending.callId, "ended")
+                }
+            )
+            rtcManager.value = mgr
+            val offer = pending.sdpOffer
+            if (!offer.isNullOrBlank()) {
+                mgr.answerOffer(
+                    remoteOfferSdp = offer,
+                    onAnswerReady = { answerSdp ->
+                        scope.launch {
+                            when (val r = viewModel.answerCallSdp(pending.callId, answerSdp)) {
+                                is Result.Success -> viewModel.updateCallStatus("ऑडिओ कनेक्ट होत आहे...")
+                                is Result.Error -> viewModel.updateCallStatus("Error: ${r.message}")
+                            }
+                        }
+                    },
+                    onError = { err -> viewModel.updateCallStatus("Error: $err") }
+                )
+            }
+        } else if (!granted) {
+            pendingAnswerCallRef.value = null
+        }
+    }
+
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { _ -> /* Permissions evaluated below inside LaunchedEffect */ }
@@ -257,7 +305,9 @@ fun HingoliPartnerAppRoot(
                 "incoming_call" -> viewModel.pollIncomingCalls {}
                 "call_ended" -> {
                     val endedId = ev.data["call_id"]?.toLongOrNull()
-                    if (endedId == null || state.activeCall?.callId == endedId || state.incomingCall?.callId == endedId) {
+                    val curActive = viewModel.uiState.value.activeCall
+                    val curIncoming = viewModel.uiState.value.incomingCall
+                    if (endedId == null || curActive?.callId == endedId || curIncoming?.callId == endedId) {
                         rtcManager.value?.release()
                         rtcManager.value = null
                         viewModel.setActiveCall(null)
@@ -419,31 +469,83 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Movement-based GPS heartbeat (only uploads if moved >= 50m or 30s idle / 10s active trip) + gentle 30s safety fallback
+    // Continuous streaming GPS tracking (1s HIGH_ACCURACY during active ride/delivery; 20s balanced when idle online)
+    val onActiveTrip = state.activeRides.isNotEmpty() || state.activeDeliveries.isNotEmpty()
+    val shouldTrackGps = state.isLoggedIn &&
+        (state.profile?.roleEnum?.let { it.isRider || it.isDeliveryBoy } == true) &&
+        (state.profile?.isOnline == true || onActiveTrip)
+
     @SuppressLint("MissingPermission")
-    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role, state.activeRides.isNotEmpty(), state.activeDeliveries.isNotEmpty()) {
-        val role = state.profile?.roleEnum ?: return@LaunchedEffect
-        if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true) return@LaunchedEffect
-        PartnerRideAlertHelper.ensureChannel(context)
-        val fused = LocationServices.getFusedLocationProviderClient(context)
-        val onActiveTrip = state.activeRides.isNotEmpty() || state.activeDeliveries.isNotEmpty()
-        val intervalMs = if (onActiveTrip) 5_000L else 30_000L
-        val locPriority = if (onActiveTrip) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
-        while (true) {
+    DisposableEffect(shouldTrackGps, onActiveTrip) {
+        if (!shouldTrackGps) {
+            onDispose {}
+        } else {
             val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (hasLoc) {
-                fused.getCurrentLocation(locPriority, null)
-                    .addOnSuccessListener { loc ->
-                        if (loc != null) viewModel.pushLiveLocation(loc.latitude, loc.longitude, if (onActiveTrip) 10_000L else 30_000L)
+            if (!hasLoc) {
+                if (onActiveTrip) requestCaptainPermissions()
+                onDispose {}
+            } else {
+                val fused = LocationServices.getFusedLocationProviderClient(context)
+                val req = if (onActiveTrip) {
+                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L)
+                        .setMinUpdateIntervalMillis(500L)
+                        .setMinUpdateDistanceMeters(1f)
+                        .setWaitForAccurateLocation(false)
+                        .build()
+                } else {
+                    LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 20_000L)
+                        .setMinUpdateIntervalMillis(10_000L)
+                        .setMinUpdateDistanceMeters(25f)
+                        .build()
+                }
+                val callback = object : LocationCallback() {
+                    override fun onLocationResult(result: LocationResult) {
+                        val loc = result.lastLocation ?: return
+                        val bearing = if (loc.hasBearing() && loc.speed >= 0.8f) loc.bearing else null
+                        val speed = if (loc.hasSpeed()) loc.speed else null
+                        viewModel.pushLiveLocation(
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            forceIntervalMs = if (onActiveTrip) 5_000L else 30_000L,
+                            bearing = bearing,
+                            speedMps = speed
+                        )
                     }
+                }
+                // Immediately seed last known location so map locks onto driver before first GPS fix
+                fused.lastLocation.addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        viewModel.pushLiveLocation(
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            forceIntervalMs = if (onActiveTrip) 5_000L else 30_000L,
+                            bearing = if (loc.hasBearing()) loc.bearing else null,
+                            speedMps = if (loc.hasSpeed()) loc.speed else null
+                        )
+                    }
+                }
+                runCatching {
+                    fused.requestLocationUpdates(req, callback, Looper.getMainLooper())
+                }
+                onDispose {
+                    runCatching { fused.removeLocationUpdates(callback) }
+                }
             }
-            // Safety fallback fetch (primary delivery is instant FCM push!)
-            if (role.isRider && !onActiveTrip) {
+        }
+    }
+
+    // Gentle 30s safety fallback poll for nearby offers while idle online (primary delivery is instant FCM push!)
+    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role, onActiveTrip) {
+        val role = state.profile?.roleEnum ?: return@LaunchedEffect
+        if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true || onActiveTrip) return@LaunchedEffect
+        PartnerRideAlertHelper.ensureChannel(context)
+        while (true) {
+            if (role.isRider) {
                 viewModel.pollNearbyRides { ride ->
                     PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
                 }
-            } else if (role.isDeliveryBoy && !onActiveTrip) {
+            } else if (role.isDeliveryBoy) {
                 viewModel.pollNearbyDeliveries { order ->
                     PartnerRideAlertHelper.showNearbyDeliveryNotification(
                         context = context,
@@ -455,7 +557,7 @@ fun HingoliPartnerAppRoot(
                     )
                 }
             }
-            delay(intervalMs)
+            delay(30_000L)
         }
     }
 
@@ -578,6 +680,10 @@ fun HingoliPartnerAppRoot(
                 ride = activeRide,
                 riderLat = state.lastLat ?: state.profile?.lastLat,
                 riderLng = state.lastLng ?: state.profile?.lastLng,
+                riderBearing = state.lastBearing,
+                riderSpeedMps = state.lastSpeedMps,
+                pinError = state.pinError,
+                onClearPinError = viewModel::clearPinError,
                 isMr = state.isMarathi,
                 onStartWithPin = viewModel::startRideWithPin,
                 onComplete = viewModel::completeRide,
@@ -774,7 +880,7 @@ fun HingoliPartnerAppRoot(
         NavHost(
             navController = navController,
             startDestination = PartnerTab.Home.route,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.padding(innerPadding).imePadding(),
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
@@ -1015,8 +1121,9 @@ fun HingoliPartnerAppRoot(
         PartnerRideAlertHelper.cancelIncomingCallNotification(context, callToAnswer.callId)
         val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) {
-            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-            scope.launch { snackbarHostState.showSnackbar("कॉल स्वीकारण्यासाठी Microphone permission द्या आणि पुन्हा 'स्वीकारा' दाबा.") }
+            pendingAnswerCallRef.value = callToAnswer
+            micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            scope.launch { snackbarHostState.showSnackbar("कॉल सुरू करण्यासाठी Microphone permission 'Allow' करा.") }
         } else {
             isOutgoingWebRtcCall = false
             outgoingAnswerApplied = false
@@ -1041,8 +1148,10 @@ fun HingoliPartnerAppRoot(
                     remoteOfferSdp = offer,
                     onAnswerReady = { answerSdp ->
                         scope.launch {
-                            viewModel.answerCallSdp(callToAnswer.callId, answerSdp)
-                            viewModel.updateCallStatus("ऑडिओ कनेक्ट होत आहे...")
+                            when (val r = viewModel.answerCallSdp(callToAnswer.callId, answerSdp)) {
+                                is Result.Success -> viewModel.updateCallStatus("ऑडिओ कनेक्ट होत आहे...")
+                                is Result.Error -> viewModel.updateCallStatus("Answer error: ${r.message}")
+                            }
                         }
                     },
                     onError = { err -> viewModel.updateCallStatus("Error: $err") }

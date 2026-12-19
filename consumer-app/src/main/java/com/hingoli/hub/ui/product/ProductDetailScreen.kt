@@ -95,10 +95,21 @@ fun ProductDetailScreen(
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
                         )
+                        val deliveryCfg by com.hingoli.hub.ui.old.BazaarDeliveryConfigStore.config.collectAsState()
+                        val headerEta = uiState.product?.let { p ->
+                            p.deliveryLabelMr?.takeIf { it.isNotBlank() }
+                                ?: com.hingoli.hub.ui.old.formatCutoffOrFallback(
+                                    p.deliveryCutoffTime ?: deliveryCfg.cutoffTime,
+                                    p.deliveryEtaEn ?: deliveryCfg.etaEn,
+                                    p.deliveryEtaMr ?: deliveryCfg.etaMr,
+                                    true
+                                )
+                        } ?: deliveryCfg.displayLabel(true)
                         Text(
-                            text = "⚡ १२ मिनिटांत डिलिव्हरी • हिंगोली बाजार",
+                            text = "⚡ $headerEta • हिंगोली बाजार",
                             color = Color.White.copy(alpha = 0.90f),
-                            fontSize = 11.sp
+                            fontSize = 11.sp,
+                            maxLines = 1
                         )
                     }
                 },
@@ -373,8 +384,16 @@ private fun ProductContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
+                    val deliveryCfg by com.hingoli.hub.ui.old.BazaarDeliveryConfigStore.config.collectAsState()
+                    val prodEta = product.deliveryLabelMr?.takeIf { it.isNotBlank() }
+                        ?: com.hingoli.hub.ui.old.formatCutoffOrFallback(
+                            product.deliveryCutoffTime ?: deliveryCfg.cutoffTime,
+                            product.deliveryEtaEn ?: deliveryCfg.etaEn,
+                            product.deliveryEtaMr ?: deliveryCfg.etaMr,
+                            true
+                        )
                     Text(
-                        text = "१२ मिनिटांत मोफत डिलिव्हरी • ऑनलाइन पेमेंट (Razorpay)",
+                        text = "$prodEta • ${deliveryCfg.feeLabel(true)}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = BazaarOrangeDark
@@ -556,7 +575,7 @@ private fun ProductContent(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val sellerName = product.businessName ?: "Hingoli Bazaar Mart"
+                            val sellerName = product.businessName?.takeIf { it.isNotBlank() } ?: "Hingoli Bazaar"
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)

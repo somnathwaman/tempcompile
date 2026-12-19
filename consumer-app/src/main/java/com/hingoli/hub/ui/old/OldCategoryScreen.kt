@@ -249,11 +249,14 @@ fun OldCategoryScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("⚡", fontSize = 16.sp)
                                         Spacer(modifier = Modifier.width(4.dp))
+                                        val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
                                         Text(
-                                            text = if (isMarathi) "१२ मिनिटांत डिलिव्हरी" else "12 Mins Delivery",
+                                            text = deliveryCfg.displayLabel(isMarathi),
                                             color = Color.White,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Row(

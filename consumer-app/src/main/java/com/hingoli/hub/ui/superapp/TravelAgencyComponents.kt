@@ -61,6 +61,43 @@ import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+@Composable
+private fun CarIconFallbackImage(
+    model: Any?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    imageModifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
+    bgColor: Color = Color(0xFFF8FAFC),
+    iconTint: Color = Color(0xFF94A3B8)
+) {
+    var loaded by remember(model) { mutableStateOf(false) }
+    Box(
+        modifier = modifier.background(bgColor),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!loaded) {
+            Icon(
+                imageVector = Icons.Default.DirectionsCar,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+        if (model != null && (model !is String || model.isNotBlank())) {
+            AsyncImage(
+                model = model,
+                contentDescription = contentDescription,
+                onSuccess = { loaded = true },
+                onError = { loaded = false },
+                modifier = imageModifier.fillMaxSize(),
+                contentScale = contentScale
+            )
+        }
+    }
+}
+
 private val TravelNavy = Color(0xFF0F294D)
 private val TravelNavyDark = Color(0xFF091B34)
 private val TravelGold = Color(0xFFD97706)
@@ -592,18 +629,16 @@ private fun VehicleFirstCatalogSection(
                                                 .padding(horizontal = 2.dp, vertical = 1.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            AsyncImage(
+                                            CarIconFallbackImage(
                                                 model = vehicle.imageUrl ?: vehicle.imageRes,
                                                 contentDescription = vehicle.name,
-                                                placeholder = painterResource(id = vehicle.imageRes),
-                                                error = painterResource(id = vehicle.imageRes),
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .graphicsLayer(
-                                                        scaleX = imgScale,
-                                                        scaleY = imgScale
-                                                    ),
-                                                contentScale = ContentScale.Fit
+                                                modifier = Modifier.fillMaxSize(),
+                                                imageModifier = Modifier.graphicsLayer(
+                                                    scaleX = imgScale,
+                                                    scaleY = imgScale
+                                                ),
+                                                contentScale = ContentScale.Fit,
+                                                iconSize = 20.dp
                                             )
                                         }
                                         Spacer(modifier = Modifier.height(2.dp))
@@ -951,16 +986,14 @@ private fun AgencyProviderOfferCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
-                    model = agency.bannerUrl ?: agency.bannerRes,
+                CarIconFallbackImage(
+                    model = agency.bannerUrl,
                     contentDescription = agency.nameEn,
-                    placeholder = painterResource(id = agency.bannerRes),
-                    error = painterResource(id = agency.bannerRes),
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF1F5F9)),
-                    contentScale = ContentScale.Crop
+                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(10.dp)),
+                    contentScale = ContentScale.Crop,
+                    iconSize = 22.dp,
+                    bgColor = Color(0xFFF1F5F9),
+                    iconTint = Color(0xFF64748B)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -1139,13 +1172,12 @@ fun TravelVehicleCatalogCard(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
+                CarIconFallbackImage(
                     model = vehicle.imageUrl ?: vehicle.imageRes,
                     contentDescription = vehicle.name,
-                    placeholder = painterResource(id = vehicle.imageRes),
-                    error = painterResource(id = vehicle.imageRes),
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+                    contentScale = ContentScale.Fit,
+                    iconSize = 28.dp
                 )
             }
 
@@ -1251,13 +1283,14 @@ fun TravelAgencyDetailSubScreen(
                             .fillMaxWidth()
                             .height(216.dp)
                     ) {
-                        AsyncImage(
-                            model = agency.bannerUrl ?: agency.bannerRes,
+                        CarIconFallbackImage(
+                            model = agency.bannerUrl,
                             contentDescription = agency.nameEn,
-                            placeholder = painterResource(id = agency.bannerRes),
-                            error = painterResource(id = agency.bannerRes),
                             modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                            contentScale = ContentScale.Crop,
+                            iconSize = 44.dp,
+                            bgColor = Color(0xFFE2E8F0),
+                            iconTint = Color(0xFF64748B)
                         )
                         Box(
                             modifier = Modifier
@@ -1565,13 +1598,14 @@ fun TravelAgencyDetailSubScreen(
                                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                                                 shadowElevation = 1.dp
                                             ) {
-                                                AsyncImage(
+                                                CarIconFallbackImage(
                                                     model = gUrl,
                                                     contentDescription = "Google Business Photo ${idx + 1}",
-                                                    placeholder = painterResource(id = agency.bannerRes),
-                                                    error = painterResource(id = agency.bannerRes),
                                                     modifier = Modifier.fillMaxSize(),
-                                                    contentScale = ContentScale.Crop
+                                                    contentScale = ContentScale.Crop,
+                                                    iconSize = 24.dp,
+                                                    bgColor = Color(0xFFF1F5F9),
+                                                    iconTint = Color(0xFF64748B)
                                                 )
                                             }
                                         }
@@ -1611,17 +1645,13 @@ fun TravelAgencyDetailSubScreen(
                                             shadowElevation = 1.dp
                                         ) {
                                             Column {
-                                                AsyncImage(
+                                                CarIconFallbackImage(
                                                     model = v.imageUrl ?: v.imageRes,
                                                     contentDescription = "${v.name} $caption",
-                                                    placeholder = painterResource(id = v.imageRes),
-                                                    error = painterResource(id = v.imageRes),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(102.dp)
-                                                        .background(Color.White)
-                                                        .padding(10.dp),
-                                                    contentScale = ContentScale.Fit
+                                                    modifier = Modifier.fillMaxWidth().height(102.dp),
+                                                    imageModifier = Modifier.padding(10.dp),
+                                                    contentScale = ContentScale.Fit,
+                                                    iconSize = 28.dp
                                                 )
                                                 Text(
                                                     text = caption,
@@ -1764,13 +1794,13 @@ fun TravelAgencyDetailSubScreen(
             onDismissRequest = { previewPhoto = null },
             title = { Text(caption, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TravelNavy) },
             text = {
-                AsyncImage(
+                CarIconFallbackImage(
                     model = imgUrl ?: imgRes,
                     contentDescription = caption,
-                    placeholder = painterResource(id = imgRes),
-                    error = painterResource(id = imgRes),
                     modifier = Modifier.fillMaxWidth().height(200.dp),
-                    contentScale = ContentScale.Fit
+                    contentScale = ContentScale.Fit,
+                    iconSize = 36.dp,
+                    iconTint = Color(0xFF64748B)
                 )
             },
             confirmButton = {

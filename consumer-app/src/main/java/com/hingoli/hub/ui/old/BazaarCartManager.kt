@@ -555,8 +555,9 @@ fun BazaarFloatingCartBar(
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
+                    val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
                     Text(
-                        text = if (isMarathi) "१२ मिनिटांत डिलिव्हरी • मोफत" else "12 Mins Delivery • Free",
+                        text = "${deliveryCfg.displayLabel(isMarathi)} • ${deliveryCfg.feeLabel(isMarathi)}",
                         color = Color.White.copy(alpha = 0.90f),
                         fontSize = 11.sp
                     )
@@ -610,11 +611,10 @@ fun BazaarProductQuickCard(
 ) {
     val (sellingPrice, mrp) = product.bazaarPrices()
     val discountPercent = product.bazaarDiscountPercent()
-    val etaLabel = when {
-        product.deliveryBy <= 1 -> if (isMarathi) "१२ मि." else "12 mins"
-        product.deliveryBy == 2 -> if (isMarathi) "आजच" else "Today"
-        else -> if (isMarathi) "१५ मि." else "15 mins"
-    }
+    val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
+    val etaLabel = product.resolvedDeliveryEta(isMarathi, deliveryCfg)
+        .replace("Arriving by ", "")
+        .replace(" डिलिव्हरी", "")
     val badgeColor = if (discountPercent >= 40) BazaarDealGreen else BazaarOrange
 
     Surface(

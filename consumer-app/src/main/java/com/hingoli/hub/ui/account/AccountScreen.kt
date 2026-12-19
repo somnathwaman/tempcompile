@@ -1,7 +1,13 @@
 package com.hingoli.hub.ui.account
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
@@ -23,17 +28,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import coil.compose.AsyncImage
 import com.hingoli.hub.BuildConfig
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.components.HingoliConnectLogoMark
 import com.hingoli.hub.ui.navigation.Screen
+import com.hingoli.hub.ui.profile.EditProfileViewModel
 import com.hingoli.hub.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun AccountScreen(
@@ -41,13 +53,52 @@ fun AccountScreen(
     userPhone: String?,
     settingsManager: SettingsManager?,
     onNavigate: (String) -> Unit,
-    onLogoutClick: () -> Unit
+    onLogoutClick: () -> Unit,
+    profileViewModel: EditProfileViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val profileState by profileViewModel.uiState.collectAsState()
     val selectedLanguage by settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) }
     val isMarathi = selectedLanguage == AppLanguage.MARATHI
+
+    var localAvatarUri by remember { mutableStateOf<Uri?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            localAvatarUri = uri
+            scope.launch {
+                val b64 = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+                        val maxDim = 512
+                        val scale = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
+                        val resized = if (scale < 1f) {
+                            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                        } else bmp
+                        val out = ByteArrayOutputStream()
+                        resized.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                    }.getOrNull()
+                }
+                if (!b64.isNullOrBlank()) {
+                    profileViewModel.uploadAvatarOnly(b64)
+                    Toast.makeText(
+                        context,
+                        if (isMarathi) "प्रोफाइल फोटो अपडेट झाला!" else "Profile picture updated!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        if (isMarathi) "फोटो लोड झाला नाही" else "Could not load photo",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     val packageInfo = remember(context) {
         try {
@@ -110,14 +161,54 @@ fun AccountScreen(
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Avatar with pencil edit icon directly on the picture
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryBlue.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
+                                .size(62.dp)
+                                .clickable { avatarPicker.launch("image/*") }
                         ) {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(30.dp))
+                            val avatarModel: Any? = localAvatarUri ?: profileState.profile?.avatarUrl?.takeIf { it.isNotBlank() }
+                            if (avatarModel != null) {
+                                AsyncImage(
+                                    model = avatarModel,
+                                    contentDescription = "Profile photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .align(Alignment.Center)
+                                        .clip(CircleShape)
+                                        .border(1.5.dp, PrimaryBlue.copy(alpha = 0.25f), CircleShape)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .align(Alignment.Center)
+                                        .clip(CircleShape)
+                                        .background(PrimaryBlue.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Person, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(32.dp))
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = PrimaryBlue,
+                                shadowElevation = 2.dp,
+                                border = BorderStroke(1.5.dp, Color.White),
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .align(Alignment.BottomEnd)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit photo",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -179,27 +270,15 @@ fun AccountScreen(
                         )
                         HorizontalDivider(color = BorderLight)
                         AccountRow(
-                            icon = Icons.Default.Bookmark,
-                            title = if (isMarathi) "जतन केलेले व्यवसाय" else "Saved Businesses",
-                            onClick = { onNavigate(Screen.SavedFavorites.route) }
-                        )
-                        HorizontalDivider(color = BorderLight)
-                        AccountRow(
                             icon = Icons.Default.Chat,
                             title = if (isMarathi) "माझी चॅट्स (Messages)" else "My Chats",
                             onClick = { onNavigate(Screen.ChatList.route) }
-                        )
-                        HorizontalDivider(color = BorderLight)
-                        AccountRow(
-                            icon = Icons.Default.BusinessCenter,
-                            title = if (isMarathi) "नोकरी व भरती" else "Jobs & Notices",
-                            onClick = { onNavigate(Screen.Jobs.route) }
                         )
                     }
                 }
             }
 
-            // Help, Rate, Share & Policies
+            // Rate, Share & Policies
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -208,12 +287,6 @@ fun AccountScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                        AccountRow(
-                            icon = Icons.AutoMirrored.Filled.Help,
-                            title = if (isMarathi) "मदत आणि शहर माहिती" else "Help & City Hub",
-                            onClick = { onNavigate(Screen.CityHub.route) }
-                        )
-                        HorizontalDivider(color = BorderLight)
                         AccountRow(
                             icon = Icons.Default.Star,
                             title = if (isMarathi) "आम्हाला रेट करा" else "Rate Us",
@@ -231,7 +304,7 @@ fun AccountScreen(
                             title = if (isMarathi) "अ‍ॅप शेअर करा" else "Share App",
                             onClick = {
                                 val text = if (isMarathi) {
-                                    "Hingoli Connect - Super app!\nसेवा, बाजार, ऑटो व शहर माहिती एकाच ठिकाणी.\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+                                    "Hingoli Connect - Super app!\nसेवा, बाजार व ऑटो एकाच ठिकाणी.\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
                                 } else {
                                     "Check out Hingoli Connect - Super app!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
                                 }
@@ -270,19 +343,6 @@ fun AccountScreen(
                         )
                         HorizontalDivider(color = BorderLight)
                         AccountRow(
-                            icon = Icons.Default.Info,
-                            title = if (isMarathi) "अ‍ॅप माहिती" else "About App",
-                            onClick = {
-                                onNavigate(
-                                    Screen.WebPage.createRoute(
-                                        if (isMarathi) "अ‍ॅप माहिती" else "About App",
-                                        "${BuildConfig.API_BASE_URL}about-app.html"
-                                    )
-                                )
-                            }
-                        )
-                        HorizontalDivider(color = BorderLight)
-                        AccountRow(
                             icon = Icons.Default.CurrencyRupee,
                             title = if (isMarathi) "परतावा धोरण" else "Refund Policy",
                             onClick = {
@@ -292,6 +352,39 @@ fun AccountScreen(
                                         "${BuildConfig.API_BASE_URL}refund-policy.html"
                                     )
                                 )
+                            }
+                        )
+                        HorizontalDivider(color = BorderLight)
+                        AccountRow(
+                            icon = Icons.Default.DeleteForever,
+                            title = if (isMarathi) "खाते हटवा (Delete Account)" else "Delete Account",
+                            onClick = {
+                                onNavigate(
+                                    Screen.WebPage.createRoute(
+                                        if (isMarathi) "खाते हटवा" else "Delete Account",
+                                        "${BuildConfig.API_BASE_URL}delete-account.html"
+                                    )
+                                )
+                            }
+                        )
+                        HorizontalDivider(color = BorderLight)
+                        AccountRow(
+                            icon = Icons.Default.Call,
+                            title = if (isMarathi) "संपर्क: 02456796460" else "Call: 02456796460",
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:02456796460")))
+                                }
+                            }
+                        )
+                        HorizontalDivider(color = BorderLight)
+                        AccountRow(
+                            icon = Icons.Default.Chat,
+                            title = if (isMarathi) "WhatsApp: +912456796460" else "WhatsApp: +912456796460",
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/912456796460?text=Hingoli%20Connect")))
+                                }
                             }
                         )
                     }

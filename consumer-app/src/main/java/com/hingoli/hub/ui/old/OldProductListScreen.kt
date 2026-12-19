@@ -175,11 +175,12 @@ fun OldProductListScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
                                     Text(
                                         text = if (isMarathi) {
-                                            "⚡ १२ मिनिटांत डिलिव्हरी • ${uiState.filteredProducts.size} वस्तू"
+                                            "⚡ ${deliveryCfg.displayLabel(true)} • ${uiState.filteredProducts.size} वस्तू"
                                         } else {
-                                            "⚡ 12 Mins Delivery • ${uiState.filteredProducts.size} items"
+                                            "⚡ ${deliveryCfg.displayLabel(false)} • ${uiState.filteredProducts.size} items"
                                         },
                                         color = Color.White.copy(alpha = 0.92f),
                                         fontSize = 11.5.sp,

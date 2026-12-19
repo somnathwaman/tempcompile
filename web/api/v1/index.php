@@ -27,6 +27,7 @@ require_once __DIR__ . '/helpers/super_app.php';
 require_once __DIR__ . '/helpers/partner_app.php';
 require_once __DIR__ . '/helpers/rtc_chat.php';
 require_once __DIR__ . '/helpers/popup_ads.php';
+require_once __DIR__ . '/helpers/bazaar_delivery.php';
 
 // Set headers
 header('Content-Type: application/json; charset=utf-8');
@@ -107,6 +108,10 @@ function routeRequest(string $method, array $segments): void {
 
         case 'popup-ads':
             handlePopupAds($method, array_slice($segments, 1));
+            break;
+
+        case 'bazaar':
+            handleBazaarRoutes($method, array_slice($segments, 1));
             break;
             
         case 'cart':
@@ -1887,6 +1892,35 @@ function updateUserProfile(int $userId): void {
     if (isset($data['avatar_url'])) {
         $updates[] = "avatar_url = ?";
         $params[] = $data['avatar_url'] ?: null;
+    }
+
+    // Handle direct base64 profile picture upload (JPEG/PNG/WEBP, max 2 MB)
+    if (!empty($data['avatar_base64'])) {
+        $rawB64 = trim((string)$data['avatar_base64']);
+        if (str_contains($rawB64, ',')) {
+            $rawB64 = substr($rawB64, strpos($rawB64, ',') + 1);
+        }
+        $imgBytes = base64_decode($rawB64, true);
+        if ($imgBytes === false || strlen($imgBytes) < 100 || strlen($imgBytes) > 2 * 1024 * 1024) {
+            errorResponse('Invalid profile picture size or format', 400);
+        }
+        $imgInfo = @getimagesizefromstring($imgBytes);
+        $allowedMimes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        if (!$imgInfo || empty($allowedMimes[$imgInfo['mime'] ?? ''])) {
+            errorResponse('Only JPEG, PNG, or WEBP images allowed', 400);
+        }
+        $ext = $allowedMimes[$imgInfo['mime']];
+        $avatarDir = '/var/www/hingoliconnect/uploads/avatars';
+        if (!is_dir($avatarDir)) {
+            @mkdir($avatarDir, 0755, true);
+        }
+        $filename = 'u_' . $userId . '_' . time() . '.' . $ext;
+        $fullPath = $avatarDir . '/' . $filename;
+        if (@file_put_contents($fullPath, $imgBytes) !== false) {
+            @chmod($fullPath, 0644);
+            $updates[] = "avatar_url = ?";
+            $params[] = 'https://hingoliconnect.in/uploads/avatars/' . $filename;
+        }
     }
     
     // Handle password update (hash it securely)
@@ -7283,7 +7317,7 @@ function getShopProductsForSale(): void {
     // Note: LIMIT values embedded directly (TiDB doesn't support ? placeholders for LIMIT)
     $stmt = $db->prepare("
         SELECT sp.*, 
-               l.title as business_name, l.city, l.main_image_url as business_image,
+               COALESCE(NULLIF(TRIM(l.title), ''), 'Hingoli Bazaar') as business_name, l.city, l.main_image_url as business_image,
                l.user_id,
                COALESCE(shc.name, c.name) as category_name,
                shc.name_mr as category_name_mr,
@@ -7330,7 +7364,7 @@ function getShopProduct(int $productId): void {
     // First, check shop_products table
     $stmt = $db->prepare("
         SELECT sp.*, 
-               l.title as business_name, l.city, l.main_image_url as business_image,
+               COALESCE(NULLIF(TRIM(l.title), ''), 'Hingoli Bazaar') as business_name, l.city, l.main_image_url as business_image,
                l.listing_id, l.user_id,
                COALESCE(shc.name, c.name) as category_name,
                shc.name_mr as category_name_mr,
@@ -7443,7 +7477,13 @@ function getShopProduct(int $productId): void {
         'condition' => $p['condition'] ?? 'new',
         'is_old_product' => false,
         'product_source' => 'shop',
-        'business_name' => $p['business_name'],
+        'delivery_by' => isset($p['delivery_by']) ? (int)$p['delivery_by'] : 3,
+        'delivery_eta_en' => $p['delivery_eta_en'] ?? null,
+        'delivery_eta_mr' => $p['delivery_eta_mr'] ?? null,
+        'delivery_cutoff_time' => $p['delivery_cutoff_time'] ?? null,
+        'delivery_label_en' => hc_resolve_product_delivery_labels($p)['en'],
+        'delivery_label_mr' => hc_resolve_product_delivery_labels($p)['mr'],
+        'business_name' => !empty(trim((string)($p['business_name'] ?? ''))) ? $p['business_name'] : 'Hingoli Bazaar',
         'business_phone' => $p['business_phone'],
         'city' => $p['city'],
         'user_id' => (int)$p['user_id'],

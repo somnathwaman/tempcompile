@@ -421,7 +421,11 @@ private data class OsrmRouteInfo(
     val maneuverModifier: String
 )
 
-private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteInfo? =
+private suspend fun fetchOsrmDrivingRoute(
+    from: LatLng,
+    to: LatLng,
+    isToDrop: Boolean = true
+): OsrmRouteInfo? =
     withContext(Dispatchers.IO) {
         runCatching {
             val urlStr = String.format(
@@ -472,8 +476,8 @@ private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteIn
                     val onRoadMr = if (roadName.isNotEmpty()) " ($roadName)" else ""
                     when {
                         type == "arrive" -> {
-                            en = "Arriving at destination"
-                            mr = "गंतव्यस्थानावर पोहोचत आहात"
+                            en = if (isToDrop) "Arriving at destination" else "Arriving at pickup"
+                            mr = if (isToDrop) "डेस्टिनेशनवर पोहोचत आहात" else "पिकअप पॉईंटवर पोहोचत आहात"
                             modifier = "arrive"
                         }
                         modifier.contains("uturn") -> {
@@ -512,7 +516,7 @@ private suspend fun fetchOsrmDrivingRoute(from: LatLng, to: LatLng): OsrmRouteIn
     }
 
 private fun maneuverIcon(modifier: String): ImageVector = when {
-    modifier == "arrive" -> Icons.Default.Flag
+    modifier == "arrive" -> Icons.Default.LocationOn
     modifier.contains("uturn") -> Icons.Default.UTurnLeft
     modifier.contains("left") -> Icons.Default.TurnLeft
     modifier.contains("right") -> Icons.Default.TurnRight
@@ -608,6 +612,10 @@ fun ActiveRideMapScreen(
     ride: PartnerRequestItem,
     riderLat: Double?,
     riderLng: Double?,
+    riderBearing: Float? = null,
+    riderSpeedMps: Float? = null,
+    pinError: String? = null,
+    onClearPinError: () -> Unit = {},
     isMr: Boolean,
     onStartWithPin: (Long, String) -> Unit,
     onComplete: (Long, Double) -> Unit,
@@ -622,6 +630,7 @@ fun ActiveRideMapScreen(
     var showAcceptedAnim by remember(ride.bookingId) { mutableStateOf(ride.status == "accepted") }
     var showCancelDialog by remember(ride.bookingId) { mutableStateOf(false) }
     var lastAnimBearing by remember(ride.bookingId) { mutableFloatStateOf(-999f) }
+    var lastAnimPos by remember(ride.bookingId) { mutableStateOf<LatLng?>(null) }
 
     val pickup = LatLng(ride.pickupLat ?: HINGOLI_CENTER.latitude, ride.pickupLng ?: HINGOLI_CENTER.longitude)
     val drop = LatLng(ride.dropLat ?: (pickup.latitude + 0.012), ride.dropLng ?: (pickup.longitude + 0.010))
@@ -644,8 +653,13 @@ fun ActiveRideMapScreen(
         }
     }
 
-    // Gyro / Compass heading (degrees 0..360)
-    val headingDeg = rememberDeviceHeadingDegrees()
+    // Prefer true GPS driving bearing while moving (>= 1.0 m/s), fall back to device compass when stationary
+    val compassHeadingDeg = rememberDeviceHeadingDegrees()
+    val headingDeg = if ((riderSpeedMps ?: 0f) >= 1.0f && riderBearing != null) {
+        riderBearing
+    } else {
+        compassHeadingDeg
+    }
 
     // Fetch real road-following OSRM route (retries cleanly if driver moves >= 25m or stage switches)
     var routeInfo by remember(ride.bookingId, isInProgress) { mutableStateOf<OsrmRouteInfo?>(null) }
@@ -660,7 +674,7 @@ fun ActiveRideMapScreen(
         } else Float.MAX_VALUE
         if (prev == null || movedMeters >= 25f || (routeInfo == null && routeRetryTick > 0)) {
             lastRouteOrigin = me
-            val fetched = fetchOsrmDrivingRoute(me, target)
+            val fetched = fetchOsrmDrivingRoute(me, target, isToDrop = isInProgress)
             if (fetched != null) {
                 routeInfo = fetched
             } else if (routeRetryTick < 2) {
@@ -701,25 +715,32 @@ fun ActiveRideMapScreen(
         }
     }
 
-    // Smoothly turn camera along gyro heading ONLY while follow-mode is active (throttled >= 6° so it never jitters!)
+    // Smoothly track BOTH forward movement (>= 2m) AND heading turns (>= 6°) while follow-mode is active!
     LaunchedEffect(me.latitude, me.longitude, headingDeg, followGyro, isInProgress) {
         if (followGyro) {
+            val prevPos = lastAnimPos
+            val movedMeters = if (prevPos != null) {
+                val out = FloatArray(1)
+                Location.distanceBetween(prevPos.latitude, prevPos.longitude, me.latitude, me.longitude, out)
+                out[0]
+            } else Float.MAX_VALUE
             var delta = headingDeg - lastAnimBearing
             while (delta > 180f) delta -= 360f
             while (delta < -180f) delta += 360f
-            if (lastAnimBearing < -100f || kotlin.math.abs(delta) >= 6f) {
+            if (prevPos == null || movedMeters >= 2f || lastAnimBearing < -100f || kotlin.math.abs(delta) >= 6f) {
+                lastAnimPos = me
                 lastAnimBearing = headingDeg
                 runCatching {
                     cam.animate(
                         CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder()
-                            .target(me)
-                            .zoom(17.0f)
-                            .bearing(headingDeg)
-                            .tilt(52f)
-                            .build()
+                            CameraPosition.Builder()
+                                .target(me)
+                                .zoom(17.5f)
+                                .bearing(headingDeg)
+                                .tilt(52f)
+                                .build()
                         ),
-                        durationMs = 300
+                        durationMs = if (movedMeters >= 2f) 450 else 280
                     )
                 }
             }
@@ -1019,9 +1040,13 @@ fun ActiveRideMapScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .imePadding()
         ) {
             Column(
-                modifier = Modifier.navigationBarsPadding().padding(16.dp),
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -1101,10 +1126,35 @@ fun ActiveRideMapScreen(
                         }
                     }
 
+                    val hasPinError = !pinError.isNullOrBlank()
                     OutlinedTextField(
                         value = pinInput,
-                        onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) pinInput = it },
-                        label = { Text(if (isMr) "ग्राहकाचा 4-अंकी राईड PIN टाका" else "Enter Customer's 4-Digit Ride PIN") },
+                        onValueChange = {
+                            if (it.length <= 4 && it.all { c -> c.isDigit() }) {
+                                pinInput = it
+                                if (hasPinError) onClearPinError()
+                            }
+                        },
+                        label = {
+                            Text(if (isMr) "ग्राहकाचा 4-अंकी राईड PIN टाका" else "Enter Customer's 4-Digit Ride PIN")
+                        },
+                        isError = hasPinError,
+                        supportingText = if (hasPinError) {
+                            {
+                                Text(
+                                    text = pinError.orEmpty(),
+                                    color = PartnerRed,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                        } else null,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            errorBorderColor = PartnerRed,
+                            errorLabelColor = PartnerRed,
+                            errorCursorColor = PartnerRed
+                        ),
+                        shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1140,58 +1190,162 @@ fun ActiveRideMapScreen(
             }
         }
 
-        // Driver Cancel Ride Reason Dialog (if customer doesn't respond / wrong pickup / etc.)
+        // Punchy Driver Cancel Ride Modal Card
         if (showCancelDialog) {
             val reasons = listOf(
-                "Customer not responding" to "ग्राहक प्रतिसाद देत नाही",
-                "Customer asked to cancel" to "ग्राहकाने रद्द करण्यास सांगितले",
-                "Wrong pickup location" to "चुकीचे पिकअप ठिकाण",
-                "Vehicle / personal issue" to "वाहन किंवा वैयक्तिक अडचण"
+                Triple("Customer not responding", "ग्राहक प्रतिसाद देत नाही", Icons.Default.PhoneMissed),
+                Triple("Customer asked to cancel", "ग्राहकाने रद्द करण्यास सांगितले", Icons.Default.PersonOff),
+                Triple("Wrong pickup location", "चुकीचे पिकअप ठिकाण", Icons.Default.WrongLocation),
+                Triple("Vehicle / personal issue", "वाहन किंवा वैयक्तिक अडचण", Icons.Default.Build)
             )
-            AlertDialog(
+            var selectedReason by remember { mutableStateOf(reasons.first().first) }
+
+            androidx.compose.ui.window.Dialog(
                 onDismissRequest = { showCancelDialog = false },
-                title = {
-                    Text(
-                        if (isMr) "राईड रद्द करायची का?" else "Cancel this ride?",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            if (isMr) "कृपया कारण निवडा:" else "Select a reason:",
-                            fontSize = 13.sp,
-                            color = PartnerTextSecondary
-                        )
-                        reasons.forEach { (en, mr) ->
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.White,
+                    shadowElevation = 16.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFFEF2F2),
-                                border = BorderStroke(1.dp, PartnerRed.copy(alpha = 0.25f)),
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    showCancelDialog = false
-                                    onCancelRide(ride.bookingId, en)
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFEE2E2),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Cancel,
+                                        contentDescription = null,
+                                        tint = PartnerRed,
+                                        modifier = Modifier.size(24.dp)
+                                    )
                                 }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isMr) "राईड रद्द करायची का?" else "Cancel this ride?",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 17.sp,
+                                    color = PartnerTextPrimary
+                                )
+                                Text(
+                                    text = if (isMr) "कृपया योग्य कारण निवडा" else "Select a reason below",
+                                    fontSize = 12.sp,
+                                    color = PartnerTextSecondary
+                                )
+                            }
+                            IconButton(
+                                onClick = { showCancelDialog = false },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Close", tint = PartnerTextSecondary, modifier = Modifier.size(20.dp))
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            reasons.forEach { (en, mr, icon) ->
+                                val active = selectedReason == en
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (active) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                                    border = BorderStroke(
+                                        width = if (active) 1.5.dp else 1.dp,
+                                        color = if (active) PartnerRed else PartnerBorder
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedReason = en }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (active) Color(0xFFFEE2E2) else Color(0xFFE2E8F0).copy(alpha = 0.65f),
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = null,
+                                                    tint = if (active) PartnerRed else Color(0xFF475569),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = if (isMr) mr else en,
+                                            color = if (active) Color(0xFF991B1B) else PartnerTextPrimary,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (active) {
+                                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = PartnerRed, modifier = Modifier.size(19.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showCancelDialog = false },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.2.dp, Color(0xFFCBD5E1)),
+                                modifier = Modifier.weight(1f).height(46.dp)
                             ) {
                                 Text(
-                                    text = if (isMr) mr else en,
-                                    color = Color(0xFF991B1B),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    text = if (isMr) "सुरू ठेवा" else "Keep Ride",
+                                    color = PartnerTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    showCancelDialog = false
+                                    onCancelRide(ride.bookingId, selectedReason)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
+                                shape = RoundedCornerShape(12.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                                modifier = Modifier.weight(1f).height(46.dp)
+                            ) {
+                                Text(
+                                    text = if (isMr) "रद्द करा" else "Cancel Ride",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = { showCancelDialog = false }) {
-                        Text(if (isMr) "मागे जा" else "Keep Ride")
-                    }
                 }
-            )
+            }
         }
 
         // Brief Ride Accepted Celebration Animation Overlay

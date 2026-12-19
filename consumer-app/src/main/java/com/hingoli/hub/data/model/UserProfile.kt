@@ -22,6 +22,7 @@ data class UpdateProfileRequest(
     @SerializedName("gender") val gender: String? = null,
     @SerializedName("date_of_birth") val dateOfBirth: String? = null,
     @SerializedName("avatar_url") val avatarUrl: String? = null,
+    @SerializedName("avatar_base64") val avatarBase64: String? = null,
     @SerializedName("password") val password: String? = null
 )
 

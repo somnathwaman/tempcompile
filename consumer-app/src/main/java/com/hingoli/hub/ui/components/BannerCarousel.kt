@@ -68,12 +68,12 @@ fun BannerCarousel(
                 .fillMaxWidth()
                 .height(152.dp),
             contentPadding = if (isCarousel) {
-                PaddingValues(horizontal = 26.dp)
+                PaddingValues(horizontal = 32.dp)
             } else {
                 PaddingValues(horizontal = 16.dp)
             },
-            pageSpacing = 10.dp,
-            beyondViewportPageCount = 1
+            pageSpacing = 6.dp,
+            beyondViewportPageCount = 2
         ) { page ->
             val realIndex = page % banners.size
             val banner = banners[realIndex]
@@ -94,10 +94,10 @@ fun BannerCarousel(
                         val pageOffset = (
                             (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                         ).absoluteValue
-                        val scale = 1f - (pageOffset * 0.06f).coerceIn(0f, 0.06f)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 0.80f + (1f - pageOffset.coerceIn(0f, 1f)) * 0.20f
+                        // Only subtly scale vertically so side peeks hug tightly with minimal whitespace
+                        val scaleYVal = 1f - (pageOffset * 0.06f).coerceIn(0f, 0.06f)
+                        scaleY = scaleYVal
+                        alpha = 0.86f + (1f - pageOffset.coerceIn(0f, 1f)) * 0.14f
                     }
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFE2E8F0))
