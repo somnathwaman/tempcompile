@@ -12,8 +12,8 @@ import javax.inject.Singleton
 class RazorpayCheckoutManager @Inject constructor() {
 
     companion object {
-        // Public Razorpay publishable Key ID matching web/api/v1/index.php
-        private const val RAZORPAY_PUBLIC_KEY_ID = "rzp_live_RrqH1rKPqejvOQ"
+        // Fallback public Razorpay publishable Key ID; overridden dynamically by POST /api/v1/orders razorpay_key_id
+        private const val RAZORPAY_PUBLIC_KEY_ID = "rzp_live_Tf9wdStc8EbrxZ"
         private const val TAG = "RazorpayCheckout"
     }
 
@@ -27,6 +27,7 @@ class RazorpayCheckoutManager @Inject constructor() {
         orderNumber: String,
         customerName: String,
         customerPhone: String,
+        razorpayKeyId: String? = null,
         onSuccess: (paymentId: String, signature: String) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -36,7 +37,8 @@ class RazorpayCheckoutManager @Inject constructor() {
         try {
             Checkout.preload(activity.applicationContext)
             val checkout = Checkout()
-            checkout.setKeyID(RAZORPAY_PUBLIC_KEY_ID)
+            val activeKeyId = razorpayKeyId?.trim()?.takeIf { it.startsWith("rzp_") } ?: RAZORPAY_PUBLIC_KEY_ID
+            checkout.setKeyID(activeKeyId)
 
             val options = JSONObject().apply {
                 put("name", "Hingoli Connect")

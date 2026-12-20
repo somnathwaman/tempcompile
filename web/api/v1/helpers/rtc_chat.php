@@ -444,8 +444,9 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
 
     // GET /calls/incoming (supports partner JWT or customer ?for=customer&user_id=...)
     if ($action === 'incoming' && $method === 'GET') {
-        // Expire stale ringing calls older than 90 seconds
+        // Expire stale ringing calls (>90s) and enforce 5-minute (300s) hard cap on connected calls
         $db->exec("UPDATE webrtc_calls SET status = 'missed', ended_at = NOW() WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+        $db->exec("UPDATE webrtc_calls SET status = 'ended', ended_at = NOW() WHERE status = 'connected' AND answered_at IS NOT NULL AND answered_at < DATE_SUB(NOW(), INTERVAL 300 SECOND)");
         if ((getQueryParam('for') ?: '') === 'customer') {
             $authUser = requireAuth();
             $uid = (int)$authUser['user_id'];
@@ -488,7 +489,17 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         if ($actorId <= 0 || ($jwt['type'] ?? 'access') === 'refresh') {
             errorResponse('Unauthorized', 401);
         }
-        $ownStmt = $db->prepare("SELECT * FROM webrtc_calls WHERE call_id = ? LIMIT 1");
+        $ownStmt = $db->prepare("
+            SELECT *,
+                   CASE
+                       WHEN status = 'connected' AND answered_at IS NOT NULL
+                           THEN TIMESTAMPDIFF(SECOND, answered_at, NOW())
+                       ELSE 0
+                   END AS elapsed_seconds
+            FROM webrtc_calls
+            WHERE call_id = ?
+            LIMIT 1
+        ");
         $ownStmt->execute([$callId]);
         $callRow = $ownStmt->fetch();
         if (!$callRow) {
@@ -500,18 +511,48 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             errorResponse('Not authorized for this call', 403);
         }
 
+        // Enforce 5-minute (300s) server-side hard limit on all in-app calls
+        $maxCallSeconds = 300;
+        $elapsedSeconds = max(0, (int)($callRow['elapsed_seconds'] ?? 0));
+        if ($callRow['status'] === 'connected' && !empty($callRow['answered_at']) && $elapsedSeconds >= $maxCallSeconds) {
+            $endUpd = $db->prepare("UPDATE webrtc_calls SET status = 'ended', ended_at = NOW() WHERE call_id = ? AND status = 'connected'");
+            $endUpd->execute([$callId]);
+            $callRow['status'] = 'ended';
+            if ($endUpd->rowCount() > 0) {
+                $limitData = ['type' => 'call_ended', 'call_id' => $callId, 'status' => 'ended', 'reason' => 'max_duration'];
+                if ($callRow['callee_type'] === 'partner' && function_exists('hc_push_to_partner')) {
+                    hc_push_to_partner($db, (int)$callRow['callee_id'], 'Call ended (5-min limit)', '', $limitData, true);
+                } elseif ($callRow['callee_type'] === 'customer' && function_exists('hc_push_to_user')) {
+                    hc_push_to_user($db, (int)$callRow['callee_id'], 'Call ended (5-min limit)', '', $limitData, true);
+                }
+                if ($callRow['caller_type'] === 'partner' && function_exists('hc_push_to_partner')) {
+                    hc_push_to_partner($db, (int)$callRow['caller_id'], 'Call ended (5-min limit)', '', $limitData, true);
+                } elseif ($callRow['caller_type'] === 'customer' && function_exists('hc_push_to_user')) {
+                    hc_push_to_user($db, (int)$callRow['caller_id'], 'Call ended (5-min limit)', '', $limitData, true);
+                }
+            }
+        }
+
         // POST /calls/{id}/answer
         if ($sub === 'answer' && $method === 'POST') {
             $body = getJsonBody();
             $sdpAnswer = (string)($body['sdp_answer'] ?? '');
             $db->prepare("UPDATE webrtc_calls SET sdp_answer = ?, status = 'connected', answered_at = NOW() WHERE call_id = ?")
                 ->execute([$sdpAnswer, $callId]);
-            successResponse(['call_id' => $callId, 'status' => 'connected'], 'Call connected');
+            successResponse([
+                'call_id' => $callId,
+                'status' => 'connected',
+                'max_duration_seconds' => $maxCallSeconds,
+                'remaining_seconds' => $maxCallSeconds,
+            ], 'Call connected');
             return;
         }
 
         // POST /calls/{id}/ice
         if ($sub === 'ice' && $method === 'POST') {
+            if ($callRow['status'] !== 'ringing' && $callRow['status'] !== 'connected') {
+                errorResponse('Call has ended', 410);
+            }
             $body = getJsonBody();
             $side = $isCallee ? 'callee' : 'caller';
             $cand = (string)($body['candidate_sdp'] ?? '');
@@ -540,6 +581,10 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $iStmt->execute([$callId, $peerSide, $afterIce]);
             $ice = $iStmt->fetchAll();
 
+            $remaining = $callRow['status'] === 'connected'
+                ? max(0, $maxCallSeconds - $elapsedSeconds)
+                : $maxCallSeconds;
+
             successResponse([
                 'call_id' => (int)$callRow['call_id'],
                 'status' => (string)$callRow['status'],
@@ -548,6 +593,8 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                 'caller_name' => $callRow['caller_name'],
                 'callee_name' => $callRow['callee_name'],
                 'listing_title' => $callRow['listing_title'],
+                'max_duration_seconds' => $maxCallSeconds,
+                'remaining_seconds' => $remaining,
                 'peer_ice' => $ice,
             ]);
             return;

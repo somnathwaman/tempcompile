@@ -29,6 +29,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -589,6 +592,18 @@ fun HomeScreen(
                     },
                     onBookRedirectChat = bookAgencyFromHomeAndOpenChat
                 )
+            }
+
+            if (uiState.popularBusinesses.isNotEmpty()) {
+                item(key = "home_popular_hingoli_shops") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PopularHingoliShopsSection(
+                        shops = uiState.popularBusinesses,
+                        isMarathi = isMarathi,
+                        onShopClick = onListingClick,
+                        onViewAllClick = { onViewAllClick("business") }
+                    )
+                }
             }
 
             item(key = "home_social_footer_compact") {
@@ -1370,6 +1385,153 @@ private fun GridShopProductCard(
                 fontWeight = FontWeight.Bold,
                 color = OnSurface
             )
+        }
+    }
+}
+
+/**
+ * 2-row horizontal scrollable grid of popular Hingoli businesses across balanced categories.
+ */
+@Composable
+private fun PopularHingoliShopsSection(
+    shops: List<com.hingoli.hub.data.model.BusinessDirectoryItem>,
+    isMarathi: Boolean,
+    onShopClick: (Long) -> Unit,
+    onViewAllClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isMarathi) "लोकप्रिय हिंगोली दुकाने" else "Popular Hingoli Shops",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isMarathi) "स्थानिक व्यवसाय, हॉटेल्स व संस्था" else "Local businesses, hotels & stores",
+                    fontSize = 11.sp,
+                    color = SlateGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(
+                onClick = onViewAllClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (isMarathi) "सर्व पहा →" else "View All →",
+                    color = DirectoryIndigo,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+
+        LazyHorizontalGrid(
+            rows = GridCells.Fixed(2),
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(174.dp)
+        ) {
+            gridItems(shops, key = { "pop_biz_${it.listingId}" }) { shop ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, BorderLight),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .width(214.dp)
+                        .fillMaxHeight()
+                        .clickable { onShopClick(shop.listingId) }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DirectoryIndigoSoft)
+                        ) {
+                            SmoothThumbImage(
+                                url = shop.mainImageUrl,
+                                contentDescription = shop.title,
+                                modifier = Modifier.fillMaxSize(),
+                                targetWidthPx = 200,
+                                targetHeightPx = 200
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = shop.title,
+                                color = TextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = shop.displayCategory(isMarathi),
+                                color = DirectoryIndigo,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (shop.avgRating > 0.0) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFECFDF5)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = SuccessGreen,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(
+                                            text = String.format(java.util.Locale.US, "%.1f", shop.avgRating),
+                                            color = Color(0xFF065F46),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

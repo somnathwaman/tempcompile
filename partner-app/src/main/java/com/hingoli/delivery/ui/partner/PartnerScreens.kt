@@ -28,7 +28,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.hingoli.core.share.BusinessShareCardHelper
+import com.hingoli.core.share.BusinessShareData
 import com.hingoli.delivery.data.model.*
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -49,6 +52,9 @@ fun PartnerHomeScreen(
     val role = profile?.roleEnum ?: state.selectedRole
     val accent = roleColor(role)
     val dash = state.dashboard
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isSharingHomeCard by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -544,6 +550,61 @@ fun PartnerHomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+
+                // High-CTR WhatsApp / Business Card Share CTA for listing owners
+                val shareListing = state.listings.firstOrNull()
+                if (shareListing != null && !role.isCaptain) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Button(
+                        enabled = !isSharingHomeCard,
+                        onClick = {
+                            isSharingHomeCard = true
+                            scope.launch {
+                                try {
+                                    val highlights = state.rateCard.take(3).map { item ->
+                                        val p = item.discountedPrice ?: item.price
+                                        "${item.name} • ₹${String.format(Locale.US, "%.0f", p)}"
+                                    }
+                                    BusinessShareCardHelper.shareBusinessCard(
+                                        context = context,
+                                        data = BusinessShareData(
+                                            listingId = shareListing.listingId,
+                                            title = shareListing.title,
+                                            categoryName = shareListing.categoryName.ifBlank { shareListing.listingType },
+                                            location = shareListing.location.ifBlank { shareListing.city },
+                                            phone = shareListing.phone.ifBlank { profile?.phone ?: "" },
+                                            rating = shareListing.avgRating,
+                                            reviewCount = shareListing.reviewCount,
+                                            isVerified = shareListing.isVerified,
+                                            imageUrl = shareListing.mainImageUrl,
+                                            description = shareListing.description,
+                                            highlights = highlights,
+                                            isMarathi = isMr
+                                        )
+                                    )
+                                } finally {
+                                    isSharingHomeCard = false
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        if (isSharingHomeCard) {
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isMr) "माझे बिझनेस कार्ड शेअर करा (WhatsApp)" else "Share My Business Card",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp
+                        )
+                    }
+                }
             }
         }
     }
@@ -758,7 +819,8 @@ fun PartnerRequestsScreen(
 @Composable
 fun PartnerManageScreen(
     state: PartnerUiState,
-    onCreateListing: (String, String, String, String, String) -> Unit,
+    onCreateListing: (String, String, String, String, String, Int?, Int?) -> Unit,
+    onLoadCategories: suspend (String, Int?) -> List<com.hingoli.delivery.data.model.PartnerCategoryDto> = { _, _ -> emptyList() },
     onToggleListingStatus: (Long, Boolean) -> Unit,
     onToggleProductStock: (Long, Boolean) -> Unit,
     onAddProduct: (String, Double, Double?, Int) -> Unit,
@@ -789,6 +851,7 @@ fun PartnerManageScreen(
             0 to (if (isMr) "दुकान माहिती" else "Shop Info")
         )
         PartnerRole.BUSINESS_DIRECTORY -> listOf(
+            3 to (if (isMr) "दर पत्रक / उत्पादने" else "Catalog / Rates"),
             0 to (if (isMr) "व्यवसाय माहिती" else "Business Info"),
             4 to (if (isMr) "नोकऱ्या (${state.jobs.size})" else "Jobs (${state.jobs.size})")
         )
@@ -865,31 +928,83 @@ fun PartnerManageScreen(
                         item { EmptyPartnerCard(if (isMr) "तुमची पहिली व्यवसाय/सेवा लिस्टिंग जोडण्यासाठी + Add दाबा." else "Tap + Add to create your Business or Service listing.") }
                     } else {
                         items(state.listings, key = { "lst_${it.listingId}" }) { lst ->
+                            val lstContext = LocalContext.current
+                            val lstScope = rememberCoroutineScope()
+                            var sharingThis by remember(lst.listingId) { mutableStateOf(false) }
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White,
                                 border = BorderStroke(1.dp, PartnerBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(lst.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if (lst.isVerified) {
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Icon(Icons.Default.Verified, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(16.dp))
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(lst.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                if (lst.isVerified) {
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Icon(Icons.Default.Verified, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(16.dp))
+                                                }
                                             }
+                                            Text("${lst.listingType.uppercase()} • ${lst.location.ifBlank { lst.city }}", fontSize = 11.5.sp, color = PartnerTextSecondary)
+                                            Text("Views ${lst.viewCount} • ★ ${String.format(Locale.US, "%.1f", lst.avgRating)} (${lst.reviewCount})", fontSize = 11.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold)
                                         }
-                                        Text("${lst.listingType.uppercase()} • ${lst.location.ifBlank { lst.city }}", fontSize = 11.5.sp, color = PartnerTextSecondary)
-                                        Text("Views ${lst.viewCount} • ★ ${String.format(Locale.US, "%.1f", lst.avgRating)} (${lst.reviewCount})", fontSize = 11.sp, color = PartnerBlue, fontWeight = FontWeight.SemiBold)
+                                        Switch(
+                                            checked = lst.status == "active",
+                                            onCheckedChange = { onToggleListingStatus(lst.listingId, it) }
+                                        )
                                     }
-                                    Switch(
-                                        checked = lst.status == "active",
-                                        onCheckedChange = { onToggleListingStatus(lst.listingId, it) }
-                                    )
+                                    OutlinedButton(
+                                        enabled = !sharingThis,
+                                        onClick = {
+                                            sharingThis = true
+                                            lstScope.launch {
+                                                try {
+                                                    val highlights = state.rateCard.take(3).map { item ->
+                                                        val p = item.discountedPrice ?: item.price
+                                                        "${item.name} • ₹${String.format(Locale.US, "%.0f", p)}"
+                                                    }
+                                                    BusinessShareCardHelper.shareBusinessCard(
+                                                        context = lstContext,
+                                                        data = BusinessShareData(
+                                                            listingId = lst.listingId,
+                                                            title = lst.title,
+                                                            categoryName = lst.categoryName.ifBlank { lst.listingType },
+                                                            location = lst.location.ifBlank { lst.city },
+                                                            phone = lst.phone.ifBlank { state.profile?.phone ?: "" },
+                                                            rating = lst.avgRating,
+                                                            reviewCount = lst.reviewCount,
+                                                            isVerified = lst.isVerified,
+                                                            imageUrl = lst.mainImageUrl,
+                                                            description = lst.description,
+                                                            highlights = highlights,
+                                                            isMarathi = isMr
+                                                        )
+                                                    )
+                                                } finally {
+                                                    sharingThis = false
+                                                }
+                                            }
+                                        },
+                                        border = BorderStroke(1.dp, PartnerOrange),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                                    ) {
+                                        if (sharingThis) {
+                                            CircularProgressIndicator(color = PartnerOrange, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                        } else {
+                                            Icon(Icons.Default.Share, contentDescription = null, tint = PartnerOrange, modifier = Modifier.size(16.dp))
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isMr) "बिझनेस कार्ड शेअर करा (फोटो + लिंक)" else "Share Business Card (Photo + Link)",
+                                            color = PartnerOrange,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1062,6 +1177,30 @@ fun PartnerManageScreen(
         var type by remember { mutableStateOf(if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business") }
         var desc by remember { mutableStateOf("") }
         var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
+        var parentCats by remember(type) { mutableStateOf<List<com.hingoli.delivery.data.model.PartnerCategoryDto>>(emptyList()) }
+        var subCats by remember(type) { mutableStateOf<List<com.hingoli.delivery.data.model.PartnerCategoryDto>>(emptyList()) }
+        var pickedCat by remember(type) { mutableStateOf<com.hingoli.delivery.data.model.PartnerCategoryDto?>(null) }
+        var pickedSub by remember(type) { mutableStateOf<com.hingoli.delivery.data.model.PartnerCategoryDto?>(null) }
+        var loadingCats by remember(type) { mutableStateOf(false) }
+        var loadingSubs by remember(type) { mutableStateOf(false) }
+
+        LaunchedEffect(type) {
+            loadingCats = true
+            parentCats = onLoadCategories(type, null)
+            loadingCats = false
+        }
+        LaunchedEffect(pickedCat?.categoryId, type) {
+            val p = pickedCat
+            pickedSub = null
+            if (p == null) {
+                subCats = emptyList()
+                return@LaunchedEffect
+            }
+            loadingSubs = true
+            subCats = onLoadCategories(type, p.categoryId)
+            loadingSubs = false
+        }
+
         AlertDialog(
             onDismissRequest = { showAddListing = false },
             title = { Text(if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing") },
@@ -1072,17 +1211,50 @@ fun PartnerManageScreen(
                         FilterChip(selected = type == "services", onClick = { type = "services" }, label = { Text("Service") })
                         FilterChip(selected = type == "business", onClick = { type = "business" }, label = { Text("Business") })
                     }
+                    PartnerCategoryPickerField(
+                        label = if (isMr) "मुख्य श्रेणी *" else "Category *",
+                        placeholder = if (isMr) "श्रेणी निवडा" else "Select category",
+                        items = parentCats,
+                        selected = pickedCat,
+                        isMr = isMr,
+                        isLoading = loadingCats,
+                        accent = roleColor(role),
+                        onSelect = { pickedCat = it }
+                    )
+                    if (pickedCat != null) {
+                        PartnerCategoryPickerField(
+                            label = if (isMr) "उप-श्रेणी *" else "Sub-category *",
+                            placeholder = if (subCats.isEmpty() && !loadingSubs) (if (isMr) "उप-श्रेणी उपलब्ध नाही" else "None") else (if (isMr) "उप-श्रेणी निवडा" else "Select sub-category"),
+                            items = subCats,
+                            selected = pickedSub,
+                            isMr = isMr,
+                            isLoading = loadingSubs,
+                            enabled = subCats.isNotEmpty() || loadingSubs,
+                            accent = roleColor(role),
+                            onSelect = { pickedSub = it }
+                        )
+                    }
                     OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Hingoli Area / Address") })
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") })
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (title.isNotBlank()) {
-                        onCreateListing(title.trim(), type, desc.trim(), loc.trim(), state.profile?.phone ?: "")
+                val categoryReady = pickedCat != null && (subCats.isEmpty() || pickedSub != null)
+                Button(
+                    enabled = title.isNotBlank() && categoryReady,
+                    onClick = {
+                        onCreateListing(
+                            title.trim(),
+                            type,
+                            desc.trim(),
+                            loc.trim(),
+                            state.profile?.phone ?: "",
+                            pickedSub?.categoryId ?: pickedCat?.categoryId,
+                            pickedCat?.categoryId
+                        )
                         showAddListing = false
                     }
-                }) { Text("Publish Live") }
+                ) { Text("Publish Live") }
             },
             dismissButton = { TextButton(onClick = { showAddListing = false }) { Text("Cancel") } }
         )

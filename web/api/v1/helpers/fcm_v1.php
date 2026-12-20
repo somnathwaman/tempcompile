@@ -119,8 +119,8 @@ function sendFcmNotification(string $fcmToken, string $title, string $body, arra
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 1,
-        CURLOPT_TIMEOUT => 2,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_TIMEOUT => 5,
         CURLOPT_HTTPHEADER => [
             'Authorization: Bearer ' . $auth['token'],
             'Content-Type: application/json',
@@ -163,6 +163,101 @@ function hc_push_to_user(PDO $db, int $userId, string $title, string $body, arra
         error_log('hc_push_to_user err: ' . $e->getMessage());
         return 0;
     }
+}
+
+/**
+ * Send a high-priority data-only FCM HTTP v1 message to multiple tokens in parallel (curl_multi).
+ * Used for instant ride_taken / dismissal broadcasts without blocking the accepting driver.
+ */
+function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array $data = []): int {
+    $cleanTokens = [];
+    foreach ($tokens as $t) {
+        $t = trim((string)$t);
+        if ($t !== '') $cleanTokens[$t] = true;
+    }
+    $uniqueTokens = array_keys($cleanTokens);
+    if (empty($uniqueTokens)) return 0;
+
+    $auth = hc_fcm_access_token();
+    if (!$auth) return 0;
+
+    $strData = [
+        'title' => $title,
+        'body' => $body,
+    ];
+    foreach ($data as $k => $v) {
+        if ($v === null) continue;
+        $strData[(string)$k] = is_bool($v) ? ($v ? 'true' : 'false') : (string)$v;
+    }
+
+    $url = 'https://fcm.googleapis.com/v1/projects/' . $auth['project_id'] . '/messages:send';
+    $headers = [
+        'Authorization: Bearer ' . $auth['token'],
+        'Content-Type: application/json',
+    ];
+
+    $mh = curl_multi_init();
+    $handles = [];
+    foreach ($uniqueTokens as $tok) {
+        $ch = curl_init($url);
+        $payload = json_encode([
+            'message' => [
+                'token' => $tok,
+                'data' => $strData,
+                'android' => [
+                    'priority' => 'HIGH',
+                    'ttl' => '30s',
+                ],
+            ],
+        ]);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_POSTFIELDS => $payload,
+        ]);
+        curl_multi_add_handle($mh, $ch);
+        $handles[$tok] = $ch;
+    }
+
+    $running = null;
+    do {
+        $status = curl_multi_exec($mh, $running);
+        if ($running) {
+            curl_multi_select($mh, 0.2);
+        }
+    } while ($running > 0 && $status === CURLM_OK);
+
+    $sent = 0;
+    $deadTokens = [];
+    foreach ($handles as $tok => $ch) {
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $raw = (string)curl_multi_getcontent($ch);
+        if ($code >= 200 && $code < 300) {
+            $sent++;
+        } elseif ($code === 404 || str_contains($raw, 'UNREGISTERED') || str_contains($raw, 'NotRegistered')) {
+            $deadTokens[] = $tok;
+        }
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+    }
+    curl_multi_close($mh);
+
+    if (!empty($deadTokens)) {
+        try {
+            $db = getDB();
+            $delP = $db->prepare("UPDATE partner_profiles SET fcm_token = NULL WHERE fcm_token = ?");
+            $delU = $db->prepare("DELETE FROM user_fcm_tokens WHERE fcm_token = ?");
+            foreach ($deadTokens as $dt) {
+                $delP->execute([$dt]);
+                $delU->execute([$dt]);
+            }
+        } catch (Throwable $ignore) {}
+    }
+
+    return $sent;
 }
 
 /**

@@ -303,6 +303,9 @@ data class CreateOrderResponse(
     
     @SerializedName("razorpay_order_id")
     val razorpayOrderId: String?,
+
+    @SerializedName("razorpay_key_id")
+    val razorpayKeyId: String? = null,
     
     @SerializedName("razorpay_error")
     val razorpayError: String?

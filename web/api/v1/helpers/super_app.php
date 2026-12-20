@@ -433,6 +433,33 @@ function handleBookings(string $method, array $subSegments = []): void {
                     );
                 } catch (Throwable $e) { /* non-fatal */ }
             }
+        } elseif (($row['booking_type'] ?? '') === 'transport' && function_exists('hc_broadcast_fcm_data')) {
+            // Unassigned ride cancelled while searching — dismiss notification on all matching drivers' phones
+            try {
+                $vc = (string)($row['vehicle_category'] ?? 'auto');
+                $targetRole = match ($vc) {
+                    'cab' => 'cab_rider',
+                    'tempo' => 'tempo_driver',
+                    default => 'auto_rider',
+                };
+                $otherStmt = $db->prepare("
+                    SELECT fcm_token
+                    FROM partner_profiles
+                    WHERE role = ?
+                      AND fcm_token IS NOT NULL AND fcm_token != ''
+                      AND (is_online = 1 OR updated_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE))
+                    LIMIT 50
+                ");
+                $otherStmt->execute([$targetRole]);
+                $otherTokens = $otherStmt->fetchAll(PDO::FETCH_COLUMN);
+                if (!empty($otherTokens)) {
+                    hc_broadcast_fcm_data($otherTokens, 'Ride Cancelled', 'Cancelled by customer', [
+                        'type' => 'ride_taken',
+                        'booking_id' => (string)$bid,
+                        'reason' => 'cancelled_by_customer',
+                    ]);
+                }
+            } catch (Throwable $e) { /* non-fatal */ }
         }
 
         successResponse(['booking_id' => $bid, 'status' => 'cancelled', 'reason' => $reason], 'Ride cancelled');

@@ -113,4 +113,7 @@ val PravasThemeColor = Color(0xFF4F46E5)      // Tab 4: प्रवास (Roya
 val PravasThemeDark = Color(0xFF3730A3)
 val ShodhThemeColor = Color(0xFF6D28D9)       // Tab 5: शोध/नोकरी (Deep Slate + Purple-Blue)
 val ShodhThemeDark = Color(0xFF1E293B)
+val DirectoryIndigo = Color(0xFF312E81)       // Business Directory Mini-App
+val DirectoryIndigoDark = Color(0xFF1E1B4B)
+val DirectoryIndigoSoft = Color(0xFFEEF2FF)
 

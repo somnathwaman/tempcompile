@@ -367,6 +367,7 @@ class BazaarCartManager @Inject constructor(
                 orderNumber = orderData.orderNumber,
                 customerName = buyerName,
                 customerPhone = buyerPhone,
+                razorpayKeyId = orderData.razorpayKeyId,
                 onSuccess = { paymentId, signature ->
                     verifyScope.launch {
                         val verifyRes = runCatching {

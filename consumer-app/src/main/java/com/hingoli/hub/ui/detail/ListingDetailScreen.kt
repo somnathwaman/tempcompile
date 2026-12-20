@@ -198,7 +198,9 @@ fun ListingDetailScreen(
                     MainImageSection(
                         images = if (allImages.isNotEmpty()) allImages else emptyList(),
                         onBackClick = onBackClick,
-                        listing = listing
+                        listing = listing,
+                        priceList = uiState.priceList,
+                        isMarathi = isMarathi
                     )
                     
                     Spacer(modifier = Modifier.height(16.dp))
@@ -493,9 +495,13 @@ fun ListingDetailScreen(
 private fun MainImageSection(
     images: List<ListingImage>,
     onBackClick: () -> Unit,
-    listing: Listing? = null
+    listing: Listing? = null,
+    priceList: List<PriceListItem> = emptyList(),
+    isMarathi: Boolean = true
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isSharingCard by remember { mutableStateOf(false) }
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
     val pagerState = rememberPagerState(pageCount = { images.size })
@@ -557,35 +563,61 @@ private fun MainImageSection(
                 )
             }
             
-            // Share button
+            // High-CTR Visual Business Card Share button (banner image + deep link)
             if (listing != null) {
                 IconButton(
+                    enabled = !isSharingCard,
                     onClick = {
-                        val shareText = buildString {
-                            append("Check out \"${listing.title}\" on HINGOLI CONNECT!\n\n")
-                            listing.price?.let { append("💰 Price: ₹${String.format("%,.0f", it)}\n") }
-                            listing.location?.let { append("📍 Location: $it\n") }
-                            ?: listing.city?.let { append("📍 Location: $it\n") }
-                            append("\n📲 Download HINGOLI CONNECT to view more:\n")
-                            append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
+                        isSharingCard = true
+                        scope.launch {
+                            try {
+                                val cat = listing.subcategoryName?.takeIf { it.isNotBlank() }
+                                    ?: listing.categoryName?.takeIf { it.isNotBlank() }
+                                    ?: listing.listingType.replaceFirstChar { it.uppercase() }
+                                val highlights = priceList.take(3).map { item ->
+                                    val p = item.discountedPrice ?: item.price
+                                    "${item.itemName} • ₹${String.format("%,.0f", p)}"
+                                }
+                                com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                                    context = context,
+                                    data = com.hingoli.core.share.BusinessShareData(
+                                        listingId = listing.listingId,
+                                        title = listing.title,
+                                        categoryName = cat,
+                                        location = listing.location?.ifBlank { listing.city ?: "Hingoli" } ?: (listing.city ?: "Hingoli"),
+                                        phone = listing.user?.phone,
+                                        rating = listing.avgRating,
+                                        reviewCount = listing.reviewCount,
+                                        isVerified = listing.isVerified,
+                                        imageUrl = listing.mainImageUrl ?: images.firstOrNull()?.imageUrl,
+                                        description = listing.description,
+                                        highlights = highlights,
+                                        isMarathi = isMarathi
+                                    )
+                                )
+                            } finally {
+                                isSharingCard = false
+                            }
                         }
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, shareText)
-                            putExtra(Intent.EXTRA_SUBJECT, "Check out ${listing.title} on HINGOLI CONNECT")
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share via"))
                     },
                     modifier = Modifier
                         .size(40.dp)
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = "Share",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    if (isSharingCard) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = "Share Business Card",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }

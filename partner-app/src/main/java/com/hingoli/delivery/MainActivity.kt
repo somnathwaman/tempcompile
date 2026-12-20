@@ -11,8 +11,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.platform.LocalContext
@@ -71,9 +84,37 @@ class MainActivity : ComponentActivity() {
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
     private val pendingChatThreadId = mutableStateOf<Long?>(null)
 
+    @Suppress("DEPRECATION")
+    private fun setLockScreenCallMode(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(enabled)
+            setTurnScreenOn(enabled)
+        } else {
+            if (enabled) {
+                window.addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            } else {
+                window.clearFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                )
+            }
+        }
+        if (enabled) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     private fun extractCallAction(intent: android.content.Intent?) {
         val action = intent?.getStringExtra(PartnerCallActionReceiver.EXTRA_CALL_ACTION)
         val cid = intent?.getLongExtra(PartnerCallActionReceiver.EXTRA_CALL_ID, 0L) ?: 0L
+        if (cid > 0L) {
+            setLockScreenCallMode(true)
+        }
         if (action == "accept" && cid > 0L) {
             PartnerRideAlertHelper.cancelIncomingCallNotification(this, cid)
             pendingAcceptCallId.value = cid
@@ -124,7 +165,8 @@ class MainActivity : ComponentActivity() {
                     pendingChatThreadId = pendingChatThreadId.value,
                     onConsumePendingChatThread = { pendingChatThreadId.value = null },
                     pendingDeepLinkUri = pendingDeepLinkUri.value,
-                    onConsumeDeepLink = { pendingDeepLinkUri.value = null }
+                    onConsumeDeepLink = { pendingDeepLinkUri.value = null },
+                    onSetLockScreenCallMode = { enabled -> setLockScreenCallMode(enabled) }
                 )
             }
         }
@@ -154,7 +196,8 @@ fun HingoliPartnerAppRoot(
     pendingChatThreadId: Long? = null,
     onConsumePendingChatThread: () -> Unit = {},
     pendingDeepLinkUri: String? = null,
-    onConsumeDeepLink: () -> Unit = {}
+    onConsumeDeepLink: () -> Unit = {},
+    onSetLockScreenCallMode: (Boolean) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -303,6 +346,28 @@ fun HingoliPartnerAppRoot(
             permPrefs.edit().putBoolean("initial_perms_requested", true).apply()
             requestCaptainPermissions()
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !permPrefs.getBoolean("fsi_prompted", false)) {
+            val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (!nm.canUseFullScreenIntent()) {
+                permPrefs.edit().putBoolean("fsi_prompted", true).apply()
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "लॉक स्क्रीनवर कॉल दिसण्यासाठी Full-screen notifications चालू करा.",
+                        actionLabel = "सेटिंग्ज",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        runCatching {
+                            val i = android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                android.net.Uri.parse("package:${context.packageName}")
+                            )
+                            context.startActivity(i)
+                        }
+                    }
+                }
+            }
+        }
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { tok -> if (!tok.isNullOrBlank()) viewModel.registerFcmToken(tok) }
@@ -359,9 +424,16 @@ fun HingoliPartnerAppRoot(
                     viewModel.refreshActiveChatMessages()
                 }
                 "new_ride" -> if (role.isRider) viewModel.pollNearbyRides {}
+                "ride_taken" -> if (role.isRider) {
+                    val bid = ev.data["booking_id"]?.toLongOrNull() ?: 0L
+                    val reason = ev.data["reason"] ?: "accepted_by_other"
+                    if (bid > 0L) PartnerRideAlertHelper.cancelRideNotification(context, bid)
+                    viewModel.handleRideTaken(bid, reason)
+                }
                 "ride_cancelled_by_customer" -> if (role.isRider) {
                     val bid = ev.data["booking_id"]?.toLongOrNull() ?: 0L
                     val reason = ev.data["reason"] ?: ev.data["body"] ?: "Cancelled by customer"
+                    if (bid > 0L) PartnerRideAlertHelper.cancelRideNotification(context, bid)
                     viewModel.handleCustomerCancelled(bid, reason)
                 }
                 "new_delivery" -> if (role.isDeliveryBoy) viewModel.pollNearbyDeliveries {}
@@ -645,6 +717,7 @@ fun HingoliPartnerAppRoot(
             PartnerAuthMode.REGISTER -> PartnerRegisterKycScreen(
                 state = state,
                 onBack = { viewModel.setAuthMode(PartnerAuthMode.JOIN_AS) },
+                onLoadCategories = viewModel::fetchCategories,
                 onSubmit = viewModel::registerPartner
             )
             PartnerAuthMode.KYC_PENDING -> PartnerKycPendingScreen(
@@ -997,7 +1070,10 @@ fun HingoliPartnerAppRoot(
                         },
                         onToggleLanguage = viewModel::toggleLanguage,
                         onActivatePass = viewModel::activateDailyPass,
-                        onAcceptRide = viewModel::acceptRide,
+                        onAcceptRide = { bid ->
+                            PartnerRideAlertHelper.cancelRideNotification(context, bid)
+                            viewModel.acceptRide(bid)
+                        },
                         onStartRide = viewModel::startRideWithPin,
                         onCompleteRide = viewModel::completeRide,
                         onRequestPermissions = { requestCaptainPermissions() }
@@ -1023,6 +1099,7 @@ fun HingoliPartnerAppRoot(
                     PartnerManageScreen(
                         state = state,
                         onCreateListing = viewModel::createListing,
+                        onLoadCategories = viewModel::fetchCategories,
                         onToggleListingStatus = viewModel::toggleListingStatus,
                         onToggleProductStock = viewModel::toggleProductStock,
                         onAddProduct = viewModel::addProduct,
@@ -1070,8 +1147,14 @@ fun HingoliPartnerAppRoot(
             IncomingRideOfferOverlay(
                 ride = offer,
                 isMr = state.isMarathi,
-                onAccept = viewModel::acceptRide,
-                onDecline = viewModel::declineRide
+                onAccept = { bid ->
+                    PartnerRideAlertHelper.cancelRideNotification(context, bid)
+                    viewModel.acceptRide(bid)
+                },
+                onDecline = { bid, reason ->
+                    PartnerRideAlertHelper.cancelRideNotification(context, bid)
+                    viewModel.declineRide(bid, reason)
+                }
             )
         }
     } else if (role.isDeliveryBoy) {
@@ -1266,8 +1349,53 @@ fun HingoliPartnerAppRoot(
         }
     }
 
+    LaunchedEffect(incoming?.callId, activeCall?.callId) {
+        onSetLockScreenCallMode(incoming != null || activeCall != null)
+    }
+
     if (incoming != null && activeCall == null) {
-        // Guaranteed top-layer Dialog above Google Maps, Scaffold, Chat & Popup Ads!
+        // Play looping ringtone + vibration while the in-app full-screen call screen is visible
+        DisposableEffect(incoming.callId) {
+            val mp = runCatching {
+                val ringUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+                    ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                android.media.MediaPlayer().apply {
+                    setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    setDataSource(context, ringUri)
+                    isLooping = true
+                    prepare()
+                    start()
+                }
+            }.getOrNull()
+
+            @Suppress("DEPRECATION")
+            val vibrator = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+                } else {
+                    context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                }
+            }.getOrNull()
+            runCatching {
+                if (vibrator?.hasVibrator() == true) {
+                    val pattern = longArrayOf(0, 700, 500, 700, 500)
+                    vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, 0))
+                }
+            }
+
+            onDispose {
+                runCatching { mp?.stop() }
+                runCatching { mp?.release() }
+                runCatching { vibrator?.cancel() }
+            }
+        }
+
+        // Sliding-down top in-app popup (NOT full screen) rendered above Maps, Scaffold, Chat & Popup Ads
         androidx.compose.ui.window.Dialog(
             onDismissRequest = {},
             properties = androidx.compose.ui.window.DialogProperties(
@@ -1277,6 +1405,27 @@ fun HingoliPartnerAppRoot(
                 dismissOnClickOutside = false
             )
         ) {
+            var visible by remember(incoming.callId) { mutableStateOf(false) }
+            LaunchedEffect(incoming.callId) { visible = true }
+            val pulseTransition = rememberInfiniteTransition(label = "incoming_call_pulse")
+            val pulseScale1 by pulseTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.45f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1100, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "pulse_scale_1"
+            )
+            val pulseAlpha1 by pulseTransition.animateFloat(
+                initialValue = 0.45f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1100, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "pulse_alpha_1"
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1284,79 +1433,101 @@ fun HingoliPartnerAppRoot(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = PartnerNavy,
-                    shadowElevation = 18.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.65f)),
-                    modifier = Modifier.fillMaxWidth()
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = slideInVertically(
+                        initialOffsetY = { -it },
+                        animationSpec = tween(durationMillis = 280)
+                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = PartnerNavy,
+                        shadowElevation = 20.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, PartnerGreen.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(PartnerGreen.copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(26.dp))
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(56.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .scale(pulseScale1)
+                                            .clip(CircleShape)
+                                            .background(PartnerGreen.copy(alpha = pulseAlpha1))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(PartnerGreen.copy(alpha = 0.24f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Call,
+                                            contentDescription = null,
+                                            tint = Color(0xFF4ADE80),
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "इनकमिंग कॉल • In-App Audio",
+                                        color = Color(0xFF86EFAC),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = incoming.callerName,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = incoming.listingTitle ?: "Hingoli Connect कॉल",
+                                        color = Color.White.copy(alpha = 0.82f),
+                                        fontSize = 12.sp,
+                                        maxLines = 1
+                                    )
+                                }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "इनकमिंग कॉल (In-App Audio)",
-                                    color = Color(0xFF86EFAC),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = incoming.callerName,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = incoming.listingTitle ?: "Hingoli Connect कॉल",
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontSize = 12.sp,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    PartnerRideAlertHelper.cancelIncomingCallNotification(context, incoming.callId)
-                                    viewModel.endCallRemote(incoming.callId, "rejected")
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f).height(48.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("नाकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
-                            }
-                            Button(
-                                onClick = { answerIncomingCall(incoming) },
-                                colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1.25f).height(48.dp)
-                            ) {
-                                Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("स्वीकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Color.White)
+                                Button(
+                                    onClick = {
+                                        PartnerRideAlertHelper.cancelIncomingCallNotification(context, incoming.callId)
+                                        viewModel.endCallRemote(incoming.callId, "rejected")
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PartnerRed),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("नाकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { answerIncomingCall(incoming) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1.25f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("स्वीकारा", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = Color.White)
+                                }
                             }
                         }
                     }
@@ -1365,6 +1536,24 @@ fun HingoliPartnerAppRoot(
         }
     } else if (activeCall != null) {
         val displayCall = activeCall
+        val isPartnerCallConnected = state.callStatusText.contains("कनेक्ट झाले") ||
+            state.callStatusText.contains("Connected", ignoreCase = true)
+        var callRemainingSeconds by remember(displayCall.callId) { mutableIntStateOf(300) }
+        // Hard 5-minute (300s) call duration limit with live countdown & auto-disconnect
+        LaunchedEffect(displayCall.callId, isPartnerCallConnected) {
+            if (displayCall.callId <= 0L || !isPartnerCallConnected) return@LaunchedEffect
+            callRemainingSeconds = 300
+            while (callRemainingSeconds > 0) {
+                delay(1_000L)
+                callRemainingSeconds--
+            }
+            viewModel.updateCallStatus("5 मिनिटे पूर्ण — कॉल समाप्त होत आहे...")
+            rtcManager.value?.release()
+            rtcManager.value = null
+            isOutgoingWebRtcCall = false
+            outgoingAnswerApplied = false
+            viewModel.endCallRemote(displayCall.callId, "ended")
+        }
         Surface(modifier = Modifier.fillMaxSize(), color = PartnerNavy) {
             Column(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(28.dp),
@@ -1378,6 +1567,23 @@ fun HingoliPartnerAppRoot(
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 14.sp
                     )
+                    if (isPartnerCallConnected) {
+                        val mm = callRemainingSeconds / 60
+                        val ss = callRemainingSeconds % 60
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            color = if (callRemainingSeconds <= 30) PartnerRed.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "%02d:%02d शिल्लक • कमाल 5 मिनिटे", mm, ss),
+                                color = if (callRemainingSeconds <= 30) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
                     Box(
                         modifier = Modifier.size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),

@@ -248,7 +248,7 @@ function handlePartnerApi(string $method, array $segments): void {
                 hc_require_roles($partner, ['travel_agency']);
                 hc_partner_catalog_fleet($method, $partner, $sub2, $sub3);
             } elseif ($sub === 'rate-card') {
-                hc_require_roles($partner, ['service_provider']);
+                hc_require_roles($partner, ['service_provider', 'business_directory']);
                 hc_partner_catalog_rate_card($method, $partner, $sub2, $sub3);
             } else {
                 errorResponse('Endpoint not found', 404);
@@ -384,11 +384,11 @@ function hc_partner_register(): void {
         'business', 'business_directory' => 'business_directory',
         default => '',
     };
-    $name = preg_replace('/\s+/', ' ', trim((string)($body['name'] ?? '')));
-    $businessName = preg_replace('/\s+/', ' ', trim((string)($body['business_name'] ?? '')));
-    $address = preg_replace('/\s+/', ' ', trim((string)($body['address'] ?? '')));
-    $vehicleType = preg_replace('/\s+/', ' ', trim((string)($body['vehicle_type'] ?? '')));
-    $vehicleNumber = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['vehicle_number'] ?? ''))));
+    $name = mb_substr(preg_replace('/\s+/', ' ', trim((string)($body['name'] ?? ''))), 0, 120);
+    $businessName = mb_substr(preg_replace('/\s+/', ' ', trim((string)($body['business_name'] ?? ''))), 0, 160);
+    $address = mb_substr(preg_replace('/\s+/', ' ', trim((string)($body['address'] ?? ''))), 0, 255);
+    $vehicleType = mb_substr(preg_replace('/\s+/', ' ', trim((string)($body['vehicle_type'] ?? ''))), 0, 80);
+    $vehicleNumber = substr(strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['vehicle_number'] ?? '')))), 0, 40);
     $identityType = strtolower(preg_replace('/[^a-z_]/', '', trim((string)($body['identity_type'] ?? 'aadhaar'))));
     $identityNumber = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['identity_number'] ?? ''))));
     $password = (string)($body['password'] ?? '');
@@ -457,9 +457,18 @@ function hc_partner_register(): void {
     $savedSelfie = $saveKycImage($selfieB64, 'selfie');
     $savedVehicle = $saveKycImage($vehiclePhotoB64, 'veh');
 
+    $categoryId = isset($body['category_id']) && is_numeric($body['category_id']) ? (int)$body['category_id'] : null;
+    $subcategoryId = isset($body['subcategory_id']) && is_numeric($body['subcategory_id']) ? (int)$body['subcategory_id'] : null;
+    $categoryName = mb_substr(trim((string)($body['category_name'] ?? '')), 0, 100);
+    $subcategoryName = mb_substr(trim((string)($body['subcategory_name'] ?? '')), 0, 100);
+
     $docRef = json_encode([
         'identity_type' => $identityType,
         'identity_number' => substr($identityNumber, 0, 32),
+        'category_id' => $categoryId,
+        'subcategory_id' => $subcategoryId,
+        'category_name' => $categoryName,
+        'subcategory_name' => $subcategoryName,
         'photo_file' => $savedPhoto,
         'selfie_file' => $savedSelfie,
         'vehicle_photo_file' => $savedVehicle,
@@ -839,6 +848,29 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
                 'type' => 'ride_accepted',
                 'booking_id' => $bookingId,
             ], true);
+        } catch (Throwable $ignore) {}
+    }
+    // Immediately dismiss this ride notification & offer popup on all other drivers' phones in parallel
+    if (function_exists('hc_broadcast_fcm_data')) {
+        try {
+            $otherStmt = $db->prepare("
+                SELECT fcm_token
+                FROM partner_profiles
+                WHERE role = ?
+                  AND partner_id != ?
+                  AND fcm_token IS NOT NULL AND fcm_token != ''
+                  AND (is_online = 1 OR updated_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE))
+                LIMIT 50
+            ");
+            $otherStmt->execute([(string)$partner['role'], $pid]);
+            $otherTokens = $otherStmt->fetchAll(PDO::FETCH_COLUMN);
+            if (!empty($otherTokens)) {
+                hc_broadcast_fcm_data($otherTokens, 'Ride Accepted', 'Accepted by another driver', [
+                    'type' => 'ride_taken',
+                    'booking_id' => (string)$bookingId,
+                    'reason' => 'accepted_by_other',
+                ]);
+            }
         } catch (Throwable $ignore) {}
     }
     successResponse(hc_format_partner_ride($row), 'Ride accepted! Head to pickup and ask for the 4-digit PIN.');
@@ -2040,6 +2072,12 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
         $title = trim((string)($body['title'] ?? ''));
         $type = $partner['role'] === 'service_provider' ? 'services' : 'business';
         if ($title === '') errorResponse('Business or service title is required', 400);
+        $requestedCatId = (int)($body['subcategory_id'] ?? 0);
+        if ($requestedCatId <= 0) {
+            $requestedCatId = (int)($body['category_id'] ?? 0);
+        }
+        $parentCatId = (int)($body['parent_category_id'] ?? 0);
+        $defaultCatId = $type === 'business' ? 150088 : 120001;
         $payload = [
             'title' => $title,
             'listing_type' => $type,
@@ -2048,7 +2086,8 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
             'city' => trim((string)($body['city'] ?? 'Hingoli')),
             'phone' => trim((string)($body['phone'] ?? $partner['phone'])),
             'availability' => trim((string)($body['availability'] ?? '9 AM - 9 PM')),
-            'category_id' => (int)($body['category_id'] ?? ($type === 'business' ? 150088 : 150001)),
+            'category_id' => $requestedCatId > 0 ? $requestedCatId : $defaultCatId,
+            'parent_category_id' => $parentCatId > 0 ? $parentCatId : null,
         ];
         $editId = hc_queue_pending_edit($db, $pid, 'listing', null, 'create', $payload);
         successResponse(['edit_id' => $editId, 'title' => $title, 'listing_type' => $type, 'moderation_status' => 'pending'], 'Listing submitted for Hingoli Connect verification.', 202);

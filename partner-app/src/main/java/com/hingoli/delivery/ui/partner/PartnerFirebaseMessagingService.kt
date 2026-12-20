@@ -18,11 +18,23 @@ object PartnerPushBus {
     @Volatile
     var activeChatThreadId: Long = 0L
 
+    private val dismissedRideIds = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
+
     private val _events = MutableSharedFlow<PartnerPushEvent>(extraBufferCapacity = 16)
     val events = _events.asSharedFlow()
 
     private val _tokenUpdates = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val tokenUpdates = _tokenUpdates.asSharedFlow()
+
+    fun markRideDismissed(bookingId: Long) {
+        if (bookingId <= 0L) return
+        if (dismissedRideIds.size > 200) {
+            dismissedRideIds.clear()
+        }
+        dismissedRideIds.add(bookingId)
+    }
+
+    fun isRideDismissed(bookingId: Long): Boolean = bookingId > 0L && dismissedRideIds.contains(bookingId)
 
     fun emit(type: String, data: Map<String, String>) {
         _events.tryEmit(PartnerPushEvent(type, data))
@@ -83,6 +95,7 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
             }
             "new_ride" -> {
                 val bid = data["booking_id"]?.toLongOrNull() ?: 0L
+                if (bid > 0L && PartnerPushBus.isRideDismissed(bid)) return
                 val item = com.hingoli.delivery.data.model.PartnerRequestItem(
                     bookingId = bid,
                     pickupLocation = data["pickup"],
@@ -92,6 +105,13 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                 )
                 PartnerRideAlertHelper.showNearbyRideNotification(this, item)
             }
+            "ride_taken", "ride_cancelled_by_customer" -> {
+                val bid = data["booking_id"]?.toLongOrNull() ?: 0L
+                if (bid > 0L) {
+                    PartnerPushBus.markRideDismissed(bid)
+                    PartnerRideAlertHelper.cancelRideNotification(this, bid)
+                }
+            }
         }
         // Always notify foreground UI so it fetches the fresh event immediately
         PartnerPushBus.emit(type, data)
@@ -99,6 +119,10 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
 
     private fun isAppInForeground(): Boolean {
         return try {
+            val pm = getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isInteractive) return false
+            val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if (km.isKeyguardLocked) return false
             val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val procs = am.runningAppProcesses ?: return false
             procs.any {

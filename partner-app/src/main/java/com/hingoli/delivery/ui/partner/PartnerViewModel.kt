@@ -470,6 +470,7 @@ class PartnerViewModel @Inject constructor(
                 }
                 PartnerRole.BUSINESS_DIRECTORY -> {
                     launch { when (val r = repo.getRequests()) { is Result.Success -> _uiState.update { it.copy(requests = r.data) }; is Result.Error -> Unit } }
+                    launch { when (val rc = repo.getRateCard()) { is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }; is Result.Error -> Unit } }
                     launch { when (val ls = repo.getListings()) { is Result.Success -> _uiState.update { it.copy(listings = ls.data) }; is Result.Error -> Unit } }
                     launch { when (val jb = repo.getJobs()) { is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }; is Result.Error -> Unit } }
                     launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
@@ -894,7 +895,9 @@ class PartnerViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = repo.getNearbyRides(s.lastLat, s.lastLng)) {
                 is Result.Success -> {
-                    val fresh = r.data.nearbyRides.filterNot { it.bookingId in dismissedRideIds }
+                    val fresh = r.data.nearbyRides.filterNot {
+                        it.bookingId in dismissedRideIds || PartnerPushBus.isRideDismissed(it.bookingId)
+                    }
                     val offer = if (r.data.activeRides.isEmpty()) fresh.firstOrNull() else null
                     if (offer != null && notifiedRideIds.add(offer.bookingId)) {
                         onNewRideAlert(offer)
@@ -914,6 +917,7 @@ class PartnerViewModel @Inject constructor(
 
     fun declineRide(bookingId: Long, reason: String = "declined") {
         dismissedRideIds.add(bookingId)
+        PartnerPushBus.markRideDismissed(bookingId)
         _uiState.update {
             it.copy(
                 pendingRideOffer = if (it.pendingRideOffer?.bookingId == bookingId) null else it.pendingRideOffer,
@@ -1013,15 +1017,50 @@ class PartnerViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             pendingRideOffer = null,
+                            nearbyRides = it.nearbyRides.filterNot { ride -> ride.bookingId == bookingId },
                             message = if (it.isMarathi) "राईड स्वीकारली! सुरू करण्यासाठी ग्राहकाचा 4-अंकी PIN टाका."
                             else "Ride accepted! Enter customer's 4-digit PIN to start."
                         )
                     }
                     refreshAll()
                 }
-                is Result.Error -> _uiState.update { it.copy(pendingRideOffer = null, error = r.message) }
+                is Result.Error -> {
+                    dismissedRideIds.add(bookingId)
+                    PartnerPushBus.markRideDismissed(bookingId)
+                    _uiState.update {
+                        it.copy(
+                            pendingRideOffer = if (it.pendingRideOffer?.bookingId == bookingId) null else it.pendingRideOffer,
+                            nearbyRides = it.nearbyRides.filterNot { ride -> ride.bookingId == bookingId },
+                            error = r.message
+                        )
+                    }
+                    pollNearbyRides {}
+                }
             }
         }
+    }
+
+    fun handleRideTaken(bookingId: Long, reason: String = "accepted_by_other") {
+        if (bookingId > 0L) {
+            dismissedRideIds.add(bookingId)
+            PartnerPushBus.markRideDismissed(bookingId)
+        }
+        val wasOwnedByMe = bookingId > 0L && _uiState.value.activeRides.any { it.bookingId == bookingId }
+        if (wasOwnedByMe) return
+        _uiState.update { s ->
+            val hadOfferOpen = bookingId > 0L && s.pendingRideOffer?.bookingId == bookingId
+            val notice = when {
+                !hadOfferOpen -> s.message
+                reason == "cancelled_by_customer" -> "ग्राहकाने ही राईड रद्द केली आहे."
+                else -> "ही राईड दुसऱ्या ड्रायव्हरने स्वीकारली आहे."
+            }
+            s.copy(
+                pendingRideOffer = if (hadOfferOpen) null else s.pendingRideOffer,
+                nearbyRides = if (bookingId > 0L) s.nearbyRides.filterNot { it.bookingId == bookingId } else s.nearbyRides,
+                message = notice
+            )
+        }
+        pollNearbyRides {}
     }
 
     fun clearPinError() {
@@ -1080,6 +1119,10 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun handleCustomerCancelled(bookingId: Long, reason: String) {
+        if (bookingId > 0L) {
+            dismissedRideIds.add(bookingId)
+            PartnerPushBus.markRideDismissed(bookingId)
+        }
         val cleanReason = reason.ifBlank { "Cancelled by customer" }
         _uiState.update { s ->
             val wasActive = bookingId <= 0L ||
@@ -1087,6 +1130,7 @@ class PartnerViewModel @Inject constructor(
                 s.pendingRideOffer?.bookingId == bookingId
             s.copy(
                 activeRides = if (bookingId > 0L) s.activeRides.filterNot { it.bookingId == bookingId } else emptyList(),
+                nearbyRides = if (bookingId > 0L) s.nearbyRides.filterNot { it.bookingId == bookingId } else s.nearbyRides,
                 pendingRideOffer = if (s.pendingRideOffer?.bookingId == bookingId) null else s.pendingRideOffer,
                 customerCancelledAlert = if (wasActive) cleanReason else s.customerCancelledAlert
             )
@@ -1115,9 +1159,23 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun createListing(title: String, type: String, description: String, location: String, phone: String) {
+    suspend fun fetchCategories(type: String, parentId: Int? = null): List<PartnerCategoryDto> =
+        when (val r = repo.getCategories(type, parentId)) {
+            is Result.Success -> r.data
+            is Result.Error -> emptyList()
+        }
+
+    fun createListing(
+        title: String,
+        type: String,
+        description: String,
+        location: String,
+        phone: String,
+        categoryId: Int? = null,
+        parentCategoryId: Int? = null
+    ) {
         viewModelScope.launch {
-            when (val r = repo.createListing(title, type, description, location, phone)) {
+            when (val r = repo.createListing(title, type, description, location, phone, categoryId, parentCategoryId)) {
                 is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }

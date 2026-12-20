@@ -68,6 +68,11 @@ object PartnerRideAlertHelper {
         NotificationManagerCompat.from(context).cancel((10_000L + threadId).toInt())
     }
 
+    fun cancelRideNotification(context: Context, bookingId: Long) {
+        if (bookingId <= 0L) return
+        NotificationManagerCompat.from(context).cancel(bookingId.toInt())
+    }
+
     fun showNearbyRideNotification(context: Context, ride: PartnerRequestItem) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(

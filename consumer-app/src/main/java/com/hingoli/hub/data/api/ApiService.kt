@@ -638,4 +638,21 @@ interface ApiService {
         @Path("id") adId: Long,
         @Body body: com.hingoli.core.ads.PopupAdEventRequest
     ): Response<com.hingoli.core.ads.PopupAdEventResponse>
+
+    @GET("businesses/popular")
+    suspend fun getPopularBusinesses(
+        @Query("limit") limit: Int = 10
+    ): Response<ApiResponse<List<BusinessDirectoryItem>>>
+
+    @GET("businesses/categories")
+    suspend fun getBusinessCategories(): Response<ApiResponse<BusinessCategoriesResponse>>
+
+    @GET("businesses")
+    suspend fun getBusinessDirectory(
+        @Query("q") query: String? = null,
+        @Query("category_id") categoryId: Int? = null,
+        @Query("subcategory_id") subcategoryId: Int? = null,
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = 20
+    ): Response<ApiResponse<BusinessListResponse>>
 }

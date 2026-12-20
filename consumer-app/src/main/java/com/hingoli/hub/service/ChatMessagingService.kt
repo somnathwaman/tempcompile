@@ -195,6 +195,10 @@ class ChatMessagingService : FirebaseMessagingService() {
     
     private fun isAppInForeground(): Boolean {
         return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isInteractive) return false
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if (km.isKeyguardLocked) return false
             val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val procs = am.runningAppProcesses ?: return false
             procs.any {
@@ -255,6 +259,18 @@ class ChatMessagingService : FirebaseMessagingService() {
             this, notifId + 1000, acceptIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val declineIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("notificationType", "incoming_call")
+            putExtra("call_id", callId)
+            putExtra("caller_name", callerName)
+            putExtra("listing_title", contextTitle)
+            putExtra("call_action", "decline")
+        }
+        val declinePi = PendingIntent.getActivity(
+            this, notifId + 2000, declineIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val notif = NotificationCompat.Builder(this, CALL_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Incoming Call: $callerName")
@@ -266,6 +282,7 @@ class ChatMessagingService : FirebaseMessagingService() {
             .setOngoing(true)
             .setFullScreenIntent(contentPi, true)
             .setContentIntent(contentPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Decline", declinePi)
             .addAction(android.R.drawable.ic_menu_call, "Accept", acceptPi)
             .build()
 

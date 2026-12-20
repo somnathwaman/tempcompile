@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.model.AppStats
 import com.hingoli.hub.data.model.Banner
+import com.hingoli.hub.data.model.BusinessDirectoryItem
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.data.repository.SharedDataRepository
@@ -26,6 +27,7 @@ enum class CategoryFilter(val displayName: String, val displayNameMr: String, va
 data class HomeUiState(
     val servicesListings: List<Listing> = emptyList(),
     val businessListings: List<Listing> = emptyList(),
+    val popularBusinesses: List<BusinessDirectoryItem> = emptyList(),
     val jobsListings: List<Listing> = emptyList(),
     val shopProducts: List<ShopProduct> = emptyList(),
     val oldProducts: List<ShopProduct> = emptyList(), // Buy/Sell Old section - condition='old'
@@ -76,8 +78,9 @@ class HomeViewModel @Inject constructor(
         
         currentCity = city
         viewModelScope.launch {
-            // Load stats in parallel (fresh each time for accurate numbers)
+            // Load stats & balanced popular shops in parallel
             loadStats()
+            launch { loadPopularBusinesses() }
             
             // Check if cache is valid - instant load without loading state
             if (sharedDataRepository.isCacheValid()) {
@@ -113,6 +116,20 @@ class HomeViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load stats: ${e.message}")
+        }
+    }
+
+    private suspend fun loadPopularBusinesses() {
+        try {
+            val response = apiService.getPopularBusinesses(limit = 10)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val items = response.body()?.data.orEmpty()
+                if (items.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(popularBusinesses = items)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load popular businesses: ${e.message}")
         }
     }
     

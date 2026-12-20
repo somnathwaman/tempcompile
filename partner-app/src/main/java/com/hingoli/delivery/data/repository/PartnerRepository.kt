@@ -473,12 +473,41 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
-    suspend fun createListing(title: String, type: String, description: String, location: String, phone: String): Result<String> =
+    suspend fun getCategories(type: String, parentId: Int? = null): Result<List<PartnerCategoryDto>> =
         withContext(Dispatchers.IO) {
             try {
-                val res = api.createListing(
-                    mapOf("title" to title, "listing_type" to type, "description" to description, "location" to location, "phone" to phone)
+                val res = api.getCategories(type = type, parentId = parentId)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    Result.Success(res.body()?.data ?: emptyList())
+                } else {
+                    Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load categories"))
+                }
+            } catch (e: Exception) {
+                Result.Error(e.message ?: "Network error")
+            }
+        }
+
+    suspend fun createListing(
+        title: String,
+        type: String,
+        description: String,
+        location: String,
+        phone: String,
+        categoryId: Int? = null,
+        parentCategoryId: Int? = null
+    ): Result<String> =
+        withContext(Dispatchers.IO) {
+            try {
+                val body = mutableMapOf<String, Any?>(
+                    "title" to title,
+                    "listing_type" to type,
+                    "description" to description,
+                    "location" to location,
+                    "phone" to phone
                 )
+                if (categoryId != null && categoryId > 0) body["category_id"] = categoryId
+                if (parentCategoryId != null && parentCategoryId > 0) body["parent_category_id"] = parentCategoryId
+                val res = api.createListing(body)
                 if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Listing live")
                 else Result.Error(res.body()?.message ?: "Failed to create listing")
             } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
@@ -737,9 +766,16 @@ class PartnerRepository @Inject constructor(
     suspend fun getIncomingCalls(): Result<List<WebRtcCallInfo>> = withContext(Dispatchers.IO) {
         try {
             val res = api.getIncomingCalls()
-            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.data ?: emptyList())
-            else Result.Success(emptyList())
-        } catch (_: Exception) { Result.Success(emptyList()) }
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data ?: emptyList())
+            } else {
+                android.util.Log.w("PartnerRepo", "getIncomingCalls HTTP ${res.code()}: ${res.body()?.message}")
+                Result.Error(res.body()?.message ?: "HTTP ${res.code()}")
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("PartnerRepo", "getIncomingCalls failed", e)
+            Result.Error(e.message ?: "Network error")
+        }
     }
 
     suspend fun initiateCall(

@@ -240,30 +240,13 @@ fun AppNavigation(
             )
         }
 
-        // Businesses / Shodh Screen (opened from Home Search)
+        // Businesses Directory Mini-App Screen (opened from Popular Hingoli Shops → View All / deep links)
         composable(Screen.Businesses.route) {
-            CategoryScreen(
-                listingType = "business",
-                onCategoryClick = { categoryId, categoryName ->
-                    navController.navigate(
-                        Screen.Listings.createRoute("business", categoryId, categoryName)
-                    )
-                },
+            com.hingoli.hub.ui.business.BusinessDirectoryScreen(
                 onBackClick = { navController.popBackStack() },
-                onPostClick = {
-                    navController.navigate(Screen.PostListing.createRoute("business"))
-                },
-                onSuperAppNavigate = { route ->
-                    navController.navigate(route)
-                },
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
-                onBannerClick = { banner ->
-                    handleBannerNavigation(banner, navController, context)
-                },
-                preselectedFilter = shodhMode,
-                onConsumePreselectedFilter = onConsumeShodhMode,
                 settingsManager = settingsManager
             )
         }

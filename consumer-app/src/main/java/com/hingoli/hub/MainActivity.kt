@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -100,11 +101,21 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         val type = intent?.getStringExtra("notificationType")
         val callId = intent?.getLongExtra("call_id", 0L) ?: 0L
         if (type == "incoming_call" && callId > 0L) {
+            val action = intent.getStringExtra("call_action")
+            intent.removeExtra("call_action")
+            if (action == "decline") {
+                com.hingoli.hub.service.ChatMessagingService.cancelIncomingCallNotification(this, callId)
+                com.hingoli.hub.ui.call.ConsumerCallBus.clear()
+                lifecycleScope.launch {
+                    runCatching { apiService.endWebRtcCall(callId, mapOf("status" to "rejected")) }
+                }
+                moveTaskToBack(true)
+                return
+            }
             val caller = intent.getStringExtra("caller_name") ?: "Hingoli Partner"
             val title = intent.getStringExtra("listing_title") ?: "In-App Voice Call"
-            val autoAccept = intent.getStringExtra("call_action") == "accept"
+            val autoAccept = action == "accept"
             com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, caller, title, autoAccept)
-            intent.removeExtra("call_action")
         }
     }
 

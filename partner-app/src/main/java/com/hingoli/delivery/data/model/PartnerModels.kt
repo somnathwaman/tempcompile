@@ -112,12 +112,27 @@ data class PartnerPasswordLoginRequest(
     val password: String
 )
 
+data class PartnerCategoryDto(
+    @SerializedName("category_id") val categoryId: Int = 0,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    val name: String = "",
+    @SerializedName("name_mr") val nameMr: String? = null,
+    @SerializedName("listing_type") val listingType: String = "services"
+) {
+    fun displayName(isMarathi: Boolean): String =
+        if (isMarathi && !nameMr.isNullOrBlank()) nameMr else name
+}
+
 data class PartnerRegisterRequest(
     val phone: String,
     val name: String,
     val role: String,
     @SerializedName("business_name") val businessName: String = "",
     val address: String = "",
+    @SerializedName("category_id") val categoryId: Int? = null,
+    @SerializedName("subcategory_id") val subcategoryId: Int? = null,
+    @SerializedName("category_name") val categoryName: String = "",
+    @SerializedName("subcategory_name") val subcategoryName: String = "",
     @SerializedName("vehicle_type") val vehicleType: String = "",
     @SerializedName("vehicle_number") val vehicleNumber: String = "",
     @SerializedName("identity_type") val identityType: String = "aadhaar",

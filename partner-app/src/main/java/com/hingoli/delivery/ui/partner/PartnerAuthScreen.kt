@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hingoli.delivery.R
+import com.hingoli.delivery.data.model.PartnerCategoryDto
 import com.hingoli.delivery.data.model.PartnerRegisterRequest
 import com.hingoli.delivery.data.model.PartnerRole
 import kotlinx.coroutines.Dispatchers
@@ -711,17 +712,98 @@ private suspend fun uriToCompressedBase64(context: Context, uri: Uri): Pair<Bitm
     }
 
 /**
- * Punchy rounded photo capture/upload slot used inside KYC registration.
+ * Reusable live category / subcategory dropdown picker backed by GET /api/v1/categories.
+ */
+@Composable
+fun PartnerCategoryPickerField(
+    label: String,
+    placeholder: String,
+    items: List<PartnerCategoryDto>,
+    selected: PartnerCategoryDto?,
+    isMr: Boolean,
+    isLoading: Boolean = false,
+    enabled: Boolean = true,
+    accent: Color = PartnerTeal,
+    onSelect: (PartnerCategoryDto) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selected?.displayName(isMr) ?: "",
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            placeholder = { Text(if (isLoading) (if (isMr) "लोड होत आहे..." else "Loading...") else placeholder) },
+            leadingIcon = { Icon(Icons.Default.Category, contentDescription = null, tint = if (selected != null) accent else PartnerTextSecondary) },
+            trailingIcon = {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+                } else {
+                    Icon(
+                        if (expanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+                        contentDescription = null
+                    )
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(enabled = enabled && !isLoading && items.isNotEmpty()) { expanded = true }
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 300.dp)
+        ) {
+            items.forEach { cat ->
+                val enSuffix = if (isMr && !cat.nameMr.isNullOrBlank() && cat.name != cat.nameMr) " (${cat.name})" else ""
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "${cat.displayName(isMr)}$enSuffix",
+                            fontSize = 13.5.sp,
+                            fontWeight = if (selected?.categoryId == cat.categoryId) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected?.categoryId == cat.categoryId) accent else PartnerTextPrimary
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(cat)
+                    }
+                )
+            }
+        }
+    }
+}
+
+private suspend fun bitmapToCompressedBase64(bmp: Bitmap): Pair<Bitmap, String> =
+    withContext(Dispatchers.IO) {
+        val maxDim = 720
+        val ratio = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
+        val scaled = if (ratio < 1f) {
+            Bitmap.createScaledBitmap(bmp, (bmp.width * ratio).toInt(), (bmp.height * ratio).toInt(), true)
+        } else bmp
+        val baos = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 78, baos)
+        scaled to Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+    }
+
+/**
+ * Punchy rounded photo capture/upload slot with BOTH Camera and Gallery buttons.
  */
 @Composable
 private fun KycPhotoSlotCard(
     title: String,
     subtitle: String,
-    buttonLabel: String,
     bitmap: Bitmap?,
     icon: ImageVector,
     accent: Color,
-    onClick: () -> Unit
+    onCameraClick: () -> Unit,
+    onGalleryClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -766,26 +848,46 @@ private fun KycPhotoSlotCard(
                     }
                 }
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PartnerTextPrimary)
                 Text(subtitle, fontSize = 10.5.sp, color = PartnerTextSecondary)
-                OutlinedButton(
-                    onClick = onClick,
-                    border = BorderStroke(1.dp, if (bitmap != null) PartnerGreen else accent),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (bitmap != null) PartnerGreen else accent)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        buttonLabel,
-                        color = if (bitmap != null) PartnerGreen else accent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onCameraClick,
+                        border = BorderStroke(1.dp, if (bitmap != null) PartnerGreen else accent),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp).weight(1f)
+                    ) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(14.dp), tint = if (bitmap != null) PartnerGreen else accent)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            "कॅमेरा",
+                            color = if (bitmap != null) PartnerGreen else accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onGalleryClick,
+                        border = BorderStroke(1.dp, if (bitmap != null) PartnerGreen else accent),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp).weight(1f)
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(14.dp), tint = if (bitmap != null) PartnerGreen else accent)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            "गॅलरी",
+                            color = if (bitmap != null) PartnerGreen else accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -799,6 +901,7 @@ private fun KycPhotoSlotCard(
 fun PartnerRegisterKycScreen(
     state: PartnerUiState,
     onBack: () -> Unit,
+    onLoadCategories: suspend (String, Int?) -> List<PartnerCategoryDto> = { _, _ -> emptyList() },
     onSubmit: (PartnerRegisterRequest) -> Unit
 ) {
     val context = LocalContext.current
@@ -838,13 +941,57 @@ fun PartnerRegisterKycScreen(
     var selfieBase64 by remember { mutableStateOf("") }
     var vehicleBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var vehicleBase64 by remember { mutableStateOf("") }
+    var pendingCameraSlot by remember { mutableStateOf("selfie") }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val needsCategoryPicker = role == PartnerRole.SERVICE_PROVIDER || role == PartnerRole.BUSINESS_DIRECTORY
+    val categoryListingType = if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business"
+    var parentCategories by remember(role) { mutableStateOf<List<PartnerCategoryDto>>(emptyList()) }
+    var subCategories by remember(role) { mutableStateOf<List<PartnerCategoryDto>>(emptyList()) }
+    var selectedCategory by remember(role) { mutableStateOf<PartnerCategoryDto?>(null) }
+    var selectedSubcategory by remember(role) { mutableStateOf<PartnerCategoryDto?>(null) }
+    var loadingCategories by remember(role) { mutableStateOf(false) }
+    var loadingSubcategories by remember(role) { mutableStateOf(false) }
+
+    LaunchedEffect(needsCategoryPicker, categoryListingType) {
+        if (!needsCategoryPicker) return@LaunchedEffect
+        loadingCategories = true
+        parentCategories = onLoadCategories(categoryListingType, null)
+        loadingCategories = false
+    }
+
+    LaunchedEffect(selectedCategory?.categoryId, categoryListingType) {
+        val parent = selectedCategory
+        selectedSubcategory = null
+        if (parent == null || !needsCategoryPicker) {
+            subCategories = emptyList()
+            return@LaunchedEffect
+        }
+        loadingSubcategories = true
+        subCategories = onLoadCategories(categoryListingType, parent.categoryId)
+        loadingSubcategories = false
+    }
 
     val docTypes = remember(role) {
         if (role.isRider || role.isDeliveryBoy) {
             listOf("driving_license" to "Driving License", "aadhaar" to "आधार कार्ड", "pan" to "PAN कार्ड")
         } else {
             listOf("aadhaar" to "आधार कार्ड", "shop_act" to "Shop Act / GST", "pan" to "PAN कार्ड")
+        }
+    }
+
+    val selfieGalleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = uriToCompressedBase64(context, uri)
+                if (res != null) {
+                    selfieBitmap = res.first
+                    selfieBase64 = res.second
+                    localError = null
+                } else {
+                    localError = "फोटो वाचताना अडचण आली."
+                }
+            }
         }
     }
 
@@ -855,6 +1002,7 @@ fun PartnerRegisterKycScreen(
                 if (res != null) {
                     photoBitmap = res.first
                     photoBase64 = res.second
+                    localError = null
                 } else {
                     localError = "फोटो वाचताना अडचण आली."
                 }
@@ -869,6 +1017,7 @@ fun PartnerRegisterKycScreen(
                 if (res != null) {
                     vehicleBitmap = res.first
                     vehicleBase64 = res.second
+                    localError = null
                 } else {
                     localError = "वाहन फोटो वाचताना अडचण आली."
                 }
@@ -876,23 +1025,42 @@ fun PartnerRegisterKycScreen(
         }
     }
 
-    val cameraSelfieLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
         if (bmp != null) {
             scope.launch {
-                val b64 = withContext(Dispatchers.IO) {
-                    val baos = ByteArrayOutputStream()
-                    bmp.compress(Bitmap.CompressFormat.JPEG, 78, baos)
-                    Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                val res = bitmapToCompressedBase64(bmp)
+                when (pendingCameraSlot) {
+                    "id" -> {
+                        photoBitmap = res.first
+                        photoBase64 = res.second
+                    }
+                    "vehicle" -> {
+                        vehicleBitmap = res.first
+                        vehicleBase64 = res.second
+                    }
+                    else -> {
+                        selfieBitmap = res.first
+                        selfieBase64 = res.second
+                    }
                 }
-                selfieBitmap = bmp
-                selfieBase64 = b64
+                localError = null
             }
         }
     }
 
     val cameraPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) cameraSelfieLauncher.launch(null)
-        else localError = "लाईव्ह सेल्फीसाठी Camera परवानगी आवश्यक आहे."
+        if (granted) cameraCaptureLauncher.launch(null)
+        else localError = "फोटो घेण्यासाठी Camera परवानगी आवश्यक आहे."
+    }
+
+    val launchCameraFor: (String) -> Unit = { slot ->
+        pendingCameraSlot = slot
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.CAMERA
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) cameraCaptureLauncher.launch(null)
+        else cameraPermLauncher.launch(android.Manifest.permission.CAMERA)
     }
 
     val simHintLauncher = rememberLauncherForActivityResult(
@@ -1123,6 +1291,45 @@ fun PartnerRegisterKycScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
+                        if (needsCategoryPicker) {
+                            PartnerCategoryPickerField(
+                                label = if (role == PartnerRole.SERVICE_PROVIDER) {
+                                    if (isMr) "सेवा श्रेणी (Service Category) *" else "Service Category *"
+                                } else {
+                                    if (isMr) "व्यवसाय श्रेणी (Business Category) *" else "Business Category *"
+                                },
+                                placeholder = if (isMr) "मुख्य श्रेणी निवडा" else "Select main category",
+                                items = parentCategories,
+                                selected = selectedCategory,
+                                isMr = isMr,
+                                isLoading = loadingCategories,
+                                accent = accent,
+                                onSelect = {
+                                    selectedCategory = it
+                                    localError = null
+                                }
+                            )
+                            if (selectedCategory != null) {
+                                PartnerCategoryPickerField(
+                                    label = if (isMr) "उप-श्रेणी (Sub-category) *" else "Sub-category *",
+                                    placeholder = if (subCategories.isEmpty() && !loadingSubcategories) {
+                                        if (isMr) "उप-श्रेणी उपलब्ध नाही" else "No sub-categories"
+                                    } else {
+                                        if (isMr) "उप-श्रेणी निवडा" else "Select sub-category"
+                                    },
+                                    items = subCategories,
+                                    selected = selectedSubcategory,
+                                    isMr = isMr,
+                                    isLoading = loadingSubcategories,
+                                    enabled = subCategories.isNotEmpty() || loadingSubcategories,
+                                    accent = accent,
+                                    onSelect = {
+                                        selectedSubcategory = it
+                                        localError = null
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1180,45 +1387,38 @@ fun PartnerRegisterKycScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // 1. LIVE CAMERA SELFIE
+                        // 1. SELFIE / OWNER PHOTO (Camera OR Gallery)
                         KycPhotoSlotCard(
-                            title = "लाईव्ह सेल्फी (Camera) *",
-                            subtitle = "आत्ता कॅमेऱ्यातून स्वच्छ चेहऱ्याचा फोटो घ्या",
-                            buttonLabel = if (selfieBitmap != null) "पुन्हा फोटो घ्या" else "Camera सुरू करा",
+                            title = "स्वतःचा / सेल्फी फोटो *",
+                            subtitle = "कॅमेऱ्याने फोटो घ्या किंवा गॅलरीतून निवडा",
                             bitmap = selfieBitmap,
                             icon = Icons.Default.CameraAlt,
                             accent = accent,
-                            onClick = {
-                                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                                    context,
-                                    android.Manifest.permission.CAMERA
-                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                if (granted) cameraSelfieLauncher.launch(null)
-                                else cameraPermLauncher.launch(android.Manifest.permission.CAMERA)
-                            }
+                            onCameraClick = { launchCameraFor("selfie") },
+                            onGalleryClick = { selfieGalleryPicker.launch("image/*") }
                         )
 
-                        // 2. OWN / ID DOCUMENT PHOTO (Gallery)
+                        // 2. ID DOCUMENT / SHOP PHOTO (Camera OR Gallery)
                         KycPhotoSlotCard(
-                            title = "स्वतःचा / ओळखपत्र फोटो (Upload) *",
-                            subtitle = "आधार / लायसन्स किंवा स्वतःचा स्पष्ट फोटो अपलोड करा",
-                            buttonLabel = if (photoBitmap != null) "फोटो बदला" else "फोटो निवडा",
+                            title = "ओळखपत्र / दुकान फोटो *",
+                            subtitle = "आधार / लायसन्स किंवा दुकानाचा स्पष्ट फोटो जोडा",
                             bitmap = photoBitmap,
                             icon = Icons.Default.Upload,
                             accent = accent,
-                            onClick = { photoPicker.launch("image/*") }
+                            onCameraClick = { launchCameraFor("id") },
+                            onGalleryClick = { photoPicker.launch("image/*") }
                         )
 
-                        // 3. AUTO / VEHICLE PHOTO (For Riders & Delivery Boys)
+                        // 3. AUTO / VEHICLE PHOTO (Camera OR Gallery for Riders & Delivery Boys)
                         if (needsVehicle) {
                             KycPhotoSlotCard(
-                                title = "ऑटो / वाहन फोटो (Upload) *",
+                                title = "ऑटो / वाहन फोटो *",
                                 subtitle = "नंबर प्लेट स्पष्ट दिसेल असा वाहनाचा फोटो जोडा",
-                                buttonLabel = if (vehicleBitmap != null) "वाहन फोटो बदला" else "वाहन फोटो निवडा",
                                 bitmap = vehicleBitmap,
                                 icon = Icons.Default.DirectionsCar,
                                 accent = accent,
-                                onClick = { vehiclePhotoPicker.launch("image/*") }
+                                onCameraClick = { launchCameraFor("vehicle") },
+                                onGalleryClick = { vehiclePhotoPicker.launch("image/*") }
                             )
                         }
                     }
@@ -1252,11 +1452,13 @@ fun PartnerRegisterKycScreen(
                             password.length < 4 -> localError = "पासवर्ड किमान 4 अक्षरांचा ठेवा."
                             role.isRider && cleanVeh.length < 6 -> localError = "कृपया वैध वाहन नंबर टाका (उदा. MH-38-AB-1234)."
                             needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
+                            needsCategoryPicker && selectedCategory == null -> localError = "कृपया मुख्य श्रेणी निवडा."
+                            needsCategoryPicker && subCategories.isNotEmpty() && selectedSubcategory == null -> localError = "कृपया उप-श्रेणी निवडा."
                             identityType == "aadhaar" && !Regex("^\\d{12}$").matches(cleanId) -> localError = "आधार नंबर अचूक 12 अंकी असावा."
                             cleanId.length < 6 -> localError = "कृपया वैध ओळखपत्र नंबर टाका."
-                            selfieBase64.isBlank() -> localError = "कृपया Camera ने तुमचा लाईव्ह सेल्फी घ्या."
-                            photoBase64.isBlank() -> localError = "कृपया तुमचा / ओळखपत्राचा फोटो अपलोड करा."
-                            role.isRider && vehicleBase64.isBlank() -> localError = "कृपया तुमच्या ऑटो / वाहनाचा फोटो अपलोड करा."
+                            selfieBase64.isBlank() -> localError = "कृपया स्वतःचा / सेल्फी फोटो (कॅमेरा किंवा गॅलरीतून) जोडा."
+                            photoBase64.isBlank() -> localError = "कृपया ओळखपत्र / दुकानाचा फोटो (कॅमेरा किंवा गॅलरीतून) जोडा."
+                            role.isRider && vehicleBase64.isBlank() -> localError = "कृपया तुमच्या ऑटो / वाहनाचा फोटो जोडा."
                             else -> {
                                 localError = null
                                 onSubmit(
@@ -1266,6 +1468,10 @@ fun PartnerRegisterKycScreen(
                                         role = role.code,
                                         businessName = businessName.trim(),
                                         address = address.trim(),
+                                        categoryId = selectedCategory?.categoryId,
+                                        subcategoryId = selectedSubcategory?.categoryId,
+                                        categoryName = selectedCategory?.name ?: "",
+                                        subcategoryName = selectedSubcategory?.name ?: "",
                                         vehicleType = vehicleType.trim(),
                                         vehicleNumber = cleanVeh,
                                         identityType = identityType,

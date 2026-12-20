@@ -6,6 +6,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +86,8 @@ fun ConsumerIncomingCallOverlay(
     var isMuted by remember { mutableStateOf(false) }
     var isSpeaker by remember { mutableStateOf(false) }
     var lastIceId by remember(call.callId) { mutableStateOf(0L) }
+    var remainingSeconds by remember(call.callId) { mutableStateOf(300) }
+    val isConnected = accepted && statusText.contains("Connected", ignoreCase = true)
     val mgr = remember { mutableStateOf<ConsumerWebRtcAudioManager?>(null) }
 
     var hasMic by remember {
@@ -182,6 +196,22 @@ fun ConsumerIncomingCallOverlay(
         }
     }
 
+    // Hard 5-minute (300s) call duration limit with live countdown and auto-disconnect
+    LaunchedEffect(call.callId, isConnected) {
+        if (!isConnected) return@LaunchedEffect
+        remainingSeconds = 300
+        while (remainingSeconds > 0) {
+            delay(1_000L)
+            remainingSeconds--
+        }
+        statusText = "5-minute limit reached — ending call"
+        ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
+        scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "ended")) } }
+        mgr.value?.release()
+        delay(600L)
+        onDismiss()
+    }
+
     DisposableEffect(call.callId) {
         onDispose {
             ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
@@ -199,56 +229,144 @@ fun ConsumerIncomingCallOverlay(
         )
     ) {
         if (!accepted) {
+            // Play looping ringtone + vibration while the top slide-down incoming call popup is visible
+            DisposableEffect(call.callId) {
+                val mp = runCatching {
+                    val ringUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+                        ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                    android.media.MediaPlayer().apply {
+                        setAudioAttributes(
+                            android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        setDataSource(context, ringUri)
+                        isLooping = true
+                        prepare()
+                        start()
+                    }
+                }.getOrNull()
+
+                @Suppress("DEPRECATION")
+                val vibrator = runCatching {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+                    } else {
+                        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                    }
+                }.getOrNull()
+                runCatching {
+                    if (vibrator?.hasVibrator() == true) {
+                        val pattern = longArrayOf(0, 700, 500, 700, 500)
+                        vibrator.vibrate(android.os.VibrationEffect.createWaveform(pattern, 0))
+                    }
+                }
+
+                onDispose {
+                    runCatching { mp?.stop() }
+                    runCatching { mp?.release() }
+                    runCatching { vibrator?.cancel() }
+                }
+            }
+
+            var popupVisible by remember(call.callId) { mutableStateOf(false) }
+            LaunchedEffect(call.callId) { popupVisible = true }
+            val pulseTransition = rememberInfiniteTransition(label = "consumer_call_pulse")
+            val pulseScale by pulseTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.45f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1100, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "consumer_pulse_scale"
+            )
+            val pulseAlpha by pulseTransition.animateFloat(
+                initialValue = 0.45f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1100, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "consumer_pulse_alpha"
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF0F2942),
-                    shadowElevation = 14.dp,
-                    modifier = Modifier.fillMaxWidth()
+                AnimatedVisibility(
+                    visible = popupVisible,
+                    enter = slideInVertically(
+                        initialOffsetY = { -it },
+                        animationSpec = tween(durationMillis = 280)
+                    ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color(0xFF0F2942),
+                        shadowElevation = 20.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, SuccessGreen.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(
-                                modifier = Modifier.size(46.dp).clip(CircleShape).background(SuccessGreen.copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(24.dp))
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(54.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .scale(pulseScale)
+                                            .clip(CircleShape)
+                                            .background(SuccessGreen.copy(alpha = pulseAlpha))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(SuccessGreen.copy(alpha = 0.24f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Call, contentDescription = null, tint = Color(0xFF4ADE80), modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(statusText, color = Color(0xFF86EFAC), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(call.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1)
+                                    Text(call.contextTitle, color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, maxLines = 1)
+                                }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(statusText, color = Color(0xFF86EFAC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text(call.callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, maxLines = 1)
-                                Text(call.contextTitle, color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = {
-                                    ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
-                                    scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "rejected")) } }
-                                    onDismiss()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(46.dp)
-                            ) {
-                                Text("Decline", fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                            Button(
-                                onClick = { startAnswer() },
-                                colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1.25f).height(46.dp)
-                            ) {
-                                Text("Accept", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = {
+                                        ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
+                                        scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "rejected")) } }
+                                        onDismiss()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Decline", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { startAnswer() },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1.25f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Accept", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                }
                             }
                         }
                     }
@@ -264,6 +382,23 @@ fun ConsumerIncomingCallOverlay(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(modifier = Modifier.height(60.dp))
                         Text(statusText, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+                        if (isConnected) {
+                            val mm = remainingSeconds / 60
+                            val ss = remainingSeconds % 60
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                color = if (remainingSeconds <= 30) ErrorRed.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%02d:%02d left • Max 5 min", mm, ss),
+                                    color = if (remainingSeconds <= 30) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(18.dp))
                         Box(
                             modifier = Modifier.size(92.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `partner_profiles` (
     `last_lng` DECIMAL(10,7) NULL DEFAULT 77.1494000,
     `last_loc_at` DATETIME NULL,
     `kyc_status` ENUM('pending', 'verified', 'rejected') NOT NULL DEFAULT 'pending',
-    `kyc_doc_ref` VARCHAR(180) NULL,
+    `kyc_doc_ref` TEXT NULL,
     `rating` DECIMAL(3,2) NOT NULL DEFAULT 4.80,
     `total_jobs` INT UNSIGNED NOT NULL DEFAULT 0,
     `total_earnings` DECIMAL(12,2) NOT NULL DEFAULT 0.00,

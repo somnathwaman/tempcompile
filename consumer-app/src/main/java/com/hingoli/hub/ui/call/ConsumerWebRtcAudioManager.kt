@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -371,6 +372,8 @@ fun WebRtcOutgoingCallDialog(
     var callId by remember { mutableStateOf<Long?>(null) }
     var remoteAnswerApplied by remember { mutableStateOf(false) }
     var lastIceId by remember { mutableStateOf(0L) }
+    var remainingSeconds by remember { mutableStateOf(300) }
+    val isConnected = remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)
     var hasMicPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -468,6 +471,22 @@ fun WebRtcOutgoingCallDialog(
         }
     }
 
+    // Hard 5-minute (300s) call duration limit with live countdown and auto-disconnect
+    LaunchedEffect(callId, isConnected) {
+        val cid = callId ?: return@LaunchedEffect
+        if (!isConnected) return@LaunchedEffect
+        remainingSeconds = 300
+        while (remainingSeconds > 0) {
+            delay(1_000L)
+            remainingSeconds--
+        }
+        statusText = "5-minute limit reached — ending call"
+        superAppViewModel.endWebRtcCall(cid)
+        mgr.value?.release()
+        delay(600L)
+        onDismiss()
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             val cid = callId
@@ -500,6 +519,23 @@ fun WebRtcOutgoingCallDialog(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(modifier = Modifier.height(60.dp))
                     Text(statusText, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+                    if (isConnected) {
+                        val mm = remainingSeconds / 60
+                        val ss = remainingSeconds % 60
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            color = if (remainingSeconds <= 30) ErrorRed.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.US, "%02d:%02d left • Max 5 min", mm, ss),
+                                color = if (remainingSeconds <= 30) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(18.dp))
                     Box(
                         modifier = Modifier.size(96.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),

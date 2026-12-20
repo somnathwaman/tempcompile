@@ -42,6 +42,12 @@ interface PartnerApiService {
     @GET("config/bootstrap")
     suspend fun getRemoteConfigBootstrap(): Response<ApiResponse<com.hingoli.core.config.RemoteBootstrapData>>
 
+    @GET("categories")
+    suspend fun getCategories(
+        @Query("type") type: String,
+        @Query("parent_id") parentId: Int? = null
+    ): Response<ApiResponse<List<PartnerCategoryDto>>>
+
     @GET("partner/wallet")
     suspend fun getWallet(): Response<ApiResponse<PartnerWalletData>>
 

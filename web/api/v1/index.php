@@ -30,6 +30,7 @@ require_once __DIR__ . '/helpers/popup_ads.php';
 require_once __DIR__ . '/helpers/bazaar_delivery.php';
 require_once __DIR__ . '/helpers/admin_catalog.php';
 require_once __DIR__ . '/helpers/remote_config.php';
+require_once __DIR__ . '/helpers/businesses.php';
 
 // Enable gzip compression for JSON APIs (cuts /prefetch ~161KB -> ~20KB on rural 3G/4G without touching shared nginx)
 if (!headers_sent()
@@ -112,6 +113,10 @@ function routeRequest(string $method, array $segments): void {
             
         case 'listings':
             handleListings($method, array_slice($segments, 1));
+            break;
+
+        case 'businesses':
+            handleBusinessesEndpoint($method, array_slice($segments, 1));
             break;
             
         case 'cities':
@@ -5263,7 +5268,7 @@ function handleOrders(string $method, array $segments): void {
     $action = $segments[1] ?? null;
     
     // Check for seller routes
-    if ($segments[0] === 'seller') {
+    if (($segments[0] ?? null) === 'seller') {
         handleSellerOrders($method, array_slice($segments, 1), $userId);
         return;
     }
@@ -5419,12 +5424,15 @@ function createOrder(int $userId): void {
             $db->prepare("UPDATE orders SET order_status = 'confirmed' WHERE order_id = ?")->execute([$orderId]);
         }
         
+        $secretsForPublicKey = hingoli_load_raw_secrets();
+        $publicRazorpayKeyId = trim((string)($secretsForPublicKey['razorpay_key_id'] ?? getenv('RAZORPAY_KEY_ID') ?: ''));
         successResponse([
             'order_id' => $orderId,
             'order_number' => $orderNumber,
             'total_amount' => $totalAmount,
             'payment_method' => $paymentMethod,
             'razorpay_order_id' => $razorpayOrderId,
+            'razorpay_key_id' => $publicRazorpayKeyId !== '' ? $publicRazorpayKeyId : null,
             'razorpay_error' => $razorpayError
         ], 201);
         
