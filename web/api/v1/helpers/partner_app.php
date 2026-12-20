@@ -411,25 +411,48 @@ function hc_partner_register(): void {
     $selfieB64 = (string)($body['selfie_photo_base64'] ?? '');
     $vehiclePhotoB64 = (string)($body['vehicle_photo_base64'] ?? '');
 
+    $tier1Roles = ['real_estate', 'sell_old'];
+    $tier2Roles = ['service_provider', 'business_directory', 'shop_seller', 'travel_agency'];
+    $tier3Roles = ['auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy'];
+    $isTier1 = in_array($role, $tier1Roles, true);
+    $isTier2 = in_array($role, $tier2Roles, true);
+    $isTier3 = in_array($role, $tier3Roles, true);
+
     if (strlen($phone) !== 10) errorResponse('Please enter a valid 10-digit mobile number.', 400);
-    if (strlen($name) < 3) errorResponse('Please enter your full name (min 3 characters).', 400);
+    if (mb_strlen($name) < 3) errorResponse('Please enter your full name (min 3 characters).', 400);
     if ($role === '' || !in_array($role, HC_PARTNER_ROLES, true)) {
         errorResponse('Please select a valid partner role.', 400);
     }
-    if (!in_array($identityType, ['aadhaar', 'driving_license', 'pan', 'shop_act'], true)) {
-        $identityType = 'aadhaar';
-    }
-    if ($identityNumber === '' || strlen($identityNumber) < 6) {
-        errorResponse('Please enter a valid identity document number.', 400);
-    }
-    if ($identityType === 'aadhaar' && !preg_match('/^\d{12}$/', $identityNumber)) {
-        errorResponse('Aadhaar number must be exactly 12 digits.', 400);
-    }
-    if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
-        errorResponse('Please enter a valid vehicle number (e.g. MH-38-AB-1234).', 400);
-    }
     if (strlen($password) < 4) {
         errorResponse('Password must be at least 4 characters.', 400);
+    }
+
+    if ($isTier2 && mb_strlen($businessName) < 2) {
+        errorResponse('Please enter your business or shop name.', 400);
+    }
+
+    if ($isTier3) {
+        // Tier 3 (Safety-critical transport): Driving License first (Aadhaar NOT required!)
+        if (!in_array($identityType, ['driving_license', 'aadhaar', 'pan'], true)) {
+            $identityType = 'driving_license';
+        }
+        if ($identityNumber === '' || strlen($identityNumber) < 6) {
+            errorResponse('Please enter a valid Driving License number.', 400);
+        }
+        if ($identityType === 'aadhaar' && !preg_match('/^\d{12}$/', $identityNumber)) {
+            errorResponse('Aadhaar number must be exactly 12 digits.', 400);
+        }
+        if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
+            errorResponse('Please enter a valid vehicle number (e.g. MH-38-AB-1234).', 400);
+        }
+    } else {
+        // Tier 1 & Tier 2: ZERO Aadhaar/PAN/ID required up front (optional later via Account tab for Verified badge)
+        $identityType = in_array($identityType, ['aadhaar', 'driving_license', 'pan', 'shop_act'], true) && $identityNumber !== ''
+            ? $identityType
+            : 'none';
+        if ($identityType === 'none') {
+            $identityNumber = '';
+        }
     }
 
     $db = getDB();
@@ -442,10 +465,9 @@ function hc_partner_register(): void {
         if ($st === 'verified') {
             errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
         }
-        // Prevent unauthenticated overwrite of an existing pending registration's password/KYC
         $oldHash = (string)($row['password_hash'] ?? '');
         if ($oldHash === '' || !password_verify($password, $oldHash)) {
-            errorResponse('This mobile number is already registered (KYC pending). Please login with your password or contact support.', 409);
+            errorResponse('This mobile number is already registered. Please login with your password or contact support.', 409);
         }
     }
 
@@ -468,9 +490,16 @@ function hc_partner_register(): void {
         return (@file_put_contents($kycDir . '/' . $fname, $bin) !== false) ? $fname : '';
     };
 
-    $savedPhoto = $saveKycImage($photoB64, 'id');
+    $savedPhoto = $saveKycImage($photoB64, $isTier2 ? 'shop' : 'id');
     $savedSelfie = $saveKycImage($selfieB64, 'selfie');
     $savedVehicle = $saveKycImage($vehiclePhotoB64, 'veh');
+
+    if ($isTier2 && $savedPhoto === '' && $savedSelfie === '') {
+        errorResponse('Please upload a shop or work photo.', 400);
+    }
+    if ($isTier3 && ($savedSelfie === '' || $savedPhoto === '' || $savedVehicle === '')) {
+        errorResponse('Please upload Selfie, Driving License photo, and Vehicle photo.', 400);
+    }
 
     $categoryId = isset($body['category_id']) && is_numeric($body['category_id']) ? (int)$body['category_id'] : null;
     $subcategoryId = isset($body['subcategory_id']) && is_numeric($body['subcategory_id']) ? (int)$body['subcategory_id'] : null;
@@ -478,6 +507,7 @@ function hc_partner_register(): void {
     $subcategoryName = mb_substr(trim((string)($body['subcategory_name'] ?? '')), 0, 100);
 
     $docRef = json_encode([
+        'tier' => $isTier1 ? 1 : ($isTier2 ? 2 : 3),
         'identity_type' => $identityType,
         'identity_number' => substr($identityNumber, 0, 32),
         'category_id' => $categoryId,
@@ -491,37 +521,65 @@ function hc_partner_register(): void {
     ], JSON_UNESCAPED_UNICODE);
 
     $pwHash = password_hash($password, PASSWORD_DEFAULT);
+    $autoLogin = ($isTier1 || $isTier2);
+    $initialStatus = $autoLogin ? 'unverified' : 'pending';
+    $initialOnline = $autoLogin ? 1 : 0;
 
     if ($row) {
         $pid = (int)$row['partner_id'];
         $db->prepare("
             UPDATE partner_profiles
             SET name = ?, role = ?, business_name = ?, address = ?, vehicle_type = ?, vehicle_number = ?,
-                password_hash = ?, kyc_status = 'pending', kyc_doc_ref = ?, is_online = 0, updated_at = NOW()
+                password_hash = ?, kyc_status = ?, kyc_doc_ref = ?, is_online = ?, updated_at = NOW()
             WHERE partner_id = ?
         ")->execute([
             $name, $role, $businessName, $address, $vehicleType, $vehicleNumber,
-            $pwHash, $docRef, $pid,
+            $pwHash, $initialStatus, $docRef, $initialOnline, $pid,
         ]);
     } else {
         $db->prepare("
             INSERT INTO partner_profiles
                 (user_id, phone, password_hash, name, role, business_name, address, city, vehicle_type, vehicle_number, is_online, kyc_status, kyc_doc_ref)
-            VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Hingoli', ?, ?, 0, 'pending', ?)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Hingoli', ?, ?, ?, ?, ?)
         ")->execute([
-            $phone, $pwHash, $name, $role, $businessName, $address, $vehicleType, $vehicleNumber, $docRef,
+            $phone, $pwHash, $name, $role, $businessName, $address, $vehicleType, $vehicleNumber, $initialOnline, $initialStatus, $docRef,
         ]);
         $pid = (int)$db->lastInsertId();
     }
 
-    successResponse([
+    $resp = [
         'partner_id' => $pid,
         'phone' => $phone,
         'name' => $name,
         'role' => $role,
-        'kyc_status' => 'pending',
-        'photo_uploaded' => $savedPhoto !== '',
-    ], 'We are verifying your details. You will get a call shortly!');
+        'kyc_status' => $initialStatus,
+        'photo_uploaded' => ($savedPhoto !== '' || $savedSelfie !== ''),
+        'auto_login' => $autoLogin,
+    ];
+
+    if ($autoLogin) {
+        $pStmt = $db->prepare("SELECT * FROM partner_profiles WHERE partner_id = ? LIMIT 1");
+        $pStmt->execute([$pid]);
+        $partnerRow = $pStmt->fetch();
+        $resp['access_token'] = generateJWT([
+            'partner_id' => $pid,
+            'user_id' => null,
+            'phone' => $phone,
+            'role' => $role,
+            'scope' => 'partner',
+            'type' => 'access',
+        ]);
+        $resp['refresh_token'] = generateJWT([
+            'partner_id' => $pid,
+            'type' => 'refresh',
+            'scope' => 'partner',
+        ], 86400 * 30);
+        $resp['partner'] = hc_format_partner($partnerRow);
+        successResponse($resp, 'खाते तयार झाले! तुम्ही आता लगेच सुरू करू शकता.');
+        return;
+    }
+
+    successResponse($resp, 'We are verifying your details. You will get a call shortly!');
 }
 
 function hc_partner_reviewer_login(): void {
@@ -2010,6 +2068,14 @@ function hc_partner_real_estate(string $method, array $partner, string $idStr, s
     }
 
     if ($method === 'POST' && $idStr === '') {
+        // Anti-spam limit: unverified partners can hold max 10 active+pending listings
+        if (strtolower((string)($partner['kyc_status'] ?? 'unverified')) !== 'verified') {
+            $cntSt = $db->prepare("SELECT COUNT(*) FROM real_estate_listings WHERE partner_id = ? AND status IN ('pending','active')");
+            $cntSt->execute([$pid]);
+            if ((int)$cntSt->fetchColumn() >= 10) {
+                errorResponse('पडताळणी नसलेल्या खात्यावर कमाल 10 प्रॉपर्टी जोडता येतात. अमर्याद लिस्टिंगसाठी खाते टॅबवरून ऐच्छिक पडताळणी (Verified ✓) करा.', 403);
+            }
+        }
         $body = getJsonBody();
         $propType = in_array(($body['property_type'] ?? ''), ['plot', 'house', 'farm', 'shop'], true) ? $body['property_type'] : 'plot';
         $dealType = in_array(($body['deal_type'] ?? ''), ['sale', 'rent'], true) ? $body['deal_type'] : 'sale';
@@ -2090,6 +2156,14 @@ function hc_partner_old_products(string $method, array $partner, string $idStr, 
     }
 
     if ($method === 'POST' && $idStr === '') {
+        // Anti-spam limit: unverified partners can hold max 10 active+pending used items
+        if (strtolower((string)($partner['kyc_status'] ?? 'unverified')) !== 'verified') {
+            $cntSt = $db->prepare("SELECT COUNT(*) FROM old_products WHERE partner_id = ? AND status IN ('pending','active')");
+            $cntSt->execute([$pid]);
+            if ((int)$cntSt->fetchColumn() >= 10) {
+                errorResponse('पडताळणी नसलेल्या खात्यावर कमाल 10 जुन्या वस्तू जोडता येतात. अमर्याद वस्तूंसाठी खाते टॅबवरून ऐच्छिक पडताळणी (Verified ✓) करा.', 403);
+            }
+        }
         $body = getJsonBody();
         $name = mb_substr(trim((string)($body['product_name'] ?? '')), 0, 200);
         $desc = trim((string)($body['description'] ?? ''));

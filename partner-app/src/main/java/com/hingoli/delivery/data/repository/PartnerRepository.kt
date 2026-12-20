@@ -146,7 +146,12 @@ class PartnerRepository @Inject constructor(
         try {
             val res = api.registerPartner(request)
             if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
-                Result.Success(res.body()!!.data!!)
+                val data = res.body()!!.data!!
+                if (data.autoLogin && !data.accessToken.isNullOrBlank() && !data.refreshToken.isNullOrBlank() && data.partner != null) {
+                    tokenManager.saveTokens(data.accessToken, data.refreshToken)
+                    tokenManager.saveUser(data.partner.partnerId, data.partner.name, data.partner.phone, data.partner.role)
+                }
+                Result.Success(data)
             } else {
                 Result.Error(extractErrorMessage(res, res.body()?.message, "Registration failed. Please check your details."))
             }

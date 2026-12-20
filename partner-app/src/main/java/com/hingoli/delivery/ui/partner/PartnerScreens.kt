@@ -447,13 +447,17 @@ fun PartnerHomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isMr) "KYC पडताळणी प्रलंबित आहे" else "KYC Verification Pending",
+                                text = if (profile?.kycStatus == "unverified") {
+                                    "Verified ✓ बॅज मिळवा (ऐच्छिक)"
+                                } else if (isMr) "KYC पडताळणी प्रलंबित आहे" else "KYC Verification Pending",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = Color(0xFF92400E)
                             )
                             Text(
-                                text = if (isMr) "निळा Verified टिक मिळवण्यासाठी कागदपत्र सबमिट करा" else "Submit document reference to get Verified Tick",
+                                text = if (profile?.kycStatus == "unverified") {
+                                    "तुमचे खाते सुरू आहे • हवे असल्यास खाते टॅबवरून ऐच्छिक पडताळणी करा"
+                                } else if (isMr) "निळा Verified टिक मिळवण्यासाठी कागदपत्र सबमिट करा" else "Submit document reference to get Verified Tick",
                                 fontSize = 11.sp,
                                 color = Color(0xFFB45309)
                             )
@@ -533,7 +537,11 @@ fun PartnerHomeScreen(
                         )
                         QuickActionTile(
                             title = "खाते व KYC",
-                            subtitle = if (profile?.kycStatus == "verified") "पडताळणी पूर्ण ✓" else "पडताळणी प्रलंबित",
+                            subtitle = when (profile?.kycStatus) {
+                                "verified" -> "पडताळणी पूर्ण ✓"
+                                "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
+                                else -> "पडताळणी प्रलंबित"
+                            },
                             icon = Icons.Default.AccountCircle,
                             color = PartnerGreen,
                             onClick = { onOpenTab("account") },
@@ -1972,11 +1980,38 @@ fun PartnerAccountScreen(
                             }
                         }
                         Text(
-                            text = if (profile?.kycStatus == "verified") "तुमचे खाते पडताळले गेले आहे. सुरक्षा कारणास्तव नाव, पत्ता व वाहन तपशील बदलता येत नाहीत."
-                            else "आम्ही तुमच्या KYC माहितीची पडताळणी करत आहोत. गरज पडल्यास टीम कॉल करेल.",
+                            text = when (profile?.kycStatus?.lowercase()) {
+                                "verified" -> "तुमचे खाते पडताळले गेले आहे. सुरक्षा कारणास्तव नाव, पत्ता व वाहन तपशील बदलता येत नाहीत."
+                                "unverified" -> "तुमचे खाते सुरू आहे! 'Verified ✓' बॅज आणि अमर्याद लिस्टिंग हवे असल्यास खाली ऐच्छिक पडताळणीसाठी कागदपत्र नंबर सबमिट करा."
+                                else -> "आम्ही तुमच्या KYC माहितीची पडताळणी करत आहोत. गरज पडल्यास टीम कॉल करेल."
+                            },
                             fontSize = 11.5.sp,
                             color = PartnerTextSecondary
                         )
+                        if (profile?.kycStatus?.lowercase() == "unverified") {
+                            var optDocRef by remember { mutableStateOf("") }
+                            OutlinedTextField(
+                                value = optDocRef,
+                                onValueChange = { optDocRef = it.take(40) },
+                                label = { Text("ऐच्छिक: Shop Act / GST / DL नंबर") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    if (optDocRef.trim().length >= 6) {
+                                        onSubmitKyc(optDocRef.trim())
+                                        optDocRef = ""
+                                    }
+                                },
+                                enabled = optDocRef.trim().length >= 6,
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Verified ✓ बॅजसाठी पाठवा", fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
                     }
                 }
             }
@@ -2116,6 +2151,7 @@ private fun StatusPill(status: String) {
     val (bg, fg) = when (status.lowercase()) {
         "verified", "completed", "delivered" -> Color(0xFFDCFCE7) to Color(0xFF166534)
         "accepted", "packed", "in_progress", "out_for_delivery" -> Color(0xFFDBEAFE) to Color(0xFF1E40AF)
+        "unverified" -> Color(0xFFF1F5F9) to Color(0xFF475569)
         "cancelled", "rejected" -> Color(0xFFFEE2E2) to Color(0xFF991B1B)
         else -> Color(0xFFFEF3C7) to Color(0xFF92400E)
     }

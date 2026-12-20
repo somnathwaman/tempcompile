@@ -238,18 +238,33 @@ class PartnerViewModel @Inject constructor(
                 is Result.Success -> {
                     repo.clearKycDraft(request.role)
                     repo.clearAuthDraftNav()
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            regSubmittedInfo = r.data,
-                            authMode = PartnerAuthMode.KYC_PENDING,
-                            phone = request.phone,
-                            message = if (it.isMarathi) {
-                                "आम्ही तुमच्या माहितीची पडताळणी करत आहोत. लवकरच कॉल येईल!"
-                            } else {
-                                "We are verifying your details. You will get a call shortly!"
-                            }
-                        )
+                    val data = r.data
+                    if (data.autoLogin && data.partner != null) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = true,
+                                profile = data.partner,
+                                selectedRole = data.partner.roleEnum,
+                                phone = request.phone,
+                                message = "खाते तयार झाले! तुम्ही आता लगेच सुरू करू शकता."
+                            )
+                        }
+                        refreshAll()
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                regSubmittedInfo = data,
+                                authMode = PartnerAuthMode.KYC_PENDING,
+                                phone = request.phone,
+                                message = if (it.isMarathi) {
+                                    "आम्ही तुमच्या माहितीची पडताळणी करत आहोत. लवकरच कॉल येईल!"
+                                } else {
+                                    "We are verifying your details. You will get a call shortly!"
+                                }
+                            )
+                        }
                     }
                 }
                 is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }

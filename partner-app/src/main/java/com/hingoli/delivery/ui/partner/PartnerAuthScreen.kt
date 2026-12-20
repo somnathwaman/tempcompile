@@ -943,8 +943,11 @@ fun PartnerRegisterKycScreen(
     val isMr = state.isMarathi
     val role = state.joinRole
     val accent = roleColor(role)
-    val needsVehicle = role.isRider || role.isDeliveryBoy
-    val needsBusinessName = !role.isRider && !role.isDeliveryBoy && role != PartnerRole.SELL_OLD && role != PartnerRole.REAL_ESTATE
+    val isTier1 = role == PartnerRole.REAL_ESTATE || role == PartnerRole.SELL_OLD
+    val isTier3 = role.isRider || role.isDeliveryBoy
+    val isTier2 = !isTier1 && !isTier3
+    val needsVehicle = isTier3
+    val needsBusinessName = isTier2
 
     var name by rememberSaveable(role.code) { mutableStateOf("") }
     var phone by rememberSaveable(role.code) { mutableStateOf("") }
@@ -965,7 +968,7 @@ fun PartnerRegisterKycScreen(
         )
     }
     var vehicleNumber by rememberSaveable(role.code) { mutableStateOf("") }
-    var identityType by rememberSaveable(role.code) { mutableStateOf(if (role.isRider) "driving_license" else "aadhaar") }
+    var identityType by rememberSaveable(role.code) { mutableStateOf(if (isTier3) "driving_license" else "none") }
     // Sensitive values stay ONLY in rememberSaveable (OS instance state across camera/process kill), NEVER on plaintext disk!
     var identityNumber by rememberSaveable(role.code) { mutableStateOf("") }
     var password by rememberSaveable(role.code) { mutableStateOf("") }
@@ -1095,10 +1098,10 @@ fun PartnerRegisterKycScreen(
     }
 
     val docTypes = remember(role) {
-        if (role.isRider || role.isDeliveryBoy) {
+        if (isTier3) {
             listOf("driving_license" to "Driving License", "aadhaar" to "आधार कार्ड", "pan" to "PAN कार्ड")
         } else {
-            listOf("aadhaar" to "आधार कार्ड", "shop_act" to "Shop Act / GST", "pan" to "PAN कार्ड")
+            emptyList()
         }
     }
 
@@ -1263,13 +1266,21 @@ fun PartnerRegisterKycScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isMr) "${role.titleMr} नोंदणी व KYC" else "${role.titleEn} Registration & KYC",
+                            text = when {
+                                isTier1 -> "${role.titleMr} झटपट नोंदणी"
+                                isTier2 -> "${role.titleMr} नोंदणी"
+                                else -> "${role.titleMr} नोंदणी व KYC"
+                            },
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp,
                             color = PartnerTextPrimary
                         )
                         Text(
-                            text = if (isMr) "पडताळणीनंतर लगेच खाते सुरू होईल" else "Submit details for quick team verification",
+                            text = when {
+                                isTier1 -> "आधार/PAN नको • 20 सेकंदात लगेच सुरू करा!"
+                                isTier2 -> "आधार/PAN नको • फक्त दुकानाचा 1 फोटो जोडा"
+                                else -> "फक्त ड्रायव्हिंग लायसन्स व वाहन माहिती पुरेशी आहे"
+                            },
                             fontSize = 11.sp,
                             color = PartnerTextSecondary
                         )
@@ -1374,6 +1385,7 @@ fun PartnerRegisterKycScreen(
                 }
             }
 
+            if (needsVehicle || needsBusinessName || needsCategoryPicker) {
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -1461,84 +1473,144 @@ fun PartnerRegisterKycScreen(
                     }
                 }
             }
+            }
 
-            item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, PartnerBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(if (isMr) "ओळखपत्र व फोटो (KYC)" else "Identity Proof & Photo (KYC)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = accent)
+            // Tier 1: Zero-document reassurance banner (NO Aadhaar/PAN/selfie/ID photo!)
+            if (isTier1) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFECFDF5),
+                        border = BorderStroke(1.dp, PartnerGreen.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            docTypes.forEach { (code, label) ->
-                                FilterChip(
-                                    selected = identityType == code,
-                                    onClick = { identityType = code },
-                                    label = { Text(label, fontSize = 11.5.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = accent,
-                                        selectedLabelColor = Color.White
-                                    )
-                                )
-                            }
+                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = PartnerGreen, modifier = Modifier.size(22.dp))
+                            Text(
+                                text = "आधार कार्ड, PAN किंवा कोणतेही कागदपत्र आवश्यक नाही! तुमचे खाते लगेच सुरू होईल. प्रत्येक नवीन पोस्ट अ‍ॅडमिन मंजुरीनंतर दिसेल. (ऐच्छिक पडताळणीसाठी खाते टॅबवर Verified ✓ बॅज उपलब्ध आहे.)",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF065F46),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                        OutlinedTextField(
-                            value = identityNumber,
-                            onValueChange = { raw ->
-                                identityNumber = if (identityType == "aadhaar") {
-                                    raw.filter { it.isDigit() }.take(12)
-                                } else {
-                                    raw.uppercase().filter { it.isLetterOrDigit() }.take(20)
+                    }
+                }
+            }
+
+            // Tier 2: Shop / Work Photo ONLY (NO Aadhaar/PAN required!)
+            if (isTier2) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PartnerBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("दुकान / कामाचा फोटो *", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = accent)
+                            KycPhotoSlotCard(
+                                title = "दुकान किंवा कामाचा 1 फोटो *",
+                                subtitle = "आधार/PAN नको — फक्त तुमचे दुकान किंवा कामाचा फोटो जोडा",
+                                bitmap = photoBitmap,
+                                icon = Icons.Default.Storefront,
+                                accent = accent,
+                                onCameraClick = { launchCameraFor("id") },
+                                onGalleryClick = { photoPicker.launch("image/*") }
+                            )
+                            Text(
+                                text = "टीप: नंतर हवे असल्यास खाते टॅबवरून ऐच्छिक कागदपत्र पडताळणी करून 'Verified ✓' बॅज मिळवू शकता.",
+                                fontSize = 11.sp,
+                                color = PartnerTextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Tier 3: Safety-critical Transport (Driving License first + Selfie + Vehicle Photo)
+            if (isTier3) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PartnerBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("ओळखपत्र व वाहन फोटो (सुरक्षा KYC)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = accent)
+                            Text(
+                                text = "आधार कार्ड आवश्यक नाही — फक्त ड्रायव्हिंग लायसन्स पुरेसे आहे.",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF065F46),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                docTypes.forEach { (code, label) ->
+                                    FilterChip(
+                                        selected = identityType == code,
+                                        onClick = { identityType = code },
+                                        label = { Text(label, fontSize = 11.5.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = accent,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
                                 }
-                                localError = null
-                            },
-                            label = {
-                                Text(
-                                    when (identityType) {
-                                        "aadhaar" -> "आधार नंबर (12 अंक) *"
-                                        "driving_license" -> "ड्रायव्हिंग लायसन्स नंबर *"
-                                        "pan" -> "PAN नंबर *"
-                                        else -> "Shop Act / GST नंबर *"
+                            }
+                            OutlinedTextField(
+                                value = identityNumber,
+                                onValueChange = { raw ->
+                                    identityNumber = if (identityType == "aadhaar") {
+                                        raw.filter { it.isDigit() }.take(12)
+                                    } else {
+                                        raw.uppercase().filter { it.isLetterOrDigit() }.take(20)
                                     }
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = if (identityType == "aadhaar") KeyboardType.Number else KeyboardType.Ascii
-                            ),
-                            leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                                    localError = null
+                                },
+                                label = {
+                                    Text(
+                                        when (identityType) {
+                                            "aadhaar" -> "आधार नंबर (12 अंक) *"
+                                            "pan" -> "PAN नंबर *"
+                                            else -> "ड्रायव्हिंग लायसन्स नंबर *"
+                                        }
+                                    )
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = if (identityType == "aadhaar") KeyboardType.Number else KeyboardType.Ascii
+                                ),
+                                leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
 
-                        // 1. SELFIE / OWNER PHOTO (Camera OR Gallery)
-                        KycPhotoSlotCard(
-                            title = "स्वतःचा / सेल्फी फोटो *",
-                            subtitle = "कॅमेऱ्याने फोटो घ्या किंवा गॅलरीतून निवडा",
-                            bitmap = selfieBitmap,
-                            icon = Icons.Default.CameraAlt,
-                            accent = accent,
-                            onCameraClick = { launchCameraFor("selfie") },
-                            onGalleryClick = { selfieGalleryPicker.launch("image/*") }
-                        )
+                            KycPhotoSlotCard(
+                                title = "स्वतःचा / सेल्फी फोटो *",
+                                subtitle = "कॅमेऱ्याने फोटो घ्या किंवा गॅलरीतून निवडा",
+                                bitmap = selfieBitmap,
+                                icon = Icons.Default.CameraAlt,
+                                accent = accent,
+                                onCameraClick = { launchCameraFor("selfie") },
+                                onGalleryClick = { selfieGalleryPicker.launch("image/*") }
+                            )
 
-                        // 2. ID DOCUMENT / SHOP PHOTO (Camera OR Gallery)
-                        KycPhotoSlotCard(
-                            title = "ओळखपत्र / दुकान फोटो *",
-                            subtitle = "आधार / लायसन्स किंवा दुकानाचा स्पष्ट फोटो जोडा",
-                            bitmap = photoBitmap,
-                            icon = Icons.Default.Upload,
-                            accent = accent,
-                            onCameraClick = { launchCameraFor("id") },
-                            onGalleryClick = { photoPicker.launch("image/*") }
-                        )
+                            KycPhotoSlotCard(
+                                title = "ड्रायव्हिंग लायसन्स / ओळखपत्र फोटो *",
+                                subtitle = "लायसन्स किंवा ओळखपत्राचा स्पष्ट फोटो जोडा",
+                                bitmap = photoBitmap,
+                                icon = Icons.Default.Upload,
+                                accent = accent,
+                                onCameraClick = { launchCameraFor("id") },
+                                onGalleryClick = { photoPicker.launch("image/*") }
+                            )
 
-                        // 3. AUTO / VEHICLE PHOTO (Camera OR Gallery for Riders & Delivery Boys)
-                        if (needsVehicle) {
                             KycPhotoSlotCard(
                                 title = "ऑटो / वाहन फोटो *",
                                 subtitle = "नंबर प्लेट स्पष्ट दिसेल असा वाहनाचा फोटो जोडा",
@@ -1582,11 +1654,12 @@ fun PartnerRegisterKycScreen(
                             needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
                             needsCategoryPicker && selectedCategory == null -> localError = "कृपया मुख्य श्रेणी निवडा."
                             needsCategoryPicker && subCategories.isNotEmpty() && selectedSubcategory == null -> localError = "कृपया उप-श्रेणी निवडा."
-                            identityType == "aadhaar" && !Regex("^\\d{12}$").matches(cleanId) -> localError = "आधार नंबर अचूक 12 अंकी असावा."
-                            cleanId.length < 6 -> localError = "कृपया वैध ओळखपत्र नंबर टाका."
-                            selfieBase64.isBlank() -> localError = "कृपया स्वतःचा / सेल्फी फोटो (कॅमेरा किंवा गॅलरीतून) जोडा."
-                            photoBase64.isBlank() -> localError = "कृपया ओळखपत्र / दुकानाचा फोटो (कॅमेरा किंवा गॅलरीतून) जोडा."
-                            role.isRider && vehicleBase64.isBlank() -> localError = "कृपया तुमच्या ऑटो / वाहनाचा फोटो जोडा."
+                            isTier2 && photoBase64.isBlank() -> localError = "कृपया दुकान किंवा कामाचा 1 फोटो जोडा."
+                            isTier3 && identityType == "aadhaar" && !Regex("^\\d{12}$").matches(cleanId) -> localError = "आधार नंबर अचूक 12 अंकी असावा."
+                            isTier3 && cleanId.length < 6 -> localError = "कृपया वैध ड्रायव्हिंग लायसन्स / ओळखपत्र नंबर टाका."
+                            isTier3 && selfieBase64.isBlank() -> localError = "कृपया स्वतःचा / सेल्फी फोटो (कॅमेरा किंवा गॅलरीतून) जोडा."
+                            isTier3 && photoBase64.isBlank() -> localError = "कृपया ड्रायव्हिंग लायसन्स / ओळखपत्र फोटो जोडा."
+                            isTier3 && vehicleBase64.isBlank() -> localError = "कृपया तुमच्या ऑटो / वाहनाचा फोटो जोडा."
                             else -> {
                                 localError = null
                                 onSubmit(
@@ -1602,12 +1675,12 @@ fun PartnerRegisterKycScreen(
                                         subcategoryName = selectedSubcategory?.name ?: "",
                                         vehicleType = vehicleType.trim(),
                                         vehicleNumber = cleanVeh,
-                                        identityType = identityType,
-                                        identityNumber = cleanId,
+                                        identityType = if (isTier3) identityType else "none",
+                                        identityNumber = if (isTier3) cleanId else "",
                                         password = password,
-                                        kycPhotoBase64 = photoBase64,
-                                        selfiePhotoBase64 = selfieBase64,
-                                        vehiclePhotoBase64 = vehicleBase64
+                                        kycPhotoBase64 = if (isTier1) "" else photoBase64,
+                                        selfiePhotoBase64 = if (isTier3) selfieBase64 else "",
+                                        vehiclePhotoBase64 = if (isTier3) vehicleBase64 else ""
                                     )
                                 )
                             }
@@ -1622,7 +1695,10 @@ fun PartnerRegisterKycScreen(
                         CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     } else {
                         Text(
-                            text = if (isMr) "पडताळणीसाठी पाठवा (Submit KYC)" else "Submit for Verification",
+                            text = when {
+                                isTier1 || isTier2 -> "खाते तयार करा व लगेच सुरू करा"
+                                else -> "पडताळणीसाठी पाठवा (Submit KYC)"
+                            },
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
                             color = Color.White

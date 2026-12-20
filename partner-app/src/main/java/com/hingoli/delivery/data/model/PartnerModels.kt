@@ -165,7 +165,11 @@ data class PartnerRegisterResponse(
     val name: String = "",
     val role: String = "",
     @SerializedName("kyc_status") val kycStatus: String = "pending",
-    @SerializedName("photo_uploaded") val photoUploaded: Boolean = false
+    @SerializedName("photo_uploaded") val photoUploaded: Boolean = false,
+    @SerializedName("auto_login") val autoLogin: Boolean = false,
+    @SerializedName("access_token") val accessToken: String? = null,
+    @SerializedName("refresh_token") val refreshToken: String? = null,
+    val partner: PartnerProfile? = null
 )
 
 data class PartnerSendOtpRequest(val phone: String)
