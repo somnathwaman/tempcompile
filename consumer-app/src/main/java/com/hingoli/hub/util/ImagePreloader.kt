@@ -103,7 +103,6 @@ class ImagePreloader @Inject constructor(
     private suspend fun preloadOldCategoryImages() {
         runCatching {
             sharedDataRepository.getOldCategories().forEach { c ->
-                c.iconUrl?.takeIf { it.isNotBlank() }?.let { preloadImage(it, 200, 200) }
                 c.imageUrl?.takeIf { it.isNotBlank() }?.let { preloadImage(it, 240, 240) }
             }
         }
