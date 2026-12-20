@@ -124,6 +124,8 @@ fun roleIcon(role: PartnerRole): ImageVector = when (role) {
     PartnerRole.SERVICE_PROVIDER -> Icons.Default.Build
     PartnerRole.SHOP_SELLER -> Icons.Default.Storefront
     PartnerRole.BUSINESS_DIRECTORY -> Icons.Default.Business
+    PartnerRole.REAL_ESTATE -> Icons.Default.HomeWork
+    PartnerRole.SELL_OLD -> Icons.Default.Sell
 }
 
 fun roleColor(role: PartnerRole): Color = when (role) {
@@ -135,6 +137,8 @@ fun roleColor(role: PartnerRole): Color = when (role) {
     PartnerRole.SERVICE_PROVIDER -> PartnerTeal
     PartnerRole.SHOP_SELLER -> PartnerOrange
     PartnerRole.BUSINESS_DIRECTORY -> PartnerNavy
+    PartnerRole.REAL_ESTATE -> Color(0xFF065F46)
+    PartnerRole.SELL_OLD -> Color(0xFFD97706)
 }
 
 /**
@@ -323,7 +327,8 @@ private data class JoinRoleCardSpec(
     val titleMr: String,
     val subtitleEn: String,
     val subtitleMr: String,
-    val drawableRes: Int,
+    val drawableRes: Int? = null,
+    val fallbackIcon: ImageVector? = null,
     val accent: Color,
     val bgTint: Color
 )
@@ -406,6 +411,26 @@ fun PartnerJoinAsLandingScreen(
                 subtitleEn = "Deliver bazaar orders",
                 subtitleMr = "बाजार ऑर्डर्स पोहोचवा",
                 drawableRes = R.drawable.ic_partner_delivery_boy,
+                accent = Color(0xFFD97706),
+                bgTint = Color(0xFFFFFBEB)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.REAL_ESTATE,
+                titleEn = "Real Estate",
+                titleMr = "रिअल इस्टेट",
+                subtitleEn = "Plots, homes, farms & shops",
+                subtitleMr = "प्लॉट, घर, शेत व दुकान",
+                fallbackIcon = Icons.Default.HomeWork,
+                accent = Color(0xFF065F46),
+                bgTint = Color(0xFFECFDF5)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.SELL_OLD,
+                titleEn = "Sell Old",
+                titleMr = "जुन्या वस्तू विका",
+                subtitleEn = "Post multiple used items",
+                subtitleMr = "अनेक जुन्या वस्तू विका",
+                fallbackIcon = Icons.Default.Sell,
                 accent = Color(0xFFD97706),
                 bgTint = Color(0xFFFFFBEB)
             )
@@ -581,12 +606,21 @@ fun PartnerJoinAsLandingScreen(
                                                     modifier = Modifier.size(52.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
-                                                        Image(
-                                                            painter = painterResource(id = card.drawableRes),
-                                                            contentDescription = card.titleEn,
-                                                            contentScale = ContentScale.Fit,
-                                                            modifier = Modifier.size(44.dp)
-                                                        )
+                                                        if (card.drawableRes != null) {
+                                                            Image(
+                                                                painter = painterResource(id = card.drawableRes),
+                                                                contentDescription = card.titleEn,
+                                                                contentScale = ContentScale.Fit,
+                                                                modifier = Modifier.size(44.dp)
+                                                            )
+                                                        } else if (card.fallbackIcon != null) {
+                                                            Icon(
+                                                                imageVector = card.fallbackIcon,
+                                                                contentDescription = card.titleEn,
+                                                                tint = card.accent,
+                                                                modifier = Modifier.size(34.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -910,7 +944,7 @@ fun PartnerRegisterKycScreen(
     val role = state.joinRole
     val accent = roleColor(role)
     val needsVehicle = role.isRider || role.isDeliveryBoy
-    val needsBusinessName = !role.isRider && !role.isDeliveryBoy
+    val needsBusinessName = !role.isRider && !role.isDeliveryBoy && role != PartnerRole.SELL_OLD && role != PartnerRole.REAL_ESTATE
 
     var name by remember { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }

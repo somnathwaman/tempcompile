@@ -655,4 +655,34 @@ interface ApiService {
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
     ): Response<ApiResponse<BusinessListResponse>>
+
+    @GET("real-estate/featured")
+    suspend fun getFeaturedRealEstate(
+        @Query("limit") limit: Int = 4
+    ): Response<ApiResponse<List<RealEstateListingItem>>>
+
+    @GET("real-estate")
+    suspend fun getRealEstateListings(
+        @Query("type") propertyType: String? = null,
+        @Query("deal") dealType: String? = null,
+        @Query("q") query: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = 20
+    ): Response<ApiResponse<RealEstateListResponse>>
+
+    @GET("sell-old/home")
+    suspend fun getSellOldHome(
+        @Query("limit") limit: Int = 8
+    ): Response<ApiResponse<List<SellOldItem>>>
+
+    @GET("sell-old/categories")
+    suspend fun getSellOldCategories(): Response<ApiResponse<SellOldCategoriesResponse>>
+
+    @GET("sell-old")
+    suspend fun getSellOldListings(
+        @Query("q") query: String? = null,
+        @Query("category_id") categoryId: Int? = null,
+        @Query("page") page: Int = 1,
+        @Query("per_page") perPage: Int = 20
+    ): Response<ApiResponse<SellOldListResponse>>
 }

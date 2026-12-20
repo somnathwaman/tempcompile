@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
@@ -592,6 +593,30 @@ fun HomeScreen(
                     },
                     onBookRedirectChat = bookAgencyFromHomeAndOpenChat
                 )
+            }
+
+            if (uiState.sellOldItems.isNotEmpty()) {
+                item(key = "home_sell_old_section") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SellOldHomeSection(
+                        items = uiState.sellOldItems,
+                        isMarathi = isMarathi,
+                        onItemClick = { onViewAllClick("sell_old") },
+                        onViewAllClick = { onViewAllClick("sell_old") }
+                    )
+                }
+            }
+
+            if (uiState.featuredPlots.isNotEmpty()) {
+                item(key = "home_real_estate_plots_section") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    RealEstatePlotsHomeSection(
+                        plots = uiState.featuredPlots.take(4),
+                        isMarathi = isMarathi,
+                        onPlotClick = { onViewAllClick("real_estate") },
+                        onViewAllClick = { onViewAllClick("real_estate") }
+                    )
+                }
             }
 
             if (uiState.popularBusinesses.isNotEmpty()) {
@@ -1385,6 +1410,325 @@ private fun GridShopProductCard(
                 fontWeight = FontWeight.Bold,
                 color = OnSurface
             )
+        }
+    }
+}
+
+/**
+ * Photo-first horizontal row for Used/Old products ("जुन्या वस्तू खरेदी करा")
+ */
+@Composable
+private fun SellOldHomeSection(
+    items: List<com.hingoli.hub.data.model.SellOldItem>,
+    isMarathi: Boolean,
+    onItemClick: (com.hingoli.hub.data.model.SellOldItem) -> Unit,
+    onViewAllClick: () -> Unit
+) {
+    val amberDark = Color(0xFF92400E)
+    val amber = Color(0xFFD97706)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isMarathi) "जुन्या वस्तू खरेदी करा" else "Buy Used Items",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isMarathi) "थेट मालकाकडून • फोटो आणि किंमतीसह" else "Direct from owners with real photos",
+                    fontSize = 11.sp,
+                    color = SlateGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(
+                onClick = onViewAllClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (isMarathi) "सर्व पहा →" else "View All →",
+                    color = amber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(items, key = { "home_old_${it.productId}" }) { item ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, BorderLight),
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .width(152.dp)
+                        .clickable { onItemClick(item) }
+                ) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(118.dp)
+                                .background(Color(0xFFFEF3C7))
+                        ) {
+                            SmoothThumbImage(
+                                url = item.imageUrl,
+                                contentDescription = item.productName,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
+                                targetWidthPx = 320,
+                                targetHeightPx = 240
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color(0xCC0F172A),
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(6.dp)
+                            ) {
+                                Text(
+                                    text = "₹${String.format(java.util.Locale.US, "%,.0f", item.price)}",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = item.productName,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = amberDark,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = item.ownerName,
+                                    fontSize = 10.5.sp,
+                                    color = SlateGray,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Fixed 2x2 Grid of 4 Plot Listings ("हिंगोलीमध्ये प्लॉट खरेदी करा")
+ */
+@Composable
+private fun RealEstatePlotsHomeSection(
+    plots: List<com.hingoli.hub.data.model.RealEstateListingItem>,
+    isMarathi: Boolean,
+    onPlotClick: (com.hingoli.hub.data.model.RealEstateListingItem) -> Unit,
+    onViewAllClick: () -> Unit
+) {
+    val realtyForest = Color(0xFF065F46)
+    val saleBadge = Color(0xFFEA580C)
+    val rentBadge = Color(0xFF1D4ED8)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isMarathi) "हिंगोलीमध्ये प्लॉट खरेदी करा" else "Buy Plots in Hingoli",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isMarathi) "प्लॉट, घर, शेत जमीन व दुकान • विक्री / किराया" else "Plots, houses, farms & shops • Sale / Rent",
+                    fontSize = 11.sp,
+                    color = SlateGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TextButton(
+                onClick = onViewAllClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (isMarathi) "सर्व पहा →" else "View All →",
+                    color = realtyForest,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            plots.take(4).chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowItems.forEach { plot ->
+                        val isRent = plot.dealType == "rent"
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, BorderLight),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onPlotClick(plot) }
+                        ) {
+                            Column {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(106.dp)
+                                        .background(Color(0xFFECFDF5))
+                                ) {
+                                    SmoothThumbImage(
+                                        url = plot.mainImageUrl,
+                                        contentDescription = plot.title,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)),
+                                        targetWidthPx = 360,
+                                        targetHeightPx = 240
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = if (isRent) rentBadge else saleBadge,
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(6.dp)
+                                    ) {
+                                        Text(
+                                            text = plot.dealTypeLabel(isMarathi),
+                                            color = Color.White,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (plot.priceLabel.isNotBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = Color(0xCC064E3B),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(6.dp)
+                                        ) {
+                                            Text(
+                                                text = plot.priceLabel,
+                                                color = Color.White,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = plot.title,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (plot.areaText.isNotBlank()) {
+                                        Text(
+                                            text = plot.areaText,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = realtyForest,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = SlateGray,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            text = plot.location.ifBlank { plot.city },
+                                            fontSize = 10.sp,
+                                            color = SlateGray,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
         }
     }
 }

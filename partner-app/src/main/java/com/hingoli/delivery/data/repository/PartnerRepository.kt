@@ -834,4 +834,81 @@ class PartnerRepository @Inject constructor(
     suspend fun endCall(callId: Long, status: String = "ended") = withContext(Dispatchers.IO) {
         try { api.endCall(callId, mapOf("status" to status)) } catch (_: Exception) {}
     }
+
+    suspend fun getRealEstateListings(): Result<List<PartnerRealEstateItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getRealEstateListings()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data.orEmpty())
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "प्रॉपर्टी लोड करताना अडचण आली."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun createRealEstateListing(payload: Map<String, Any?>): Result<PartnerRealEstateItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.createRealEstateListing(payload)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "प्रॉपर्टी जोडताना अडचण आली."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun updateRealEstateStatus(propertyId: Long, status: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateRealEstateStatus(propertyId, mapOf("status" to status))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "Status updated")
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "अपडेट करता आले नाही."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getOldCategories(): Result<List<PartnerOldCategoryDto>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getOldCategories()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data?.categories.orEmpty())
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "श्रेण्या लोड करता आल्या नाहीत."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun getOldProducts(): Result<List<PartnerSellOldItem>> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getOldProducts()
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.data.orEmpty())
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "वस्तू लोड करताना अडचण आली."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun createOldProduct(payload: Map<String, Any?>): Result<PartnerSellOldItem> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.createOldProduct(payload)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                Result.Success(res.body()!!.data!!)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "वस्तू जोडताना अडचण आली."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun updateOldProductStatus(productId: Long, status: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updateOldProductStatus(productId, mapOf("status" to status))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "Status updated")
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "अपडेट करता आले नाही."))
+            }
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
 }

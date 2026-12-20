@@ -274,4 +274,37 @@ interface PartnerApiService {
         @Path("id") adId: Long,
         @Body body: com.hingoli.core.ads.PopupAdEventRequest
     ): Response<com.hingoli.core.ads.PopupAdEventResponse>
+
+    // Real Estate Partner Endpoints (always saved as pending for admin approval)
+    @GET("partner/real-estate")
+    suspend fun getRealEstateListings(): Response<ApiResponse<List<PartnerRealEstateItem>>>
+
+    @POST("partner/real-estate")
+    suspend fun createRealEstateListing(
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<PartnerRealEstateItem>>
+
+    @PUT("partner/real-estate/{id}/status")
+    suspend fun updateRealEstateStatus(
+        @Path("id") propertyId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    // Sell Old Partner Endpoints (always saved as pending for admin approval)
+    @GET("sell-old/categories")
+    suspend fun getOldCategories(): Response<ApiResponse<PartnerOldCategoriesData>>
+
+    @GET("partner/old-products")
+    suspend fun getOldProducts(): Response<ApiResponse<List<PartnerSellOldItem>>>
+
+    @POST("partner/old-products")
+    suspend fun createOldProduct(
+        @Body body: Map<String, @JvmSuppressWildcards Any?>
+    ): Response<ApiResponse<PartnerSellOldItem>>
+
+    @PUT("partner/old-products/{id}/status")
+    suspend fun updateOldProductStatus(
+        @Path("id") productId: Long,
+        @Body body: Map<String, String>
+    ): Response<ApiResponse<Map<String, Any>>>
 }

@@ -8,6 +8,8 @@ import com.hingoli.hub.data.model.AppStats
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.BusinessDirectoryItem
 import com.hingoli.hub.data.model.Listing
+import com.hingoli.hub.data.model.RealEstateListingItem
+import com.hingoli.hub.data.model.SellOldItem
 import com.hingoli.hub.data.model.ShopProduct
 import com.hingoli.hub.data.repository.SharedDataRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +30,8 @@ data class HomeUiState(
     val servicesListings: List<Listing> = emptyList(),
     val businessListings: List<Listing> = emptyList(),
     val popularBusinesses: List<BusinessDirectoryItem> = emptyList(),
+    val featuredPlots: List<RealEstateListingItem> = emptyList(),
+    val sellOldItems: List<SellOldItem> = emptyList(),
     val jobsListings: List<Listing> = emptyList(),
     val shopProducts: List<ShopProduct> = emptyList(),
     val oldProducts: List<ShopProduct> = emptyList(), // Buy/Sell Old section - condition='old'
@@ -78,9 +82,11 @@ class HomeViewModel @Inject constructor(
         
         currentCity = city
         viewModelScope.launch {
-            // Load stats & balanced popular shops in parallel
+            // Load stats, balanced popular shops, featured plots & old items in parallel
             loadStats()
             launch { loadPopularBusinesses() }
+            launch { loadFeaturedPlots() }
+            launch { loadSellOldHome() }
             
             // Check if cache is valid - instant load without loading state
             if (sharedDataRepository.isCacheValid()) {
@@ -130,6 +136,34 @@ class HomeViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load popular businesses: ${e.message}")
+        }
+    }
+
+    private suspend fun loadFeaturedPlots() {
+        try {
+            val response = apiService.getFeaturedRealEstate(limit = 4)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val items = response.body()?.data.orEmpty()
+                if (items.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(featuredPlots = items.take(4))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load featured plots: ${e.message}")
+        }
+    }
+
+    private suspend fun loadSellOldHome() {
+        try {
+            val response = apiService.getSellOldHome(limit = 8)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val items = response.body()?.data.orEmpty()
+                if (items.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(sellOldItems = items.take(8))
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load sell old home items: ${e.message}")
         }
     }
     

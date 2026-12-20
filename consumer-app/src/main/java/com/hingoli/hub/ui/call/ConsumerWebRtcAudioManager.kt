@@ -374,6 +374,17 @@ fun WebRtcOutgoingCallDialog(
     var lastIceId by remember { mutableStateOf(0L) }
     var remainingSeconds by remember { mutableStateOf(300) }
     val isConnected = remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)
+    val isRinging = !remoteAnswerApplied &&
+        (statusText.contains("Ringing", ignoreCase = true) || statusText.contains("Starting", ignoreCase = true))
+    val ringbackPlayer = remember { com.hingoli.core.call.CallRingbackPlayer() }
+
+    // Play authentic phone ringback tone ("trring... trring...") while caller waits for answer
+    LaunchedEffect(isRinging) {
+        if (isRinging) ringbackPlayer.start() else ringbackPlayer.stop()
+    }
+    DisposableEffect(Unit) {
+        onDispose { ringbackPlayer.stop() }
+    }
     var hasMicPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED

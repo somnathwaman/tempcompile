@@ -50,6 +50,9 @@ data class PartnerUiState(
     val listings: List<PartnerListingItem> = emptyList(),
     val jobs: List<PartnerJobItem> = emptyList(),
     val reviews: List<PartnerReviewItem> = emptyList(),
+    val realEstateListings: List<PartnerRealEstateItem> = emptyList(),
+    val oldProducts: List<PartnerSellOldItem> = emptyList(),
+    val oldCategories: List<PartnerOldCategoryDto> = emptyList(),
     val config: PartnerConfigData = PartnerConfigData(),
     val activeRides: List<PartnerRequestItem> = emptyList(),
     val nearbyRides: List<PartnerRequestItem> = emptyList(),
@@ -475,6 +478,28 @@ class PartnerViewModel @Inject constructor(
                     launch { when (val jb = repo.getJobs()) { is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }; is Result.Error -> Unit } }
                     launch { when (val ib = repo.getInbox()) { is Result.Success -> _uiState.update { it.copy(inbox = ib.data) }; is Result.Error -> Unit } }
                     launch { when (val rv = repo.getReviews()) { is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }; is Result.Error -> Unit } }
+                }
+                PartnerRole.REAL_ESTATE -> {
+                    launch {
+                        when (val re = repo.getRealEstateListings()) {
+                            is Result.Success -> _uiState.update { it.copy(realEstateListings = re.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                }
+                PartnerRole.SELL_OLD -> {
+                    launch {
+                        when (val op = repo.getOldProducts()) {
+                            is Result.Success -> _uiState.update { it.copy(oldProducts = op.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                    launch {
+                        when (val oc = repo.getOldCategories()) {
+                            is Result.Success -> _uiState.update { it.copy(oldCategories = oc.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
                 }
             }
             _uiState.update { it.copy(isLoading = false) }
@@ -1218,6 +1243,91 @@ class PartnerViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = repo.replyReview(reviewId, reply)) {
                 is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun createRealEstateListing(payload: Map<String, Any?>, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (val r = repo.createRealEstateListing(payload)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            realEstateListings = listOf(r.data) + it.realEstateListings,
+                            message = "प्रॉपर्टी पडताळणीसाठी पाठवली आहे! अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल."
+                        )
+                    }
+                    onSuccess()
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
+    }
+
+    fun updateRealEstateStatus(propertyId: Long, status: String) {
+        viewModelScope.launch {
+            when (val r = repo.updateRealEstateStatus(propertyId, status)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        s.copy(
+                            realEstateListings = s.realEstateListings.map {
+                                if (it.propertyId == propertyId) it.copy(status = status) else it
+                            },
+                            message = when (status) {
+                                "sold" -> "प्रॉपर्टी 'विकली' म्हणून नोंद केली."
+                                "paused" -> "प्रॉपर्टी तात्पुरती थांबवली."
+                                else -> "प्रॉपर्टी पुन्हा पडताळणीसाठी पाठवली."
+                            }
+                        )
+                    }
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun createOldProduct(payload: Map<String, Any?>, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            when (val r = repo.createOldProduct(payload)) {
+                is Result.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            oldProducts = listOf(r.data) + it.oldProducts,
+                            message = "जुनी वस्तू पडताळणीसाठी पाठवली आहे! अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल."
+                        )
+                    }
+                    onSuccess()
+                }
+                is Result.Error -> _uiState.update { it.copy(isLoading = false, error = r.message) }
+            }
+        }
+    }
+
+    fun updateOldProductStatus(productId: Long, status: String) {
+        viewModelScope.launch {
+            when (val r = repo.updateOldProductStatus(productId, status)) {
+                is Result.Success -> {
+                    _uiState.update { s ->
+                        val updatedList = if (status == "deleted") {
+                            s.oldProducts.filterNot { it.productId == productId }
+                        } else {
+                            s.oldProducts.map { if (it.productId == productId) it.copy(status = status) else it }
+                        }
+                        s.copy(
+                            oldProducts = updatedList,
+                            message = when (status) {
+                                "sold" -> "वस्तू 'विकली' म्हणून नोंद केली."
+                                "deleted" -> "वस्तू काढून टाकली."
+                                else -> "स्थिती अपडेट झाली."
+                            }
+                        )
+                    }
+                }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }

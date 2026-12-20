@@ -106,6 +106,8 @@ fun AppNavigation(
                         "services" -> onSwitchMiniAppTab(Screen.Services.route, MiniAppFilters.SEVA_ALL)
                         "selling", "old" -> onSwitchMiniAppTab(Screen.Old.route, MiniAppFilters.BAZAAR_OLD)
                         "business" -> navController.navigate(Screen.Businesses.route)
+                        "real_estate" -> navController.navigate(Screen.RealEstate.route)
+                        "sell_old" -> navController.navigate(Screen.OldProductsMarket.route)
                         "jobs" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                     }
                 },
@@ -247,6 +249,22 @@ fun AppNavigation(
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
+                settingsManager = settingsManager
+            )
+        }
+
+        // Real Estate Mini-App Screen (Plot, Ghar, Shet, Dukan — For Sale / For Rent)
+        composable(Screen.RealEstate.route) {
+            com.hingoli.hub.ui.realestate.RealEstateScreen(
+                onBackClick = { navController.popBackStack() },
+                settingsManager = settingsManager
+            )
+        }
+
+        // Used / Old Products Photo-First Mini-App Screen
+        composable(Screen.OldProductsMarket.route) {
+            com.hingoli.hub.ui.sellold.OldProductsMiniAppScreen(
+                onBackClick = { navController.popBackStack() },
                 settingsManager = settingsManager
             )
         }

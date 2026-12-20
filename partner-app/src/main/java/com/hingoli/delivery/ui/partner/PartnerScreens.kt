@@ -514,6 +514,32 @@ fun PartnerHomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                } else if (role == PartnerRole.REAL_ESTATE || role == PartnerRole.SELL_OLD) {
+                    val isRe = role == PartnerRole.REAL_ESTATE
+                    val count = if (isRe) state.realEstateListings.size else state.oldProducts.size
+                    val pendingCount = if (isRe) {
+                        state.realEstateListings.count { it.status == "pending" }
+                    } else {
+                        state.oldProducts.count { it.status == "pending" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        QuickActionTile(
+                            title = if (isRe) "माझ्या प्रॉपर्टी" else "माझ्या जुन्या वस्तू",
+                            subtitle = if (pendingCount > 0) "$count एकूण • $pendingCount पडताळणीत" else "$count एकूण",
+                            icon = if (isRe) Icons.Default.HomeWork else Icons.Default.Sell,
+                            color = roleColor(role),
+                            onClick = { onOpenTab("manage") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionTile(
+                            title = "खाते व KYC",
+                            subtitle = if (profile?.kycStatus == "verified") "पडताळणी पूर्ण ✓" else "पडताळणी प्रलंबित",
+                            icon = Icons.Default.AccountCircle,
+                            color = PartnerGreen,
+                            onClick = { onOpenTab("account") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickActionTile(

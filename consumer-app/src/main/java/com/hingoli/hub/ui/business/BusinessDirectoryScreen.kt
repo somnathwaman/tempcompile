@@ -88,12 +88,20 @@ fun BusinessDirectoryScreen(
         }
     }
 
+    // Collapse search bar smoothly when scrolling down to maximize listing space
+    val showSearchBar by remember {
+        derivedStateOf {
+            state.searchQuery.isNotEmpty() ||
+                (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 80)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CanvasLight)
     ) {
-        // Deep Indigo/Navy Brand Header + Sticky Search Bar
+        // Deep Indigo/Navy Brand Header + Collapsible Search Bar
         Surface(
             color = Color.Transparent,
             modifier = Modifier
@@ -109,7 +117,7 @@ fun BusinessDirectoryScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -128,7 +136,7 @@ fun BusinessDirectoryScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isMarathi) "हिंगोली व्यवसाय निर्देशिका" else "Hingoli Business Directory",
+                            text = if (isMarathi) "हिंगोलीतील व्यवसाय" else "Hingoli Businesses",
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -160,63 +168,69 @@ fun BusinessDirectoryScreen(
                     }
                 }
 
-                // Clean white sticky Search bar
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
+                // Search bar collapses upward cleanly when scrolling down for max view space
+                AnimatedVisibility(
+                    visible = showSearchBar,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
-                    Row(
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .height(46.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = DirectoryIndigo,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (state.searchQuery.isEmpty()) {
-                                Text(
-                                    text = if (isMarathi) "दुकान, हॉटेल, हॉस्पिटल किंवा परिसर शोधा..." else "Search shop, hotel, hospital or area...",
-                                    color = SlateGray,
-                                    fontSize = 13.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = DirectoryIndigo,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (state.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = if (isMarathi) "दुकान, हॉटेल, हॉस्पिटल किंवा परिसर शोधा..." else "Search shop, hotel, hospital or area...",
+                                        color = SlateGray,
+                                        fontSize = 13.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = state.searchQuery,
+                                    onValueChange = viewModel::onSearchQueryChanged,
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = TextPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    cursorBrush = SolidColor(DirectoryIndigo),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
-                            BasicTextField(
-                                value = state.searchQuery,
-                                onValueChange = viewModel::onSearchQueryChanged,
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = TextPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                cursorBrush = SolidColor(DirectoryIndigo),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = viewModel::clearSearch,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear",
-                                    tint = SlateGray,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            if (state.searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = viewModel::clearSearch,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear",
+                                        tint = SlateGray,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -224,126 +238,113 @@ fun BusinessDirectoryScreen(
             }
         }
 
-        // Single-row Parent Category Filter Chips (0-count categories hidden by backend + ViewModel)
-        Surface(
-            color = Color.White,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        // Transparent/borderless background strip for horizontal filter chips (no heavy white/tinted box!)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "cat_all") {
+                    val selected = state.selectedCategoryId == null
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.onCategorySelected(null) },
+                        label = {
+                            val countLabel = if (state.totalAllBusinesses > 0) " (${state.totalAllBusinesses})" else ""
+                            Text(
+                                text = (if (isMarathi) "सर्व" else "All") + countLabel,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DirectoryIndigo,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.Transparent,
+                            labelColor = DirectoryIndigoDark
+                        ),
+                        border = BorderStroke(1.dp, if (selected) DirectoryIndigo else BorderLight)
+                    )
+                }
+                items(state.categories, key = { "cat_${it.categoryId}" }) { cat ->
+                    val selected = state.selectedCategoryId == cat.categoryId
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.onCategorySelected(cat.categoryId) },
+                        label = {
+                            Text(
+                                text = "${cat.displayName(isMarathi)} (${cat.count})",
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DirectoryIndigo,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.Transparent,
+                            labelColor = DarkSlate
+                        ),
+                        border = BorderStroke(1.dp, if (selected) DirectoryIndigo else BorderLight)
+                    )
+                }
+            }
+
+            // Secondary Sub-category Chip Row — shown ONLY when parent has > 1 active sub-categories
+            val subList = state.selectedCategory?.subcategories.orEmpty()
+            AnimatedVisibility(
+                visible = subList.size > 1,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    item(key = "cat_all") {
-                        val selected = state.selectedCategoryId == null
+                    item(key = "sub_all") {
+                        val selected = state.selectedSubcategoryId == null
                         FilterChip(
                             selected = selected,
-                            onClick = { viewModel.onCategorySelected(null) },
+                            onClick = { viewModel.onSubcategorySelected(null) },
                             label = {
-                                val countLabel = if (state.totalAllBusinesses > 0) " (${state.totalAllBusinesses})" else ""
                                 Text(
-                                    text = (if (isMarathi) "सर्व" else "All") + countLabel,
-                                    fontSize = 12.sp,
+                                    text = if (isMarathi) "सर्व उप-श्रेणी" else "All sub-categories",
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DirectoryIndigo,
-                                selectedLabelColor = Color.White,
-                                containerColor = DirectoryIndigoSoft,
-                                labelColor = DirectoryIndigoDark
+                                selectedContainerColor = DirectoryIndigoSoft,
+                                selectedLabelColor = DirectoryIndigo,
+                                containerColor = Color.Transparent,
+                                labelColor = SlateGray
                             ),
-                            border = null
+                            border = BorderStroke(1.dp, if (selected) DirectoryIndigo else BorderLight)
                         )
                     }
-                    items(state.categories, key = { "cat_${it.categoryId}" }) { cat ->
-                        val selected = state.selectedCategoryId == cat.categoryId
+                    items(subList, key = { "sub_${it.categoryId}" }) { sub ->
+                        val selected = state.selectedSubcategoryId == sub.categoryId
                         FilterChip(
                             selected = selected,
-                            onClick = { viewModel.onCategorySelected(cat.categoryId) },
+                            onClick = { viewModel.onSubcategorySelected(sub.categoryId) },
                             label = {
                                 Text(
-                                    text = "${cat.displayName(isMarathi)} (${cat.count})",
-                                    fontSize = 12.sp,
+                                    text = "${sub.displayName(isMarathi)} (${sub.count})",
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DirectoryIndigo,
-                                selectedLabelColor = Color.White,
-                                containerColor = Color(0xFFF1F5F9),
-                                labelColor = DarkSlate
+                                selectedContainerColor = DirectoryIndigoSoft,
+                                selectedLabelColor = DirectoryIndigo,
+                                containerColor = Color.Transparent,
+                                labelColor = SlateGray
                             ),
-                            border = null
+                            border = BorderStroke(1.dp, if (selected) DirectoryIndigo else BorderLight)
                         )
                     }
                 }
-
-                // Secondary Sub-category Chip Row — shown ONLY when parent has > 1 active sub-categories
-                val subList = state.selectedCategory?.subcategories.orEmpty()
-                AnimatedVisibility(
-                    visible = subList.size > 1,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    LazyRow(
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item(key = "sub_all") {
-                            val selected = state.selectedSubcategoryId == null
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.onSubcategorySelected(null) },
-                                label = {
-                                    Text(
-                                        text = if (isMarathi) "सर्व उप-श्रेणी" else "All sub-categories",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = DirectoryIndigoSoft,
-                                    selectedLabelColor = DirectoryIndigo,
-                                    containerColor = Color(0xFFF8FAFC),
-                                    labelColor = SlateGray
-                                ),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = if (selected) DirectoryIndigo else BorderLight
-                                )
-                            )
-                        }
-                        items(subList, key = { "sub_${it.categoryId}" }) { sub ->
-                            val selected = state.selectedSubcategoryId == sub.categoryId
-                            FilterChip(
-                                selected = selected,
-                                onClick = { viewModel.onSubcategorySelected(sub.categoryId) },
-                                label = {
-                                    Text(
-                                        text = "${sub.displayName(isMarathi)} (${sub.count})",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = DirectoryIndigoSoft,
-                                    selectedLabelColor = DirectoryIndigo,
-                                    containerColor = Color(0xFFF8FAFC),
-                                    labelColor = SlateGray
-                                ),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = if (selected) DirectoryIndigo else BorderLight
-                                )
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(thickness = 1.dp, color = BorderLight)
             }
         }
 

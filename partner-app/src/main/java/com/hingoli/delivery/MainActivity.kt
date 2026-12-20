@@ -882,6 +882,9 @@ fun HingoliPartnerAppRoot(
         when {
             role.isRider -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
             role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
+            role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE ||
+                role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD ->
+                listOf(PartnerTab.Home, PartnerTab.Manage, PartnerTab.Account)
             role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER ->
                 listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
             else -> listOf(PartnerTab.Home, PartnerTab.Inbox, PartnerTab.Manage, PartnerTab.Account)
@@ -931,6 +934,8 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Requests -> PartnerTeal
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> PartnerIndigo
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE -> Color(0xFF065F46)
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD -> Color(0xFFD97706)
                             tab == PartnerTab.Manage -> PartnerTeal
                             tab == PartnerTab.Inbox -> Color(0xFF0284C7)
                             else -> PartnerBlueDark
@@ -958,6 +963,8 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> if (state.isMarathi) "गाड्या" else "Fleet"
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SERVICE_PROVIDER -> if (state.isMarathi) "दर पत्रक" else "Rates"
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> if (state.isMarathi) "उत्पादने" else "Products"
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE -> if (state.isMarathi) "प्रॉपर्टी" else "Properties"
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD -> if (state.isMarathi) "वस्तू" else "My Items"
                             tab == PartnerTab.Manage -> if (state.isMarathi) "व्यवसाय" else "Business"
                             else -> if (state.isMarathi) tab.labelMr else tab.labelEn
                         }
@@ -992,11 +999,28 @@ fun HingoliPartnerAppRoot(
                                     .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    painter = painterResource(id = drawableRes),
-                                    contentDescription = label,
-                                    modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
-                                )
+                                when {
+                                    tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE ->
+                                        Icon(
+                                            imageVector = Icons.Default.HomeWork,
+                                            contentDescription = label,
+                                            tint = if (selected) accent else Color(0xFF64748B),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD ->
+                                        Icon(
+                                            imageVector = Icons.Default.Sell,
+                                            contentDescription = label,
+                                            tint = if (selected) accent else Color(0xFF64748B),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    else ->
+                                        Image(
+                                            painter = painterResource(id = drawableRes),
+                                            contentDescription = label,
+                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
+                                        )
+                                }
                                 if (tab == PartnerTab.Inbox && unreadChatCount > 0) {
                                     Box(
                                         modifier = Modifier
@@ -1096,23 +1120,37 @@ fun HingoliPartnerAppRoot(
             }
             if (!role.isRider && !role.isDeliveryBoy) {
                 composable(PartnerTab.Manage.route) {
-                    PartnerManageScreen(
-                        state = state,
-                        onCreateListing = viewModel::createListing,
-                        onLoadCategories = viewModel::fetchCategories,
-                        onToggleListingStatus = viewModel::toggleListingStatus,
-                        onToggleProductStock = viewModel::toggleProductStock,
-                        onAddProduct = viewModel::addProduct,
-                        onToggleFleet = viewModel::toggleFleetAvailability,
-                        onUpdateFleetRate = viewModel::updateFleetRate,
-                        onAddFleet = viewModel::addFleetVehicle,
-                        onAddRateItem = viewModel::addRateItem,
-                        onUpdateRateItem = viewModel::updateRateItem,
-                        onToggleRateItemActive = viewModel::toggleRateItemActive,
-                        onDeleteRateItem = viewModel::deleteRateItem,
-                        onPostJob = viewModel::postJob,
-                        onCloseJob = viewModel::closeJob
-                    )
+                    when (role) {
+                        com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE -> PartnerRealEstateManageScreen(
+                            state = state,
+                            onRefresh = viewModel::refreshAll,
+                            onCreate = viewModel::createRealEstateListing,
+                            onUpdateStatus = viewModel::updateRealEstateStatus
+                        )
+                        com.hingoli.delivery.data.model.PartnerRole.SELL_OLD -> PartnerSellOldManageScreen(
+                            state = state,
+                            onRefresh = viewModel::refreshAll,
+                            onCreate = viewModel::createOldProduct,
+                            onUpdateStatus = viewModel::updateOldProductStatus
+                        )
+                        else -> PartnerManageScreen(
+                            state = state,
+                            onCreateListing = viewModel::createListing,
+                            onLoadCategories = viewModel::fetchCategories,
+                            onToggleListingStatus = viewModel::toggleListingStatus,
+                            onToggleProductStock = viewModel::toggleProductStock,
+                            onAddProduct = viewModel::addProduct,
+                            onToggleFleet = viewModel::toggleFleetAvailability,
+                            onUpdateFleetRate = viewModel::updateFleetRate,
+                            onAddFleet = viewModel::addFleetVehicle,
+                            onAddRateItem = viewModel::addRateItem,
+                            onUpdateRateItem = viewModel::updateRateItem,
+                            onToggleRateItemActive = viewModel::toggleRateItemActive,
+                            onDeleteRateItem = viewModel::deleteRateItem,
+                            onPostJob = viewModel::postJob,
+                            onCloseJob = viewModel::closeJob
+                        )
+                    }
                 }
                 composable(PartnerTab.Inbox.route) {
                     PartnerInboxScreen(
@@ -1538,6 +1576,15 @@ fun HingoliPartnerAppRoot(
         val displayCall = activeCall
         val isPartnerCallConnected = state.callStatusText.contains("कनेक्ट झाले") ||
             state.callStatusText.contains("Connected", ignoreCase = true)
+        val isPartnerCallRinging = isOutgoingWebRtcCall && !outgoingAnswerApplied && !isPartnerCallConnected &&
+            !state.callStatusText.contains("समाप्त") && !state.callStatusText.contains("Error", ignoreCase = true)
+        val partnerRingback = remember(displayCall.callId) { com.hingoli.core.call.CallRingbackPlayer() }
+        LaunchedEffect(isPartnerCallRinging) {
+            if (isPartnerCallRinging) partnerRingback.start() else partnerRingback.stop()
+        }
+        DisposableEffect(displayCall.callId) {
+            onDispose { partnerRingback.stop() }
+        }
         var callRemainingSeconds by remember(displayCall.callId) { mutableIntStateOf(300) }
         // Hard 5-minute (300s) call duration limit with live countdown & auto-disconnect
         LaunchedEffect(displayCall.callId, isPartnerCallConnected) {

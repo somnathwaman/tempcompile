@@ -15,6 +15,7 @@ declare(strict_types=1);
 const HC_PARTNER_ROLES = [
     'auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy',
     'travel_agency', 'service_provider', 'shop_seller', 'business_directory',
+    'real_estate', 'sell_old',
 ];
 const HC_RIDER_ROLES = ['auto_rider', 'cab_rider', 'tempo_driver'];
 const HC_PRICE_UNITS = [
@@ -313,6 +314,18 @@ function handlePartnerApi(string $method, array $segments): void {
             hc_partner_reviews($method, $partner, $sub, $sub2);
             return;
 
+        case 'real-estate':
+            $partner = hc_partner_auth();
+            hc_require_roles($partner, ['real_estate']);
+            hc_partner_real_estate($method, $partner, $sub, $sub2);
+            return;
+
+        case 'old-products':
+            $partner = hc_partner_auth();
+            hc_require_roles($partner, ['sell_old']);
+            hc_partner_old_products($method, $partner, $sub, $sub2);
+            return;
+
         default:
             errorResponse('Partner endpoint not found', 404);
     }
@@ -382,6 +395,8 @@ function hc_partner_register(): void {
         'service', 'service_provider' => 'service_provider',
         'shop', 'shop_seller' => 'shop_seller',
         'business', 'business_directory' => 'business_directory',
+        'real_estate', 'realestate', 'property' => 'real_estate',
+        'sell_old', 'old_seller', 'old' => 'sell_old',
         default => '',
     };
     $name = mb_substr(preg_replace('/\s+/', ' ', trim((string)($body['name'] ?? ''))), 0, 120);
@@ -1957,6 +1972,186 @@ function hc_partner_submit_kyc(array $partner): void {
     }
     $db->prepare("UPDATE partner_profiles SET kyc_doc_ref = ?, kyc_status = 'pending' WHERE partner_id = ?")->execute([$storedRef, $pid]);
     successResponse(['kyc_status' => 'pending', 'kyc_doc_ref' => $storedRef], 'KYC submitted for Hingoli Connect verification');
+}
+
+function hc_save_public_listing_image(string $b64, string $prefix): string {
+    $b64 = trim($b64);
+    if ($b64 === '') return '';
+    if (str_contains($b64, ',')) {
+        $b64 = substr($b64, strpos($b64, ',') + 1);
+    }
+    $bin = base64_decode($b64, true);
+    if ($bin === false || strlen($bin) <= 100 || strlen($bin) > 3_500_000) return '';
+    $ext = '';
+    if (substr($bin, 0, 3) === "\xFF\xD8\xFF") $ext = 'jpg';
+    elseif (substr($bin, 0, 8) === "\x89PNG\r\n\x1a\n") $ext = 'png';
+    if ($ext === '') return '';
+    $dir = '/var/www/hingoliconnect/uploads/listings';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    $fname = $prefix . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (@file_put_contents($dir . '/' . $fname, $bin) === false) return '';
+    @chmod($dir . '/' . $fname, 0644);
+    return 'https://hingoliconnect.in/uploads/listings/' . $fname;
+}
+
+// ---------- REAL ESTATE PARTNER ENDPOINTS (always saved as pending for admin approval) ----------
+function hc_partner_real_estate(string $method, array $partner, string $idStr, string $subAction): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+
+    if ($method === 'GET' && $idStr === '') {
+        $stmt = $db->prepare("SELECT * FROM real_estate_listings WHERE partner_id = ? ORDER BY property_id DESC LIMIT 100");
+        $stmt->execute([$pid]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        successResponse(array_map('hc_format_real_estate_row', $rows));
+        return;
+    }
+
+    if ($method === 'POST' && $idStr === '') {
+        $body = getJsonBody();
+        $propType = in_array(($body['property_type'] ?? ''), ['plot', 'house', 'farm', 'shop'], true) ? $body['property_type'] : 'plot';
+        $dealType = in_array(($body['deal_type'] ?? ''), ['sale', 'rent'], true) ? $body['deal_type'] : 'sale';
+        $title = mb_substr(trim((string)($body['title'] ?? '')), 0, 180);
+        $desc = trim((string)($body['description'] ?? ''));
+        $price = (float)($body['price'] ?? 0);
+        $areaText = mb_substr(trim((string)($body['area_text'] ?? '')), 0, 80);
+        $location = mb_substr(trim((string)($body['location'] ?? ($partner['address'] ?: 'Hingoli'))), 0, 180);
+        $city = mb_substr(trim((string)($body['city'] ?? 'Hingoli')), 0, 80);
+        $ownerName = mb_substr(trim((string)($partner['name'] ?: 'Hingoli Owner')), 0, 120);
+        $phone = trim((string)($partner['phone'] ?? ''));
+        $callMode = ($partner['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct';
+
+        if (mb_strlen($title) < 3) errorResponse('Property title is required.', 400);
+        if ($price <= 0) errorResponse('Please enter a valid price.', 400);
+
+        $mainUrl = hc_save_public_listing_image((string)($body['main_image_base64'] ?? ''), 're_' . $pid);
+        $extras = [];
+        if (!empty($body['extra_images_base64']) && is_array($body['extra_images_base64'])) {
+            foreach (array_slice($body['extra_images_base64'], 0, 3) as $xb64) {
+                $u = hc_save_public_listing_image((string)$xb64, 'rex_' . $pid);
+                if ($u !== '') $extras[] = $u;
+            }
+        }
+        $extrasJson = empty($extras) ? null : json_encode($extras);
+
+        $ins = $db->prepare("
+            INSERT INTO real_estate_listings
+                (partner_id, user_id, property_type, deal_type, title, description, price, area_text, location, city, main_image_url, additional_images, owner_name, phone, call_mode, status)
+            VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        ");
+        $ins->execute([
+            $pid, $propType, $dealType, $title, $desc, $price, $areaText, $location, $city,
+            $mainUrl !== '' ? $mainUrl : null, $extrasJson, $ownerName, $phone, $callMode
+        ]);
+        $newId = (int)$db->lastInsertId();
+        $row = $db->query("SELECT * FROM real_estate_listings WHERE property_id = " . $newId)->fetch(PDO::FETCH_ASSOC);
+        successResponse(hc_format_real_estate_row($row), 'प्रॉपर्टी पडताळणीसाठी पाठवली आहे! अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल.', 201);
+        return;
+    }
+
+    if ($method === 'PUT' && ctype_digit($idStr) && $subAction === 'status') {
+        $propId = (int)$idStr;
+        $body = getJsonBody();
+        $newStatus = in_array(($body['status'] ?? ''), ['paused', 'sold', 'pending'], true) ? $body['status'] : '';
+        if ($newStatus === '') errorResponse('Invalid status', 400);
+        $chk = $db->prepare("SELECT property_id FROM real_estate_listings WHERE property_id = ? AND partner_id = ? LIMIT 1");
+        $chk->execute([$propId, $pid]);
+        if (!$chk->fetchColumn()) errorResponse('Property not found or access denied.', 403);
+        $db->prepare("UPDATE real_estate_listings SET status = ? WHERE property_id = ?")->execute([$newStatus, $propId]);
+        successResponse(['property_id' => $propId, 'status' => $newStatus], 'Status updated.');
+        return;
+    }
+
+    errorResponse('Endpoint not found', 404);
+}
+
+// ---------- SELL OLD PARTNER ENDPOINTS (always saved as pending for admin approval) ----------
+function hc_partner_old_products(string $method, array $partner, string $idStr, string $subAction): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+
+    if ($method === 'GET' && $idStr === '') {
+        $stmt = $db->prepare("
+            SELECT op.*, oc.name AS old_cat_name, oc.name_mr AS old_cat_name_mr,
+                   pp.name AS partner_name, pp.phone AS partner_phone, pp.call_mode AS partner_call_mode, pp.kyc_status AS partner_kyc
+            FROM old_products op
+            LEFT JOIN old_categories oc ON oc.id = op.old_category_id
+            LEFT JOIN partner_profiles pp ON pp.partner_id = op.partner_id
+            WHERE op.partner_id = ? AND op.status != 'deleted'
+            ORDER BY op.product_id DESC
+            LIMIT 100
+        ");
+        $stmt->execute([$pid]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        successResponse(array_map('hc_format_sell_old_row', $rows));
+        return;
+    }
+
+    if ($method === 'POST' && $idStr === '') {
+        $body = getJsonBody();
+        $name = mb_substr(trim((string)($body['product_name'] ?? '')), 0, 200);
+        $desc = trim((string)($body['description'] ?? ''));
+        $price = (float)($body['price'] ?? 0);
+        $oldCatId = isset($body['category_id']) && is_numeric($body['category_id']) ? (int)$body['category_id'] : 3;
+        $condition = in_array(($body['condition'] ?? ''), ['like_new', 'good', 'fair', 'poor'], true) ? $body['condition'] : 'good';
+        $ageMonths = isset($body['age_months']) && is_numeric($body['age_months']) ? max(0, min(240, (int)$body['age_months'])) : null;
+        $brand = mb_substr(trim((string)($body['brand'] ?? '')), 0, 100);
+        $city = mb_substr(trim((string)($body['city'] ?? ($partner['address'] ?: 'Hingoli'))), 0, 100);
+        $hasBill = !empty($body['has_bill']) ? 1 : 0;
+
+        if (mb_strlen($name) < 2) errorResponse('Product name is required.', 400);
+        if ($price <= 0) errorResponse('Please enter a valid price.', 400);
+
+        $mainUrl = hc_save_public_listing_image((string)($body['main_image_base64'] ?? ''), 'old_' . $pid);
+        $extras = [];
+        if (!empty($body['extra_images_base64']) && is_array($body['extra_images_base64'])) {
+            foreach (array_slice($body['extra_images_base64'], 0, 3) as $xb64) {
+                $u = hc_save_public_listing_image((string)$xb64, 'oldx_' . $pid);
+                if ($u !== '') $extras[] = $u;
+            }
+        }
+        $extrasJson = empty($extras) ? null : json_encode($extras);
+
+        $ins = $db->prepare("
+            INSERT INTO old_products
+                (user_id, partner_id, product_name, description, old_category_id, price, image_url, additional_images, `condition`, age_months, has_bill, brand, city, show_phone, status)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending')
+        ");
+        $ins->execute([
+            $pid, $name, $desc, $oldCatId, $price,
+            $mainUrl !== '' ? $mainUrl : null, $extrasJson, $condition, $ageMonths, $hasBill, $brand, $city
+        ]);
+        $newId = (int)$db->lastInsertId();
+        $rowStmt = $db->prepare("
+            SELECT op.*, oc.name AS old_cat_name, oc.name_mr AS old_cat_name_mr,
+                   pp.name AS partner_name, pp.phone AS partner_phone, pp.call_mode AS partner_call_mode, pp.kyc_status AS partner_kyc
+            FROM old_products op
+            LEFT JOIN old_categories oc ON oc.id = op.old_category_id
+            LEFT JOIN partner_profiles pp ON pp.partner_id = op.partner_id
+            WHERE op.product_id = ? LIMIT 1
+        ");
+        $rowStmt->execute([$newId]);
+        $row = $rowStmt->fetch(PDO::FETCH_ASSOC);
+        successResponse(hc_format_sell_old_row($row), 'जुनी वस्तू पडताळणीसाठी पाठवली आहे! अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल.', 201);
+        return;
+    }
+
+    if ($method === 'PUT' && ctype_digit($idStr) && $subAction === 'status') {
+        $prodId = (int)$idStr;
+        $body = getJsonBody();
+        $newStatus = in_array(($body['status'] ?? ''), ['sold', 'deleted', 'pending'], true) ? $body['status'] : '';
+        if ($newStatus === '') errorResponse('Invalid status', 400);
+        $chk = $db->prepare("SELECT product_id FROM old_products WHERE product_id = ? AND partner_id = ? LIMIT 1");
+        $chk->execute([$prodId, $pid]);
+        if (!$chk->fetchColumn()) errorResponse('Item not found or access denied.', 403);
+        $db->prepare("UPDATE old_products SET status = ? WHERE product_id = ?")->execute([$newStatus, $prodId]);
+        successResponse(['product_id' => $prodId, 'status' => $newStatus], 'Status updated.');
+        return;
+    }
+
+    errorResponse('Endpoint not found', 404);
 }
 
 // ---------- STRICTLY SCOPED INBOX, LISTINGS, JOBS, REVIEWS ----------

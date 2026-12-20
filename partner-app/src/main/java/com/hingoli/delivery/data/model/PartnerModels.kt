@@ -64,6 +64,20 @@ enum class PartnerRole(
         titleMr = "व्यवसाय लिस्टिंग",
         subtitleEn = "Profile, leads & jobs",
         subtitleMr = "प्रोफाइल, चौकशी व नोकऱ्या"
+    ),
+    REAL_ESTATE(
+        code = "real_estate",
+        titleEn = "Real Estate",
+        titleMr = "रिअल इस्टेट",
+        subtitleEn = "Plots, homes, farms & shops",
+        subtitleMr = "प्लॉट, घर, शेत व दुकान"
+    ),
+    SELL_OLD(
+        code = "sell_old",
+        titleEn = "Sell Old",
+        titleMr = "जुन्या वस्तू विका",
+        subtitleEn = "Post multiple used items",
+        subtitleMr = "अनेक जुन्या वस्तू विका"
     );
 
     val isRider: Boolean
@@ -86,6 +100,8 @@ enum class PartnerRole(
                 "service_provider", "service" -> SERVICE_PROVIDER
                 "shop_seller", "shop" -> SHOP_SELLER
                 "business_directory", "business" -> BUSINESS_DIRECTORY
+                "real_estate", "realestate", "property" -> REAL_ESTATE
+                "sell_old", "old_seller", "old" -> SELL_OLD
                 else -> SERVICE_PROVIDER
             }
         }
@@ -535,4 +551,54 @@ data class WebRtcCallStateResponse(
     @SerializedName("callee_name") val calleeName: String? = null,
     @SerializedName("listing_title") val listingTitle: String? = null,
     @SerializedName("peer_ice") val peerIce: List<WebRtcIceCandidateDto> = emptyList()
+)
+
+data class PartnerRealEstateItem(
+    @SerializedName("property_id") val propertyId: Long = 0L,
+    @SerializedName("partner_id") val partnerId: Long? = null,
+    @SerializedName("property_type") val propertyType: String = "plot",
+    @SerializedName("deal_type") val dealType: String = "sale",
+    val title: String = "",
+    val description: String = "",
+    val price: Double = 0.0,
+    @SerializedName("price_label") val priceLabel: String = "",
+    @SerializedName("area_text") val areaText: String = "",
+    val location: String = "",
+    val city: String = "Hingoli",
+    @SerializedName("main_image_url") val mainImageUrl: String? = null,
+    val status: String = "pending",
+    @SerializedName("view_count") val viewCount: Int = 0
+)
+
+data class PartnerOldCategoryDto(
+    @SerializedName("category_id") val categoryId: Int = 0,
+    val name: String = "",
+    @SerializedName("name_mr") val nameMr: String = "",
+    val count: Int = 0
+) {
+    fun displayName(isMr: Boolean): String = if (isMr && nameMr.isNotBlank()) nameMr else name
+}
+
+data class PartnerOldCategoriesData(
+    @SerializedName("total_items") val totalItems: Int = 0,
+    val categories: List<PartnerOldCategoryDto> = emptyList()
+)
+
+data class PartnerSellOldItem(
+    @SerializedName("product_id") val productId: Long = 0L,
+    @SerializedName("partner_id") val partnerId: Long? = null,
+    @SerializedName("product_name") val productName: String = "",
+    val description: String = "",
+    val price: Double = 0.0,
+    @SerializedName("image_url") val imageUrl: String? = null,
+    val condition: String = "good",
+    @SerializedName("age_months") val ageMonths: Int? = null,
+    @SerializedName("has_bill") val hasBill: Boolean = false,
+    val brand: String = "",
+    val city: String = "Hingoli",
+    @SerializedName("category_id") val categoryId: Int = 0,
+    @SerializedName("category_name") val categoryName: String = "",
+    @SerializedName("category_name_mr") val categoryNameMr: String = "",
+    val status: String = "pending",
+    @SerializedName("view_count") val viewCount: Int = 0
 )
