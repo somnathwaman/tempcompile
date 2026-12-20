@@ -13,7 +13,7 @@
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50536717519` (`connect-v1.0.11-prod`, `a17a84f`, `success`, **`21.67 MB` APK / `18.64 MB` AAB**) • `Run #50536717623` (`partner-v2.0.2-prod`, `a17a84f`, `success`, **`21.93 MB` APK / `17.80 MB` AAB**) |
+| **Latest Green Android CI Run** | `Run #50626634867` (`connect-v1.0.35-debug`, `cdd425f`, `success`, `43.36 MB` debug APK) • `Run #50626635058` (`partner-v2.10.9-debug`, `cdd425f`, `success`, `43 MB` debug APK) • Prod: `Run #50536717519` (`connect-v1.0.11-prod`, `21.67 MB` APK / `18.64 MB` AAB) • `Run #50536717623` (`partner-v2.0.2-prod`, `21.93 MB` APK / `17.80 MB` AAB) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
@@ -50,6 +50,32 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 14: Slide-Down Calls, 5-Min Cap, Multi-Driver Ride Dismissal, Business Directory Mini-App, Visual Share Cards & KYC Field Fixes (2026-12-20)
+- **Debug CI Builds Green & Live in UserDrop (`cdd425f`):**
+  - **Hingoli Connect `connect-v1.0.35-debug`:** `Run #50626634867` (`success`, `7m02s`, `HingoliConnect-v1.0.35-debug.apk`, `43.36 MB` / `45,463,133 bytes`).
+  - **Hingoli Connect Partner `partner-v2.10.9-debug`:** `Run #50626635058` (`success`, `4m31s`, `HingoliConnectPartner-v2.10.9-debug.apk`, `43 MB`).
+- **In-App Calling UX & Hard 5-Min Limit (Connect + Partner + `rtc_chat.php`):**
+  - Slide-down animated top popup card (not full screen) with looping ringtone + vibration inside the app; full-screen active UI opens only after accepting.
+  - Background / screen-off / locked devices (`PowerManager.isInteractive` + `KeyguardManager.isKeyguardLocked`) post high-priority notification with both **Accept** and **Decline** buttons.
+  - Fixed Partner background Decline (`PartnerCallActionReceiver` now `@AndroidEntryPoint` with `TokenManager` Bearer JWT and `{"status":"rejected"}`).
+  - Added dynamic `setShowWhenLocked` / `setTurnScreenOn` + Android 14+ `canUseFullScreenIntent()` prompt in Partner `MainActivity`, plus stopped swallowing `getIncomingCalls()` errors in `PartnerRepository`.
+  - Server-enforced 5-minute (`300s`) call cap in `web/api/v1/helpers/rtc_chat.php` (`TIMESTAMPDIFF`, `410` on post-end `/ice`, `call_ended` push) + live `MM:SS` countdown timers on both apps.
+- **Instant Multi-Driver `ride_taken` Dismissal (`fcm_v1.php`, `partner_app.php`, `super_app.php`, Partner app):**
+  - Bumped FCM curl timeouts (`1s/2s` → `3s/5s`) and added parallel `curl_multi` `hc_broadcast_fcm_data()`.
+  - Atomic ride accept (`409` on race) & unassigned customer cancel immediately broadcast `type: "ride_taken"` to cancel notifications and close offer overlays on all other matching drivers' phones.
+- **Popular Hingoli Shops & Dedicated `BusinessDirectoryScreen` Mini-App (`businesses.php`, Connect):**
+  - Live endpoints `GET /api/v1/businesses/popular`, `/businesses/categories`, and `/businesses` (`ONLY_FULL_GROUP_BY`-safe; includes `50` `Mobiles & Electronics` shops under `business`).
+  - Added 2-row horizontal scrollable `PopularHingoliShopsSection` above `SocialMediaFooter` on Home (`10` balanced shops, max `2` per parent category) and replaced `Screen.Businesses.route` with Deep Indigo `BusinessDirectoryScreen` (sticky debounced search, non-zero category chips, conditional sub-category row, `call_mode`-aware quick Call button, 20/page infinite scroll).
+- **High-CTR Visual Business Card Sharing & Live Web Previews (`:core`, Connect, Partner, nginx):**
+  - Shared `BusinessShareCardHelper` in `:core` generates `1080×1350` PNG business cards (`StaticLayout` Devanagari shaping, real banner photo, verified/rating pills, highlights, saffron CTA) shared via `FileProvider` + direct link.
+  - Added public OpenGraph preview page `https://hingoliconnect.in/listing/{id}` (`web/api/v1/listing-preview.php`, HTTP `200`) and Partner QR landing page `https://hingoliconnect.in/partner` (`web/api/v1/partner-redirect.html`, HTTP `200`).
+  - Unlocked `catalog/rate-card` (`दर पत्रक / उत्पादने`) for `business_directory` owners in both backend and Partner app.
+- **Field Onboarding, KYC DB Fix, Razorpay Key Rotation & Legal Pages:**
+  - Altered live `hingoliconnect_v1.partner_profiles.kyc_doc_ref` `VARCHAR(180)` → `TEXT NULL` (`006_partner_app_schema.sql`), added length clamping in `partner_app.php`, verified real new registrations (`Hakim` auto driver & `SHAKIL SHAIKH` AC service provider saved cleanly with all KYC photos on disk).
+  - Added live **Category & Sub-category** pickers (`services` & `business`) and **Camera + Gallery** buttons on all 3 KYC photo slots + Manage Add Listing dialog.
+  - Updated `/var/www/hingoliconnect/secrets.php` with active live Razorpay credentials (`rzp_live_Tf9...`, verified `HTTP 200` on `GET /v1/orders?count=1`); wired dynamic public `razorpay_key_id` in `POST /api/v1/orders` + `Ecommerce.kt` / `BazaarCartManager.kt` / `RazorpayCheckoutManager.kt` (**Note:** live Play Store Connect `11 (1.0.11)` still needs a `12 (1.0.12)` production release so Checkout uses the new Key ID!).
+  - Updated & deployed all 4 legal HTML pages (BOM stripped) matching Play Console verbatim (`Softweb_Technologies`, `Om Eknath Waman`, ID `7867818478003870360`) to fix Partner's old Google Sites Privacy Policy rejection.
 
 ### Milestone 13: Signed Production Release Builds & Play Console Prep (2026-12-19)
 - **Single-daemon CI (`864069d`):** Skipped redundant debug APK builds on `*-release` / `*-prod` tags (`--no-daemon -Xmx3584m`).
