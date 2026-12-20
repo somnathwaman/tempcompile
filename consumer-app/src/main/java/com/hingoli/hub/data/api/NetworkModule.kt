@@ -211,11 +211,9 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideImageLoader(@ApplicationContext context: Context): coil.ImageLoader {
-        return coil.ImageLoader.Builder(context)
-            .crossfade(false)
-            .allowRgb565(true)
-            .respectCacheHeaders(false)
-            .build()
+        // Share the exact same singleton ImageLoader configured in HingoliHubApp.newImageLoader()
+        // so AsyncImage, ImagePreloader, ImageCacheManager, and PopupAdManager share 100% RAM + 150 MB disk cache.
+        return coil.Coil.imageLoader(context)
     }
 }
 

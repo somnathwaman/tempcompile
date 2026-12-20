@@ -134,6 +134,7 @@ function transformListing(array $l): array {
         'main_image_url' => $l['main_image_url'] ?? null,
         'status' => $l['status'] ?? 'active',
         'is_featured' => (bool)($l['is_featured'] ?? false),
+        'sort_order' => isset($l['sort_order']) ? (int)$l['sort_order'] : 999999,
         'is_verified' => (bool)($l['is_verified'] ?? false),
         'view_count' => isset($l['view_count']) ? (int)$l['view_count'] : 0,
         'contact_count' => isset($l['contact_count']) ? (int)$l['contact_count'] : 0,

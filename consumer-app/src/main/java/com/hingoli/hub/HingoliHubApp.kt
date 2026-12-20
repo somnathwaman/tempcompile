@@ -7,6 +7,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.hingoli.hub.data.repository.SharedDataRepository
+import com.hingoli.hub.util.ImagePreloader
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,19 +21,22 @@ class HingoliHubApp : Application(), ImageLoaderFactory {
     @Inject
     lateinit var sharedDataRepository: SharedDataRepository
 
+    @Inject
+    lateinit var imagePreloader: ImagePreloader
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.22)
+                    .maxSizePercent(0.25)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("coil_image_cache"))
-                    .maxSizeBytes(64L * 1024L * 1024L)
+                    .maxSizeBytes(150L * 1024L * 1024L) // 150 MB persistent disk cache
                     .build()
             }
             .crossfade(false)
@@ -43,16 +47,17 @@ class HingoliHubApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
-        Log.d("HingoliConnectApp", "App started, prefetching API data on IO dispatcher")
+        Log.d("HingoliConnectApp", "App started: hydrating disk cache, preloading images & refreshing API")
         applicationScope.launch {
+            sharedDataRepository.hydrateCacheFromDisk()
+            imagePreloader.startPreloading(applicationScope)
             sharedDataRepository.prefetchAllData()
+            imagePreloader.startPreloading(applicationScope)
         }
     }
 
     override fun onTerminate() {
         super.onTerminate()
-        applicationScope.launch {
-            sharedDataRepository.clearCache()
-        }
+        // Keep persistent cache intact across sessions (do NOT wipe disk cache on terminate)
     }
 }

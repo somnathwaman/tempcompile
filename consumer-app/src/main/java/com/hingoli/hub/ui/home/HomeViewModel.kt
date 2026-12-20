@@ -82,8 +82,20 @@ class HomeViewModel @Inject constructor(
         
         currentCity = city
         viewModelScope.launch {
+            // Instant stale-while-revalidate: hydrate disk cache on frame 1!
+            sharedDataRepository.loadHomeExtrasCache()?.let { cached ->
+                _uiState.value = _uiState.value.copy(
+                    popularBusinesses = cached.popularBusinesses.ifEmpty { _uiState.value.popularBusinesses },
+                    featuredPlots = cached.featuredPlots.ifEmpty { _uiState.value.featuredPlots },
+                    sellOldItems = cached.sellOldItems.ifEmpty { _uiState.value.sellOldItems }
+                )
+            }
+            if (sharedDataRepository.hydrateCacheFromDisk()) {
+                loadFromCache()
+            }
+
             // Load stats, balanced popular shops, featured plots & old items in parallel
-            loadStats()
+            launch { loadStats() }
             launch { loadPopularBusinesses() }
             launch { loadFeaturedPlots() }
             launch { loadSellOldHome() }
@@ -95,11 +107,12 @@ class HomeViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isLoading = false, currentCity = city)
                 isInitialized = true
             } else {
-                Log.d(TAG, "⚠️ Cache invalid - showing loading and refreshing...")
-                // Show loading while fetching fresh data
-                _uiState.value = _uiState.value.copy(isLoading = true, currentCity = city)
+                Log.d(TAG, "⚠️ Cache stale/empty - refreshing silently in background...")
+                // Only show spinner if we genuinely have zero cached data
+                val showSpinner = _uiState.value.servicesListings.isEmpty() && _uiState.value.shopProducts.isEmpty()
+                _uiState.value = _uiState.value.copy(isLoading = showSpinner, currentCity = city)
                 
-                // Ensure data is fresh - this will refresh if cache is stale
+                // Refresh from API
                 sharedDataRepository.ensureDataFresh(city)
                 
                 // Now load from refreshed cache
@@ -132,6 +145,7 @@ class HomeViewModel @Inject constructor(
                 val items = response.body()?.data.orEmpty()
                 if (items.isNotEmpty()) {
                     _uiState.value = _uiState.value.copy(popularBusinesses = items)
+                    sharedDataRepository.saveHomeExtrasCache(popularBusinesses = items)
                 }
             }
         } catch (e: Exception) {
@@ -145,7 +159,9 @@ class HomeViewModel @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true) {
                 val items = response.body()?.data.orEmpty()
                 if (items.isNotEmpty()) {
-                    _uiState.value = _uiState.value.copy(featuredPlots = items.take(4))
+                    val trimmed = items.take(4)
+                    _uiState.value = _uiState.value.copy(featuredPlots = trimmed)
+                    sharedDataRepository.saveHomeExtrasCache(featuredPlots = trimmed)
                 }
             }
         } catch (e: Exception) {
@@ -159,7 +175,9 @@ class HomeViewModel @Inject constructor(
             if (response.isSuccessful && response.body()?.success == true) {
                 val items = response.body()?.data.orEmpty()
                 if (items.isNotEmpty()) {
-                    _uiState.value = _uiState.value.copy(sellOldItems = items.take(8))
+                    val trimmed = items.take(8)
+                    _uiState.value = _uiState.value.copy(sellOldItems = trimmed)
+                    sharedDataRepository.saveHomeExtrasCache(sellOldItems = trimmed)
                 }
             }
         } catch (e: Exception) {

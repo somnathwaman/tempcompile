@@ -44,6 +44,7 @@ function hc_format_business_row(array $r): array {
         'review_count' => (int)($r['review_count'] ?? 0),
         'is_verified' => (int)($r['is_verified'] ?? 0) === 1,
         'is_featured' => (int)($r['is_featured'] ?? 0) === 1,
+        'sort_order' => (int)($r['sort_order'] ?? 999999),
         'view_count' => (int)($r['view_count'] ?? 0),
         'phone' => $phone !== '' ? $phone : null,
         'partner_id' => $partnerId > 0 ? $partnerId : null,
@@ -64,7 +65,7 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
         $limit = isset($_GET['limit']) ? max(2, min(20, (int)$_GET['limit'])) : 10;
         $sql = "
             SELECT l.listing_id, l.title, l.category_id, l.subcategory_id, l.location, l.city,
-                   l.main_image_url, l.avg_rating, l.review_count, l.is_verified, l.is_featured, l.view_count,
+                   l.main_image_url, l.avg_rating, l.review_count, l.is_verified, l.is_featured, l.sort_order, l.view_count,
                    bl.business_phone,
                    c.name AS cat_name, c.name_mr AS cat_name_mr, c.parent_id AS cat_parent_id,
                    COALESCE(pc.category_id, c.category_id, l.category_id) AS parent_cat_id,
@@ -87,7 +88,7 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
               AND l.status = 'active'
               AND l.main_image_url IS NOT NULL
               AND l.main_image_url != ''
-            ORDER BY l.is_featured DESC, l.view_count DESC, l.avg_rating DESC, l.listing_id DESC
+            ORDER BY l.sort_order ASC, l.is_featured DESC, l.view_count DESC, l.avg_rating DESC, l.listing_id DESC
             LIMIT 160
         ";
         $candidates = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
@@ -103,9 +104,11 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
             if (isset($seenIds[$lid])) continue;
             $seenIds[$lid] = true;
 
+            // Manually pinned items (sort_order < 999999) ALWAYS appear first in exact order
+            $isPinned = ((int)($row['sort_order'] ?? 999999)) < 999999;
             $rootCat = (int)($row['parent_cat_id'] ?? $row['category_id'] ?? 0);
             $cur = $catCounts[$rootCat] ?? 0;
-            if ($cur < $maxPerCategory) {
+            if ($isPinned || $cur < $maxPerCategory) {
                 $catCounts[$rootCat] = $cur + 1;
                 $selected[] = hc_format_business_row($row);
                 if (count($selected) >= $limit) break;
@@ -256,7 +259,7 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
 
     $dataSql = "
         SELECT l.listing_id, l.title, l.category_id, l.subcategory_id, l.location, l.city,
-               l.main_image_url, l.avg_rating, l.review_count, l.is_verified, l.is_featured, l.view_count,
+               l.main_image_url, l.avg_rating, l.review_count, l.is_verified, l.is_featured, l.sort_order, l.view_count,
                bl.business_phone,
                c.name AS cat_name, c.name_mr AS cat_name_mr, c.parent_id AS cat_parent_id,
                COALESCE(pc.category_id, c.category_id, l.category_id) AS parent_cat_id,
@@ -276,7 +279,7 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
         ) pp ON pp.linked_listing_id = l.listing_id
         LEFT JOIN users u ON u.user_id = l.user_id
         WHERE $whereSql
-        ORDER BY l.is_featured DESC, l.view_count DESC, l.avg_rating DESC, l.listing_id DESC
+        ORDER BY l.sort_order ASC, l.is_featured DESC, l.view_count DESC, l.avg_rating DESC, l.listing_id DESC
         LIMIT $perPage OFFSET $offset
     ";
     $stmt = $db->prepare($dataSql);

@@ -946,14 +946,14 @@ fun PartnerRegisterKycScreen(
     val needsVehicle = role.isRider || role.isDeliveryBoy
     val needsBusinessName = !role.isRider && !role.isDeliveryBoy && role != PartnerRole.SELL_OLD && role != PartnerRole.REAL_ESTATE
 
-    var name by remember { mutableStateOf("") }
-    var phone by rememberSaveable { mutableStateOf("") }
-    var isSimLocked by rememberSaveable { mutableStateOf(false) }
-    var autoLaunchedSimHint by rememberSaveable { mutableStateOf(false) }
-    var simHintError by rememberSaveable { mutableStateOf<String?>(null) }
-    var address by remember { mutableStateOf("") }
-    var businessName by remember { mutableStateOf("") }
-    var vehicleType by remember {
+    var name by rememberSaveable(role.code) { mutableStateOf("") }
+    var phone by rememberSaveable(role.code) { mutableStateOf("") }
+    var isSimLocked by rememberSaveable(role.code) { mutableStateOf(false) }
+    var autoLaunchedSimHint by rememberSaveable(role.code) { mutableStateOf(false) }
+    var simHintError by rememberSaveable(role.code) { mutableStateOf<String?>(null) }
+    var address by rememberSaveable(role.code) { mutableStateOf("") }
+    var businessName by rememberSaveable(role.code) { mutableStateOf("") }
+    var vehicleType by rememberSaveable(role.code) {
         mutableStateOf(
             when (role) {
                 PartnerRole.AUTO_RIDER -> "Auto Rickshaw"
@@ -964,19 +964,25 @@ fun PartnerRegisterKycScreen(
             }
         )
     }
-    var vehicleNumber by remember { mutableStateOf("") }
-    var identityType by remember { mutableStateOf(if (role.isRider) "driving_license" else "aadhaar") }
-    var identityNumber by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var vehicleNumber by rememberSaveable(role.code) { mutableStateOf("") }
+    var identityType by rememberSaveable(role.code) { mutableStateOf(if (role.isRider) "driving_license" else "aadhaar") }
+    // Sensitive values stay ONLY in rememberSaveable (OS instance state across camera/process kill), NEVER on plaintext disk!
+    var identityNumber by rememberSaveable(role.code) { mutableStateOf("") }
+    var password by rememberSaveable(role.code) { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
-    var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var photoBase64 by remember { mutableStateOf("") }
-    var selfieBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selfieBase64 by remember { mutableStateOf("") }
-    var vehicleBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var vehicleBase64 by remember { mutableStateOf("") }
-    var pendingCameraSlot by remember { mutableStateOf("selfie") }
+    var photoBitmap by remember(role.code) { mutableStateOf<Bitmap?>(null) }
+    var photoBase64 by remember(role.code) { mutableStateOf("") }
+    var selfieBitmap by remember(role.code) { mutableStateOf<Bitmap?>(null) }
+    var selfieBase64 by remember(role.code) { mutableStateOf("") }
+    var vehicleBitmap by remember(role.code) { mutableStateOf<Bitmap?>(null) }
+    var vehicleBase64 by remember(role.code) { mutableStateOf("") }
+    var pendingCameraSlot by rememberSaveable(role.code) { mutableStateOf("selfie") }
+    var savedCatId by rememberSaveable(role.code) { mutableStateOf(0) }
+    var savedSubCatId by rememberSaveable(role.code) { mutableStateOf(0) }
+    var draftHydrated by remember(role.code) { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val draftKey = "kyc_${role.code}"
 
     val needsCategoryPicker = role == PartnerRole.SERVICE_PROVIDER || role == PartnerRole.BUSINESS_DIRECTORY
     val categoryListingType = if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business"
@@ -987,6 +993,72 @@ fun PartnerRegisterKycScreen(
     var loadingCategories by remember(role) { mutableStateOf(false) }
     var loadingSubcategories by remember(role) { mutableStateOf(false) }
 
+    // Restore saved KYC draft fields + all 3 compressed photos after Android process kill / camera switch
+    LaunchedEffect(draftKey) {
+        if (!draftHydrated) {
+            val fs = com.hingoli.core.state.FormDraftStore
+            if (name.isBlank()) name = fs.loadField(context, draftKey, "name")
+            if (phone.isBlank()) {
+                val p = fs.loadField(context, draftKey, "phone")
+                if (p.length == 10) {
+                    phone = p
+                    isSimLocked = fs.loadBoolean(context, draftKey, "sim_locked", false)
+                }
+            }
+            if (address.isBlank()) address = fs.loadField(context, draftKey, "address")
+            if (businessName.isBlank()) businessName = fs.loadField(context, draftKey, "business_name")
+            val vt = fs.loadField(context, draftKey, "vehicle_type")
+            if (vt.isNotBlank()) vehicleType = vt
+            if (vehicleNumber.isBlank()) vehicleNumber = fs.loadField(context, draftKey, "vehicle_number")
+            val itype = fs.loadField(context, draftKey, "identity_type")
+            if (itype.isNotBlank()) identityType = itype
+            if (savedCatId == 0) savedCatId = fs.loadField(context, draftKey, "cat_id").toIntOrNull() ?: 0
+            if (savedSubCatId == 0) savedSubCatId = fs.loadField(context, draftKey, "sub_id").toIntOrNull() ?: 0
+
+            if (selfieBitmap == null) {
+                fs.loadBitmapAndBase64(context, draftKey, "selfie")?.let {
+                    selfieBitmap = it.first; selfieBase64 = it.second
+                }
+            }
+            if (photoBitmap == null) {
+                fs.loadBitmapAndBase64(context, draftKey, "id")?.let {
+                    photoBitmap = it.first; photoBase64 = it.second
+                }
+            }
+            if (vehicleBitmap == null) {
+                fs.loadBitmapAndBase64(context, draftKey, "vehicle")?.let {
+                    vehicleBitmap = it.first; vehicleBase64 = it.second
+                }
+            }
+            draftHydrated = true
+        }
+    }
+
+    // Continuously persist non-sensitive KYC fields as user types/selects
+    LaunchedEffect(
+        draftHydrated, name, phone, isSimLocked, address, businessName,
+        vehicleType, vehicleNumber, identityType, selectedCategory?.categoryId, selectedSubcategory?.categoryId
+    ) {
+        if (!draftHydrated) return@LaunchedEffect
+        val fs = com.hingoli.core.state.FormDraftStore
+        fs.saveFields(
+            context,
+            draftKey,
+            mapOf(
+                "name" to name,
+                "phone" to phone,
+                "address" to address,
+                "business_name" to businessName,
+                "vehicle_type" to vehicleType,
+                "vehicle_number" to vehicleNumber,
+                "identity_type" to identityType,
+                "cat_id" to (selectedCategory?.categoryId?.toString() ?: savedCatId.takeIf { it > 0 }?.toString().orEmpty()),
+                "sub_id" to (selectedSubcategory?.categoryId?.toString() ?: savedSubCatId.takeIf { it > 0 }?.toString().orEmpty())
+            )
+        )
+        fs.saveBoolean(context, draftKey, "sim_locked", isSimLocked)
+    }
+
     LaunchedEffect(needsCategoryPicker, categoryListingType) {
         if (!needsCategoryPicker) return@LaunchedEffect
         loadingCategories = true
@@ -994,15 +1066,31 @@ fun PartnerRegisterKycScreen(
         loadingCategories = false
     }
 
+    // Auto-reselect saved parent category once list finishes loading
+    LaunchedEffect(parentCategories, savedCatId, draftHydrated) {
+        if (draftHydrated && selectedCategory == null && savedCatId > 0 && parentCategories.isNotEmpty()) {
+            selectedCategory = parentCategories.firstOrNull { it.categoryId == savedCatId }
+        }
+    }
+
     LaunchedEffect(selectedCategory?.categoryId, categoryListingType) {
         val parent = selectedCategory
-        selectedSubcategory = null
         if (parent == null || !needsCategoryPicker) {
+            selectedSubcategory = null
             subCategories = emptyList()
             return@LaunchedEffect
         }
+        if (parent.categoryId != savedCatId) {
+            selectedSubcategory = null
+            savedCatId = parent.categoryId
+            savedSubCatId = 0
+        }
         loadingSubcategories = true
-        subCategories = onLoadCategories(categoryListingType, parent.categoryId)
+        val loaded = onLoadCategories(categoryListingType, parent.categoryId)
+        subCategories = loaded
+        if (savedSubCatId > 0 && selectedSubcategory == null) {
+            selectedSubcategory = loaded.firstOrNull { it.categoryId == savedSubCatId }
+        }
         loadingSubcategories = false
     }
 
@@ -1021,6 +1109,7 @@ fun PartnerRegisterKycScreen(
                 if (res != null) {
                     selfieBitmap = res.first
                     selfieBase64 = res.second
+                    com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "selfie", res.first)
                     localError = null
                 } else {
                     localError = "फोटो वाचताना अडचण आली."
@@ -1036,6 +1125,7 @@ fun PartnerRegisterKycScreen(
                 if (res != null) {
                     photoBitmap = res.first
                     photoBase64 = res.second
+                    com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "id", res.first)
                     localError = null
                 } else {
                     localError = "फोटो वाचताना अडचण आली."
@@ -1051,6 +1141,7 @@ fun PartnerRegisterKycScreen(
                 if (res != null) {
                     vehicleBitmap = res.first
                     vehicleBase64 = res.second
+                    com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "vehicle", res.first)
                     localError = null
                 } else {
                     localError = "वाहन फोटो वाचताना अडचण आली."
@@ -1067,14 +1158,17 @@ fun PartnerRegisterKycScreen(
                     "id" -> {
                         photoBitmap = res.first
                         photoBase64 = res.second
+                        com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "id", res.first)
                     }
                     "vehicle" -> {
                         vehicleBitmap = res.first
                         vehicleBase64 = res.second
+                        com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "vehicle", res.first)
                     }
                     else -> {
                         selfieBitmap = res.first
                         selfieBase64 = res.second
+                        com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "selfie", res.first)
                     }
                 }
                 localError = null
@@ -1474,7 +1568,7 @@ fun PartnerRegisterKycScreen(
                 Box(modifier = Modifier.padding(14.dp)) {
                 Button(
                     onClick = {
-                        val cleanName = name.replace(Regex("[^\\p{L}\\s.]"), "").replace(Regex("\\s+"), " ").trim()
+                        val cleanName = name.replace(Regex("[^\\p{L}\\p{M}\\s.]"), "").replace(Regex("\\s+"), " ").trim()
                         val cleanVeh = vehicleNumber.uppercase().replace(Regex("[^A-Z0-9-]"), "").trim()
                         val cleanId = identityNumber.uppercase().replace(Regex("[^A-Z0-9]"), "").trim()
                         when {

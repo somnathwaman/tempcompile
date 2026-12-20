@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hc_notif_text_primary">#0F172A</color>
+    <color name="hc_notif_text_secondary">#475569</color>
+    <color name="hc_notif_text_muted">#64748B</color>
+    <color name="hc_notif_surface_soft">#F1F5F9</color>
+    <color name="hc_notif_divider">#E2E8F0</color>
+    <color name="hc_notif_coupon_bg">#FFF7ED</color>
+    <color name="hc_notif_coupon_stroke">#EA580C</color>
+    <color name="hc_notif_timer_bg">#FEF2F2</color>
+    <color name="hc_notif_timer_text">#B91C1C</color>
+    <color name="hc_notif_btn_secondary_bg">#E2E8F0</color>
+    <color name="hc_notif_btn_secondary_text">#0F172A</color>
+    <color name="hc_notif_progress_track">#E2E8F0</color>
+</resources>

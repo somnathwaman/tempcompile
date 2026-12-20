@@ -35,7 +35,8 @@ class PartnerPopupAdManager @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = PopupAdPreferenceStore(context, "hc_popup_ads_partner")
     private val cacheDir = File(context.cacheDir, "popup_ads").apply { mkdirs() }
-    private val imageLoader = ImageLoader(context)
+    private val imageLoader: ImageLoader
+        get() = coil.Coil.imageLoader(context)
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)

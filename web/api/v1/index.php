@@ -1085,7 +1085,7 @@ function getShopCategoryProducts(int $categoryId): void {
         LEFT JOIN shop_categories sc ON sp.shop_category_id = sc.id
         LEFT JOIN listings l ON sp.listing_id = l.listing_id
         WHERE sp.shop_category_id IN ($placeholders) AND sp.is_active = 1
-        ORDER BY sp.sort_order, sp.product_name
+        ORDER BY sp.sort_order ASC, sp.product_id DESC
         LIMIT ? OFFSET ?
     ");
     $params = array_merge($categoryIds, [$limit, $offset]);
@@ -1313,7 +1313,7 @@ function getOldProducts(): void {
         $countParams[] = (float)$maxPrice;
     }
     
-    $sql .= " ORDER BY COALESCE(p.bid_amount, 0) DESC, p.created_at ASC LIMIT $perPage OFFSET $offset";
+    $sql .= " ORDER BY p.sort_order ASC, p.is_featured DESC, COALESCE(p.bid_amount, 0) DESC, p.product_id DESC LIMIT $perPage OFFSET $offset";
     
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
@@ -1777,7 +1777,7 @@ function getUserListings(int $userId): void {
             SELECT l.listing_id, l.listing_type, l.title, l.description,
                    l.category_id, l.subcategory_id,
                    l.location, l.city, l.state, l.main_image_url, l.user_id,
-                   l.status, l.is_verified, l.is_featured, l.view_count,
+                   l.status, l.is_verified, l.is_featured, l.sort_order, l.view_count,
                    l.review_count, l.avg_rating, l.created_at,
                    l.subscription_status, l.subscription_fee, l.subscription_expires_at,
                    l.bid_amount, l.bid_positions,
@@ -3234,7 +3234,7 @@ function getListings(): void {
     $sql = "SELECT l.listing_id, l.listing_type, l.title, l.description,
                    l.category_id, l.subcategory_id,
                    l.location, l.city, l.state, l.main_image_url, l.user_id,
-                   l.status, l.is_verified, l.is_featured, l.view_count,
+                   l.status, l.is_verified, l.is_featured, l.sort_order, l.view_count,
                    l.review_count, l.avg_rating, l.created_at,
                    l.subscription_status, l.subscription_fee, l.subscription_expires_at,
                    l.bid_amount, l.bid_positions,
@@ -3287,8 +3287,8 @@ function getListings(): void {
         $params[] = $searchTerm;
     }
     
-    // Default order: highest paid bid stays on top; unpaid listings ordered first-listed upwards (created_at ASC)
-    $sql .= $conditions . " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC";
+    // Unified backend order: manual sort_order (1..N) -> Featured -> Bid -> Most Viewed -> Newest
+    $sql .= $conditions . " ORDER BY l.sort_order ASC, l.is_featured DESC, COALESCE(l.bid_amount, 0) DESC, l.view_count DESC, l.listing_id DESC";
     $countSql .= $conditions;
     
     // Get total count
@@ -3546,7 +3546,7 @@ function getListingById(int $listingId): void {
  */
 function fetchListingCompetitors(PDO $db, array $target): array {
     $sql = "SELECT l.listing_id, l.title, l.city, l.main_image_url, l.created_at,
-                   l.is_verified, l.is_featured, l.subscription_status,
+                   l.is_verified, l.is_featured, l.sort_order, l.subscription_status,
                    COALESCE(l.bid_amount, 0) AS bid_amount,
                    COALESCE(l.bid_positions, 0) AS bid_positions
             FROM listings l
@@ -3567,7 +3567,7 @@ function fetchListingCompetitors(PDO $db, array $target): array {
         $params[] = $target['city'];
     }
 
-    $sql .= " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC LIMIT 50";
+    $sql .= " ORDER BY l.sort_order ASC, l.is_featured DESC, COALESCE(l.bid_amount, 0) DESC, l.view_count DESC, l.listing_id DESC LIMIT 50";
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
@@ -4638,7 +4638,7 @@ function handlePrefetch(string $method): void {
                 SELECT l.listing_id, l.listing_type, l.title, l.description,
                        l.category_id, l.subcategory_id, l.location, l.city, l.state,
                        l.latitude, l.longitude, l.main_image_url, l.user_id,
-                       l.is_verified, l.is_featured, l.view_count, l.review_count,
+                       l.is_verified, l.is_featured, l.sort_order, l.view_count, l.review_count,
                        l.avg_rating, l.created_at,
                        l.subscription_status, l.subscription_fee, l.subscription_expires_at,
                        l.bid_amount, l.bid_positions,
@@ -4661,7 +4661,7 @@ function handlePrefetch(string $method): void {
                 $params[] = $city;
             }
             
-            $sql .= " ORDER BY COALESCE(l.bid_amount, 0) DESC, l.created_at ASC LIMIT 20";
+            $sql .= " ORDER BY l.sort_order ASC, l.is_featured DESC, COALESCE(l.bid_amount, 0) DESC, l.view_count DESC, l.listing_id DESC LIMIT 20";
             
             $stmt = $db->prepare($sql);
             $stmt->execute($params);
@@ -4689,6 +4689,7 @@ function handlePrefetch(string $method): void {
                     'user_name' => $l['user_name'],
                     'is_verified' => (bool)$l['is_verified'],
                     'is_featured' => (bool)$l['is_featured'],
+                    'sort_order' => isset($l['sort_order']) ? (int)$l['sort_order'] : 999999,
                     'subscription_status' => $l['subscription_status'] ?? 'none',
                     'subscription_fee' => isset($l['subscription_fee']) ? (float)$l['subscription_fee'] : 199.0,
                     'subscription_expires_at' => $l['subscription_expires_at'] ?? null,
@@ -4742,7 +4743,7 @@ function handlePrefetch(string $method): void {
             $oldProductParams[] = $city;
         }
         
-        $oldProductSql .= " ORDER BY COALESCE(p.bid_amount, 0) DESC, p.created_at ASC LIMIT 20";
+        $oldProductSql .= " ORDER BY p.sort_order ASC, p.is_featured DESC, COALESCE(p.bid_amount, 0) DESC, p.product_id DESC LIMIT 20";
         
         $stmt = $db->prepare($oldProductSql);
         $stmt->execute($oldProductParams);

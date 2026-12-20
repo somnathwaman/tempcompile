@@ -1271,10 +1271,11 @@ fun TravelAgencyDetailSubScreen(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = true
         )
     ) {
         Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 Column(modifier = Modifier.fillMaxWidth().background(Color.White)) {
                     // Full-bleed Agency Top Banner taking the ENTIRE top card space edge-to-edge
@@ -1403,7 +1404,11 @@ fun TravelAgencyDetailSubScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars.union(
+                                    WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)
+                                )
+                            )
                             .imePadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1465,33 +1470,6 @@ fun TravelAgencyDetailSubScreen(
                         contentPadding = PaddingValues(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = TravelGoldSoft,
-                                border = BorderStroke(1.dp, TravelGold.copy(alpha = 0.45f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.Info, contentDescription = null, tint = TravelNavy, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (isMarathi) {
-                                            "गाडी निवडून 'बुक करा' वर क्लिक करा — थेट मालकासोबत इन-अ‍ॅप चॅटमध्ये बुकिंग पक्की होईल."
-                                        } else {
-                                            "Pick a vehicle and tap Book Now to chat directly with the agency owner inside the app."
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TravelNavyDark
-                                    )
-                                }
-                            }
-                        }
-
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

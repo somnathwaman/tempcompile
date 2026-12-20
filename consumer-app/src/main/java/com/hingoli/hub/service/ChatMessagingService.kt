@@ -116,6 +116,18 @@ class ChatMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]
         Log.d(TAG, "Notification type: $type")
 
+        // Handle Rich Custom Notification Templates (9 templates in :core)
+        if (com.hingoli.core.notifications.RichNotificationPayload.isRichPayload(message.data)) {
+            val payload = com.hingoli.core.notifications.RichNotificationPayload.fromFcmData(message.data)
+            com.hingoli.core.notifications.RichNotificationRenderer.show(
+                context = this,
+                payload = payload,
+                targetActivityClass = MainActivity::class.java,
+                smallIconRes = R.mipmap.ic_launcher
+            )
+            return
+        }
+
         // Handle incoming WebRTC voice call from Partner app
         // Foreground -> show ONLY the in-app popup overlay (no duplicate top banner!)
         // Background/killed -> show single ringtone call notification with Accept/Decline

@@ -446,10 +446,12 @@ fun PopularServicePhotoCard(
                             contentScale = ContentScale.Crop
                         )
                     } else if (!imageUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = imageUrl,
+                        com.hingoli.hub.ui.components.SmoothThumbImage(
+                            url = imageUrl,
                             contentDescription = title,
                             modifier = Modifier.fillMaxSize(),
+                            targetWidthPx = 240,
+                            targetHeightPx = 240,
                             contentScale = ContentScale.Crop
                         )
                     } else if (fallbackIconRes != null) {
@@ -950,7 +952,8 @@ fun ServiceLiquidCategorySection(
                                         allExperts
                                             .filter { it.matchesServiceTile(tileDef) }
                                             .sortedWith(
-                                                compareByDescending<Listing> { it.bidAmount > 0 || it.isFeatured }
+                                                compareBy<Listing> { it.sortOrder }
+                                                    .thenByDescending { it.bidAmount > 0 || it.isFeatured }
                                                     .thenBy {
                                                         val pt = if (it.latitude != null && it.longitude != null && it.latitude != 0.0) {
                                                             HingoliGeoPoint(it.latitude, it.longitude, it.location ?: "Hingoli")

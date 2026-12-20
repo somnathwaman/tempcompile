@@ -52,6 +52,7 @@ function hc_format_real_estate_row(array $r): array {
         'call_mode' => ($r['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct',
         'status' => (string)($r['status'] ?? 'pending'),
         'is_featured' => (int)($r['is_featured'] ?? 0) === 1,
+        'sort_order' => (int)($r['sort_order'] ?? 999999),
         'view_count' => (int)($r['view_count'] ?? 0),
         'created_at' => $r['created_at'] ?? null,
     ];
@@ -67,7 +68,7 @@ function handleRealEstateEndpoint(string $method, array $segments): void {
         $stmt = $db->prepare("
             SELECT * FROM real_estate_listings
             WHERE status = 'active' AND property_type = 'plot'
-            ORDER BY is_featured DESC, view_count DESC, property_id DESC
+            ORDER BY sort_order ASC, is_featured DESC, view_count DESC, property_id DESC
             LIMIT ?
         ");
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
@@ -79,7 +80,7 @@ function handleRealEstateEndpoint(string $method, array $segments): void {
             $more = $db->query("
                 SELECT * FROM real_estate_listings
                 WHERE status = 'active' $excl
-                ORDER BY is_featured DESC, property_id DESC
+                ORDER BY sort_order ASC, is_featured DESC, view_count DESC, property_id DESC
                 LIMIT " . ($limit - count($rows))
             )->fetchAll(PDO::FETCH_ASSOC);
             $rows = array_merge($rows, $more);
@@ -131,7 +132,7 @@ function handleRealEstateEndpoint(string $method, array $segments): void {
     $stmt = $db->prepare("
         SELECT * FROM real_estate_listings
         WHERE $whereSql
-        ORDER BY is_featured DESC, view_count DESC, property_id DESC
+        ORDER BY sort_order ASC, is_featured DESC, view_count DESC, property_id DESC
         LIMIT $perPage OFFSET $offset
     ");
     $stmt->execute($params);

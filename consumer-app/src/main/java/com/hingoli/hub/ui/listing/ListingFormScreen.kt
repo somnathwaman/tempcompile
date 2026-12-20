@@ -140,6 +140,10 @@ fun ListingFormScreen(
         }
     }
     
+    val isCreateMode = listingId == null || listingId <= 0
+    val draftKey = "listing_create_${listingType ?: "services"}"
+    var draftHydrated by remember { mutableStateOf(!isCreateMode) }
+
     // Initialize based on mode - Use Unit key to ensure this runs on every composition
     // This is necessary because the ViewModel persists for the navigation destination
     LaunchedEffect(Unit) {
@@ -148,12 +152,51 @@ fun ListingFormScreen(
         } else if (listingType != null) {
             // Pass condition for selling type (defaults to "old" if not specified)
             viewModel.initializeForCreate(listingType, condition ?: "old")
+            val fs = com.hingoli.core.state.FormDraftStore
+            fs.loadField(context, draftKey, "title").takeIf { it.isNotBlank() }?.let(viewModel::onTitleChange)
+            fs.loadField(context, draftKey, "description").takeIf { it.isNotBlank() }?.let(viewModel::onDescriptionChange)
+            fs.loadField(context, draftKey, "location").takeIf { it.isNotBlank() }?.let(viewModel::onLocationChange)
+            fs.loadField(context, draftKey, "price").takeIf { it.isNotBlank() }?.let(viewModel::onPriceChange)
+            fs.loadField(context, draftKey, "experience_years").takeIf { it.isNotBlank() }?.let(viewModel::onExperienceYearsChange)
+            fs.loadField(context, draftKey, "price_min").takeIf { it.isNotBlank() }?.let(viewModel::onPriceMinChange)
+            fs.loadField(context, draftKey, "price_max").takeIf { it.isNotBlank() }?.let(viewModel::onPriceMaxChange)
+            fs.loadField(context, draftKey, "business_name").takeIf { it.isNotBlank() }?.let(viewModel::onBusinessNameChange)
+            fs.loadField(context, draftKey, "image_uri").takeIf { it.isNotBlank() }?.let { raw ->
+                runCatching { viewModel.onImageSelected(Uri.parse(raw)) }
+            }
+            draftHydrated = true
         }
     }
+
+    // Auto-persist CREATE draft fields across app switch / camera / process death
+    LaunchedEffect(
+        draftHydrated, uiState.title, uiState.description, uiState.location, uiState.price,
+        uiState.experienceYears, uiState.priceMin, uiState.priceMax, uiState.businessName, uiState.selectedImageUri
+    ) {
+        if (!isCreateMode || !draftHydrated || uiState.isSuccess) return@LaunchedEffect
+        com.hingoli.core.state.FormDraftStore.saveFields(
+            context,
+            draftKey,
+            mapOf(
+                "title" to uiState.title,
+                "description" to uiState.description,
+                "location" to uiState.location,
+                "price" to uiState.price,
+                "experience_years" to uiState.experienceYears,
+                "price_min" to uiState.priceMin,
+                "price_max" to uiState.priceMax,
+                "business_name" to uiState.businessName,
+                "image_uri" to (uiState.selectedImageUri?.toString().orEmpty())
+            )
+        )
+    }
     
-    // Handle success - show toast with API message and navigate back
+    // Handle success - clear draft, show toast with API message and navigate back
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
+            if (isCreateMode) {
+                com.hingoli.core.state.FormDraftStore.clearAll(context, draftKey, emptyList())
+            }
             val message = uiState.successMessage 
                 ?: if (uiState.isEditMode) "Listing updated successfully" else "Listing submitted for approval!"
             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()

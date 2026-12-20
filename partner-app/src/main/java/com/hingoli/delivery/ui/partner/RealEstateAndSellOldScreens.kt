@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -181,7 +182,7 @@ fun PartnerRealEstateManageScreen(
     onCreate: (Map<String, Any?>, () -> Unit) -> Unit,
     onUpdateStatus: (Long, String) -> Unit
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     val items = state.realEstateListings
     val activeCount = items.count { it.status == "active" }
     val pendingCount = items.count { it.status == "pending" }
@@ -254,11 +255,15 @@ fun PartnerRealEstateManageScreen(
     }
 
     if (showAddDialog) {
+        val reCtx = LocalContext.current
         AddRealEstateDialog(
             isSubmitting = state.isLoading,
             onDismiss = { showAddDialog = false },
             onSubmit = { payload ->
-                onCreate(payload) { showAddDialog = false }
+                onCreate(payload) {
+                    com.hingoli.core.state.FormDraftStore.clearAll(reCtx, "re_add", listOf("main"))
+                    showAddDialog = false
+                }
             }
         )
     }
@@ -395,24 +400,60 @@ private fun AddRealEstateDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var propType by remember { mutableStateOf("plot") }
-    var dealType by remember { mutableStateOf("sale") }
-    var title by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var area by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf("Hingoli") }
-    var description by remember { mutableStateOf("") }
+    var propType by rememberSaveable { mutableStateOf("plot") }
+    var dealType by rememberSaveable { mutableStateOf("sale") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var area by rememberSaveable { mutableStateOf("") }
+    var location by rememberSaveable { mutableStateOf("") }
+    var city by rememberSaveable { mutableStateOf("Hingoli") }
+    var description by rememberSaveable { mutableStateOf("") }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoBase64 by remember { mutableStateOf("") }
+    var draftHydrated by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    val draftKey = "re_add"
+
+    LaunchedEffect(draftKey) {
+        if (!draftHydrated) {
+            val fs = com.hingoli.core.state.FormDraftStore
+            if (title.isBlank()) title = fs.loadField(context, draftKey, "title")
+            if (price.isBlank()) price = fs.loadField(context, draftKey, "price")
+            if (area.isBlank()) area = fs.loadField(context, draftKey, "area")
+            if (location.isBlank()) location = fs.loadField(context, draftKey, "location")
+            val ct = fs.loadField(context, draftKey, "city")
+            if (ct.isNotBlank()) city = ct
+            if (description.isBlank()) description = fs.loadField(context, draftKey, "description")
+            val pt = fs.loadField(context, draftKey, "prop_type")
+            if (pt.isNotBlank()) propType = pt
+            val dt = fs.loadField(context, draftKey, "deal_type")
+            if (dt.isNotBlank()) dealType = dt
+            if (photoBitmap == null) {
+                fs.loadBitmapAndBase64(context, draftKey, "main")?.let {
+                    photoBitmap = it.first; photoBase64 = it.second
+                }
+            }
+            draftHydrated = true
+        }
+    }
+
+    LaunchedEffect(draftHydrated, propType, dealType, title, price, area, location, city, description) {
+        if (!draftHydrated) return@LaunchedEffect
+        com.hingoli.core.state.FormDraftStore.saveFields(
+            context, draftKey,
+            mapOf("prop_type" to propType, "deal_type" to dealType, "title" to title, "price" to price,
+                "area" to area, "location" to location, "city" to city, "description" to description)
+        )
+    }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scope.launch {
                 val res = reOldUriToBase64(context, uri)
-                if (res != null) { photoBitmap = res.first; photoBase64 = res.second; localError = null }
-                else localError = "फोटो लोड झाला नाही."
+                if (res != null) {
+                    photoBitmap = res.first; photoBase64 = res.second; localError = null
+                    com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "main", res.first)
+                } else localError = "फोटो लोड झाला नाही."
             }
         }
     }
@@ -421,6 +462,7 @@ private fun AddRealEstateDialog(
             scope.launch {
                 val res = reOldBitmapToBase64(bmp)
                 photoBitmap = res.first; photoBase64 = res.second; localError = null
+                com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "main", res.first)
             }
         }
     }
@@ -545,7 +587,7 @@ fun PartnerSellOldManageScreen(
     onCreate: (Map<String, Any?>, () -> Unit) -> Unit,
     onUpdateStatus: (Long, String) -> Unit
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
     val items = state.oldProducts
     val activeCount = items.count { it.status == "active" }
     val pendingCount = items.count { it.status == "pending" }
@@ -618,12 +660,16 @@ fun PartnerSellOldManageScreen(
     }
 
     if (showAddDialog) {
+        val oldCtx = LocalContext.current
         AddSellOldDialog(
             categories = state.oldCategories,
             isSubmitting = state.isLoading,
             onDismiss = { showAddDialog = false },
             onSubmit = { payload ->
-                onCreate(payload) { showAddDialog = false }
+                onCreate(payload) {
+                    com.hingoli.core.state.FormDraftStore.clearAll(oldCtx, "old_add", listOf("main"))
+                    showAddDialog = false
+                }
             }
         )
     }
@@ -717,25 +763,71 @@ private fun AddSellOldDialog(
     val scope = rememberCoroutineScope()
 
     var selectedCat by remember(categories) { mutableStateOf(categories.firstOrNull()) }
+    var savedCatId by rememberSaveable { mutableStateOf(0) }
     var catMenuExpanded by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var condition by remember { mutableStateOf("good") }
-    var ageMonths by remember { mutableStateOf("") }
-    var brand by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf("Hingoli") }
-    var hasBill by remember { mutableStateOf(false) }
-    var description by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var price by rememberSaveable { mutableStateOf("") }
+    var condition by rememberSaveable { mutableStateOf("good") }
+    var ageMonths by rememberSaveable { mutableStateOf("") }
+    var brand by rememberSaveable { mutableStateOf("") }
+    var city by rememberSaveable { mutableStateOf("Hingoli") }
+    var hasBill by rememberSaveable { mutableStateOf(false) }
+    var description by rememberSaveable { mutableStateOf("") }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoBase64 by remember { mutableStateOf("") }
+    var draftHydrated by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    val draftKey = "old_add"
+
+    LaunchedEffect(draftKey) {
+        if (!draftHydrated) {
+            val fs = com.hingoli.core.state.FormDraftStore
+            if (name.isBlank()) name = fs.loadField(context, draftKey, "name")
+            if (price.isBlank()) price = fs.loadField(context, draftKey, "price")
+            val cond = fs.loadField(context, draftKey, "condition")
+            if (cond.isNotBlank()) condition = cond
+            if (ageMonths.isBlank()) ageMonths = fs.loadField(context, draftKey, "age_months")
+            if (brand.isBlank()) brand = fs.loadField(context, draftKey, "brand")
+            val ct = fs.loadField(context, draftKey, "city")
+            if (ct.isNotBlank()) city = ct
+            if (!hasBill) hasBill = fs.loadBoolean(context, draftKey, "has_bill", false)
+            if (description.isBlank()) description = fs.loadField(context, draftKey, "description")
+            if (savedCatId == 0) savedCatId = fs.loadField(context, draftKey, "cat_id").toIntOrNull() ?: 0
+            if (photoBitmap == null) {
+                fs.loadBitmapAndBase64(context, draftKey, "main")?.let {
+                    photoBitmap = it.first; photoBase64 = it.second
+                }
+            }
+            draftHydrated = true
+        }
+    }
+
+    LaunchedEffect(categories, savedCatId, draftHydrated) {
+        if (draftHydrated && savedCatId > 0 && categories.isNotEmpty()) {
+            categories.firstOrNull { it.categoryId == savedCatId }?.let { selectedCat = it }
+        }
+    }
+
+    LaunchedEffect(draftHydrated, name, price, condition, ageMonths, brand, city, hasBill, description, selectedCat?.categoryId) {
+        if (!draftHydrated) return@LaunchedEffect
+        val fs = com.hingoli.core.state.FormDraftStore
+        fs.saveFields(
+            context, draftKey,
+            mapOf("name" to name, "price" to price, "condition" to condition, "age_months" to ageMonths,
+                "brand" to brand, "city" to city, "description" to description,
+                "cat_id" to (selectedCat?.categoryId?.toString().orEmpty()))
+        )
+        fs.saveBoolean(context, draftKey, "has_bill", hasBill)
+    }
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scope.launch {
                 val res = reOldUriToBase64(context, uri)
-                if (res != null) { photoBitmap = res.first; photoBase64 = res.second; localError = null }
-                else localError = "फोटो लोड झाला नाही."
+                if (res != null) {
+                    photoBitmap = res.first; photoBase64 = res.second; localError = null
+                    com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "main", res.first)
+                } else localError = "फोटो लोड झाला नाही."
             }
         }
     }
@@ -744,6 +836,7 @@ private fun AddSellOldDialog(
             scope.launch {
                 val res = reOldBitmapToBase64(bmp)
                 photoBitmap = res.first; photoBase64 = res.second; localError = null
+                com.hingoli.core.state.FormDraftStore.saveBitmap(context, draftKey, "main", res.first)
             }
         }
     }

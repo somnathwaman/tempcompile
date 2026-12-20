@@ -97,15 +97,42 @@ class PartnerViewModel @Inject constructor(
             val loggedIn = repo.isLoggedIn()
             val lang = repo.getSavedLanguage()
             val savedRole = PartnerRole.fromCode(repo.getSavedRole())
+            val authDraft = if (!loggedIn) repo.loadAuthDraftNav() else null
+            val restoredMode = when (authDraft?.first) {
+                "REGISTER" -> PartnerAuthMode.REGISTER
+                "LOGIN" -> PartnerAuthMode.LOGIN
+                else -> PartnerAuthMode.JOIN_AS
+            }
+            val restoredJoinRole = authDraft?.second?.let { PartnerRole.fromCode(it) } ?: PartnerRole.AUTO_RIDER
             _uiState.update {
                 it.copy(
                     isCheckingAuth = false,
                     isLoggedIn = loggedIn,
                     isMarathi = true,
-                    selectedRole = savedRole
+                    selectedRole = savedRole,
+                    authMode = restoredMode,
+                    joinRole = restoredJoinRole
                 )
             }
             if (loggedIn) {
+                // Instant stale-while-revalidate: hydrate cached Partner snapshot immediately!
+                repo.loadCachedSnapshot()?.let { snap ->
+                    _uiState.update { s ->
+                        s.copy(
+                            dashboard = snap.dashboard ?: s.dashboard,
+                            profile = snap.dashboard?.profile ?: s.profile,
+                            selectedRole = snap.dashboard?.profile?.roleEnum ?: s.selectedRole,
+                            earnings = snap.earnings ?: s.earnings,
+                            listings = snap.listings.ifEmpty { s.listings },
+                            products = snap.products.ifEmpty { s.products },
+                            fleet = snap.fleet.ifEmpty { s.fleet },
+                            rateCard = snap.rateCard.ifEmpty { s.rateCard },
+                            realEstateListings = snap.realEstateListings.ifEmpty { s.realEstateListings },
+                            oldProducts = snap.oldProducts.ifEmpty { s.oldProducts },
+                            oldCategories = snap.oldCategories.ifEmpty { s.oldCategories }
+                        )
+                    }
+                }
                 refreshAll()
             }
         }
@@ -165,10 +192,18 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun setAuthMode(mode: PartnerAuthMode) {
+        if (mode == PartnerAuthMode.REGISTER || mode == PartnerAuthMode.LOGIN) {
+            repo.saveAuthDraftNav(mode.name, _uiState.value.joinRole.code)
+        } else {
+            repo.clearAuthDraftNav()
+        }
         _uiState.update { it.copy(authMode = mode, error = null, showUnregisteredWarning = false) }
     }
 
     fun selectJoinRole(role: PartnerRole) {
+        if (_uiState.value.authMode == PartnerAuthMode.REGISTER) {
+            repo.saveAuthDraftNav(PartnerAuthMode.REGISTER.name, role.code)
+        }
         _uiState.update { it.copy(joinRole = role, selectedRole = role, error = null) }
     }
 
@@ -179,6 +214,7 @@ class PartnerViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.loginAsReviewer(targetRole)) {
                 is Result.Success -> {
+                    repo.clearAuthDraftNav()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -200,6 +236,8 @@ class PartnerViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.registerPartner(request)) {
                 is Result.Success -> {
+                    repo.clearKycDraft(request.role)
+                    repo.clearAuthDraftNav()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -243,6 +281,7 @@ class PartnerViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.loginWithPassword(phone, password)) {
                 is Result.Success -> {
+                    repo.clearAuthDraftNav()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -341,6 +380,7 @@ class PartnerViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, error = null, showUnregisteredWarning = false) }
             when (val r = repo.verifyOtp(s.phone, s.otp, s.regName, s.selectedRole, s.regBusinessName)) {
                 is Result.Success -> {
+                    repo.clearAuthDraftNav()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -386,6 +426,7 @@ class PartnerViewModel @Inject constructor(
                             selectedRole = currentRole
                         )
                     }
+                    persistSnapshot()
                 }
                 is Result.Error -> _uiState.update { it.copy(error = d.message) }
             }
@@ -503,7 +544,26 @@ class PartnerViewModel @Inject constructor(
                 }
             }
             _uiState.update { it.copy(isLoading = false) }
+            persistSnapshot()
         }
+    }
+
+    private fun persistSnapshot() {
+        val s = _uiState.value
+        if (!s.isLoggedIn || s.dashboard == null) return
+        repo.saveCachedSnapshot(
+            PartnerRepository.PartnerCachedSnapshot(
+                dashboard = s.dashboard,
+                earnings = s.earnings,
+                listings = s.listings,
+                products = s.products,
+                fleet = s.fleet,
+                rateCard = s.rateCard,
+                realEstateListings = s.realEstateListings,
+                oldProducts = s.oldProducts,
+                oldCategories = s.oldCategories
+            )
+        )
     }
 
     fun toggleDuty(online: Boolean) {

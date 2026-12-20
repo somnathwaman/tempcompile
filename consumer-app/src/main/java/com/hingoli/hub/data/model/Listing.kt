@@ -7,6 +7,9 @@ import com.google.gson.annotations.SerializedName
 data class Listing(
     @SerializedName("listing_id")
     val listingId: Long,
+
+    @SerializedName("sort_order")
+    val sortOrder: Int = 999999,
     
     @SerializedName("listing_type")
     val listingType: String, // "services", "selling", "business", "jobs"

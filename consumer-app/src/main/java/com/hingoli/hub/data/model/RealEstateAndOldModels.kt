@@ -22,6 +22,7 @@ data class RealEstateListingItem(
     @SerializedName("call_mode") val callMode: String = "direct",
     val status: String = "active",
     @SerializedName("is_featured") val isFeatured: Boolean = false,
+    @SerializedName("sort_order") val sortOrder: Int = 999999,
     @SerializedName("view_count") val viewCount: Int = 0
 ) {
     fun propertyTypeLabel(isMr: Boolean): String = when (propertyType) {

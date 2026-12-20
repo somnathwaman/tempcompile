@@ -1,8 +1,10 @@
 package com.hingoli.delivery.data.repository
 
+import android.content.Context
 import com.hingoli.delivery.data.api.PartnerApiService
 import com.hingoli.delivery.data.model.*
 import com.hingoli.delivery.di.TokenManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -12,14 +14,83 @@ import javax.inject.Singleton
 
 @Singleton
 class PartnerRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val api: PartnerApiService,
     private val tokenManager: TokenManager
 ) {
+    private val cacheGson = com.google.gson.Gson()
+    private val cachePrefs by lazy {
+        context.getSharedPreferences("hc_partner_ui_cache", Context.MODE_PRIVATE)
+    }
+
+    data class PartnerCachedSnapshot(
+        val dashboard: PartnerDashboardData? = null,
+        val earnings: PartnerEarningsData? = null,
+        val listings: List<PartnerListingItem> = emptyList(),
+        val products: List<PartnerProductItem> = emptyList(),
+        val fleet: List<PartnerFleetVehicle> = emptyList(),
+        val rateCard: List<PartnerRateItem> = emptyList(),
+        val realEstateListings: List<PartnerRealEstateItem> = emptyList(),
+        val oldProducts: List<PartnerSellOldItem> = emptyList(),
+        val oldCategories: List<PartnerOldCategoryDto> = emptyList()
+    )
+
+    fun loadCachedSnapshot(): PartnerCachedSnapshot? {
+        return runCatching {
+            val raw = cachePrefs.getString("snapshot", null) ?: return null
+            cacheGson.fromJson(raw, PartnerCachedSnapshot::class.java)
+        }.getOrNull()
+    }
+
+    fun saveCachedSnapshot(snapshot: PartnerCachedSnapshot) {
+        runCatching {
+            cachePrefs.edit().putString("snapshot", cacheGson.toJson(snapshot)).apply()
+        }
+    }
+
+    // Persist unauthenticated auth flow screen & selected role so Android killing the process
+    // while the user clicks a KYC photo restores them straight back to the exact registration form.
+    fun saveAuthDraftNav(mode: String, roleCode: String) {
+        runCatching {
+            context.getSharedPreferences("hc_partner_auth_nav", Context.MODE_PRIVATE)
+                .edit()
+                .putString("mode", mode)
+                .putString("role", roleCode)
+                .apply()
+        }
+    }
+
+    fun loadAuthDraftNav(): Pair<String, String>? {
+        return runCatching {
+            val p = context.getSharedPreferences("hc_partner_auth_nav", Context.MODE_PRIVATE)
+            val m = p.getString("mode", null) ?: return null
+            val r = p.getString("role", null) ?: return null
+            m to r
+        }.getOrNull()
+    }
+
+    fun clearAuthDraftNav() {
+        runCatching {
+            context.getSharedPreferences("hc_partner_auth_nav", Context.MODE_PRIVATE).edit().clear().apply()
+        }
+    }
+
+    fun clearKycDraft(roleCode: String) {
+        com.hingoli.core.state.FormDraftStore.clearAll(
+            context,
+            "kyc_$roleCode",
+            listOf("selfie", "id", "vehicle")
+        )
+    }
+
     suspend fun isLoggedIn(): Boolean = tokenManager.isLoggedIn()
     suspend fun getSavedLanguage(): String = tokenManager.getLanguage()
     suspend fun saveLanguage(lang: String) = tokenManager.saveLanguage(lang)
     suspend fun getSavedRole(): String = tokenManager.getRole()
-    suspend fun logout() = tokenManager.clearTokens()
+    suspend fun logout() {
+        cachePrefs.edit().clear().apply()
+        tokenManager.clearTokens()
+    }
 
     private fun extractErrorMessage(res: Response<*>, bodyMessage: String?, fallback: String): String {
         return try {

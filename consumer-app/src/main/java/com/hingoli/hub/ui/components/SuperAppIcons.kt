@@ -255,9 +255,16 @@ fun SmoothThumbImage(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     val context = LocalContext.current
-    val request = remember(url, targetWidthPx, targetHeightPx) {
+    val resolvedUrl = url?.takeIf { it.isNotBlank() }
+        ?: com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.fallbackBazaarHeroUrl
+    val request = remember(resolvedUrl, targetWidthPx, targetHeightPx) {
         ImageRequest.Builder(context)
-            .data(url ?: com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.fallbackBazaarHeroUrl)
+            .data(resolvedUrl)
+            .diskCacheKey(resolvedUrl)
+            .memoryCacheKey("${resolvedUrl}_${targetWidthPx}x${targetHeightPx}")
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .networkCachePolicy(coil.request.CachePolicy.ENABLED)
             .size(targetWidthPx, targetHeightPx)
             .precision(Precision.INEXACT)
             .crossfade(false)

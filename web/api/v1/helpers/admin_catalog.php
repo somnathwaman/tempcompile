@@ -137,6 +137,12 @@ function handleAdminCatalog(string $method, array $segments): void {
         case 'transport-catalog':
             hc_admin_transport_catalog($method, $idSeg);
             break;
+        case 'notifications':
+            hc_admin_notifications($method, $idSeg);
+            break;
+        case 'reorder':
+            hc_admin_reorder($method, $idSeg);
+            break;
         default:
             errorResponse('Admin endpoint not found', 404);
     }
@@ -331,6 +337,7 @@ function hc_admin_categories(string $method, ?string $idSeg): void {
 
     errorResponse('Method or route not allowed', 405);
 }
+
 
 
 function hc_admin_listings(string $method, ?string $idSeg): void {
@@ -530,6 +537,7 @@ function hc_admin_listings(string $method, ?string $idSeg): void {
     errorResponse('Method or route not allowed', 405);
 }
 
+
 function hc_admin_config(string $method, ?string $keySeg): void {
     $db = getDB();
     if ($method === 'GET' && $keySeg === null) {
@@ -554,6 +562,7 @@ function hc_admin_config(string $method, ?string $keySeg): void {
     }
     errorResponse('Method or route not allowed', 405);
 }
+
 
 function hc_admin_landmarks(string $method, ?string $idSeg): void {
     $db = getDB();
@@ -606,6 +615,7 @@ function hc_admin_landmarks(string $method, ?string $idSeg): void {
     }
     errorResponse('Method or route not allowed', 405);
 }
+
 
 function hc_admin_transport_catalog(string $method, ?string $idSeg): void {
     $db = getDB();
@@ -662,6 +672,7 @@ function hc_admin_transport_catalog(string $method, ?string $idSeg): void {
     errorResponse('Method or route not allowed', 405);
 }
 
+
 function hc_admin_shop_categories(string $method, ?string $idSeg): void {
     $db = getDB();
     if ($method === 'GET' && $idSeg === null) {
@@ -710,5 +721,154 @@ function hc_admin_shop_categories(string $method, ?string $idSeg): void {
         successResponse(['id' => (int)$idSeg, 'is_active' => 0], 'Shop category deactivated');
         return;
     }
+    errorResponse('Method or route not allowed', 405);
+}
+
+
+function hc_admin_notifications(string $method, ?string $action): void {
+    if ($method === 'POST' && $action === 'send-rich') {
+        $body = getJsonBody();
+        $audience = strtolower(trim((string)($body['audience'] ?? 'connect')));
+        if (!in_array($audience, ['connect', 'partner', 'all'], true)) {
+            errorResponse('audience must be connect, partner, or all', 400);
+        }
+        $payload = isset($body['notification']) && is_array($body['notification']) ? $body['notification'] : $body;
+        if (!empty($body['dry_run'])) {
+            successResponse([
+                'dry_run' => true,
+                'audience' => $audience,
+                'fcm_data' => hc_build_rich_fcm_data($payload),
+            ], 'Rich notification payload validated (dry run)');
+            return;
+        }
+        $filters = [
+            'tokens' => $body['tokens'] ?? null,
+            'user_ids' => $body['user_ids'] ?? null,
+            'partner_ids' => $body['partner_ids'] ?? null,
+            'partner_role' => $body['partner_role'] ?? '',
+        ];
+        $result = hc_send_rich_notification(getDB(), $payload, $audience, $filters);
+        if (!empty($result['error'])) {
+            errorResponse($result['error'], 400);
+        }
+        successResponse($result, 'Rich notification dispatched');
+        return;
+    }
+    errorResponse('Method or route not allowed', 405);
+}
+
+/**
+ * Unified Admin Reorder API — instantly control display order & featured pinning
+ * across EVERY section of Hingoli Connect & Partner apps with zero app rebuild.
+ *
+ *   GET /api/v1/admin/reorder?table=listings&listing_type=business&limit=50
+ *   PUT /api/v1/admin/reorder
+ *       Body: { "table": "listings", "items": [{ "id": 12, "sort_order": 1, "is_featured": true }] }
+ */
+function hc_admin_reorder(string $method, ?string $idSeg): void {
+    $allowed = [
+        'listings' => ['pk' => 'listing_id', 'label' => 'title', 'has_featured' => true, 'where' => "status = 'active'"],
+        'real_estate_listings' => ['pk' => 'property_id', 'label' => 'title', 'has_featured' => true, 'where' => "status = 'active'"],
+        'old_products' => ['pk' => 'product_id', 'label' => 'product_name', 'has_featured' => true, 'where' => "status = 'active'"],
+        'shop_products' => ['pk' => 'product_id', 'label' => 'product_name', 'has_featured' => false, 'where' => "is_active = 1"],
+        'categories' => ['pk' => 'category_id', 'label' => 'name', 'has_featured' => false, 'where' => "is_active = 1"],
+        'old_categories' => ['pk' => 'id', 'label' => 'name', 'has_featured' => false, 'where' => "1=1"],
+        'shop_categories' => ['pk' => 'id', 'label' => 'name', 'has_featured' => false, 'where' => "is_active = 1"],
+        'banners' => ['pk' => 'banner_id', 'label' => 'title', 'has_featured' => false, 'where' => "is_active = 1"],
+    ];
+
+    $db = getDB();
+
+    if ($method === 'GET') {
+        $table = strtolower(trim((string)($_GET['table'] ?? 'listings')));
+        if (!isset($allowed[$table])) {
+            errorResponse('Invalid table. Allowed: ' . implode(', ', array_keys($allowed)), 400);
+        }
+        $meta = $allowed[$table];
+        $limit = isset($_GET['limit']) ? max(1, min(300, (int)$_GET['limit'])) : 100;
+        $where = $meta['where'];
+        $params = [];
+        if ($table === 'listings' && !empty($_GET['listing_type'])) {
+            $lt = trim((string)$_GET['listing_type']);
+            if (in_array($lt, ['services', 'business', 'jobs', 'selling'], true)) {
+                $where .= ' AND listing_type = ?';
+                $params[] = $lt;
+            }
+        }
+        if ($table === 'real_estate_listings' && !empty($_GET['property_type'])) {
+            $pt = trim((string)$_GET['property_type']);
+            if (in_array($pt, ['plot', 'house', 'farm', 'shop'], true)) {
+                $where .= ' AND property_type = ?';
+                $params[] = $pt;
+            }
+        }
+        $featCol = $meta['has_featured'] ? ', is_featured' : '';
+        $orderSql = $meta['has_featured']
+            ? "sort_order ASC, is_featured DESC, {$meta['pk']} DESC"
+            : "sort_order ASC, {$meta['pk']} DESC";
+        $sql = "SELECT {$meta['pk']} AS id, {$meta['label']} AS title, sort_order{$featCol}
+                  FROM `{$table}`
+                 WHERE {$where}
+                 ORDER BY {$orderSql}
+                 LIMIT {$limit}";
+        $st = $db->prepare($sql);
+        $st->execute($params);
+        successResponse([
+            'table' => $table,
+            'count' => $st->rowCount(),
+            'items' => $st->fetchAll(PDO::FETCH_ASSOC),
+        ]);
+        return;
+    }
+
+    if ($method === 'PUT' || $method === 'POST') {
+        $body = getJsonBody();
+        $table = strtolower(trim((string)($body['table'] ?? '')));
+        if (!isset($allowed[$table])) {
+            errorResponse('Invalid table. Allowed: ' . implode(', ', array_keys($allowed)), 400);
+        }
+        $items = $body['items'] ?? null;
+        if (!is_array($items) || empty($items)) {
+            errorResponse('items array is required', 400);
+        }
+        if (count($items) > 500) {
+            errorResponse('Maximum 500 items per reorder request', 400);
+        }
+        $meta = $allowed[$table];
+        $pk = $meta['pk'];
+        $hasFeat = $meta['has_featured'];
+
+        $db->beginTransaction();
+        try {
+            $updOrderOnly = $db->prepare("UPDATE `{$table}` SET sort_order = ? WHERE `{$pk}` = ?");
+            $updWithFeat = $hasFeat
+                ? $db->prepare("UPDATE `{$table}` SET sort_order = ?, is_featured = ? WHERE `{$pk}` = ?")
+                : null;
+            $updated = 0;
+            foreach ($items as $idx => $entry) {
+                if (!is_array($entry)) continue;
+                $id = isset($entry['id']) ? (int)$entry['id'] : 0;
+                if ($id <= 0) continue;
+                $order = isset($entry['sort_order']) ? max(0, min(999999, (int)$entry['sort_order'])) : ($idx + 1);
+                if ($hasFeat && array_key_exists('is_featured', $entry) && $updWithFeat) {
+                    $feat = !empty($entry['is_featured']) ? 1 : 0;
+                    $updWithFeat->execute([$order, $feat, $id]);
+                } else {
+                    $updOrderOnly->execute([$order, $id]);
+                }
+                $updated++;
+            }
+            $db->commit();
+            successResponse([
+                'table' => $table,
+                'updated' => $updated,
+            ], 'Display order updated successfully');
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            errorResponse('Failed to update order: ' . $e->getMessage(), 500);
+        }
+        return;
+    }
+
     errorResponse('Method or route not allowed', 405);
 }

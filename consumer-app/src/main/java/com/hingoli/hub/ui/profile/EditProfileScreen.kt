@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,27 +62,35 @@ fun EditProfileScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pickedAvatarUri by remember { mutableStateOf<Uri?>(null) }
+    var pickedAvatarUri by rememberSaveable { mutableStateOf<String?>(null) }
     var pickedAvatarBase64 by remember { mutableStateOf<String?>(null) }
+    val encodeAvatar: suspend (Uri) -> String? = { uri ->
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+                val maxDim = 512
+                val scale = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
+                val resized = if (scale < 1f) {
+                    Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+                } else bmp
+                val out = ByteArrayOutputStream()
+                resized.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            }.getOrNull()
+        }
+    }
+    LaunchedEffect(pickedAvatarUri) {
+        val raw = pickedAvatarUri ?: return@LaunchedEffect
+        if (pickedAvatarBase64 == null) {
+            pickedAvatarBase64 = runCatching { encodeAvatar(Uri.parse(raw)) }.getOrNull()
+        }
+    }
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            pickedAvatarUri = uri
+            pickedAvatarUri = uri.toString()
             scope.launch {
-                val b64 = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching null
-                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
-                        val maxDim = 512
-                        val scale = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
-                        val resized = if (scale < 1f) {
-                            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
-                        } else bmp
-                        val out = ByteArrayOutputStream()
-                        resized.compress(Bitmap.CompressFormat.JPEG, 82, out)
-                        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-                    }.getOrNull()
-                }
-                pickedAvatarBase64 = b64
+                pickedAvatarBase64 = encodeAvatar(uri)
             }
         }
     }
@@ -94,17 +103,24 @@ fun EditProfileScreen(
     fun isSystemGeneratedUsername(username: String?) = 
         username?.matches(Regex("^User\\d{4}_[a-f0-9]+$")) == true
     
-    // Form state - filter out system-generated values
-    var username by remember(uiState.profile) { 
-        mutableStateOf(uiState.profile?.username?.takeUnless { isSystemGeneratedUsername(it) } ?: "")
+    // Form state - survives process death when picking profile photo / leaving app
+    var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf("") }
+    var dateOfBirth by rememberSaveable { mutableStateOf("") }
+    var profileSeeded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.profile) {
+        val prof = uiState.profile ?: return@LaunchedEffect
+        if (!profileSeeded) {
+            if (username.isBlank()) username = prof.username.takeUnless { isSystemGeneratedUsername(it) } ?: ""
+            if (email.isBlank()) email = prof.email?.takeUnless { isSystemGeneratedEmail(it) } ?: ""
+            if (gender.isBlank()) gender = prof.gender ?: ""
+            if (dateOfBirth.isBlank()) dateOfBirth = prof.dateOfBirth ?: ""
+            profileSeeded = true
+        }
     }
-    var email by remember(uiState.profile) { 
-        mutableStateOf(uiState.profile?.email?.takeUnless { isSystemGeneratedEmail(it) } ?: "")
-    }
-    var gender by remember(uiState.profile) { mutableStateOf(uiState.profile?.gender ?: "") }
-    var dateOfBirth by remember(uiState.profile) { mutableStateOf(uiState.profile?.dateOfBirth ?: "") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var genderDropdownExpanded by remember { mutableStateOf(false) }
     

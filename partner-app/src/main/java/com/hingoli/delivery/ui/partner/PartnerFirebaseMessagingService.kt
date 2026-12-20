@@ -55,7 +55,19 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val data = message.data
-        val type = data["type"] ?: return
+        val type = data["type"] ?: if (!data["template"].isNullOrBlank()) "rich_notification" else return
+
+        // Handle Rich Custom Notification Templates (9 templates in :core)
+        if (com.hingoli.core.notifications.RichNotificationPayload.isRichPayload(data)) {
+            val payload = com.hingoli.core.notifications.RichNotificationPayload.fromFcmData(data)
+            com.hingoli.core.notifications.RichNotificationRenderer.show(
+                context = this,
+                payload = payload,
+                targetActivityClass = com.hingoli.delivery.MainActivity::class.java,
+                smallIconRes = android.R.drawable.ic_dialog_info
+            )
+            return
+        }
 
         when (type) {
             "incoming_call" -> {

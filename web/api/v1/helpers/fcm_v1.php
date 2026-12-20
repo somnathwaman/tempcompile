@@ -276,3 +276,118 @@ function hc_push_to_partner(PDO $db, int $partnerId, string $title, string $body
         return false;
     }
 }
+
+/**
+ * Normalize & validate a rich notification spec for the 9 shared :core RemoteViews templates.
+ * Always returns an FCM v1 string=>string data map.
+ */
+function hc_build_rich_fcm_data(array $spec): array {
+    $allowedTemplates = [
+        'STANDARD', 'COUNTDOWN_CARD', 'PROMO_HERO', 'ALERT_HIGHLIGHT',
+        'INBOX_LIST', 'FLASH_DEAL', 'COUPON_DROP', 'PROGRESS_TRACKER', 'PHOTO_STRIP',
+    ];
+    $template = strtoupper(trim((string)($spec['template'] ?? 'STANDARD')));
+    if (!in_array($template, $allowedTemplates, true)) {
+        $template = 'STANDARD';
+    }
+
+    $titleHtml = trim((string)($spec['title_html'] ?? $spec['title'] ?? ''));
+    $bodyHtml = trim((string)($spec['body_html'] ?? $spec['body'] ?? ''));
+    $data = [
+        'type' => 'rich_notification',
+        'template' => $template,
+        'title' => trim(strip_tags($titleHtml)),
+        'body' => trim(strip_tags($bodyHtml)),
+        'title_html' => $titleHtml,
+        'body_html' => $bodyHtml,
+        'channel_id' => trim((string)($spec['channel_id'] ?? 'hc_rich_notifications')),
+    ];
+
+    $scalarKeys = [
+        'notification_id', 'badge_text', 'badge_color', 'accent_color',
+        'banner_url', 'deep_link', 'countdown_end_ms', 'countdown_end_sec',
+        'countdown_seconds', 'timer_label', 'inbox_summary', 'coupon_code',
+        'old_price', 'new_price', 'progress_percent', 'progress_stage',
+        'action_1_label', 'action_1_type', 'action_1_value', 'action_1_dismiss',
+        'action_2_label', 'action_2_type', 'action_2_value', 'action_2_dismiss',
+    ];
+    foreach ($scalarKeys as $k) {
+        if (isset($spec[$k]) && $spec[$k] !== '' && $spec[$k] !== null) {
+            $v = $spec[$k];
+            $data[$k] = is_bool($v) ? ($v ? 'true' : 'false') : (string)$v;
+        }
+    }
+
+    if (!empty($spec['inbox_lines']) && is_array($spec['inbox_lines'])) {
+        $data['inbox_lines'] = json_encode(array_values(array_slice(array_map('strval', $spec['inbox_lines']), 0, 7)), JSON_UNESCAPED_UNICODE);
+    }
+    if (!empty($spec['image_urls']) && is_array($spec['image_urls'])) {
+        $data['image_urls'] = json_encode(array_values(array_slice(array_map('strval', $spec['image_urls']), 0, 3)), JSON_UNESCAPED_SLASHES);
+    }
+
+    return $data;
+}
+
+/**
+ * Resolve recipient FCM tokens and broadcast a rich data-only push in parallel chunks.
+ */
+function hc_send_rich_notification(PDO $db, array $spec, string $audience = 'connect', array $filters = []): array {
+    $data = hc_build_rich_fcm_data($spec);
+    if ($data['title_html'] === '' && $data['body_html'] === '') {
+        return ['sent' => 0, 'targeted' => 0, 'template' => $data['template'], 'error' => 'title or body required'];
+    }
+
+    $tokens = [];
+    if (!empty($filters['tokens']) && is_array($filters['tokens'])) {
+        foreach ($filters['tokens'] as $t) {
+            $t = trim((string)$t);
+            if ($t !== '') $tokens[] = $t;
+        }
+    } elseif (!empty($filters['user_ids']) && is_array($filters['user_ids'])) {
+        $ids = array_values(array_filter(array_map('intval', $filters['user_ids']), fn($i) => $i > 0));
+        if (!empty($ids)) {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $st = $db->prepare("SELECT fcm_token FROM user_fcm_tokens WHERE user_id IN ($ph) AND fcm_token IS NOT NULL AND fcm_token != ''");
+            $st->execute($ids);
+            $tokens = array_merge($tokens, $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        }
+    } elseif (!empty($filters['partner_ids']) && is_array($filters['partner_ids'])) {
+        $ids = array_values(array_filter(array_map('intval', $filters['partner_ids']), fn($i) => $i > 0));
+        if (!empty($ids)) {
+            $ph = implode(',', array_fill(0, count($ids), '?'));
+            $st = $db->prepare("SELECT fcm_token FROM partner_profiles WHERE partner_id IN ($ph) AND fcm_token IS NOT NULL AND fcm_token != ''");
+            $st->execute($ids);
+            $tokens = array_merge($tokens, $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        }
+    } else {
+        $aud = strtolower(trim($audience));
+        if ($aud === 'connect' || $aud === 'all') {
+            $st = $db->query("SELECT DISTINCT fcm_token FROM user_fcm_tokens WHERE fcm_token IS NOT NULL AND fcm_token != ''");
+            $tokens = array_merge($tokens, $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        }
+        if ($aud === 'partner' || $aud === 'all') {
+            $roleFilter = trim((string)($filters['partner_role'] ?? ''));
+            if ($roleFilter !== '') {
+                $st = $db->prepare("SELECT DISTINCT fcm_token FROM partner_profiles WHERE role = ? AND fcm_token IS NOT NULL AND fcm_token != ''");
+                $st->execute([$roleFilter]);
+            } else {
+                $st = $db->query("SELECT DISTINCT fcm_token FROM partner_profiles WHERE fcm_token IS NOT NULL AND fcm_token != ''");
+            }
+            $tokens = array_merge($tokens, $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        }
+    }
+
+    $uniqueTokens = array_values(array_unique(array_filter(array_map('trim', $tokens))));
+    $sent = 0;
+    foreach (array_chunk($uniqueTokens, 200) as $chunk) {
+        $sent += hc_broadcast_fcm_data($chunk, $data);
+    }
+
+    return [
+        'template' => $data['template'],
+        'audience' => $audience,
+        'targeted' => count($uniqueTokens),
+        'sent' => $sent,
+        'dry_run' => false,
+    ];
+}

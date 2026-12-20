@@ -52,12 +52,12 @@ class SharedDataRepository @Inject constructor(
     companion object {
         private val LAST_BANNERS_FETCH = longPreferencesKey("last_banners_fetch")
         private val CACHED_BANNERS_JSON = stringPreferencesKey("cached_banners_json")
-        private const val BANNER_CACHE_DURATION_MS = 0L // No caching - always fetch fresh banners
+        private const val BANNER_CACHE_DURATION_MS = 24 * 60 * 60 * 1000L // 24-hour banner cache (stale-while-revalidate)
         
-        // Offline mode: persist full prefetch data
+        // Offline / instant cold-start mode: persist full prefetch data
         private val LAST_PREFETCH_TIME = longPreferencesKey("last_prefetch_time")
         private val PREFETCH_DATA_JSON = stringPreferencesKey("prefetch_data_json")
-        private const val OFFLINE_CACHE_DURATION_MS = 24 * 60 * 60 * 1000L // 24 hours for offline
+        private const val OFFLINE_CACHE_DURATION_MS = 7 * 24 * 60 * 60 * 1000L // 7 days stale-while-revalidate disk snapshot
     }
     
     private val dataStore = context.prefetchDataStore
@@ -337,20 +337,79 @@ class SharedDataRepository @Inject constructor(
     
     // ==================== Offline Mode Cache ====================
     
+    // ==================== Stale-While-Revalidate Disk Hydration ====================
+
+    data class HomeExtrasCache(
+        val popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem> = emptyList(),
+        val featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem> = emptyList(),
+        val sellOldItems: List<com.hingoli.hub.data.model.SellOldItem> = emptyList()
+    )
+
+    private val homeExtrasPrefs by lazy {
+        context.getSharedPreferences("hc_home_extras_cache", Context.MODE_PRIVATE)
+    }
+
+    fun loadHomeExtrasCache(): HomeExtrasCache? {
+        return runCatching {
+            val raw = homeExtrasPrefs.getString("json", null) ?: return null
+            gson.fromJson(raw, HomeExtrasCache::class.java)
+        }.getOrNull()
+    }
+
+    fun saveHomeExtrasCache(
+        popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem>? = null,
+        featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem>? = null,
+        sellOldItems: List<com.hingoli.hub.data.model.SellOldItem>? = null
+    ) {
+        runCatching {
+            val existing = loadHomeExtrasCache() ?: HomeExtrasCache()
+            val merged = existing.copy(
+                popularBusinesses = popularBusinesses ?: existing.popularBusinesses,
+                featuredPlots = featuredPlots ?: existing.featuredPlots,
+                sellOldItems = sellOldItems ?: existing.sellOldItems
+            )
+            homeExtrasPrefs.edit().putString("json", gson.toJson(merged)).apply()
+        }
+    }
+
     /**
-     * Data class for persisting prefetch data to DataStore for offline mode
+     * Immediately hydrate all in-memory StateFlows from persisted disk cache on cold start
+     * so every tab renders instantaneously while fresh data refreshes silently in background.
+     */
+    suspend fun hydrateCacheFromDisk(): Boolean {
+        if (prefetchCompleted.get() && _servicesListings.value.isNotEmpty()) return true
+        val loaded = loadPrefetchFromCache()
+        val banners = loadBannersFromCache()
+        if (banners != null && _bannersByPlacement.value.isEmpty()) {
+            _bannersByPlacement.value = banners
+            _banners.value = banners["home_top"] ?: emptyList()
+        }
+        if (loaded) {
+            prefetchCompleted.set(true)
+        }
+        return loaded
+    }
+
+    /**
+     * Data class for persisting full prefetch data to DataStore for instant cold start & offline mode
      */
     private data class CachedPrefetchData(
-        val servicesListings: List<Listing>,
-        val businessListings: List<Listing>,
-        val jobsListings: List<Listing>,
-        val shopProducts: List<ShopProduct>,
-        val oldProducts: List<ShopProduct>,
-        val cities: List<City>
+        val servicesListings: List<Listing> = emptyList(),
+        val businessListings: List<Listing> = emptyList(),
+        val jobsListings: List<Listing> = emptyList(),
+        val shopProducts: List<ShopProduct> = emptyList(),
+        val oldProducts: List<ShopProduct> = emptyList(),
+        val cities: List<City> = emptyList(),
+        val servicesCategories: List<Category>? = null,
+        val businessCategories: List<Category>? = null,
+        val jobsCategories: List<Category>? = null,
+        val oldCategories: List<OldCategory>? = null,
+        val subcategoriesByParent: Map<Int, List<Category>>? = null,
+        val oldSubcategoriesByParent: Map<Int, List<OldCategory>>? = null
     )
     
     /**
-     * Load prefetch data from offline cache (24-hour validity)
+     * Load prefetch data from disk cache (7-day stale-while-revalidate validity)
      * Returns true if data was loaded successfully
      */
     private suspend fun loadPrefetchFromCache(): Boolean {
@@ -359,22 +418,27 @@ class SharedDataRepository @Inject constructor(
             val lastPrefetch = prefs[LAST_PREFETCH_TIME] ?: 0L
             val now = System.currentTimeMillis()
             
-            // Check if offline cache is still valid (24 hours)
             if (now - lastPrefetch < OFFLINE_CACHE_DURATION_MS) {
                 val json = prefs[PREFETCH_DATA_JSON] ?: return false
-                val cached = gson.fromJson(json, CachedPrefetchData::class.java)
+                val cached = gson.fromJson(json, CachedPrefetchData::class.java) ?: return false
                 
-                // Restore data to StateFlows
-                _servicesListings.value = cached.servicesListings
-                _businessListings.value = cached.businessListings
-                _jobsListings.value = cached.jobsListings
-                _shopProducts.value = cached.shopProducts
-                _oldProducts.value = cached.oldProducts
-                _cities.value = cached.cities
+                // Restore listings, products, cities & all categories/subcategories
+                if (cached.servicesListings.isNotEmpty()) _servicesListings.value = cached.servicesListings
+                if (cached.businessListings.isNotEmpty()) _businessListings.value = cached.businessListings
+                if (cached.jobsListings.isNotEmpty()) _jobsListings.value = cached.jobsListings
+                if (cached.shopProducts.isNotEmpty()) _shopProducts.value = cached.shopProducts
+                if (cached.oldProducts.isNotEmpty()) _oldProducts.value = cached.oldProducts
+                if (cached.cities.isNotEmpty()) _cities.value = cached.cities
+                cached.servicesCategories?.takeIf { it.isNotEmpty() }?.let { _servicesCategories.value = it }
+                cached.businessCategories?.takeIf { it.isNotEmpty() }?.let { _businessCategories.value = it }
+                cached.jobsCategories?.takeIf { it.isNotEmpty() }?.let { _jobsCategories.value = it }
+                cached.oldCategories?.takeIf { it.isNotEmpty() }?.let { _oldCategories.value = it }
+                cached.subcategoriesByParent?.takeIf { it.isNotEmpty() }?.let { _subcategoriesByParent.value = it }
+                cached.oldSubcategoriesByParent?.takeIf { it.isNotEmpty() }?.let { _oldSubcategoriesByParent.value = it }
                 
                 lastFetchTime = lastPrefetch
-                Log.d(TAG, "📦 Loaded offline cache: ${cached.servicesListings.size} services, ${cached.shopProducts.size} products")
-                return true
+                Log.d(TAG, "Hydrated disk cache: ${cached.servicesListings.size} services, ${cached.servicesCategories?.size ?: 0} svc cats, ${cached.shopProducts.size} products")
+                return cached.servicesListings.isNotEmpty() || cached.shopProducts.isNotEmpty() || !cached.servicesCategories.isNullOrEmpty()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error loading prefetch from cache: ${e.message}")
@@ -383,7 +447,7 @@ class SharedDataRepository @Inject constructor(
     }
     
     /**
-     * Save prefetch data to DataStore for offline mode (24-hour validity)
+     * Save full prefetch data (including categories & subcategories) to DataStore
      */
     private suspend fun savePrefetchToCache() {
         try {
@@ -393,14 +457,20 @@ class SharedDataRepository @Inject constructor(
                 jobsListings = _jobsListings.value,
                 shopProducts = _shopProducts.value,
                 oldProducts = _oldProducts.value,
-                cities = _cities.value
+                cities = _cities.value,
+                servicesCategories = _servicesCategories.value,
+                businessCategories = _businessCategories.value,
+                jobsCategories = _jobsCategories.value,
+                oldCategories = _oldCategories.value,
+                subcategoriesByParent = _subcategoriesByParent.value,
+                oldSubcategoriesByParent = _oldSubcategoriesByParent.value
             )
             val json = gson.toJson(data)
             dataStore.edit { prefs ->
                 prefs[LAST_PREFETCH_TIME] = System.currentTimeMillis()
                 prefs[PREFETCH_DATA_JSON] = json
             }
-            Log.d(TAG, "💾 Saved prefetch data to offline cache")
+            Log.d(TAG, "Saved full prefetch snapshot to disk cache")
         } catch (e: Exception) {
             Log.e(TAG, "Error saving prefetch to cache: ${e.message}")
         }

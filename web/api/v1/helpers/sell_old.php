@@ -52,6 +52,8 @@ function hc_format_sell_old_row(array $r): array {
         'call_mode' => $callMode,
         'is_verified' => ($partnerId > 0 && ($r['partner_kyc'] ?? '') === 'verified'),
         'status' => (string)($r['status'] ?? 'active'),
+        'is_featured' => (int)($r['is_featured'] ?? 0) === 1,
+        'sort_order' => (int)($r['sort_order'] ?? 999999),
         'view_count' => (int)($r['view_count'] ?? 0),
         'created_at' => $r['created_at'] ?? null,
     ];
@@ -102,7 +104,7 @@ function handleSellOldEndpoint(string $method, array $segments): void {
         $stmt = $db->prepare("
             $selectBase
             WHERE op.status = 'active'
-            ORDER BY op.is_featured DESC, op.product_id DESC
+            ORDER BY op.sort_order ASC, op.is_featured DESC, op.product_id DESC
             LIMIT ?
         ");
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
@@ -145,7 +147,7 @@ function handleSellOldEndpoint(string $method, array $segments): void {
     $stmt = $db->prepare("
         $selectBase
         WHERE $whereSql
-        ORDER BY op.is_featured DESC, op.product_id DESC
+        ORDER BY op.sort_order ASC, op.is_featured DESC, op.product_id DESC
         LIMIT $perPage OFFSET $offset
     ");
     $stmt->execute($params);
