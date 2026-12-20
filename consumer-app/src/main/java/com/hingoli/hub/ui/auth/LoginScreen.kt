@@ -145,7 +145,7 @@ fun LoginScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Punchy Brand Hero Section — central logo supports 10s press-and-hold Play Reviewer auto-login
+            // Punchy Brand Hero Section — central logo supports 5s press-and-hold Play Reviewer auto-login
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -180,7 +180,7 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Floating Hingoli Connect Logo Mark (10s press-and-hold Play Reviewer auto-login)
+                // Floating Hingoli Connect Logo Mark (5s press-and-hold Play Reviewer auto-login)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -192,7 +192,7 @@ fun LoginScreen(
                                     isHoldingLogo = true
                                     holdProgress = 0f
                                     val timerJob = scope.launch {
-                                        val totalMs = 10_000L
+                                        val totalMs = 5_000L
                                         val stepMs = 100L
                                         var elapsed = 0L
                                         while (elapsed < totalMs) {

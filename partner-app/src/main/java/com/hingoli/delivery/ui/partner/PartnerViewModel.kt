@@ -637,9 +637,17 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun addProduct(name: String, price: Double, discounted: Double?, stockQty: Int) {
+    fun addProduct(
+        name: String,
+        price: Double,
+        discounted: Double?,
+        stockQty: Int,
+        description: String = "",
+        imageBase64: String = "",
+        shopCategoryId: Int = 1
+    ) {
         viewModelScope.launch {
-            when (val r = repo.addProduct(name, price, discounted, stockQty)) {
+            when (val r = repo.addProduct(name, price, discounted, stockQty, description, imageBase64, shopCategoryId)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
                     refreshAll()
@@ -677,9 +685,18 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun addFleetVehicle(name: String, seats: String, isTempo: Boolean, acRate: Int) {
+    fun addFleetVehicle(
+        name: String,
+        seats: String,
+        isTempo: Boolean,
+        acRate: Int,
+        nonAcRate: Int? = null,
+        minKmPerDay: Int = 300,
+        flatPriceLabel: String? = null,
+        imageBase64: String = ""
+    ) {
         viewModelScope.launch {
-            when (val r = repo.addFleetVehicle(name, seats, isTempo, acRate)) {
+            when (val r = repo.addFleetVehicle(name, seats, isTempo, acRate, nonAcRate, minKmPerDay, flatPriceLabel, imageBase64)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
                     refreshAll()
@@ -694,10 +711,12 @@ class PartnerViewModel @Inject constructor(
         price: Double,
         priceUnit: String = "per_service",
         discountedPrice: Double? = null,
-        description: String = ""
+        description: String = "",
+        itemCategory: String = "",
+        durationMinutes: Int? = null
     ) {
         viewModelScope.launch {
-            when (val r = repo.addRateItem(name, price, priceUnit, discountedPrice, description)) {
+            when (val r = repo.addRateItem(name, price, priceUnit, discountedPrice, description, itemCategory, durationMinutes)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
                     refreshAll()
@@ -1296,9 +1315,21 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
-    fun postJob(title: String, location: String, salMin: Double, salMax: Double, vacancies: Int) {
+    fun postJob(
+        title: String,
+        location: String,
+        salMin: Double,
+        salMax: Double,
+        vacancies: Int,
+        description: String = "",
+        employmentType: String = "full_time",
+        salaryPeriod: String = "monthly",
+        remoteOption: String = "on_site",
+        experienceRequired: Int = 0,
+        educationRequired: String = ""
+    ) {
         viewModelScope.launch {
-            when (val r = repo.postJob(title, location, salMin, salMax, vacancies)) {
+            when (val r = repo.postJob(title, location, salMin, salMax, vacancies, description, employmentType, salaryPeriod, remoteOption, experienceRequired, educationRequired)) {
                 is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }

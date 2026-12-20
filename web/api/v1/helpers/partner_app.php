@@ -426,6 +426,9 @@ function hc_partner_register(): void {
     if (strlen($password) < 4) {
         errorResponse('Password must be at least 4 characters.', 400);
     }
+    if (mb_strlen($address) < 2) {
+        errorResponse('Please enter your address or Hingoli area.', 400);
+    }
 
     if ($isTier2 && mb_strlen($businessName) < 2) {
         errorResponse('Please enter your business or shop name.', 400);
@@ -494,7 +497,7 @@ function hc_partner_register(): void {
     $savedSelfie = $saveKycImage($selfieB64, 'selfie');
     $savedVehicle = $saveKycImage($vehiclePhotoB64, 'veh');
 
-    if ($isTier2 && $savedPhoto === '' && $savedSelfie === '') {
+    if ($isTier2 && $savedPhoto === '') {
         errorResponse('Please upload a shop or work photo.', 400);
     }
     if ($isTier3 && ($savedSelfie === '' || $savedPhoto === '' || $savedVehicle === '')) {
@@ -603,6 +606,14 @@ function hc_partner_reviewer_login(): void {
         'business_directory' => '9000000006',
         'delivery' => '9000000007',
         'delivery_boy' => '9000000007',
+        'real_estate' => '9000000008',
+        'realestate' => '9000000008',
+        'property' => '9000000008',
+        'sell_old' => '9000000009',
+        'old_seller' => '9000000009',
+        'old' => '9000000009',
+        'travel' => '9000000010',
+        'travel_agency' => '9000000010',
     ];
     $targetPhone = $rolePhoneMap[$roleRaw] ?? '9999999999';
 
@@ -612,6 +623,12 @@ function hc_partner_reviewer_login(): void {
     $partner = $stmt->fetch();
     if (!$partner) {
         errorResponse('Reviewer demo account is not configured for this role.', 404);
+    }
+    if (strtolower((string)($partner['kyc_status'] ?? '')) !== 'verified') {
+        $db->prepare("UPDATE partner_profiles SET kyc_status = 'verified', is_online = 1 WHERE partner_id = ? AND user_id IS NULL")
+           ->execute([(int)$partner['partner_id']]);
+        $partner['kyc_status'] = 'verified';
+        $partner['is_online'] = 1;
     }
 
     $accessToken = generateJWT([
@@ -1705,13 +1722,17 @@ function hc_partner_catalog_products(string $method, array $partner, string $idS
         $name = trim((string)($body['product_name'] ?? ''));
         $price = (float)($body['price'] ?? 0);
         if ($name === '' || $price <= 0) errorResponse('Product name and price are required', 400);
+        $imgUrl = !empty($body['image_base64'])
+            ? hc_save_public_listing_image((string)$body['image_base64'], 'prod_' . $pid)
+            : trim((string)($body['image_url'] ?? ''));
         $payload = [
             'product_name' => $name,
             'description' => trim((string)($body['description'] ?? 'Available in Hingoli')),
-            'shop_category_id' => (int)($body['shop_category_id'] ?? 1),
+            'shop_category_id' => max(1, (int)($body['shop_category_id'] ?? 1)),
             'price' => $price,
-            'discounted_price' => isset($body['discounted_price']) && $body['discounted_price'] !== null ? (float)$body['discounted_price'] : null,
-            'stock_qty' => (int)($body['stock_qty'] ?? 20),
+            'discounted_price' => isset($body['discounted_price']) && $body['discounted_price'] !== null && (float)$body['discounted_price'] > 0 ? (float)$body['discounted_price'] : null,
+            'stock_qty' => max(1, (int)($body['stock_qty'] ?? 20)),
+            'image_url' => $imgUrl !== '' ? $imgUrl : null,
             'listing_id' => $linkedId ?: null,
         ];
         $editId = hc_queue_pending_edit($db, $pid, 'product', null, 'create', $payload);
@@ -1767,7 +1788,22 @@ function hc_partner_catalog_fleet(string $method, array $partner, string $idStr,
         $body = getJsonBody();
         $name = trim((string)($body['vehicle_name'] ?? ''));
         if ($name === '') errorResponse('Vehicle name required', 400);
-        $editId = hc_queue_pending_edit($db, $pid, 'fleet', null, 'create', $body);
+        $imgUrl = !empty($body['image_base64'])
+            ? hc_save_public_listing_image((string)$body['image_base64'], 'veh_' . $pid)
+            : trim((string)($body['image_url'] ?? ''));
+        $payload = [
+            'vehicle_name' => mb_substr($name, 0, 100),
+            'seats_or_capacity' => mb_substr(trim((string)($body['seats_or_capacity'] ?? '7 Seater')), 0, 60),
+            'is_tempo' => !empty($body['is_tempo']) ? 1 : 0,
+            'ac_rate_per_km' => max(1, (int)($body['ac_rate_per_km'] ?? 14)),
+            'non_ac_rate_per_km' => isset($body['non_ac_rate_per_km']) && $body['non_ac_rate_per_km'] !== null && (int)$body['non_ac_rate_per_km'] > 0
+                ? (int)$body['non_ac_rate_per_km'] : null,
+            'min_km_per_day' => max(0, (int)($body['min_km_per_day'] ?? 300)),
+            'flat_price_label' => !empty($body['flat_price_label']) ? mb_substr(trim((string)$body['flat_price_label']), 0, 40) : null,
+            'image_url' => $imgUrl !== '' ? $imgUrl : null,
+            'listing_id' => $partner['linked_listing_id'] ? (int)$partner['linked_listing_id'] : null,
+        ];
+        $editId = hc_queue_pending_edit($db, $pid, 'fleet', null, 'create', $payload);
         successResponse(['edit_id' => $editId, 'vehicle_name' => $name, 'moderation_status' => 'pending'], 'Vehicle submitted for verification.', 202);
     } elseif ($method === 'PUT' && ctype_digit($idStr)) {
         $vid = (int)$idStr;
@@ -1831,6 +1867,9 @@ function hc_partner_catalog_rate_card(string $method, array $partner, string $id
         $discounted = isset($body['discounted_price']) && $body['discounted_price'] !== null && (float)$body['discounted_price'] > 0
             ? (float)$body['discounted_price'] : null;
         $desc = trim((string)($body['description'] ?? ''));
+        $itemCat = mb_substr(trim((string)($body['item_category'] ?? '')), 0, 100);
+        $durationMins = isset($body['duration_minutes']) && is_numeric($body['duration_minutes']) && (int)$body['duration_minutes'] > 0
+            ? (int)$body['duration_minutes'] : null;
         if ($name === '' || $price <= 0) errorResponse('Service name and price are required', 400);
         $editId = hc_queue_pending_edit($db, $pid, 'rate_card', $listingId > 0 ? $listingId : null, 'create', [
             'name' => $name,
@@ -1838,6 +1877,8 @@ function hc_partner_catalog_rate_card(string $method, array $partner, string $id
             'discounted_price' => $discounted,
             'price_unit' => $unit,
             'description' => $desc,
+            'item_category' => $itemCat !== '' ? $itemCat : null,
+            'duration_minutes' => $durationMins,
             'listing_id' => $listingId > 0 ? $listingId : null,
         ]);
         successResponse([
@@ -2093,6 +2134,7 @@ function hc_partner_real_estate(string $method, array $partner, string $idStr, s
         if ($price <= 0) errorResponse('Please enter a valid price.', 400);
 
         $mainUrl = hc_save_public_listing_image((string)($body['main_image_base64'] ?? ''), 're_' . $pid);
+        if ($mainUrl === '') errorResponse('प्रॉपर्टीचा मुख्य फोटो आवश्यक आहे.', 400);
         $extras = [];
         if (!empty($body['extra_images_base64']) && is_array($body['extra_images_base64'])) {
             foreach (array_slice($body['extra_images_base64'], 0, 3) as $xb64) {
@@ -2179,6 +2221,7 @@ function hc_partner_old_products(string $method, array $partner, string $idStr, 
         if ($price <= 0) errorResponse('Please enter a valid price.', 400);
 
         $mainUrl = hc_save_public_listing_image((string)($body['main_image_base64'] ?? ''), 'old_' . $pid);
+        if ($mainUrl === '') errorResponse('वस्तूचा मुख्य फोटो आवश्यक आहे.', 400);
         $extras = [];
         if (!empty($body['extra_images_base64']) && is_array($body['extra_images_base64'])) {
             foreach (array_slice($body['extra_images_base64'], 0, 3) as $xb64) {
@@ -2190,8 +2233,8 @@ function hc_partner_old_products(string $method, array $partner, string $idStr, 
 
         $ins = $db->prepare("
             INSERT INTO old_products
-                (user_id, partner_id, product_name, description, old_category_id, price, image_url, additional_images, `condition`, age_months, has_bill, brand, city, show_phone, status)
-            VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending')
+                (user_id, partner_id, product_name, description, old_category_id, price, image_url, additional_images, `condition`, age_months, has_bill, brand, city, show_phone, status, listing_fee, listing_fee_status)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', 0.00, 'waived')
         ");
         $ins->execute([
             $pid, $name, $desc, $oldCatId, $price,
@@ -2289,12 +2332,8 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
     $linkedId = $partner['linked_listing_id'] ? (int)$partner['linked_listing_id'] : 0;
 
     if ($method === 'GET' && $idStr === '') {
-        if ($linkedId <= 0 && $userId <= 0) {
-            successResponse([]); // NO global fallback!
-            return;
-        }
-        $conds = [];
-        $params = [];
+        $conds = ['l.partner_id = ?'];
+        $params = [$pid];
         if ($linkedId > 0) { $conds[] = 'l.listing_id = ?'; $params[] = $linkedId; }
         if ($userId > 0) { $conds[] = 'l.user_id = ?'; $params[] = $userId; }
 
@@ -2331,7 +2370,9 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
         ], $rows));
     } elseif ($method === 'PUT' && ctype_digit($idStr) && $subAction === 'availability') {
         $lid = (int)$idStr;
-        if ($lid !== $linkedId) errorResponse('Listing does not belong to you.', 403);
+        $chk = $db->prepare("SELECT 1 FROM listings WHERE listing_id = ? AND (listing_id = ? OR partner_id = ?) LIMIT 1");
+        $chk->execute([$lid, $linkedId, $pid]);
+        if (!$chk->fetchColumn()) errorResponse('Listing does not belong to you.', 403);
         $body = getJsonBody();
         $status = !empty($body['is_active']) ? 'active' : 'inactive';
         $db->prepare("UPDATE listings SET status = ? WHERE listing_id = ?")->execute([$status, $lid]);
@@ -2339,7 +2380,10 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
     } elseif ($method === 'POST' && $idStr === '') {
         $body = getJsonBody();
         $title = trim((string)($body['title'] ?? ''));
-        $type = $partner['role'] === 'service_provider' ? 'services' : 'business';
+        $rawType = strtolower(trim((string)($body['listing_type'] ?? '')));
+        $type = in_array($rawType, ['services', 'business'], true)
+            ? $rawType
+            : ($partner['role'] === 'service_provider' ? 'services' : 'business');
         if ($title === '') errorResponse('Business or service title is required', 400);
         $requestedCatId = (int)($body['subcategory_id'] ?? 0);
         if ($requestedCatId <= 0) {
@@ -2347,6 +2391,21 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
         }
         $parentCatId = (int)($body['parent_category_id'] ?? 0);
         $defaultCatId = $type === 'business' ? 150088 : 120001;
+        $finalCatId = $requestedCatId > 0 ? $requestedCatId : $defaultCatId;
+        if ($requestedCatId > 0) {
+            $cChk = $db->prepare("SELECT listing_type, parent_id FROM categories WHERE category_id = ? LIMIT 1");
+            $cChk->execute([$requestedCatId]);
+            $catRow = $cChk->fetch(PDO::FETCH_ASSOC);
+            if (!$catRow) {
+                errorResponse('Selected category not found.', 400);
+            }
+            if ((string)$catRow['listing_type'] !== $type) {
+                errorResponse('Selected category does not match listing type (' . $type . ').', 400);
+            }
+            if ($parentCatId <= 0 && !empty($catRow['parent_id'])) {
+                $parentCatId = (int)$catRow['parent_id'];
+            }
+        }
         $payload = [
             'title' => $title,
             'listing_type' => $type,
@@ -2355,14 +2414,18 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
             'city' => trim((string)($body['city'] ?? 'Hingoli')),
             'phone' => trim((string)($body['phone'] ?? $partner['phone'])),
             'availability' => trim((string)($body['availability'] ?? '9 AM - 9 PM')),
-            'category_id' => $requestedCatId > 0 ? $requestedCatId : $defaultCatId,
-            'parent_category_id' => $parentCatId > 0 ? $parentCatId : null,
+            'category_id' => $parentCatId > 0 ? $parentCatId : $finalCatId,
+            'subcategory_id' => ($parentCatId > 0 && $finalCatId !== $parentCatId) ? $finalCatId : null,
+            'partner_id' => $pid,
+            'user_id' => $userId > 0 ? $userId : null,
         ];
         $editId = hc_queue_pending_edit($db, $pid, 'listing', null, 'create', $payload);
         successResponse(['edit_id' => $editId, 'title' => $title, 'listing_type' => $type, 'moderation_status' => 'pending'], 'Listing submitted for Hingoli Connect verification.', 202);
     } elseif (($method === 'PUT' || $method === 'POST') && ctype_digit($idStr)) {
         $lid = (int)$idStr;
-        if ($lid !== $linkedId) errorResponse('Listing does not belong to you.', 403);
+        $chk = $db->prepare("SELECT 1 FROM listings WHERE listing_id = ? AND (listing_id = ? OR partner_id = ?) LIMIT 1");
+        $chk->execute([$lid, $linkedId, $pid]);
+        if (!$chk->fetchColumn()) errorResponse('Listing does not belong to you.', 403);
         $body = getJsonBody();
         if (!$body) errorResponse('No fields to update', 400);
         $editId = hc_queue_pending_edit($db, $pid, 'listing', $lid, 'update', $body);
@@ -2374,23 +2437,20 @@ function hc_partner_listings(string $method, array $partner, string $idStr, stri
 
 function hc_partner_jobs(string $method, array $partner, string $idStr): void {
     $db = getDB();
+    $pid = (int)$partner['partner_id'];
     $userId = $partner['user_id'] ? (int)$partner['user_id'] : 0;
 
     if ($method === 'GET' && $idStr === '') {
-        if ($userId <= 0) {
-            successResponse([]);
-            return;
-        }
         $stmt = $db->prepare("
             SELECT l.listing_id, l.title, l.description, l.location, l.city, l.status, l.created_at,
                    j.job_title, j.employment_type, j.salary_min, j.salary_max, j.vacancies, j.education_required
             FROM listings l
             LEFT JOIN job_listings j ON l.listing_id = j.listing_id
-            WHERE l.listing_type = 'jobs' AND l.user_id = ?
+            WHERE l.listing_type = 'jobs' AND (l.partner_id = ? OR (? > 0 AND l.user_id = ?))
             ORDER BY l.listing_id DESC
             LIMIT 25
         ");
-        $stmt->execute([$userId]);
+        $stmt->execute([$pid, $userId, $userId]);
         $rows = $stmt->fetchAll();
         successResponse(array_map(fn($r) => [
             'listing_id' => (int)$r['listing_id'],
@@ -2409,23 +2469,34 @@ function hc_partner_jobs(string $method, array $partner, string $idStr): void {
         $body = getJsonBody();
         $title = trim((string)($body['title'] ?? ''));
         if ($title === '') errorResponse('Job title is required', 400);
+        $empType = in_array(($body['employment_type'] ?? ''), ['full_time', 'part_time', 'contract', 'internship', 'freelance'], true)
+            ? $body['employment_type'] : 'full_time';
+        $salPeriod = in_array(($body['salary_period'] ?? ''), ['hourly', 'daily', 'weekly', 'monthly', 'yearly'], true)
+            ? $body['salary_period'] : 'monthly';
+        $remoteOpt = in_array(($body['remote_option'] ?? ''), ['on_site', 'remote', 'hybrid'], true)
+            ? $body['remote_option'] : 'on_site';
         $payload = [
             'title' => $title,
             'listing_type' => 'jobs',
             'description' => trim((string)($body['description'] ?? '')),
             'location' => trim((string)($body['location'] ?? ($partner['address'] ?: 'Hingoli'))),
-            'employment_type' => trim((string)($body['employment_type'] ?? 'full_time')),
+            'city' => trim((string)($body['city'] ?? 'Hingoli')),
+            'employment_type' => $empType,
+            'salary_period' => $salPeriod,
+            'remote_option' => $remoteOpt,
             'salary_min' => isset($body['salary_min']) ? (float)$body['salary_min'] : 10000.0,
             'salary_max' => isset($body['salary_max']) ? (float)$body['salary_max'] : 18000.0,
             'vacancies' => max(1, (int)($body['vacancies'] ?? 1)),
+            'experience_required_years' => max(0, (int)($body['experience_required'] ?? 0)),
             'education_required' => trim((string)($body['education_required'] ?? 'Any Graduate / 12th')),
-            'user_id' => $userId,
+            'partner_id' => $pid,
+            'user_id' => $userId > 0 ? $userId : null,
         ];
-        $editId = hc_queue_pending_edit($db, (int)$partner['partner_id'], 'listing', null, 'create', $payload);
+        $editId = hc_queue_pending_edit($db, $pid, 'listing', null, 'create', $payload);
         successResponse(['edit_id' => $editId, 'title' => $title, 'moderation_status' => 'pending'], 'Job post submitted for Hingoli Connect verification.', 202);
     } elseif ($method === 'DELETE' && ctype_digit($idStr)) {
-        $stmt = $db->prepare("UPDATE listings SET status = 'inactive' WHERE listing_id = ? AND listing_type = 'jobs' AND user_id = ?");
-        $stmt->execute([(int)$idStr, $userId]);
+        $stmt = $db->prepare("UPDATE listings SET status = 'inactive' WHERE listing_id = ? AND listing_type = 'jobs' AND (partner_id = ? OR (? > 0 AND user_id = ?))");
+        $stmt->execute([(int)$idStr, $pid, $userId, $userId]);
         if ($stmt->rowCount() === 0) errorResponse('Job not found or not owned by you.', 403);
         successResponse(['listing_id' => (int)$idStr], 'Job closed');
     } else {

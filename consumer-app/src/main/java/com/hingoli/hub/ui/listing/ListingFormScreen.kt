@@ -269,7 +269,7 @@ fun ListingFormScreen(
                                     selectedValue = displayValue,
                                     options = listOf(
                                         "services" to "🔧 Services (₹${monCfg.planMonthlyInr}/mo)",
-                                        "selling_old" to "♻️ Sell Old Product (₹${monCfg.oldListingFeeInr} Fee)",
+                                        "selling_old" to "♻️ Sell Old Product (Free)",
                                         "business" to "🏪 Business (₹${monCfg.planMonthlyInr}/mo)",
                                         "jobs" to "💼 Jobs"
                                     ),
@@ -278,7 +278,7 @@ fun ListingFormScreen(
                             } else {
                                 // Show read-only type badge in edit mode
                                 val badgeText = when {
-                                    uiState.listingType == "selling" -> "♻️ Old Product (Paid Listing)"
+                                    uiState.listingType == "selling" -> "♻️ Old Product"
                                     else -> "Type: ${uiState.listingType.replaceFirstChar { it.uppercase() }}"
                                 }
                                 val badgeColor = when {
@@ -314,7 +314,7 @@ fun ListingFormScreen(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "One-time ₹${com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr} listing fee • Reach Hingoli buyers directly",
+                                        text = "Free listing • Reviewed by admin before going live",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFFB45309),
                                         fontWeight = FontWeight.SemiBold
@@ -733,7 +733,11 @@ fun ListingFormScreen(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = "♻️ Second-Hand / Old Product • Paid Listing Fee ₹${com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr}",
+                                        text = if (uiState.condition == "old") {
+                                            "♻️ Second-Hand / Old Product • Free Listing (Admin Review)"
+                                        } else {
+                                            "📦 Brand New Product • Shop Catalog"
+                                        },
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                         fontWeight = FontWeight.Medium,
                                         color = Color(0xFFB45309)
@@ -755,17 +759,20 @@ fun ListingFormScreen(
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                     )
-                                    OutlinedTextField(
-                                        value = uiState.stockQty,
-                                        onValueChange = { viewModel.onStockQtyChange(it) },
-                                        label = { Text("Stock Qty") },
-                                        placeholder = { Text("Available") },
-                                        modifier = Modifier.weight(1f),
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                    )
+                                    if (uiState.condition != "old") {
+                                        OutlinedTextField(
+                                            value = uiState.stockQty,
+                                            onValueChange = { viewModel.onStockQtyChange(it) },
+                                            label = { Text("Stock Qty") },
+                                            placeholder = { Text("Available") },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                        )
+                                    }
                                 }
                             }
+                            if (uiState.condition != "old") {
                             // Sell Online Toggle
                             item {
                                 Card(
@@ -826,7 +833,8 @@ fun ListingFormScreen(
                                     ),
                                     onValueSelected = { viewModel.onDeliveryByChange(it.toInt()) }
                                 )
-                        }
+                            }
+                            }
                         } // Close if (selling)
                         
                         // Business fields removed - no longer collecting industry/year/team size

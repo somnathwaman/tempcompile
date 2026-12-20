@@ -59,7 +59,7 @@ data class RemoteSupportConfig(
 data class RemoteMonetizationConfig(
     @SerializedName("plan_monthly_inr") val planMonthlyInr: Int = 199,
     @SerializedName("bid_step_inr") val bidStepInr: Int = 99,
-    @SerializedName("old_listing_fee_inr") val oldListingFeeInr: Int = 99,
+    @SerializedName("old_listing_fee_inr") val oldListingFeeInr: Int = 0,
     @SerializedName("captain_daily_pass_enabled") val captainDailyPassEnabled: Boolean = false,
     @SerializedName("captain_daily_pass_amount_inr") val captainDailyPassAmountInr: Int = 20,
     @SerializedName("rider_reward_per_ride_inr") val riderRewardPerRideInr: Int = 5,

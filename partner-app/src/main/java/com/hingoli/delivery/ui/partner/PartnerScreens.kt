@@ -1,8 +1,14 @@
 package com.hingoli.delivery.ui.partner
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -21,15 +29,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.hingoli.core.share.BusinessShareCardHelper
 import com.hingoli.core.share.BusinessShareData
+import com.hingoli.core.state.FormDraftStore
 import com.hingoli.delivery.data.model.*
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -857,15 +869,15 @@ fun PartnerManageScreen(
     onLoadCategories: suspend (String, Int?) -> List<com.hingoli.delivery.data.model.PartnerCategoryDto> = { _, _ -> emptyList() },
     onToggleListingStatus: (Long, Boolean) -> Unit,
     onToggleProductStock: (Long, Boolean) -> Unit,
-    onAddProduct: (String, Double, Double?, Int) -> Unit,
+    onAddProduct: (String, Double, Double?, Int, String, String) -> Unit,
     onToggleFleet: (Long, Boolean) -> Unit,
     onUpdateFleetRate: (Long, Int, Int?) -> Unit,
-    onAddFleet: (String, String, Boolean, Int) -> Unit,
-    onAddRateItem: (String, Double, String, Double?, String) -> Unit,
+    onAddFleet: (String, String, Boolean, Int, Int?, Int, String?, String) -> Unit,
+    onAddRateItem: (String, Double, String, Double?, String, String, Int?) -> Unit,
     onUpdateRateItem: (Long, String, Double, String, Double?, String) -> Unit,
     onToggleRateItemActive: (Long, Boolean) -> Unit,
     onDeleteRateItem: (Long) -> Unit,
-    onPostJob: (String, String, Double, Double, Int) -> Unit,
+    onPostJob: (String, String, Double, Double, Int, String, String, String, String, Int, String) -> Unit,
     onCloseJob: (Long) -> Unit
 ) {
     val isMr = state.isMarathi
@@ -885,7 +897,7 @@ fun PartnerManageScreen(
             0 to (if (isMr) "दुकान माहिती" else "Shop Info")
         )
         PartnerRole.BUSINESS_DIRECTORY -> listOf(
-            3 to (if (isMr) "दर पत्रक / उत्पादने" else "Catalog / Rates"),
+            3 to (if (isMr) "दर पत्रक" else "Rate Card"),
             0 to (if (isMr) "व्यवसाय माहिती" else "Business Info"),
             4 to (if (isMr) "नोकऱ्या (${state.jobs.size})" else "Jobs (${state.jobs.size})")
         )
@@ -1207,16 +1219,33 @@ fun PartnerManageScreen(
     }
 
     if (showAddListing) {
+        val dlgCtx = LocalContext.current
+        val draftKey = "partner_add_listing"
         var title by remember { mutableStateOf("") }
         var type by remember { mutableStateOf(if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business") }
         var desc by remember { mutableStateOf("") }
         var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
+        var draftReady by remember { mutableStateOf(false) }
         var parentCats by remember(type) { mutableStateOf<List<com.hingoli.delivery.data.model.PartnerCategoryDto>>(emptyList()) }
         var subCats by remember(type) { mutableStateOf<List<com.hingoli.delivery.data.model.PartnerCategoryDto>>(emptyList()) }
         var pickedCat by remember(type) { mutableStateOf<com.hingoli.delivery.data.model.PartnerCategoryDto?>(null) }
         var pickedSub by remember(type) { mutableStateOf<com.hingoli.delivery.data.model.PartnerCategoryDto?>(null) }
         var loadingCats by remember(type) { mutableStateOf(false) }
         var loadingSubs by remember(type) { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            if (!draftReady) {
+                FormDraftStore.loadField(dlgCtx, draftKey, "title").takeIf { it.isNotBlank() }?.let { title = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "type").takeIf { it == "services" || it == "business" }?.let { type = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "loc").takeIf { it.isNotBlank() }?.let { loc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
+                draftReady = true
+            }
+        }
+        LaunchedEffect(draftReady, title, type, loc, desc) {
+            if (!draftReady) return@LaunchedEffect
+            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("title" to title, "type" to type, "loc" to loc, "desc" to desc))
+        }
 
         LaunchedEffect(type) {
             loadingCats = true
@@ -1239,8 +1268,8 @@ fun PartnerManageScreen(
             onDismissRequest = { showAddListing = false },
             title = { Text(if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Listing Title") })
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Listing Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = type == "services", onClick = { type = "services" }, label = { Text("Service") })
                         FilterChip(selected = type == "business", onClick = { type = "business" }, label = { Text("Business") })
@@ -1268,8 +1297,8 @@ fun PartnerManageScreen(
                             onSelect = { pickedSub = it }
                         )
                     }
-                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Hingoli Area / Address") })
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") })
+                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Hingoli Area / Address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -1286,107 +1315,326 @@ fun PartnerManageScreen(
                             pickedSub?.categoryId ?: pickedCat?.categoryId,
                             pickedCat?.categoryId
                         )
+                        FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
                         showAddListing = false
                     }
-                ) { Text("Publish Live") }
+                ) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
             },
-            dismissButton = { TextButton(onClick = { showAddListing = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddListing = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
         )
     }
 
     if (showAddJob) {
+        val dlgCtx = LocalContext.current
+        val draftKey = "partner_add_job"
         var title by remember { mutableStateOf("") }
-        var loc by remember { mutableStateOf("Hingoli") }
+        var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
         var salMin by remember { mutableStateOf("10000") }
         var salMax by remember { mutableStateOf("18000") }
+        var vacancies by remember { mutableStateOf("1") }
+        var expYears by remember { mutableStateOf("0") }
+        var education by remember { mutableStateOf("") }
+        var desc by remember { mutableStateOf("") }
+        var empType by remember { mutableStateOf("full_time") }
+        var salPeriod by remember { mutableStateOf("monthly") }
+        var remoteOpt by remember { mutableStateOf("on_site") }
+        var draftReady by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            if (!draftReady) {
+                FormDraftStore.loadField(dlgCtx, draftKey, "title").takeIf { it.isNotBlank() }?.let { title = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "loc").takeIf { it.isNotBlank() }?.let { loc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "salMin").takeIf { it.isNotBlank() }?.let { salMin = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "salMax").takeIf { it.isNotBlank() }?.let { salMax = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "vacancies").takeIf { it.isNotBlank() }?.let { vacancies = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "expYears").takeIf { it.isNotBlank() }?.let { expYears = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "education").takeIf { it.isNotBlank() }?.let { education = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "empType").takeIf { it.isNotBlank() }?.let { empType = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "salPeriod").takeIf { it.isNotBlank() }?.let { salPeriod = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "remoteOpt").takeIf { it.isNotBlank() }?.let { remoteOpt = it }
+                draftReady = true
+            }
+        }
+        LaunchedEffect(draftReady, title, loc, salMin, salMax, vacancies, expYears, education, desc, empType, salPeriod, remoteOpt) {
+            if (!draftReady) return@LaunchedEffect
+            FormDraftStore.saveFields(
+                dlgCtx, draftKey,
+                mapOf("title" to title, "loc" to loc, "salMin" to salMin, "salMax" to salMax,
+                    "vacancies" to vacancies, "expYears" to expYears, "education" to education,
+                    "desc" to desc, "empType" to empType, "salPeriod" to salPeriod, "remoteOpt" to remoteOpt)
+            )
+        }
+
         AlertDialog(
             onDismissRequest = { showAddJob = false },
             title = { Text(if (isMr) "नवीन नोकरी जाहिरात" else "Post Job in Hingoli") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Job Role (e.g. Sales Staff)") })
-                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Location") })
-                    OutlinedTextField(value = salMin, onValueChange = { salMin = it }, label = { Text("Min Salary ₹/mo") })
-                    OutlinedTextField(value = salMax, onValueChange = { salMax = it }, label = { Text("Max Salary ₹/mo") })
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Job Role (e.g. Sales Staff) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = salMin, onValueChange = { salMin = it.filter { ch -> ch.isDigit() } }, label = { Text("Min Salary ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = salMax, onValueChange = { salMax = it.filter { ch -> ch.isDigit() } }, label = { Text("Max Salary ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("monthly" to "Monthly", "daily" to "Daily", "weekly" to "Weekly", "yearly" to "Yearly").forEach { (k, lbl) ->
+                            FilterChip(selected = salPeriod == k, onClick = { salPeriod = k }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("full_time" to "Full Time", "part_time" to "Part Time", "contract" to "Contract", "internship" to "Intern").forEach { (k, lbl) ->
+                            FilterChip(selected = empType == k, onClick = { empType = k }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("on_site" to "On-Site", "remote" to "Remote", "hybrid" to "Hybrid").forEach { (k, lbl) ->
+                            FilterChip(selected = remoteOpt == k, onClick = { remoteOpt = k }, label = { Text(lbl, fontSize = 11.sp) })
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = vacancies, onValueChange = { vacancies = it.filter { ch -> ch.isDigit() }.take(3) }, label = { Text("Vacancies") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = expYears, onValueChange = { expYears = it.filter { ch -> ch.isDigit() }.take(2) }, label = { Text("Exp (Yrs)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    OutlinedTextField(value = education, onValueChange = { education = it }, label = { Text("Education (e.g. 12th / Graduate)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Job Description") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (title.isNotBlank()) {
-                        onPostJob(title.trim(), loc.trim(), salMin.toDoubleOrNull() ?: 10000.0, salMax.toDoubleOrNull() ?: 18000.0, 1)
+                Button(
+                    enabled = title.isNotBlank(),
+                    onClick = {
+                        onPostJob(
+                            title.trim(),
+                            loc.trim().ifBlank { "Hingoli" },
+                            salMin.toDoubleOrNull() ?: 10000.0,
+                            salMax.toDoubleOrNull() ?: 18000.0,
+                            (vacancies.toIntOrNull() ?: 1).coerceAtLeast(1),
+                            desc.trim(),
+                            empType,
+                            salPeriod,
+                            remoteOpt,
+                            expYears.toIntOrNull() ?: 0,
+                            education.trim()
+                        )
+                        FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
                         showAddJob = false
                     }
-                }) { Text("Post Job") }
+                ) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
             },
-            dismissButton = { TextButton(onClick = { showAddJob = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddJob = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
         )
     }
 
     if (showAddProduct) {
+        val dlgCtx = LocalContext.current
+        val dlgScope = rememberCoroutineScope()
+        val draftKey = "partner_add_product"
         var name by remember { mutableStateOf("") }
         var price by remember { mutableStateOf("") }
         var disc by remember { mutableStateOf("") }
+        var stock by remember { mutableStateOf("20") }
+        var desc by remember { mutableStateOf("") }
+        var photoBmp by remember { mutableStateOf<Bitmap?>(null) }
+        var photoB64 by remember { mutableStateOf("") }
+        var draftReady by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            if (!draftReady) {
+                FormDraftStore.loadField(dlgCtx, draftKey, "name").takeIf { it.isNotBlank() }?.let { name = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "price").takeIf { it.isNotBlank() }?.let { price = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "disc").takeIf { it.isNotBlank() }?.let { disc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "stock").takeIf { it.isNotBlank() }?.let { stock = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
+                if (photoBmp == null) FormDraftStore.loadBitmapAndBase64(dlgCtx, draftKey, "main")?.let { photoBmp = it.first; photoB64 = it.second }
+                draftReady = true
+            }
+        }
+        LaunchedEffect(draftReady, name, price, disc, stock, desc) {
+            if (!draftReady) return@LaunchedEffect
+            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("name" to name, "price" to price, "disc" to disc, "stock" to stock, "desc" to desc))
+        }
+        val prodGallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) dlgScope.launch {
+                reOldUriToBase64(dlgCtx, uri)?.let { photoBmp = it.first; photoB64 = it.second; FormDraftStore.saveBitmap(dlgCtx, draftKey, "main", it.first) }
+            }
+        }
+        val prodCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+            if (bmp != null) dlgScope.launch {
+                val res = reOldBitmapToBase64(bmp)
+                photoBmp = res.first; photoB64 = res.second; FormDraftStore.saveBitmap(dlgCtx, draftKey, "main", res.first)
+            }
+        }
+        val prodCamPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) prodCamera.launch(null) }
+
         AlertDialog(
             onDismissRequest = { showAddProduct = false },
             title = { Text(if (isMr) "नवीन उत्पादन जोडा" else "Add Bazaar Product") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name") })
-                    OutlinedTextField(value = price, onValueChange = { price = it }, label = { Text("MRP (₹)") })
-                    OutlinedTextField(value = disc, onValueChange = { disc = it }, label = { Text("Offer Price (₹, optional)") })
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("MRP (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = disc, onValueChange = { disc = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Offer (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("Stock Qty") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description (optional)") }, minLines = 2, maxLines = 3, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        photoBmp?.let { Image(bitmap = it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) }
+                        OutlinedButton(onClick = {
+                            if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) prodCamera.launch(null)
+                            else prodCamPerm.launch(Manifest.permission.CAMERA)
+                        }) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Camera", fontSize = 11.5.sp) }
+                        OutlinedButton(onClick = { prodGallery.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Gallery", fontSize = 11.5.sp) }
+                    }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     val pVal = price.toDoubleOrNull() ?: 0.0
                     if (name.isNotBlank() && pVal > 0) {
-                        onAddProduct(name.trim(), pVal, disc.toDoubleOrNull(), 20)
+                        onAddProduct(name.trim(), pVal, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64)
+                        FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
                         showAddProduct = false
                     }
-                }) { Text("Save") }
+                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
             },
-            dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
         )
     }
 
     if (showAddVehicle) {
+        val dlgCtx = LocalContext.current
+        val dlgScope = rememberCoroutineScope()
+        val draftKey = "partner_add_vehicle"
         var name by remember { mutableStateOf("") }
         var seats by remember { mutableStateOf("7 Seater") }
         var rate by remember { mutableStateOf("14") }
+        var nonAcRate by remember { mutableStateOf("") }
+        var minKm by remember { mutableStateOf("300") }
+        var flatLabel by remember { mutableStateOf("") }
         var isTempo by remember { mutableStateOf(false) }
+        var vehBmp by remember { mutableStateOf<Bitmap?>(null) }
+        var vehB64 by remember { mutableStateOf("") }
+        var draftReady by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            if (!draftReady) {
+                FormDraftStore.loadField(dlgCtx, draftKey, "name").takeIf { it.isNotBlank() }?.let { name = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "seats").takeIf { it.isNotBlank() }?.let { seats = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "rate").takeIf { it.isNotBlank() }?.let { rate = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "nonAcRate").takeIf { it.isNotBlank() }?.let { nonAcRate = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "minKm").takeIf { it.isNotBlank() }?.let { minKm = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "flatLabel").takeIf { it.isNotBlank() }?.let { flatLabel = it }
+                isTempo = FormDraftStore.loadBoolean(dlgCtx, draftKey, "isTempo", false)
+                if (vehBmp == null) FormDraftStore.loadBitmapAndBase64(dlgCtx, draftKey, "main")?.let { vehBmp = it.first; vehB64 = it.second }
+                draftReady = true
+            }
+        }
+        LaunchedEffect(draftReady, name, seats, rate, nonAcRate, minKm, flatLabel, isTempo) {
+            if (!draftReady) return@LaunchedEffect
+            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("name" to name, "seats" to seats, "rate" to rate, "nonAcRate" to nonAcRate, "minKm" to minKm, "flatLabel" to flatLabel))
+            FormDraftStore.saveBoolean(dlgCtx, draftKey, "isTempo", isTempo)
+        }
+        val vehGallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) dlgScope.launch {
+                reOldUriToBase64(dlgCtx, uri)?.let { vehBmp = it.first; vehB64 = it.second; FormDraftStore.saveBitmap(dlgCtx, draftKey, "main", it.first) }
+            }
+        }
+        val vehCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+            if (bmp != null) dlgScope.launch {
+                val res = reOldBitmapToBase64(bmp)
+                vehBmp = res.first; vehB64 = res.second; FormDraftStore.saveBitmap(dlgCtx, draftKey, "main", res.first)
+            }
+        }
+        val vehCamPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vehCamera.launch(null) }
+
         AlertDialog(
             onDismissRequest = { showAddVehicle = false },
             title = { Text(if (isMr) "नवीन गाडी / टेम्पो जोडा" else "Add Fleet Vehicle") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Vehicle Name (e.g. Innova)") })
-                    OutlinedTextField(value = seats, onValueChange = { seats = it }, label = { Text("Seats / Capacity") })
-                    OutlinedTextField(value = rate, onValueChange = { rate = it }, label = { Text("AC Rate ₹/km") })
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Vehicle Name (e.g. Innova) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = seats, onValueChange = { seats = it }, label = { Text("Seats / Capacity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = rate, onValueChange = { rate = it.filter { ch -> ch.isDigit() } }, label = { Text("AC ₹/km *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = nonAcRate, onValueChange = { nonAcRate = it.filter { ch -> ch.isDigit() } }, label = { Text("Non-AC ₹/km") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = minKm, onValueChange = { minKm = it.filter { ch -> ch.isDigit() } }, label = { Text("Min km/day") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = flatLabel, onValueChange = { flatLabel = it }, label = { Text("Flat Rate Label") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = isTempo, onCheckedChange = { isTempo = it })
                         Text("Cargo / Shifting Tempo")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        vehBmp?.let { Image(bitmap = it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) }
+                        OutlinedButton(onClick = {
+                            if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) vehCamera.launch(null)
+                            else vehCamPerm.launch(Manifest.permission.CAMERA)
+                        }) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Camera", fontSize = 11.5.sp) }
+                        OutlinedButton(onClick = { vehGallery.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Gallery", fontSize = 11.5.sp) }
                     }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (name.isNotBlank()) {
-                        onAddFleet(name.trim(), seats.trim(), isTempo, rate.toIntOrNull() ?: 14)
+                        onAddFleet(
+                            name.trim(),
+                            seats.trim().ifBlank { "7 Seater" },
+                            isTempo,
+                            rate.toIntOrNull() ?: 14,
+                            nonAcRate.toIntOrNull()?.takeIf { it > 0 },
+                            minKm.toIntOrNull() ?: 300,
+                            flatLabel.trim().takeIf { it.isNotBlank() },
+                            vehB64
+                        )
+                        FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
                         showAddVehicle = false
                     }
-                }) { Text("Save") }
+                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
             },
-            dismissButton = { TextButton(onClick = { showAddVehicle = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showAddVehicle = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
         )
     }
 
     if (showAddRate || editingRate != null) {
+        val dlgCtx = LocalContext.current
+        val draftKey = "partner_add_rate"
         val target = editingRate
         var name by remember(target?.id) { mutableStateOf(target?.name ?: "") }
         var price by remember(target?.id) { mutableStateOf(target?.price?.toInt()?.toString() ?: "") }
         var offer by remember(target?.id) { mutableStateOf(target?.discountedPrice?.toInt()?.toString() ?: "") }
         var desc by remember(target?.id) { mutableStateOf(target?.description ?: "") }
+        var itemCat by remember(target?.id) { mutableStateOf("") }
+        var durationMins by remember(target?.id) { mutableStateOf("") }
         var unit by remember(target?.id) { mutableStateOf(target?.unitEnum ?: PriceUnit.PER_SERVICE) }
+        var draftReady by remember(target?.id) { mutableStateOf(target != null) }
+
+        LaunchedEffect(target?.id) {
+            if (target == null && !draftReady) {
+                FormDraftStore.loadField(dlgCtx, draftKey, "name").takeIf { it.isNotBlank() }?.let { name = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "price").takeIf { it.isNotBlank() }?.let { price = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "offer").takeIf { it.isNotBlank() }?.let { offer = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "itemCat").takeIf { it.isNotBlank() }?.let { itemCat = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "durationMins").takeIf { it.isNotBlank() }?.let { durationMins = it }
+                val uCode = FormDraftStore.loadField(dlgCtx, draftKey, "unit")
+                PriceUnit.entries.firstOrNull { it.code == uCode }?.let { unit = it }
+                draftReady = true
+            }
+        }
+        LaunchedEffect(draftReady, target?.id, name, price, offer, desc, itemCat, durationMins, unit) {
+            if (target != null || !draftReady) return@LaunchedEffect
+            FormDraftStore.saveFields(
+                dlgCtx, draftKey,
+                mapOf("name" to name, "price" to price, "offer" to offer, "desc" to desc,
+                    "itemCat" to itemCat, "durationMins" to durationMins, "unit" to unit.code)
+            )
+        }
+
         AlertDialog(
             onDismissRequest = { showAddRate = false; editingRate = null },
             title = {
@@ -1396,24 +1644,29 @@ fun PartnerManageScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text(if (isMr) "सेवेचे नाव (उदा. बोअर नळ फिटिंग)" else "Service Name (e.g. Bor Nal Fitting)") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = price,
-                        onValueChange = { price = it },
+                        onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text(if (isMr) "दर (₹)" else "Price (₹)") },
-                        singleLine = true
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = offer,
-                        onValueChange = { offer = it },
+                        onValueChange = { offer = it.filter { ch -> ch.isDigit() || ch == '.' } },
                         label = { Text(if (isMr) "ऑफर दर (₹, ऐच्छिक)" else "Offer Price (₹, optional)") },
-                        singleLine = true
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(if (isMr) "दर प्रकार निवडा:" else "Pricing Unit:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Row(
@@ -1428,10 +1681,17 @@ fun PartnerManageScreen(
                             )
                         }
                     }
+                    if (target == null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = itemCat, onValueChange = { itemCat = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(value = durationMins, onValueChange = { durationMins = it.filter { ch -> ch.isDigit() }.take(4) }, label = { Text("Mins") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(0.7f))
+                        }
+                    }
                     OutlinedTextField(
                         value = desc,
                         onValueChange = { desc = it },
-                        label = { Text(if (isMr) "टीप (उदा. साहित्य वेगळे)" else "Note (e.g. Materials extra)") }
+                        label = { Text(if (isMr) "टीप (उदा. साहित्य वेगळे)" else "Note (e.g. Materials extra)") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
@@ -1443,7 +1703,8 @@ fun PartnerManageScreen(
                         if (target != null) {
                             onUpdateRateItem(target.id, name.trim(), pr, unit.code, offVal, desc.trim())
                         } else {
-                            onAddRateItem(name.trim(), pr, unit.code, offVal, desc.trim())
+                            onAddRateItem(name.trim(), pr, unit.code, offVal, desc.trim(), itemCat.trim(), durationMins.toIntOrNull()?.takeIf { it > 0 })
+                            FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
                         }
                         showAddRate = false
                         editingRate = null

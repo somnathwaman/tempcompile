@@ -705,8 +705,8 @@ class ListingFormViewModel @Inject constructor(
                     }
                 }
                 
-                // For CREATE + selling (old second-hand items), use dedicated /old-products API with ₹99 fee
-                if (state.mode == ListingFormMode.CREATE && state.listingType == "selling") {
+                // For CREATE + selling + old (second-hand items), use dedicated /old-products API (free, admin-reviewed)
+                if (state.mode == ListingFormMode.CREATE && state.listingType == "selling" && state.condition == "old") {
                     val oldMap = mutableMapOf<String, okhttp3.RequestBody>()
                     fun addOldField(k: String, v: String) {
                         if (v.isNotBlank()) oldMap[k] = v.toRequestBody("text/plain".toMediaTypeOrNull())
@@ -731,11 +731,10 @@ class ListingFormViewModel @Inject constructor(
                     val oldRes = apiService.createOldProduct(oldMap, oldImagePart)
                     if (oldRes.isSuccessful && oldRes.body()?.success == true) {
                         sharedDataRepository.refreshAll()
-                        val oldFee = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.oldListingFeeInr
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             isSuccess = true,
-                            successMessage = "Old item listed! ₹$oldFee ad fee applied\nतुमची जुनी वस्तू ₹$oldFee जाहिरात शुल्कासह प्रकाशित झाली आहे"
+                            successMessage = "Old item submitted for admin approval!\nतुमची जुनी वस्तू अ‍ॅडमिन मंजुरीसाठी पाठवली आहे."
                         )
                     } else {
                         val err = oldRes.body()?.message ?: oldRes.errorBody()?.string() ?: "Failed to publish old item"

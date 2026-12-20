@@ -116,7 +116,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'monetization' => [
             'plan_monthly_inr' => (int)($cfg['plan_monthly_inr'] ?? 199),
             'bid_step_inr' => (int)($cfg['bid_step_inr'] ?? 99),
-            'old_listing_fee_inr' => (int)($cfg['old_listing_fee_inr'] ?? 99),
+            'old_listing_fee_inr' => (int)($cfg['old_listing_fee_inr'] ?? 0),
             'captain_daily_pass_enabled' => strtolower((string)($cfg['captain_daily_pass_enabled'] ?? 'false')) === 'true',
             'captain_daily_pass_amount_inr' => (int)($cfg['captain_daily_pass_amount_inr'] ?? 20),
             'rider_reward_per_ride_inr' => (int)($cfg['rider_reward_per_ride_inr'] ?? 5),

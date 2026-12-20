@@ -55,7 +55,7 @@ private val ReRentTag = Color(0xFF1D4ED8)
 private val OldAmber = Color(0xFFD97706)
 private val OldAmberDark = Color(0xFF92400E)
 
-private suspend fun reOldUriToBase64(context: Context, uri: Uri): Pair<Bitmap, String>? =
+internal suspend fun reOldUriToBase64(context: Context, uri: Uri): Pair<Bitmap, String>? =
     withContext(Dispatchers.IO) {
         runCatching {
             val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
@@ -71,7 +71,7 @@ private suspend fun reOldUriToBase64(context: Context, uri: Uri): Pair<Bitmap, S
         }.getOrNull()
     }
 
-private suspend fun reOldBitmapToBase64(bmp: Bitmap): Pair<Bitmap, String> =
+internal suspend fun reOldBitmapToBase64(bmp: Bitmap): Pair<Bitmap, String> =
     withContext(Dispatchers.IO) {
         val maxDim = 900
         val ratio = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height, 1f)
@@ -82,6 +82,65 @@ private suspend fun reOldBitmapToBase64(bmp: Bitmap): Pair<Bitmap, String> =
         scaled.compress(Bitmap.CompressFormat.JPEG, 80, baos)
         scaled to Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     }
+
+@Composable
+private fun ExtraPhotosPickerRow(
+    extraPhotos: List<Pair<Bitmap, String>>,
+    accent: Color,
+    onAddClick: () -> Unit,
+    onRemoveAt: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "अतिरिक्त फोटो (ऐच्छिक, कमाल 3)",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = PartnerTextSecondary
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            extraPhotos.forEachIndexed { idx, (bmp, _) ->
+                Box(modifier = Modifier.size(62.dp)) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = PartnerRed,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(18.dp)
+                            .clickable { onRemoveAt(idx) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(12.dp))
+                        }
+                    }
+                }
+            }
+            if (extraPhotos.size < 3) {
+                OutlinedButton(
+                    onClick = onAddClick,
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.height(62.dp)
+                ) {
+                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("जोडा", fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ListingStatusBadge(status: String) {
@@ -410,6 +469,7 @@ private fun AddRealEstateDialog(
     var description by rememberSaveable { mutableStateOf("") }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoBase64 by remember { mutableStateOf("") }
+    var extraPhotos by remember { mutableStateOf<List<Pair<Bitmap, String>>>(emptyList()) }
     var draftHydrated by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     val draftKey = "re_add"
@@ -469,6 +529,15 @@ private fun AddRealEstateDialog(
     val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) cameraLauncher.launch(null)
         else localError = "कॅमेरा परवानगी आवश्यक आहे."
+    }
+    val extraRePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && extraPhotos.size < 3) {
+            scope.launch {
+                val res = reOldUriToBase64(context, uri)
+                if (res != null) extraPhotos = extraPhotos + res
+                else localError = "अतिरिक्त फोटो लोड झाला नाही."
+            }
+        }
     }
 
     AlertDialog(
@@ -537,6 +606,13 @@ private fun AddRealEstateDialog(
                     onGallery = { galleryLauncher.launch("image/*") }
                 )
 
+                ExtraPhotosPickerRow(
+                    extraPhotos = extraPhotos,
+                    accent = ReForest,
+                    onAddClick = { extraRePicker.launch("image/*") },
+                    onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
+                )
+
                 localError?.let { Text(it, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
         },
@@ -550,6 +626,7 @@ private fun AddRealEstateDialog(
                         title.trim().length < 3 -> localError = "कृपया प्रॉपर्टीचे शीर्षक टाका."
                         priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
                         location.trim().length < 2 -> localError = "कृपया परिसर / पत्ता टाका."
+                        photoBase64.isBlank() -> localError = "कृपया प्रॉपर्टीचा मुख्य फोटो जोडा."
                         else -> onSubmit(
                             mapOf(
                                 "property_type" to propType,
@@ -560,7 +637,8 @@ private fun AddRealEstateDialog(
                                 "location" to location.trim(),
                                 "city" to city.trim().ifBlank { "Hingoli" },
                                 "description" to description.trim(),
-                                "main_image_base64" to photoBase64
+                                "main_image_base64" to photoBase64,
+                                "extra_images_base64" to extraPhotos.map { it.second }
                             )
                         )
                     }
@@ -775,6 +853,7 @@ private fun AddSellOldDialog(
     var description by rememberSaveable { mutableStateOf("") }
     var photoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var photoBase64 by remember { mutableStateOf("") }
+    var extraPhotos by remember { mutableStateOf<List<Pair<Bitmap, String>>>(emptyList()) }
     var draftHydrated by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     val draftKey = "old_add"
@@ -843,6 +922,15 @@ private fun AddSellOldDialog(
     val camPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) cameraLauncher.launch(null)
         else localError = "कॅमेरा परवानगी आवश्यक आहे."
+    }
+    val extraOldPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && extraPhotos.size < 3) {
+            scope.launch {
+                val res = reOldUriToBase64(context, uri)
+                if (res != null) extraPhotos = extraPhotos + res
+                else localError = "अतिरिक्त फोटो लोड झाला नाही."
+            }
+        }
     }
 
     AlertDialog(
@@ -929,6 +1017,13 @@ private fun AddSellOldDialog(
                     onGallery = { galleryLauncher.launch("image/*") }
                 )
 
+                ExtraPhotosPickerRow(
+                    extraPhotos = extraPhotos,
+                    accent = OldAmber,
+                    onAddClick = { extraOldPicker.launch("image/*") },
+                    onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
+                )
+
                 localError?.let { Text(it, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
         },
@@ -953,7 +1048,8 @@ private fun AddSellOldDialog(
                                 "city" to city.trim().ifBlank { "Hingoli" },
                                 "has_bill" to hasBill,
                                 "description" to description.trim(),
-                                "main_image_base64" to photoBase64
+                                "main_image_base64" to photoBase64,
+                                "extra_images_base64" to extraPhotos.map { it.second }
                             )
                         )
                     }

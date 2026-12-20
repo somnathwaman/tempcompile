@@ -1139,15 +1139,17 @@ fun HingoliPartnerAppRoot(
                             onLoadCategories = viewModel::fetchCategories,
                             onToggleListingStatus = viewModel::toggleListingStatus,
                             onToggleProductStock = viewModel::toggleProductStock,
-                            onAddProduct = viewModel::addProduct,
+                            onAddProduct = { n, p, d, q, desc, img -> viewModel.addProduct(n, p, d, q, desc, img) },
                             onToggleFleet = viewModel::toggleFleetAvailability,
                             onUpdateFleetRate = viewModel::updateFleetRate,
-                            onAddFleet = viewModel::addFleetVehicle,
-                            onAddRateItem = viewModel::addRateItem,
+                            onAddFleet = { n, s, t, ac, nac, mk, fl, img -> viewModel.addFleetVehicle(n, s, t, ac, nac, mk, fl, img) },
+                            onAddRateItem = { n, p, u, o, desc, cat, mins -> viewModel.addRateItem(n, p, u, o, desc, cat, mins) },
                             onUpdateRateItem = viewModel::updateRateItem,
                             onToggleRateItemActive = viewModel::toggleRateItemActive,
                             onDeleteRateItem = viewModel::deleteRateItem,
-                            onPostJob = viewModel::postJob,
+                            onPostJob = { t, l, smin, smax, v, desc, emp, sp, rem, exp, edu ->
+                                viewModel.postJob(t, l, smin, smax, v, desc, emp, sp, rem, exp, edu)
+                            },
                             onCloseJob = viewModel::closeJob
                         )
                     }

@@ -341,19 +341,29 @@ class PartnerRepository @Inject constructor(
         }
     }
 
-    suspend fun addProduct(name: String, price: Double, discounted: Double?, stockQty: Int): Result<String> =
+    suspend fun addProduct(
+        name: String,
+        price: Double,
+        discounted: Double?,
+        stockQty: Int,
+        description: String = "",
+        imageBase64: String = "",
+        shopCategoryId: Int = 1
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             try {
-                val res = api.addProduct(
-                    mapOf(
-                        "product_name" to name,
-                        "price" to price,
-                        "discounted_price" to discounted,
-                        "stock_qty" to stockQty
-                    )
+                val payload = mutableMapOf<String, Any?>(
+                    "product_name" to name,
+                    "price" to price,
+                    "discounted_price" to discounted,
+                    "stock_qty" to stockQty,
+                    "shop_category_id" to shopCategoryId
                 )
-                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Product added")
-                else Result.Error(res.body()?.message ?: "Failed to add product")
+                if (description.isNotBlank()) payload["description"] = description
+                if (imageBase64.isNotBlank()) payload["image_base64"] = imageBase64
+                val res = api.addProduct(payload)
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Product submitted for approval")
+                else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to add product"))
             } catch (e: Exception) {
                 Result.Error(e.message ?: "Network error")
             }
@@ -391,19 +401,31 @@ class PartnerRepository @Inject constructor(
         }
     }
 
-    suspend fun addFleetVehicle(name: String, seats: String, isTempo: Boolean, acRate: Int): Result<String> =
+    suspend fun addFleetVehicle(
+        name: String,
+        seats: String,
+        isTempo: Boolean,
+        acRate: Int,
+        nonAcRate: Int? = null,
+        minKmPerDay: Int = 300,
+        flatPriceLabel: String? = null,
+        imageBase64: String = ""
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             try {
-                val res = api.addFleetVehicle(
-                    mapOf(
-                        "vehicle_name" to name,
-                        "seats_or_capacity" to seats,
-                        "is_tempo" to isTempo,
-                        "ac_rate_per_km" to acRate
-                    )
+                val payload = mutableMapOf<String, Any?>(
+                    "vehicle_name" to name,
+                    "seats_or_capacity" to seats,
+                    "is_tempo" to isTempo,
+                    "ac_rate_per_km" to acRate,
+                    "min_km_per_day" to minKmPerDay
                 )
-                if (res.isSuccessful && res.body()?.success == true) Result.Success("Vehicle saved")
-                else Result.Error(res.body()?.message ?: "Failed to add vehicle")
+                if (nonAcRate != null && nonAcRate > 0) payload["non_ac_rate_per_km"] = nonAcRate
+                if (!flatPriceLabel.isNullOrBlank()) payload["flat_price_label"] = flatPriceLabel
+                if (imageBase64.isNotBlank()) payload["image_base64"] = imageBase64
+                val res = api.addFleetVehicle(payload)
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Vehicle submitted for verification")
+                else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to add vehicle"))
             } catch (e: Exception) {
                 Result.Error(e.message ?: "Network error")
             }
@@ -437,18 +459,21 @@ class PartnerRepository @Inject constructor(
         price: Double,
         priceUnit: String = "per_service",
         discountedPrice: Double? = null,
-        description: String = ""
+        description: String = "",
+        itemCategory: String = "",
+        durationMinutes: Int? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val res = api.addRateItem(
-                mapOf(
-                    "name" to name,
-                    "price" to price,
-                    "price_unit" to priceUnit,
-                    "discounted_price" to discountedPrice,
-                    "description" to description
-                )
+            val payload = mutableMapOf<String, Any?>(
+                "name" to name,
+                "price" to price,
+                "price_unit" to priceUnit,
+                "discounted_price" to discountedPrice,
+                "description" to description
             )
+            if (itemCategory.isNotBlank()) payload["item_category"] = itemCategory
+            if (durationMinutes != null && durationMinutes > 0) payload["duration_minutes"] = durationMinutes
+            val res = api.addRateItem(payload)
             if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Submitted for approval")
             else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to add rate"))
         } catch (e: Exception) {
@@ -606,14 +631,37 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
-    suspend fun postJob(title: String, location: String, salMin: Double, salMax: Double, vacancies: Int): Result<String> =
+    suspend fun postJob(
+        title: String,
+        location: String,
+        salMin: Double,
+        salMax: Double,
+        vacancies: Int,
+        description: String = "",
+        employmentType: String = "full_time",
+        salaryPeriod: String = "monthly",
+        remoteOption: String = "on_site",
+        experienceRequired: Int = 0,
+        educationRequired: String = ""
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             try {
-                val res = api.postJob(
-                    mapOf("title" to title, "location" to location, "salary_min" to salMin, "salary_max" to salMax, "vacancies" to vacancies)
+                val payload = mutableMapOf<String, Any?>(
+                    "title" to title,
+                    "location" to location,
+                    "salary_min" to salMin,
+                    "salary_max" to salMax,
+                    "vacancies" to vacancies,
+                    "description" to description,
+                    "employment_type" to employmentType,
+                    "salary_period" to salaryPeriod,
+                    "remote_option" to remoteOption,
+                    "experience_required" to experienceRequired,
+                    "education_required" to educationRequired
                 )
-                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Job posted")
-                else Result.Error(res.body()?.message ?: "Failed to post job")
+                val res = api.postJob(payload)
+                if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Job submitted for approval")
+                else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to post job"))
             } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
         }
 

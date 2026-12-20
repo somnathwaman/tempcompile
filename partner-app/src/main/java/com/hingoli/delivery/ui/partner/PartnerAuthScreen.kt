@@ -255,7 +255,7 @@ fun PartnerDynamicTopBar(
 }
 
 /**
- * Press-and-hold (10s) wrapper around HingoliPartnerLogoMark for Play Store reviewer demo login (9999999999).
+ * Press-and-hold (5s) wrapper around HingoliPartnerLogoMark for Play Store reviewer demo login (selected role).
  */
 @Composable
 fun PartnerReviewerHoldLogo(
@@ -279,7 +279,7 @@ fun PartnerReviewerHoldLogo(
                         holding = true
                         progress = 0f
                         val job = scope.launch {
-                            val totalMs = 10_000L
+                            val totalMs = 5_000L
                             val stepMs = 100L
                             var elapsed = 0L
                             while (elapsed < totalMs) {
@@ -336,7 +336,7 @@ private data class JoinRoleCardSpec(
 /**
  * FIRST SCREEN of Hingoli Connect Partner:
  * Punchy "Join As" role cards (Auto Driver, Cab Driver, Business, Service, Shop, Delivery Partner)
- * with Register & Login buttons + 10-second logo hold reviewer auto-login (9999999999).
+ * with Register & Login buttons + 5-second logo/card-icon hold reviewer auto-login (verified demo per role).
  */
 @Composable
 fun PartnerJoinAsLandingScreen(
@@ -413,6 +413,26 @@ fun PartnerJoinAsLandingScreen(
                 drawableRes = R.drawable.ic_partner_delivery_boy,
                 accent = Color(0xFFD97706),
                 bgTint = Color(0xFFFFFBEB)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.TEMPO_DRIVER,
+                titleEn = "Tempo Driver",
+                titleMr = "टेम्पो चालक",
+                subtitleEn = "Shifting & cargo rides",
+                subtitleMr = "शिफ्टिंग व टेम्पो राईड",
+                fallbackIcon = Icons.Default.LocalShipping,
+                accent = Color(0xFF7C3AED),
+                bgTint = Color(0xFFF5F3FF)
+            ),
+            JoinRoleCardSpec(
+                role = PartnerRole.TRAVEL_AGENCY,
+                titleEn = "Travel Agency",
+                titleMr = "ट्रॅव्हल्स एजन्सी",
+                subtitleEn = "Fleet, rates & tours",
+                subtitleMr = "गाड्या, दर व टूर बुकिंग",
+                fallbackIcon = Icons.Default.Commute,
+                accent = Color(0xFF0284C7),
+                bgTint = Color(0xFFF0F9FF)
             ),
             JoinRoleCardSpec(
                 role = PartnerRole.REAL_ESTATE,
@@ -568,7 +588,7 @@ fun PartnerJoinAsLandingScreen(
                                                                 holdingRole = card.role
                                                                 holdingRoleProgress = 0f
                                                                 val job = scope.launch {
-                                                                    val totalMs = 10_000L
+                                                                    val totalMs = 5_000L
                                                                     val stepMs = 100L
                                                                     var elapsed = 0L
                                                                     while (elapsed < totalMs) {
@@ -1650,6 +1670,7 @@ fun PartnerRegisterKycScreen(
                                 launchPartnerSimHint()
                             }
                             password.length < 4 -> localError = "पासवर्ड किमान 4 अक्षरांचा ठेवा."
+                            address.trim().length < 2 -> localError = "कृपया पत्ता / हिंगोली परिसर टाका."
                             role.isRider && cleanVeh.length < 6 -> localError = "कृपया वैध वाहन नंबर टाका (उदा. MH-38-AB-1234)."
                             needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
                             needsCategoryPicker && selectedCategory == null -> localError = "कृपया मुख्य श्रेणी निवडा."

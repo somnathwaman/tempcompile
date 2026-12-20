@@ -143,6 +143,9 @@ function handleAdminCatalog(string $method, array $segments): void {
         case 'reorder':
             hc_admin_reorder($method, $idSeg);
             break;
+        case 'pending-edits':
+            hc_admin_pending_edits($method, $idSeg, $segments[2] ?? null);
+            break;
         default:
             errorResponse('Admin endpoint not found', 404);
     }
@@ -866,6 +869,264 @@ function hc_admin_reorder(string $method, ?string $idSeg): void {
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
             errorResponse('Failed to update order: ' . $e->getMessage(), 500);
+        }
+        return;
+    }
+
+    errorResponse('Method or route not allowed', 405);
+}
+
+/**
+ * Admin approval queue for Partner pending edits (`partner_pending_edits`).
+ *
+ *   GET  /api/v1/admin/pending-edits[?status=pending|approved|rejected]
+ *   POST /api/v1/admin/pending-edits/{edit_id}/approve
+ *   POST /api/v1/admin/pending-edits/{edit_id}/reject   { "review_note": "..." }
+ */
+function hc_admin_pending_edits(string $method, ?string $idSeg, ?string $action): void {
+    $db = getDB();
+
+    if ($method === 'GET' && $idSeg === null) {
+        $status = trim((string)($_GET['status'] ?? 'pending'));
+        $allowedSt = ['pending', 'approved', 'rejected', 'all'];
+        if (!in_array($status, $allowedSt, true)) $status = 'pending';
+        $sql = "SELECT e.*, p.name AS partner_name, p.phone AS partner_phone, p.role AS partner_role, p.linked_listing_id
+                  FROM partner_pending_edits e
+                  LEFT JOIN partner_profiles p ON p.partner_id = e.partner_id";
+        $params = [];
+        if ($status !== 'all') {
+            $sql .= " WHERE e.status = ?";
+            $params[] = $status;
+        }
+        $sql .= " ORDER BY e.edit_id DESC LIMIT 100";
+        $st = $db->prepare($sql);
+        $st->execute($params);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        successResponse(array_map(fn($r) => [
+            'edit_id' => (int)$r['edit_id'],
+            'partner_id' => (int)$r['partner_id'],
+            'partner_name' => (string)($r['partner_name'] ?? ''),
+            'partner_phone' => (string)($r['partner_phone'] ?? ''),
+            'partner_role' => (string)($r['partner_role'] ?? ''),
+            'entity_type' => (string)$r['entity_type'],
+            'entity_id' => $r['entity_id'] !== null ? (int)$r['entity_id'] : null,
+            'action' => (string)$r['action'],
+            'payload' => json_decode((string)$r['payload_json'], true) ?: [],
+            'status' => (string)$r['status'],
+            'review_note' => $r['review_note'],
+            'reviewed_at' => $r['reviewed_at'],
+            'created_at' => $r['created_at'],
+        ], $rows));
+        return;
+    }
+
+    if ($method === 'POST' && $idSeg !== null && ctype_digit($idSeg) && $action === 'reject') {
+        $editId = (int)$idSeg;
+        $body = getJsonBody();
+        $note = mb_substr(trim((string)($body['review_note'] ?? 'Rejected by admin')), 0, 255);
+        $upd = $db->prepare("UPDATE partner_pending_edits SET status = 'rejected', review_note = ?, reviewed_at = NOW() WHERE edit_id = ? AND status = 'pending'");
+        $upd->execute([$note, $editId]);
+        if ($upd->rowCount() === 0) errorResponse('Pending edit not found or already reviewed', 404);
+        successResponse(['edit_id' => $editId, 'status' => 'rejected'], 'Edit rejected');
+        return;
+    }
+
+    if ($method === 'POST' && $idSeg !== null && ctype_digit($idSeg) && $action === 'approve') {
+        $editId = (int)$idSeg;
+        $body = getJsonBody();
+        $note = mb_substr(trim((string)($body['review_note'] ?? 'Approved by admin')), 0, 255);
+
+        $st = $db->prepare("
+            SELECT e.*, p.user_id AS p_user_id, p.phone AS p_phone, p.linked_listing_id AS p_linked_listing_id, p.name AS p_name, p.address AS p_address
+              FROM partner_pending_edits e
+              LEFT JOIN partner_profiles p ON p.partner_id = e.partner_id
+             WHERE e.edit_id = ? LIMIT 1
+        ");
+        $st->execute([$editId]);
+        $edit = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$edit) errorResponse('Pending edit not found', 404);
+        if ($edit['status'] !== 'pending') errorResponse('Edit already reviewed (' . $edit['status'] . ')', 409);
+
+        $payload = json_decode((string)$edit['payload_json'], true) ?: [];
+        $pid = (int)$edit['partner_id'];
+        $eType = (string)$edit['entity_type'];
+        $eAction = (string)$edit['action'];
+        $eId = $edit['entity_id'] !== null ? (int)$edit['entity_id'] : null;
+        $pUserId = !empty($edit['p_user_id']) ? (int)$edit['p_user_id'] : null;
+        $linkedId = !empty($edit['p_linked_listing_id']) ? (int)$edit['p_linked_listing_id'] : null;
+
+        $db->beginTransaction();
+        try {
+            $appliedId = $eId;
+
+            if ($eType === 'listing' && $eAction === 'create') {
+                $lType = in_array(($payload['listing_type'] ?? ''), ['services', 'business', 'jobs'], true)
+                    ? $payload['listing_type'] : 'business';
+                $title = trim((string)($payload['title'] ?? ''));
+                if ($title === '') throw new RuntimeException('Listing title missing in payload');
+                $catId = (int)($payload['category_id'] ?? ($lType === 'services' ? 120001 : ($lType === 'jobs' ? 130001 : 150088)));
+                $subCatId = !empty($payload['subcategory_id']) ? (int)$payload['subcategory_id'] : null;
+                $desc = trim((string)($payload['description'] ?? ''));
+                $loc = trim((string)($payload['location'] ?? ($edit['p_address'] ?: 'Hingoli')));
+                $city = trim((string)($payload['city'] ?? 'Hingoli'));
+                $ownerUser = !empty($payload['user_id']) ? (int)$payload['user_id'] : $pUserId;
+
+                $db->prepare("
+                    INSERT INTO listings (listing_type, title, description, category_id, subcategory_id, location, city, state, user_id, partner_id, status, is_verified)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'Maharashtra', ?, ?, 'active', 1)
+                ")->execute([$lType, $title, $desc, $catId, $subCatId, $loc, $city, $ownerUser, $pid]);
+                $appliedId = (int)$db->lastInsertId();
+
+                if ($lType === 'services') {
+                    $db->prepare("INSERT INTO services_listings (listing_id, availability) VALUES (?, ?)")
+                       ->execute([$appliedId, 'flexible']);
+                } elseif ($lType === 'business') {
+                    $db->prepare("INSERT INTO business_listings (listing_id, business_name, business_phone) VALUES (?, ?, ?)")
+                       ->execute([$appliedId, $title, (string)($payload['phone'] ?? $edit['p_phone'] ?? '')]);
+                } elseif ($lType === 'jobs') {
+                    $db->prepare("
+                        INSERT INTO job_listings (listing_id, job_title, employment_type, salary_min, salary_max, salary_period, experience_required_years, education_required, remote_option, vacancies)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ")->execute([
+                        $appliedId,
+                        $title,
+                        in_array(($payload['employment_type'] ?? ''), ['full_time','part_time','contract','internship','freelance'], true) ? $payload['employment_type'] : 'full_time',
+                        isset($payload['salary_min']) ? (float)$payload['salary_min'] : null,
+                        isset($payload['salary_max']) ? (float)$payload['salary_max'] : null,
+                        in_array(($payload['salary_period'] ?? ''), ['hourly','daily','weekly','monthly','yearly'], true) ? $payload['salary_period'] : 'monthly',
+                        max(0, (int)($payload['experience_required_years'] ?? 0)),
+                        $payload['education_required'] ?? null,
+                        in_array(($payload['remote_option'] ?? ''), ['on_site','remote','hybrid'], true) ? $payload['remote_option'] : 'on_site',
+                        max(1, (int)($payload['vacancies'] ?? 1)),
+                    ]);
+                }
+                if (($lType === 'business' || $lType === 'services') && !$linkedId) {
+                    $db->prepare("UPDATE partner_profiles SET linked_listing_id = ? WHERE partner_id = ? AND linked_listing_id IS NULL")
+                       ->execute([$appliedId, $pid]);
+                }
+            } elseif ($eType === 'listing' && $eAction === 'update' && $eId) {
+                $sets = [];
+                $vals = [];
+                foreach (['title', 'description', 'location', 'city'] as $col) {
+                    if (array_key_exists($col, $payload)) {
+                        $sets[] = "`$col` = ?";
+                        $vals[] = trim((string)$payload[$col]);
+                    }
+                }
+                if ($sets) {
+                    $vals[] = $eId;
+                    $db->prepare("UPDATE listings SET " . implode(', ', $sets) . " WHERE listing_id = ?")->execute($vals);
+                }
+            } elseif ($eType === 'product' && $eAction === 'create') {
+                $targetListing = (int)($payload['listing_id'] ?? $linkedId ?? 0);
+                if ($targetListing <= 0) throw new RuntimeException('Partner has no linked shop listing yet');
+                $db->prepare("
+                    INSERT INTO shop_products (listing_id, product_name, description, shop_category_id, price, discounted_price, stock_qty, image_url, sell_online, `condition`, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'new', 1)
+                ")->execute([
+                    $targetListing,
+                    trim((string)($payload['product_name'] ?? 'Product')),
+                    trim((string)($payload['description'] ?? 'Available in Hingoli')),
+                    max(1, (int)($payload['shop_category_id'] ?? 1)),
+                    (float)($payload['price'] ?? 0),
+                    isset($payload['discounted_price']) && $payload['discounted_price'] !== null ? (float)$payload['discounted_price'] : null,
+                    max(1, (int)($payload['stock_qty'] ?? 20)),
+                    $payload['image_url'] ?? null,
+                ]);
+                $appliedId = (int)$db->lastInsertId();
+            } elseif ($eType === 'product' && $eAction === 'update' && $eId) {
+                $sets = [];
+                $vals = [];
+                foreach (['product_name', 'description', 'price', 'discounted_price', 'stock_qty', 'image_url'] as $col) {
+                    if (array_key_exists($col, $payload)) {
+                        $sets[] = "`$col` = ?";
+                        $vals[] = $payload[$col];
+                    }
+                }
+                if ($sets) {
+                    $vals[] = $eId;
+                    $db->prepare("UPDATE shop_products SET " . implode(', ', $sets) . " WHERE product_id = ?")->execute($vals);
+                }
+            } elseif ($eType === 'fleet' && $eAction === 'create') {
+                $db->prepare("
+                    INSERT INTO partner_fleet_vehicles (partner_id, listing_id, vehicle_name, seats_or_capacity, is_tempo, non_ac_rate_per_km, ac_rate_per_km, min_km_per_day, flat_price_label, is_available, image_url)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                ")->execute([
+                    $pid,
+                    !empty($payload['listing_id']) ? (int)$payload['listing_id'] : $linkedId,
+                    trim((string)($payload['vehicle_name'] ?? 'Vehicle')),
+                    trim((string)($payload['seats_or_capacity'] ?? '7 Seater')),
+                    !empty($payload['is_tempo']) ? 1 : 0,
+                    isset($payload['non_ac_rate_per_km']) && $payload['non_ac_rate_per_km'] !== null ? (int)$payload['non_ac_rate_per_km'] : null,
+                    max(1, (int)($payload['ac_rate_per_km'] ?? 14)),
+                    max(0, (int)($payload['min_km_per_day'] ?? 300)),
+                    $payload['flat_price_label'] ?? null,
+                    $payload['image_url'] ?? null,
+                ]);
+                $appliedId = (int)$db->lastInsertId();
+            } elseif ($eType === 'fleet' && $eAction === 'update' && $eId) {
+                $sets = [];
+                $vals = [];
+                foreach (['vehicle_name', 'seats_or_capacity', 'ac_rate_per_km', 'non_ac_rate_per_km', 'min_km_per_day', 'flat_price_label', 'is_available', 'image_url'] as $col) {
+                    if (array_key_exists($col, $payload)) {
+                        $sets[] = "`$col` = ?";
+                        $vals[] = $payload[$col];
+                    }
+                }
+                if ($sets) {
+                    $vals[] = $eId;
+                    $vals[] = $pid;
+                    $db->prepare("UPDATE partner_fleet_vehicles SET " . implode(', ', $sets) . " WHERE vehicle_id = ? AND partner_id = ?")->execute($vals);
+                }
+            } elseif ($eType === 'rate_card' && $eAction === 'create') {
+                $targetListing = (int)($payload['listing_id'] ?? $linkedId ?? 0);
+                if ($targetListing <= 0) throw new RuntimeException('Partner has no linked service/business listing yet — approve the listing first.');
+                $db->prepare("
+                    INSERT INTO listing_price_list (listing_id, item_name, item_description, item_category, price, discounted_price, price_unit, duration_minutes, is_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+                ")->execute([
+                    $targetListing,
+                    trim((string)($payload['name'] ?? 'Service')),
+                    trim((string)($payload['description'] ?? '')),
+                    $payload['item_category'] ?? null,
+                    (float)($payload['price'] ?? 0),
+                    isset($payload['discounted_price']) && $payload['discounted_price'] !== null ? (float)$payload['discounted_price'] : null,
+                    (string)($payload['price_unit'] ?? 'per_service'),
+                    isset($payload['duration_minutes']) && $payload['duration_minutes'] !== null ? (int)$payload['duration_minutes'] : null,
+                ]);
+                $appliedId = (int)$db->lastInsertId();
+            } elseif ($eType === 'rate_card' && $eAction === 'update' && $eId) {
+                $db->prepare("
+                    UPDATE listing_price_list
+                       SET item_name = ?, item_description = ?, price = ?, discounted_price = ?, price_unit = ?
+                     WHERE item_id = ?
+                ")->execute([
+                    trim((string)($payload['name'] ?? 'Service')),
+                    trim((string)($payload['description'] ?? '')),
+                    (float)($payload['price'] ?? 0),
+                    isset($payload['discounted_price']) && $payload['discounted_price'] !== null ? (float)$payload['discounted_price'] : null,
+                    (string)($payload['price_unit'] ?? 'per_service'),
+                    $eId,
+                ]);
+            } elseif ($eType === 'rate_card' && $eAction === 'delete' && $eId) {
+                $db->prepare("UPDATE listing_price_list SET is_active = 0 WHERE item_id = ?")->execute([$eId]);
+            } else {
+                throw new RuntimeException("Unsupported pending edit: {$eType}/{$eAction}");
+            }
+
+            $db->prepare("UPDATE partner_pending_edits SET status = 'approved', entity_id = ?, review_note = ?, reviewed_at = NOW() WHERE edit_id = ?")
+               ->execute([$appliedId, $note, $editId]);
+            $db->commit();
+            successResponse([
+                'edit_id' => $editId,
+                'entity_type' => $eType,
+                'action' => $eAction,
+                'applied_id' => $appliedId,
+                'status' => 'approved',
+            ], 'Pending edit approved and published');
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            errorResponse('Failed to approve pending edit: ' . $e->getMessage(), 400);
         }
         return;
     }

@@ -1482,8 +1482,8 @@ function createOldProduct(): void {
             user_id, product_name, description, old_category_id, subcategory_id, price, original_price,
             image_url, `condition`, age_months, has_warranty, warranty_months, has_bill,
             reason_for_selling, brand, model, city, pincode, show_phone, accept_offers,
-            listing_fee, listing_fee_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 99.00, 'paid')
+            status, listing_fee, listing_fee_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0.00, 'waived')
     ");
     
     $stmt->execute([
@@ -1495,7 +1495,7 @@ function createOldProduct(): void {
         $price,
         $data['original_price'] ?? null,
         $imageUrl,
-        $data['condition'] ?? 'good',
+        in_array(($data['condition'] ?? ''), ['like_new', 'good', 'fair', 'poor'], true) ? $data['condition'] : 'good',
         $data['age_months'] ?? null,
         $data['has_warranty'] ?? 0,
         $data['warranty_months'] ?? null,
@@ -1510,16 +1510,15 @@ function createOldProduct(): void {
     ]);
     
     $productId = $db->lastInsertId();
-    
-    $db->prepare("
-        INSERT INTO listing_boost_orders (user_id, target_type, target_id, action_type, positions_up, amount, status, notes)
-        VALUES (?, 'old_product', ?, 'old_listing_fee', 0, 99.00, 'active', 'Second-hand listing fee ₹99')
-    ")->execute([$userId, $productId]);
 
     // Update category product count
     $db->prepare("UPDATE old_categories SET product_count = product_count + 1 WHERE id = ?")->execute([$categoryId]);
     
-    successResponse(['product_id' => (int)$productId, 'listing_fee' => 99.0, 'message' => 'Product listed successfully (₹99 fee recorded)'], 201);
+    successResponse([
+        'product_id' => (int)$productId,
+        'listing_fee' => 0.0,
+        'status' => 'pending',
+    ], 'Product submitted for approval! It will be visible once approved by admin.', 201);
 }
 
 /**
@@ -2230,16 +2229,21 @@ function createListing(): void {
                 // Old products are sold directly by users (C2C), no business listing needed
                 
                 $productId = getNextAvailableId($db, 'old_products', 'product_id');
-                
+                $autoModOld = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'auto_moderation_products'")->fetchColumn() === 'true';
+                $oldStatus = $autoModOld ? 'active' : 'pending';
+                $oldCond = in_array(($data['condition_detail'] ?? ($data['item_condition'] ?? '')), ['like_new', 'good', 'fair', 'poor'], true)
+                    ? ($data['condition_detail'] ?? $data['item_condition'])
+                    : 'good';
+
                 // Insert into old_products (user-to-user marketplace)
                 $stmt = $db->prepare("
                     INSERT INTO old_products 
-                    (product_id, user_id, product_name, description, old_category_id, subcategory_id, price, original_price, image_url, `condition`, city, status) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'good', ?, 'active')
+                    (product_id, user_id, product_name, description, old_category_id, subcategory_id, price, original_price, image_url, `condition`, city, status, listing_fee, listing_fee_status) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 'waived')
                 ");
                 $stmt->execute([
                     $productId, $userId, $title, $description, $categoryId, $subcategoryId,
-                    $price, $discountedPrice, $mainImageUrl, $city
+                    $price, $discountedPrice, $mainImageUrl, $oldCond, $city, $oldStatus
                 ]);
                 
                 $db->commit();
@@ -2250,8 +2254,8 @@ function createListing(): void {
                     'title' => $title,
                     'listing_type' => 'selling',
                     'condition' => 'old',
-                    'status' => 'active'
-                ], 'Used product listed successfully!');
+                    'status' => $oldStatus
+                ], $autoModOld ? 'Used product listed successfully!' : 'Used product submitted for admin approval!');
                 return;
             }
             

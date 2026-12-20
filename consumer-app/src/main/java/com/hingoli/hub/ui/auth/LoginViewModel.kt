@@ -146,7 +146,7 @@ class LoginViewModel @Inject constructor(
     }
 
     /**
-     * Play Store reviewer auto-login triggered by holding the central app logo for 10 seconds.
+     * Play Store reviewer auto-login triggered by holding the central app logo for 5 seconds.
      */
     fun loginAsReviewer() {
         if (_uiState.value.isLoading || _uiState.value.isLoggedIn) return

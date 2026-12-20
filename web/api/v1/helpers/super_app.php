@@ -890,7 +890,7 @@ function handlePartnerDashboard(string $method): void {
         'platform_revenue' => $revenueTotal,
         'monthly_fee' => 199.0,
         'bid_step_fee' => 99.0,
-        'old_listing_fee' => 99.0,
+        'old_listing_fee' => 0.0,
         'listings' => $formattedListings,
         'recent_bookings' => array_map('hingoli_format_booking', $recentBookings)
     ]);
