@@ -14,12 +14,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -39,6 +44,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.data.model.RealEstateListingItem
 import com.hingoli.hub.data.settings.AppLanguage
@@ -57,6 +65,7 @@ private val RentTagBg = Color(0xFF1D4ED8)
 @Composable
 fun RealEstateScreen(
     onBackClick: () -> Unit,
+    onOpenChat: (conversationId: String, title: String) -> Unit = { _, _ -> },
     settingsManager: SettingsManager? = null,
     viewModel: RealEstateViewModel = hiltViewModel(),
     superAppViewModel: SuperAppViewModel = hiltViewModel()
@@ -72,10 +81,10 @@ fun RealEstateScreen(
     var selectedDetail by remember { mutableStateOf<RealEstateListingItem?>(null) }
     var activeCall by remember { mutableStateOf<RealEstateListingItem?>(null) }
 
-    val showSearch by remember {
+    // Bazaar-style scroll collapse: hide title row & filter rows on scroll so ONLY compact search bar sticks at top
+    val isScrolledDown by remember {
         derivedStateOf {
-            state.searchQuery.isNotEmpty() ||
-                (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 80)
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 50
         }
     }
 
@@ -118,89 +127,124 @@ fun RealEstateScreen(
         }
     }
 
+    val triggerChat: (RealEstateListingItem) -> Unit = { item ->
+        val pid = item.partnerId ?: 0L
+        if (pid > 0L) {
+            val msg = "नमस्कार! Hingoli Connect वर तुमची प्रॉपर्टी पाहिली: ${item.title} (${item.priceLabel})"
+            superAppViewModel.startProviderChat(
+                ownerUserId = 0L,
+                listingId = item.propertyId,
+                providerTitle = item.title,
+                listingImage = item.mainImageUrl,
+                initialMessage = msg,
+                partnerId = pid,
+                onReady = { convId, title -> onOpenChat(convId, title) }
+            )
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
-        // Real Estate Forest-Emerald Brand Header
+        // Real Estate Forest-Emerald Brand Header — title collapses, white search bar stays pinned at top
         Surface(
             color = Color.Transparent,
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp))
                 .background(Brush.verticalGradient(listOf(RealtyForest, RealtyEmerald)))
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isMr) "हिंगोली रिअल इस्टेट" else "Hingoli Real Estate",
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = if (isMr) "प्लॉट, घर, शेत जमीन व दुकाने — विक्री व भाड्याने" else "Plots, houses, farms & shops for sale or rent",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (state.total > 0) {
-                        Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.2f)) {
-                            Text(
-                                text = "${state.total}",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-
                 AnimatedVisibility(
-                    visible = showSearch,
+                    visible = !isScrolledDown,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, modifier = Modifier.fillMaxWidth().height(44.dp)) {
-                        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Search, contentDescription = null, tint = RealtyEmerald, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (state.searchQuery.isEmpty()) {
-                                    Text(
-                                        text = if (isMr) "प्लॉट, परिसर (उदा. नांदेड नाका) किंवा घर शोधा..." else "Search area, plot, house or farm...",
-                                        color = SlateGray,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                BasicTextField(
-                                    value = state.searchQuery,
-                                    onValueChange = viewModel::onSearchQueryChanged,
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
-                                    cursorBrush = SolidColor(RealtyEmerald),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                                    modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isMr) "हिंगोली रिअल इस्टेट" else "Hingoli Real Estate",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = if (isMr) "प्लॉट, घर, शेत जमीन व दुकाने — विक्री व भाड्याने" else "Plots, houses, farms & shops for sale or rent",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (state.total > 0) {
+                            Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.2f)) {
+                                Text(
+                                    text = "${state.total}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = viewModel::clearSearch, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = SlateGray, modifier = Modifier.size(17.dp))
-                                }
+                        }
+                    }
+                }
+
+                // Always-visible sticky white search bar (Bazaar style)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = if (isScrolledDown) 4.dp else 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isScrolledDown) {
+                            IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = RealtyEmerald, modifier = Modifier.size(20.dp))
+                            }
+                        } else {
+                            Icon(Icons.Default.Search, contentDescription = null, tint = RealtyEmerald, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (state.searchQuery.isEmpty()) {
+                                Text(
+                                    text = if (isMr) "प्लॉट, परिसर (उदा. नांदेड नाका) किंवा घर शोधा..." else "Search area, plot, house or farm...",
+                                    color = SlateGray,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = state.searchQuery,
+                                onValueChange = viewModel::onSearchQueryChanged,
+                                singleLine = true,
+                                textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
+                                cursorBrush = SolidColor(RealtyEmerald),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = viewModel::clearSearch, modifier = Modifier.size(26.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = SlateGray, modifier = Modifier.size(17.dp))
                             }
                         }
                     }
@@ -208,46 +252,69 @@ fun RealEstateScreen(
             }
         }
 
-        // Clean border-only filter strips (zero heavy background box)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Compact border-only filter rows — tight 6dp gap & collapse cleanly on scroll
+        AnimatedVisibility(
+            visible = !isScrolledDown,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
-            items(typeFilters, key = { "pt_${it.first}" }) { (code, label) ->
-                val sel = state.propertyType == code
-                FilterChip(
-                    selected = sel,
-                    onClick = { viewModel.selectPropertyType(code) },
-                    label = { Text(label, fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RealtyEmerald,
-                        selectedLabelColor = Color.White,
-                        containerColor = Color.Transparent,
-                        labelColor = DarkSlate
-                    ),
-                    border = BorderStroke(1.dp, if (sel) RealtyEmerald else BorderLight)
-                )
-            }
-        }
-        LazyRow(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(dealFilters, key = { "dl_${it.first}" }) { (code, label) ->
-                val sel = state.dealType == code
-                val chipColor = if (code == "rent") RentTagBg else SaleTagBg
-                FilterChip(
-                    selected = sel,
-                    onClick = { viewModel.selectDealType(code) },
-                    label = { Text(label, fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = chipColor,
-                        selectedLabelColor = Color.White,
-                        containerColor = Color.Transparent,
-                        labelColor = if (code == "rent") RentTagBg else SaleTagBg
-                    ),
-                    border = BorderStroke(1.dp, if (sel) chipColor else chipColor.copy(alpha = 0.45f))
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(typeFilters, key = { "pt_${it.first}" }) { (code, label) ->
+                        val sel = state.propertyType == code
+                        Surface(
+                            onClick = { viewModel.selectPropertyType(code) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (sel) RealtyEmerald else Color.Transparent,
+                            border = BorderStroke(1.dp, if (sel) RealtyEmerald else BorderLight),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (sel) Color.White else DarkSlate,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(dealFilters, key = { "dl_${it.first}" }) { (code, label) ->
+                        val sel = state.dealType == code
+                        val chipColor = if (code == "rent") RentTagBg else SaleTagBg
+                        Surface(
+                            onClick = { viewModel.selectDealType(code) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (sel) chipColor else Color.Transparent,
+                            border = BorderStroke(1.dp, if (sel) chipColor else chipColor.copy(alpha = 0.45f)),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 11.dp)) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (sel) Color.White else chipColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -287,7 +354,8 @@ fun RealEstateScreen(
                         item = item,
                         isMr = isMr,
                         onClick = { selectedDetail = item },
-                        onCallClick = { triggerCall(item) }
+                        onCallClick = { triggerCall(item) },
+                        onChatClick = { triggerChat(item) }
                     )
                 }
                 if (state.isLoadingMore) {
@@ -302,73 +370,156 @@ fun RealEstateScreen(
     }
 
     selectedDetail?.let { prop ->
-        ModalBottomSheet(onDismissRequest = { selectedDetail = null }, containerColor = Color.White) {
-            Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp))) {
-                    SmoothThumbImage(url = prop.mainImageUrl, contentDescription = prop.title, modifier = Modifier.fillMaxSize(), targetWidthPx = 720, targetHeightPx = 420)
-                    Surface(
-                        color = if (prop.dealType == "rent") RentTagBg else SaleTagBg,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
-                    ) {
-                        Text(prop.dealTypeLabel(isMr), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        val propPhotos = remember(prop.propertyId) { prop.allPhotos() }
+        val propPager = rememberPagerState(pageCount = { maxOf(1, propPhotos.size) })
+        val propScope = rememberCoroutineScope()
+        val navBottomPadding = WindowInsets.navigationBars
+            .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
+            .asPaddingValues()
+            .calculateBottomPadding()
+
+        Dialog(
+            onDismissRequest = { selectedDetail = null },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
+                Surface(color = Color.White, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.statusBarsPadding()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { selectedDetail = null }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(prop.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(prop.propertyTypeLabel(isMr), fontSize = 11.5.sp, color = SlateGray)
+                            }
+                        }
+                        HorizontalDivider(color = BorderLight)
                     }
                 }
-                Text(prop.title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(prop.priceLabel, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = RealtyEmerald)
-                    if (prop.areaText.isNotBlank()) {
-                        Surface(color = Color(0xFFECFDF5), shape = RoundedCornerShape(8.dp)) {
-                            Text("📐 ${prop.areaText}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RealtyForest, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().height(280.dp).background(Color(0xFFECFDF5))) {
+                        if (propPhotos.isNotEmpty()) {
+                            HorizontalPager(state = propPager, modifier = Modifier.fillMaxSize()) { idx ->
+                                SmoothThumbImage(url = propPhotos[idx], contentDescription = "${prop.title} ${idx + 1}", modifier = Modifier.fillMaxSize(), targetWidthPx = 960, targetHeightPx = 640)
+                            }
+                        }
+                        Surface(
+                            color = if (prop.dealType == "rent") RentTagBg else SaleTagBg,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
+                        ) {
+                            Text(prop.dealTypeLabel(isMr), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        }
+                        if (propPhotos.size > 1) {
+                            Surface(
+                                color = Color(0xCC0F172A),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                            ) {
+                                Text("${propPager.currentPage + 1} / ${propPhotos.size}", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
                         }
                     }
-                    Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(8.dp)) {
-                        Text(prop.propertyTypeLabel(isMr), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = DarkSlate, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+
+                    if (propPhotos.size > 1) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            itemsIndexed(propPhotos) { idx, url ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(if (propPager.currentPage == idx) 2.dp else 1.dp, if (propPager.currentPage == idx) RealtyEmerald else BorderLight),
+                                    modifier = Modifier.size(62.dp).clickable { propScope.launch { propPager.animateScrollToPage(idx) } }
+                                ) {
+                                    SmoothThumbImage(url = url, contentDescription = null, modifier = Modifier.fillMaxSize(), targetWidthPx = 180, targetHeightPx = 180)
+                                }
+                            }
+                        }
                     }
-                }
-                if (prop.location.isNotBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = RealtyEmerald, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(prop.location, fontSize = 13.sp, color = SlateGray)
+
+                    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(prop.priceLabel, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = RealtyEmerald)
+                            Text(prop.title, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (prop.areaText.isNotBlank()) {
+                                    Surface(color = Color(0xFFECFDF5), shape = RoundedCornerShape(8.dp)) {
+                                        Text("📐 ${prop.areaText}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RealtyForest, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    }
+                                }
+                                Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(8.dp)) {
+                                    Text(prop.propertyTypeLabel(isMr), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = DarkSlate, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                            }
+                            if (prop.location.isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = RealtyEmerald, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(prop.location, fontSize = 13.sp, color = SlateGray)
+                                }
+                            }
+                            if (prop.description.isNotBlank()) {
+                                HorizontalDivider(color = BorderLight)
+                                Text(prop.description, fontSize = 13.5.sp, color = DarkSlate, lineHeight = 20.sp)
+                            }
+                        }
                     }
-                }
-                if (prop.description.isNotBlank()) {
-                    Text(prop.description, fontSize = 13.5.sp, color = DarkSlate)
-                }
-                HorizontalDivider(color = BorderLight)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        Text(if (isMr) "मालक / एजंट" else "Owner / Agent", fontSize = 11.sp, color = SlateGray)
-                        Text(prop.ownerName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+
+                    Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, BorderLight), modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFECFDF5)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = RealtyEmerald, modifier = Modifier.size(24.dp))
+                            }
+                            Column {
+                                Text(if (isMr) "मालक / एजंट" else "Owner / Agent", fontSize = 11.sp, color = SlateGray)
+                                Text(prop.ownerName, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                            }
+                        }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    Button(
-                        onClick = { triggerCall(prop) },
-                        colors = ButtonDefaults.buttonColors(containerColor = RealtyEmerald),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isMr) "कॉल करा" else "Call Now", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                    }
-                    if (!prop.phone.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = {
-                                val clean = prop.phone.filter { it.isDigit() }.takeLast(10)
-                                val msg = Uri.encode("नमस्कार! Hingoli Connect वर तुमची प्रॉपर्टी पाहिली: ${prop.title} (${prop.priceLabel})")
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/91$clean?text=$msg"))) }
-                            },
-                            border = BorderStroke(1.3.dp, SuccessGreen),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+
+                // Sticky Bottom Action Bar — guaranteed clearance above 3-button & gesture nav bars!
+                Surface(color = Color.White, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = BorderLight)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = maxOf(12.dp, navBottomPadding + 10.dp))
                         ) {
-                            Text("WhatsApp", color = SuccessGreen, fontWeight = FontWeight.ExtraBold)
+                            Button(
+                                onClick = { triggerCall(prop) },
+                                colors = ButtonDefaults.buttonColors(containerColor = RealtyEmerald),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (isMr) "कॉल" else "Call", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            }
+                            if ((prop.partnerId ?: 0L) > 0L) {
+                                Button(
+                                    onClick = { selectedDetail = null; triggerChat(prop) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (isMr) "चॅट" else "Chat", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                         }
                     }
                 }
@@ -393,7 +544,8 @@ private fun RealEstatePropertyCard(
     item: RealEstateListingItem,
     isMr: Boolean,
     onClick: () -> Unit,
-    onCallClick: () -> Unit
+    onCallClick: () -> Unit,
+    onChatClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -470,13 +622,24 @@ private fun RealEstatePropertyCard(
                     }
                     Text(item.ownerName, fontSize = 11.sp, color = SlateGray, maxLines = 1)
                 }
+                if ((item.partnerId ?: 0L) > 0L) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFE0F2FE),
+                        modifier = Modifier.size(38.dp).clickable(onClick = onChatClick)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Chat, contentDescription = "Chat", tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
                 Surface(
                     shape = CircleShape,
                     color = Color(0xFFECFDF5),
-                    modifier = Modifier.size(40.dp).clickable(onClick = onCallClick)
+                    modifier = Modifier.size(38.dp).clickable(onClick = onCallClick)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Call, contentDescription = "Call", tint = RealtyEmerald, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Call, contentDescription = "Call", tint = RealtyEmerald, modifier = Modifier.size(18.dp))
                     }
                 }
             }

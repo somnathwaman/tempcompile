@@ -691,21 +691,12 @@ fun rememberHingoliLocationTracker(
         }
     }
 
-    return HingoliLocationTrackerState(
-        hasPermission = hasPermission,
-        isTracking = isTracking,
-        currentLocation = currentLocation ?: sharedLocation,
-        requestLocationPermission = {
-            HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
-            launcher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
-        },
-        detectNow = { onResult ->
-            if (!hasPermission) {
+    var showSoftLocationRationale by remember { mutableStateOf(false) }
+
+    if (showSoftLocationRationale) {
+        LocationRationaleDialog(
+            onAllow = {
+                showSoftLocationRationale = false
                 HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
                 launcher.launch(
                     arrayOf(
@@ -713,6 +704,28 @@ fun rememberHingoliLocationTracker(
                         Manifest.permission.ACCESS_COARSE_LOCATION
                     )
                 )
+            },
+            onDismiss = {
+                showSoftLocationRationale = false
+                HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
+            }
+        )
+    }
+
+    return HingoliLocationTrackerState(
+        hasPermission = hasPermission,
+        isTracking = isTracking,
+        currentLocation = currentLocation ?: sharedLocation,
+        requestLocationPermission = {
+            if (!hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
+                showSoftLocationRationale = true
+            }
+        },
+        detectNow = { onResult ->
+            if (!hasPermission) {
+                if (!HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
+                    showSoftLocationRationale = true
+                }
                 onResult(null)
             } else {
                 val client = LocationServices.getFusedLocationProviderClient(context)

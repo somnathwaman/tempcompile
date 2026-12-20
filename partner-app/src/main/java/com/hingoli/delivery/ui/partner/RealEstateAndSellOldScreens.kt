@@ -540,118 +540,137 @@ private fun AddRealEstateDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        title = { Text("नवीन प्रॉपर्टी जोडा", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFEF3C7)) {
-                    Text(
-                        "नोंद: नवीन प्रॉपर्टी अ‍ॅडमिन मंजुरीसाठी 'पडताळणीत (Pending)' म्हणून सेव्ह होईल.",
-                        fontSize = 11.sp,
-                        color = OldAmberDark,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(8.dp)
+    PartnerFullScreenFormScaffold(
+        title = "नवीन प्रॉपर्टी जोडा",
+        subtitle = "प्लॉट, घर, शेत जमीन किंवा दुकान — हिंगोली",
+        accent = ReForest,
+        submitLabel = "पडताळणीसाठी पाठवा",
+        isSubmitting = isSubmitting,
+        errorText = localError,
+        onDismiss = onDismiss,
+        onSubmit = {
+            val priceVal = price.toDoubleOrNull() ?: 0.0
+            when {
+                title.trim().length < 3 -> localError = "कृपया प्रॉपर्टीचे शीर्षक टाका."
+                priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
+                location.trim().length < 2 -> localError = "कृपया परिसर / पत्ता टाका."
+                photoBase64.isBlank() -> localError = "कृपया प्रॉपर्टीचा मुख्य फोटो जोडा."
+                else -> onSubmit(
+                    mapOf(
+                        "property_type" to propType,
+                        "deal_type" to dealType,
+                        "title" to title.trim(),
+                        "price" to priceVal,
+                        "area_text" to area.trim(),
+                        "location" to location.trim(),
+                        "city" to city.trim().ifBlank { "Hingoli" },
+                        "description" to description.trim(),
+                        "main_image_base64" to photoBase64,
+                        "extra_images_base64" to extraPhotos.map { it.second }
                     )
-                }
-
-                Text("प्रॉपर्टी प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextPrimary)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("plot" to "प्लॉट", "house" to "घर", "farm" to "शेत", "shop" to "दुकान").forEach { (k, lbl) ->
-                        FilterChip(
-                            selected = propType == k,
-                            onClick = { propType = k },
-                            label = { Text(lbl, fontSize = 11.5.sp) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ReForest, selectedLabelColor = Color.White)
-                        )
-                    }
-                }
-
-                Text("व्यवहार प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = dealType == "sale",
-                        onClick = { dealType = "sale" },
-                        label = { Text("विक्रीसाठी", fontSize = 11.5.sp) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ReSaleTag, selectedLabelColor = Color.White)
-                    )
-                    FilterChip(
-                        selected = dealType == "rent",
-                        onClick = { dealType = "rent" },
-                        label = { Text("किरायाने देणे आहे", fontSize = 11.5.sp) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ReRentTag, selectedLabelColor = Color.White)
-                    )
-                }
-
-                OutlinedTextField(value = title, onValueChange = { title = it; localError = null }, label = { Text("शीर्षक (उदा. 1200 sq.ft NA प्लॉट) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' }; localError = null }, label = { Text(if (dealType == "rent") "मासिक भाडे (₹) *" else "किंमत (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = area, onValueChange = { area = it }, label = { Text("क्षेत्रफळ (उदा. 1200 sq.ft / 2 एकर)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("परिसर / पत्ता *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("शहर / गाव") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("अधिक माहिती") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-
-                PhotoPickerRow(
-                    title = "प्रॉपर्टीचा मुख्य फोटो *",
-                    bitmap = photoBitmap,
-                    accent = ReForest,
-                    onCamera = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) cameraLauncher.launch(null)
-                        else camPerm.launch(Manifest.permission.CAMERA)
-                    },
-                    onGallery = { galleryLauncher.launch("image/*") }
                 )
-
-                ExtraPhotosPickerRow(
-                    extraPhotos = extraPhotos,
-                    accent = ReForest,
-                    onAddClick = { extraRePicker.launch("image/*") },
-                    onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
-                )
-
-                localError?.let { Text(it, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = ReForest),
-                onClick = {
-                    val priceVal = price.toDoubleOrNull() ?: 0.0
-                    when {
-                        title.trim().length < 3 -> localError = "कृपया प्रॉपर्टीचे शीर्षक टाका."
-                        priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
-                        location.trim().length < 2 -> localError = "कृपया परिसर / पत्ता टाका."
-                        photoBase64.isBlank() -> localError = "कृपया प्रॉपर्टीचा मुख्य फोटो जोडा."
-                        else -> onSubmit(
-                            mapOf(
-                                "property_type" to propType,
-                                "deal_type" to dealType,
-                                "title" to title.trim(),
-                                "price" to priceVal,
-                                "area_text" to area.trim(),
-                                "location" to location.trim(),
-                                "city" to city.trim().ifBlank { "Hingoli" },
-                                "description" to description.trim(),
-                                "main_image_base64" to photoBase64,
-                                "extra_images_base64" to extraPhotos.map { it.second }
-                            )
-                        )
-                    }
-                }
-            ) {
-                if (isSubmitting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                else Text("सबमिट करा", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !isSubmitting, onClick = onDismiss) { Text("रद्द करा") }
         }
-    )
+    ) {
+        PartnerFormInfoBanner("नोंद: नवीन प्रॉपर्टी अ‍ॅडमिन मंजुरीनंतर लगेच हिंगोली कनेक्टवर दिसेल. शुल्क ₹0 (मोफत).")
+
+        PartnerFormSectionCard(title = "1. प्रॉपर्टी व व्यवहार प्रकार", accent = ReForest) {
+            Text("प्रॉपर्टी प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+            PartnerFormPillRow(
+                items = listOf("plot" to "प्लॉट", "house" to "घर", "farm" to "शेत", "shop" to "दुकान"),
+                selectedKey = propType,
+                accent = ReForest,
+                onSelect = { propType = it }
+            )
+            Text("व्यवहार प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+            PartnerFormPillRow(
+                items = listOf("sale" to "विक्रीसाठी", "rent" to "किरायाने देणे आहे"),
+                selectedKey = dealType,
+                accent = ReSaleTag,
+                onSelect = { dealType = it },
+                colorForKey = { if (it == "rent") ReRentTag else ReSaleTag }
+            )
+        }
+
+        PartnerFormSectionCard(title = "2. मुख्य माहिती व किंमत", accent = ReForest) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it; localError = null },
+                label = { Text("शीर्षक (उदा. 1200 sq.ft NA प्लॉट) *") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = price,
+                    onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' }; localError = null },
+                    label = { Text(if (dealType == "rent") "मासिक भाडे (₹) *" else "किंमत (₹) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = area,
+                    onValueChange = { area = it },
+                    label = { Text("क्षेत्रफळ") },
+                    placeholder = { Text("1200 sq.ft") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.weight(0.9f)
+                )
+            }
+        }
+
+        PartnerFormSectionCard(title = "3. परिसर व अधिक माहिती", accent = ReForest) {
+            OutlinedTextField(
+                value = location,
+                onValueChange = { location = it; localError = null },
+                label = { Text("परिसर / पत्ता *") },
+                leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = city,
+                onValueChange = { city = it },
+                label = { Text("शहर / गाव") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text("अधिक माहिती (रोड, पाणी, दिशा इ.)") },
+                shape = RoundedCornerShape(12.dp),
+                minLines = 3,
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        PartnerFormSectionCard(title = "4. प्रॉपर्टीचे फोटो", accent = ReForest) {
+            PhotoPickerRow(
+                title = "प्रॉपर्टीचा मुख्य फोटो *",
+                bitmap = photoBitmap,
+                accent = ReForest,
+                onCamera = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) cameraLauncher.launch(null)
+                    else camPerm.launch(Manifest.permission.CAMERA)
+                },
+                onGallery = { galleryLauncher.launch("image/*") }
+            )
+            ExtraPhotosPickerRow(
+                extraPhotos = extraPhotos,
+                accent = ReForest,
+                onAddClick = { extraRePicker.launch("image/*") },
+                onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
+            )
+        }
+    }
 }
 
 // ============================================================
@@ -933,134 +952,165 @@ private fun AddSellOldDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        title = { Text("जुनी वस्तू विका", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFEF3C7)) {
-                    Text(
-                        "नोंद: नवीन वस्तू अ‍ॅडमिन मंजुरीसाठी 'पडताळणीत (Pending)' म्हणून सेव्ह होईल.",
-                        fontSize = 11.sp,
-                        color = OldAmberDark,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(8.dp)
+    PartnerFullScreenFormScaffold(
+        title = "जुनी वस्तू विका",
+        subtitle = "फोटोसह जोडा — अ‍ॅडमिन मंजुरीनंतर थेट ग्राहकांना दिसेल",
+        accent = OldAmber,
+        submitLabel = "पडताळणीसाठी पाठवा",
+        isSubmitting = isSubmitting,
+        errorText = localError,
+        onDismiss = onDismiss,
+        onSubmit = {
+            val priceVal = price.toDoubleOrNull() ?: 0.0
+            when {
+                name.trim().length < 2 -> localError = "कृपया वस्तूचे नाव टाका."
+                priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
+                photoBase64.isBlank() -> localError = "कृपया वस्तूचा किमान 1 फोटो जोडा."
+                else -> onSubmit(
+                    mapOf(
+                        "category_id" to (selectedCat?.categoryId ?: 3),
+                        "product_name" to name.trim(),
+                        "price" to priceVal,
+                        "condition" to condition,
+                        "age_months" to ageMonths.toIntOrNull(),
+                        "brand" to brand.trim(),
+                        "city" to city.trim().ifBlank { "Hingoli" },
+                        "has_bill" to hasBill,
+                        "description" to description.trim(),
+                        "main_image_base64" to photoBase64,
+                        "extra_images_base64" to extraPhotos.map { it.second }
                     )
-                }
+                )
+            }
+        }
+    ) {
+        PartnerFormInfoBanner("नोंद: कोणतेही शुल्क नाही (मोफत ₹0). नवीन वस्तू अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल.")
 
-                if (categories.isNotEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = selectedCat?.displayName(true) ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("श्रेणी (Category) *") },
-                            trailingIcon = { Icon(if (catMenuExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Box(modifier = Modifier.matchParentSize().clickable { catMenuExpanded = true })
-                        DropdownMenu(
-                            expanded = catMenuExpanded,
-                            onDismissRequest = { catMenuExpanded = false },
-                            modifier = Modifier.heightIn(max = 260.dp)
-                        ) {
-                            categories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat.displayName(true), fontSize = 13.sp) },
-                                    onClick = { selectedCat = cat; catMenuExpanded = false }
-                                )
-                            }
+        PartnerFormSectionCard(title = "1. श्रेणी व वस्तू माहिती", accent = OldAmber) {
+            if (categories.isNotEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = selectedCat?.displayName(true) ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("श्रेणी (Category) *") },
+                        trailingIcon = { Icon(if (catMenuExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown, contentDescription = null) },
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(modifier = Modifier.matchParentSize().clickable { catMenuExpanded = true })
+                    DropdownMenu(
+                        expanded = catMenuExpanded,
+                        onDismissRequest = { catMenuExpanded = false },
+                        modifier = Modifier.heightIn(max = 260.dp)
+                    ) {
+                        categories.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.displayName(true), fontSize = 13.sp) },
+                                onClick = { selectedCat = cat; catMenuExpanded = false }
+                            )
                         }
                     }
                 }
-
-                OutlinedTextField(value = name, onValueChange = { name = it; localError = null }, label = { Text("वस्तूचे नाव *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' }; localError = null }, label = { Text("विक्री किंमत (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
-
-                Text("स्थिती (Condition)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextPrimary)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("like_new" to "नवीनसारखी", "good" to "उत्तम", "fair" to "चांगली", "poor" to "सामान्य").forEach { (k, lbl) ->
-                        FilterChip(
-                            selected = condition == k,
-                            onClick = { condition = k },
-                            label = { Text(lbl, fontSize = 11.5.sp) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = OldAmber, selectedLabelColor = Color.White)
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = ageMonths, onValueChange = { ageMonths = it.filter { ch -> ch.isDigit() }.take(3) }, label = { Text("कित्ती महिने जुनी?") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = brand, onValueChange = { brand = it }, label = { Text("ब्रँड") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("शहर / परिसर") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Checkbox(checked = hasBill, onCheckedChange = { hasBill = it })
-                    Text("मूळ बिल उपलब्ध आहे (Bill Available)", fontSize = 12.5.sp, color = PartnerTextPrimary)
-                }
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("अधिक माहिती") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-
-                PhotoPickerRow(
-                    title = "वस्तूचा स्पष्ट फोटो *",
-                    bitmap = photoBitmap,
-                    accent = OldAmber,
-                    onCamera = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) cameraLauncher.launch(null)
-                        else camPerm.launch(Manifest.permission.CAMERA)
-                    },
-                    onGallery = { galleryLauncher.launch("image/*") }
-                )
-
-                ExtraPhotosPickerRow(
-                    extraPhotos = extraPhotos,
-                    accent = OldAmber,
-                    onAddClick = { extraOldPicker.launch("image/*") },
-                    onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
-                )
-
-                localError?.let { Text(it, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(containerColor = OldAmber),
-                onClick = {
-                    val priceVal = price.toDoubleOrNull() ?: 0.0
-                    when {
-                        name.trim().length < 2 -> localError = "कृपया वस्तूचे नाव टाका."
-                        priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
-                        photoBase64.isBlank() -> localError = "कृपया वस्तूचा किमान 1 फोटो जोडा."
-                        else -> onSubmit(
-                            mapOf(
-                                "category_id" to (selectedCat?.categoryId ?: 3),
-                                "product_name" to name.trim(),
-                                "price" to priceVal,
-                                "condition" to condition,
-                                "age_months" to ageMonths.toIntOrNull(),
-                                "brand" to brand.trim(),
-                                "city" to city.trim().ifBlank { "Hingoli" },
-                                "has_bill" to hasBill,
-                                "description" to description.trim(),
-                                "main_image_base64" to photoBase64,
-                                "extra_images_base64" to extraPhotos.map { it.second }
-                            )
-                        )
-                    }
-                }
-            ) {
-                if (isSubmitting) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                else Text("सबमिट करा", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(enabled = !isSubmitting, onClick = onDismiss) { Text("रद्द करा") }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it; localError = null },
+                label = { Text("वस्तूचे नाव *") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = price,
+                onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' }; localError = null },
+                label = { Text("विक्री किंमत (₹) *") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-    )
+
+        PartnerFormSectionCard(title = "2. स्थिती व ब्रँड", accent = OldAmber) {
+            Text("स्थिती (Condition)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+            PartnerFormPillRow(
+                items = listOf("like_new" to "नवीनसारखी", "good" to "उत्तम", "fair" to "चांगली", "poor" to "सामान्य"),
+                selectedKey = condition,
+                accent = OldAmber,
+                onSelect = { condition = it }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = ageMonths,
+                    onValueChange = { ageMonths = it.filter { ch -> ch.isDigit() }.take(3) },
+                    label = { Text("किती महिने जुनी?") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = brand,
+                    onValueChange = { brand = it },
+                    label = { Text("ब्रँड") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            OutlinedTextField(
+                value = city,
+                onValueChange = { city = it },
+                label = { Text("शहर / परिसर") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        PartnerFormSectionCard(title = "3. बिल व अधिक माहिती", accent = OldAmber) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.clickable { hasBill = !hasBill }
+            ) {
+                Checkbox(
+                    checked = hasBill,
+                    onCheckedChange = { hasBill = it },
+                    colors = CheckboxDefaults.colors(checkedColor = OldAmber)
+                )
+                Text("मूळ बिल उपलब्ध आहे (Bill Available)", fontSize = 13.sp, color = PartnerTextPrimary, fontWeight = FontWeight.Medium)
+            }
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text("अधिक माहिती") },
+                shape = RoundedCornerShape(12.dp),
+                minLines = 3,
+                maxLines = 5,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        PartnerFormSectionCard(title = "4. वस्तूचे फोटो", accent = OldAmber) {
+            PhotoPickerRow(
+                title = "वस्तूचा स्पष्ट फोटो *",
+                bitmap = photoBitmap,
+                accent = OldAmber,
+                onCamera = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) cameraLauncher.launch(null)
+                    else camPerm.launch(Manifest.permission.CAMERA)
+                },
+                onGallery = { galleryLauncher.launch("image/*") }
+            )
+            ExtraPhotosPickerRow(
+                extraPhotos = extraPhotos,
+                accent = OldAmber,
+                onAddClick = { extraOldPicker.launch("image/*") },
+                onRemoveAt = { idx -> extraPhotos = extraPhotos.filterIndexed { i, _ -> i != idx } }
+            )
+        }
+    }
 }

@@ -25,6 +25,10 @@ data class RealEstateListingItem(
     @SerializedName("sort_order") val sortOrder: Int = 999999,
     @SerializedName("view_count") val viewCount: Int = 0
 ) {
+    fun allPhotos(): List<String> = buildList {
+        mainImageUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
+        additionalImages.filter { it.isNotBlank() && it !in this }.forEach { add(it) }
+    }
     fun propertyTypeLabel(isMr: Boolean): String = when (propertyType) {
         "house" -> if (isMr) "घर / बंगला" else "House"
         "farm" -> if (isMr) "शेत जमीन" else "Farm"
@@ -62,6 +66,9 @@ data class SellOldItem(
     @SerializedName("has_warranty") val hasWarranty: Boolean = false,
     val brand: String = "",
     val city: String = "Hingoli",
+    @SerializedName("seller_lat") val sellerLat: Double? = null,
+    @SerializedName("seller_lng") val sellerLng: Double? = null,
+    @SerializedName("distance_km") val distanceKm: Double? = null,
     @SerializedName("category_id") val categoryId: Int = 0,
     @SerializedName("category_name") val categoryName: String = "",
     @SerializedName("category_name_mr") val categoryNameMr: String = "",
@@ -73,6 +80,23 @@ data class SellOldItem(
     val status: String = "active",
     @SerializedName("view_count") val viewCount: Int = 0
 ) {
+    fun allPhotos(): List<String> = buildList {
+        imageUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
+        additionalImages.filter { it.isNotBlank() && it !in this }.forEach { add(it) }
+    }
+
+    fun formattedDistance(isMr: Boolean): String? {
+        val d = distanceKm ?: return null
+        if (d < 0.0 || d.isNaN()) return null
+        return if (d < 1.0) {
+            val meters = (d * 1000).toInt().coerceAtLeast(50)
+            if (isMr) "$meters मी." else "$meters m"
+        } else {
+            val formatted = String.format(java.util.Locale.US, "%.1f", d)
+            if (isMr) "$formatted किमी" else "$formatted km"
+        }
+    }
+
     fun displayCategory(isMr: Boolean): String =
         if (isMr && categoryNameMr.isNotBlank()) categoryNameMr else categoryName
 

@@ -136,9 +136,9 @@ fun ListingDetailScreen(
 
     Scaffold(
                 bottomBar = {
-                    // Bottom Call Bar - Routes to WebRTC In-App Call or Phone Dialer per DB call_mode switch
+                    // Bottom Call + Chat Bar — available on ALL non-job listings (Services & Business)
                     val phone = listing.user?.phone
-                    if (listing.listingType == "services") {
+                    if (listing.listingType != "jobs") {
                         BottomActionBar(
                             listing = listing,
                             isOwnListing = uiState.isOwnListing,
@@ -150,25 +150,17 @@ fun ListingDetailScreen(
                                 triggerSmartCall(tel)
                             },
                             onBookClick = {
+                                val isSvc = listing.listingType == "services"
+                                val prefill = if (isSvc) "I want your service" else "Hi, I have an enquiry"
                                 superAppViewModel.startProviderChat(
                                     ownerUserId = listing.user?.userId ?: 0L,
                                     listingId = listing.listingId,
                                     providerTitle = listing.title,
                                     listingImage = listing.mainImageUrl,
-                                    initialMessage = "Book Now: I want your service (${listing.title})"
+                                    initialMessage = if (isSvc) "Book Now: I want your service (${listing.title})" else "Hi, I have an enquiry about ${listing.title}"
                                 ) { convId, chatTitle ->
-                                    onBookChatClick(convId, chatTitle, "I want your service")
+                                    onBookChatClick(convId, chatTitle, prefill)
                                 }
-                            }
-                        )
-                    } else if (listing.listingType != "jobs" && !phone.isNullOrBlank()) {
-                        BottomActionBar(
-                            listing = listing,
-                            isOwnListing = uiState.isOwnListing,
-                            isCreatingChat = false,
-                            isMarathi = isMarathi,
-                            onChatClick = {
-                                triggerSmartCall(phone)
                             }
                         )
                     }
@@ -986,6 +978,10 @@ private fun BottomActionBar(
     val disabledColor = Color.Gray.copy(alpha = 0.5f)
     val isService = listing.listingType == "services"
     val primaryColor = if (isOwnListing) disabledColor else if (isService) SevaEmerald else PrimaryBlue
+    val navBottomPadding = WindowInsets.navigationBars
+        .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
+        .asPaddingValues()
+        .calculateBottomPadding()
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -995,8 +991,7 @@ private fun BottomActionBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = maxOf(12.dp, navBottomPadding + 10.dp)),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1032,20 +1027,24 @@ private fun BottomActionBar(
                         .weight(1f)
                         .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, SevaEmerald),
+                    border = BorderStroke(1.5.dp, if (isService) SevaEmerald else Color(0xFF0284C7)),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = SevaEmeraldSoft,
-                        contentColor = SevaEmeraldDark
+                        containerColor = if (isService) SevaEmeraldSoft else Color(0xFFE0F2FE),
+                        contentColor = if (isService) SevaEmeraldDark else Color(0xFF0369A1)
                     )
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.EventAvailable,
+                        imageVector = if (isService) Icons.Filled.EventAvailable else Icons.Filled.Chat,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isMarathi) "बुक करा" else "Book Slot",
+                        text = if (isService) {
+                            if (isMarathi) "बुक करा" else "Book Slot"
+                        } else {
+                            if (isMarathi) "चॅट करा" else "Chat"
+                        },
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 14.sp
                     )
@@ -1125,48 +1124,56 @@ private fun TabSection(
             }
         }
         
-        // Tab content
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+        // Tab content — NO extra tinted card background on Shop / Services 3-column product catalog grid!
+        if (hasProductsTab && selectedTab == 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
             ) {
-                when {
-                    // Shop/Services tab (for business and services at index 0)
-                    hasProductsTab && selectedTab == 0 -> ShopTab(
-                        products = shopProducts,
-                        isLoading = isLoadingShopProducts,
-                        isOwnListing = isOwnListing,
-                        onBuyNowClick = onBuyNowClick,
-                        onAddProductClick = { showAddProductDialog = true },
-                        onDeleteProductClick = onDeleteProduct,
-                        isServiceListing = isService
-                    )
-                    // About tab (index 1 for business/services, 0 for others)
-                    selectedTab == (if (hasProductsTab) 1 else 0) -> AboutTab(
-                        listing = listing,
-                        isOwnListing = isOwnListing,
-                        onEditClick = { showEditDescriptionDialog = true }
-                    )
-                    // Photos tab (index 2 for business/services, 1 for others)
-                    selectedTab == (if (hasProductsTab) 2 else 1) -> PhotosTab(
-                        listing = listing,
-                        isOwnListing = isOwnListing,
-                        onDeleteImage = onDeleteImage,
-                        onAddImage = onAddImage
-                    )
-                    // Reviews tab (index 3 for business/services, 2 for others)
-                    selectedTab == (if (hasProductsTab) 3 else 2) -> ReviewsTab(
-                        reviews = reviews,
-                        isLoading = isLoadingReviews,
-                        canWriteReview = isLoggedIn && !isOwnListing,
-                        onWriteReviewClick = { showAddReviewDialog = true }
-                    )
+                ShopTab(
+                    products = shopProducts,
+                    isLoading = isLoadingShopProducts,
+                    isOwnListing = isOwnListing,
+                    onBuyNowClick = onBuyNowClick,
+                    onAddProductClick = { showAddProductDialog = true },
+                    onDeleteProductClick = onDeleteProduct,
+                    isServiceListing = isService
+                )
+            }
+        } else {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    when {
+                        // About tab (index 1 for business/services, 0 for others)
+                        selectedTab == (if (hasProductsTab) 1 else 0) -> AboutTab(
+                            listing = listing,
+                            isOwnListing = isOwnListing,
+                            onEditClick = { showEditDescriptionDialog = true }
+                        )
+                        // Photos tab (index 2 for business/services, 1 for others)
+                        selectedTab == (if (hasProductsTab) 2 else 1) -> PhotosTab(
+                            listing = listing,
+                            isOwnListing = isOwnListing,
+                            onDeleteImage = onDeleteImage,
+                            onAddImage = onAddImage
+                        )
+                        // Reviews tab (index 3 for business/services, 2 for others)
+                        selectedTab == (if (hasProductsTab) 3 else 2) -> ReviewsTab(
+                            reviews = reviews,
+                            isLoading = isLoadingReviews,
+                            canWriteReview = isLoggedIn && !isOwnListing,
+                            onWriteReviewClick = { showAddReviewDialog = true }
+                        )
+                    }
                 }
             }
         }
@@ -1487,10 +1494,10 @@ private fun ShopProductGridCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(4.dp), // Rectangle shape
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, InputBorder) // Subtle border
+        border = BorderStroke(1.dp, BorderLight)
     ) {
         Column {
             // Product Image with delete button overlay for owner
@@ -1498,8 +1505,8 @@ private fun ShopProductGridCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)) // Rectangle shape
-                    .background(Color.LightGray.copy(alpha = 0.3f))
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                    .background(Color(0xFFF8FAFC))
             ) {
                 AsyncImage(
                     model = product.imageUrl,

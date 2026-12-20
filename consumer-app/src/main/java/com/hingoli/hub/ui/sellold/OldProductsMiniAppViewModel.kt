@@ -103,9 +103,12 @@ class SellOldViewModel @Inject constructor(
                 else it.copy(isLoadingMore = true, error = null)
             }
             try {
+                val loc = com.hingoli.hub.ui.components.HingoliLiveLocationStore.currentLocation.value
                 val res = apiService.getSellOldListings(
                     query = snap.searchQuery.trim().ifBlank { null },
                     categoryId = snap.selectedCategoryId,
+                    lat = loc?.lat,
+                    lng = loc?.lng,
                     page = page,
                     perPage = 20
                 )

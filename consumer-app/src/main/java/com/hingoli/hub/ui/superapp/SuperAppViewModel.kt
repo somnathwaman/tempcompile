@@ -78,6 +78,7 @@ class SuperAppViewModel @Inject constructor(
         providerTitle: String,
         listingImage: String? = null,
         initialMessage: String? = null,
+        partnerId: Long = 0L,
         onReady: (conversationId: String, title: String) -> Unit
     ) {
         viewModelScope.launch {
@@ -89,17 +90,17 @@ class SuperAppViewModel @Inject constructor(
                 // Prefer the live MySQL 2-way Partner Chat thread so BOTH enquiry & ALL follow-up replies stay synced!
                 val rtcThreadId = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
-                        val res = apiService.sendPartnerChatMessage(
-                            mapOf(
-                                "sender_type" to "customer",
-                                "user_id" to myId,
-                                "owner_user_id" to ownerUserId,
-                                "listing_id" to listingId,
-                                "listing_title" to providerTitle,
-                                "customer_name" to myName,
-                                "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
-                            )
+                        val payload = mutableMapOf<String, Any?>(
+                            "sender_type" to "customer",
+                            "user_id" to myId,
+                            "owner_user_id" to ownerUserId,
+                            "listing_id" to listingId,
+                            "listing_title" to providerTitle,
+                            "customer_name" to myName,
+                            "message_text" to (initialMessage ?: "Book Now: Interested in $providerTitle")
                         )
+                        if (partnerId > 0L) payload["partner_id"] = partnerId
+                        val res = apiService.sendPartnerChatMessage(payload)
                         if (res.isSuccessful && res.body()?.success == true) {
                             (res.body()?.data?.get("thread_id") as? Number)?.toLong()
                         } else {

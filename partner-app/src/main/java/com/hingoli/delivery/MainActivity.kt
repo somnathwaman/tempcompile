@@ -881,10 +881,10 @@ fun HingoliPartnerAppRoot(
     val tabs = remember(role) {
         when {
             role.isRider -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
-            role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
+            role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Inbox, PartnerTab.Account)
             role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE ||
                 role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD ->
-                listOf(PartnerTab.Home, PartnerTab.Manage, PartnerTab.Account)
+                listOf(PartnerTab.Home, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
             role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER ->
                 listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
             else -> listOf(PartnerTab.Home, PartnerTab.Inbox, PartnerTab.Manage, PartnerTab.Account)

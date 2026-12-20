@@ -657,9 +657,9 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = 6.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 8.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
@@ -670,12 +670,28 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                 .fillMaxWidth()
                 .background(
                     androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(Color(0xFF0A3A6E), Primary, SevaThemeColor)
+                        listOf(Color(0xFF072B54), Color(0xFF0F4C81), Color(0xFF0D7A72))
                     )
                 )
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // High-CTR top hook pill
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFFACC15),
+                    modifier = Modifier.wrapContentWidth()
+                ) {
+                    Text(
+                        text = if (isMarathi) "★ मोफत नोंदणी • 20 सेकंदात सुरू करा" else "★ FREE REGISTRATION • START IN 20 SEC",
+                        color = Color(0xFF0F172A),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Hero Header with Partner Logo
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -683,8 +699,8 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
-                        shadowElevation = 5.dp,
-                        modifier = Modifier.size(56.dp)
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.size(58.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_partner_app_logo),
@@ -696,59 +712,135 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = if (isMarathi) {
-                                "तुम्हाला पण हिंगोली कनेक्ट मध्ये काम करायचे आहे का?"
+                                "तुम्हाला पण हिंगोली कनेक्टमध्ये काम करायचे आहे का?"
                             } else {
                                 "Want to work & earn with Hingoli Connect?"
                             },
                             color = Color.White,
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             lineHeight = 20.sp
                         )
                         Text(
                             text = if (isMarathi) {
-                                "ऑटो • कॅब • सेवा • दुकान • डिलिव्हरी — आजच मोफत जोडा!"
+                                "तुमचा व्यवसाय, सेवा किंवा वाहन जोडून थेट ग्राहक मिळवा!"
                             } else {
-                                "Auto • Cab • Services • Shop • Delivery — Join free!"
+                                "Add your business, service or vehicle & get direct customers!"
                             },
-                            color = Color.White.copy(alpha = 0.86f),
-                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.88f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
 
+                // Crisp 2-column role chips showcasing ALL expanded Partner services
+                val promoRoles = if (isMarathi) {
+                    listOf(
+                        "🛺 ऑटो / कॅब चालक",
+                        "🚚 टेम्पो / ट्रॅव्हल्स",
+                        "🔧 प्लंबर / AC / सेवा",
+                        "🏪 दुकान व व्यवसाय",
+                        "🏠 प्लॉट / घर / शेत",
+                        "♻️ जुन्या वस्तू विका",
+                        "🛵 डिलिव्हरी पार्टनर",
+                        "💼 नोकरी जाहिरात"
+                    )
+                } else {
+                    listOf(
+                        "🛺 Auto / Cab Driver",
+                        "🚚 Tempo / Travels",
+                        "🔧 Services & Repairs",
+                        "🏪 Shop & Business",
+                        "🏠 Plots / Homes / Farms",
+                        "♻️ Sell Old Items",
+                        "🛵 Delivery Partner",
+                        "💼 Post Local Jobs"
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    promoRoles.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            pair.forEach { label ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Trust strip highlighting frictionless onboarding & live leads
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val trustItems = if (isMarathi) {
+                        listOf("✓ आधार/PAN नको*", "✓ थेट कॉल व चॅट", "✓ मोफत लिस्टिंग")
+                    } else {
+                        listOf("✓ No ID needed*", "✓ Call & Chat", "✓ Free Listing")
+                    }
+                    trustItems.forEach { txt ->
+                        Text(
+                            text = txt,
+                            color = Color(0xFFA7F3D0),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // High-CTR White CTA Button
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = Color.White,
-                    shadowElevation = 2.dp,
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_google_play_store),
                             contentDescription = "Google Play",
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isMarathi) {
-                                "Play Store वरून Hingoli Partner डाउनलोड करा"
+                                "आत्ताच मोफत जॉईन करा • Play Store"
                             } else {
-                                "Download Hingoli Partner on Play Store"
+                                "Join Free • Download Hingoli Partner"
                             },
-                            color = Color(0xFF0A3A6E),
+                            color = Color(0xFF072B54),
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
@@ -1758,7 +1850,7 @@ private fun PopularHingoliShopsSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isMarathi) "लोकप्रिय हिंगोली दुकाने" else "Popular Hingoli Shops",
+                    text = if (isMarathi) "लोकप्रिय हिंगोलीतील दुकाने" else "Popular Hingoli Shops",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,

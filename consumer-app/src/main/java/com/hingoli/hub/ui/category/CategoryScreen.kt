@@ -171,43 +171,11 @@ fun CategoryScreen(
         liveUserLocation = pt
     }
 
-    val smoothPermsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val locGranted = results[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            results[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (locGranted) {
-            locationTracker.detectNow { fresh ->
-                if (fresh != null) liveUserLocation = fresh
-            }
-        }
-    }
-
+    // Just-in-time permissions: never blast location/mic/notification prompts on Services tab entry.
+    // Notifications are requested once at app start; Location only when user picks location/GPS;
+    // Microphone only when user starts or answers an in-app call.
     LaunchedEffect(listingType) {
-        if (listingType == "services") {
-            val prefs = context.getSharedPreferences("hc_feature_perms", android.content.Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("services_perms_prompted", false)) {
-                val needed = mutableListOf(
-                    android.Manifest.permission.ACCESS_FINE_LOCATION,
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                    android.Manifest.permission.RECORD_AUDIO
-                )
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    needed.add(android.Manifest.permission.POST_NOTIFICATIONS)
-                }
-                val missing = needed.filter {
-                    androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                }
-                if (missing.isNotEmpty()) {
-                    prefs.edit().putBoolean("services_perms_prompted", true).apply()
-                    smoothPermsLauncher.launch(missing.toTypedArray())
-                } else {
-                    prefs.edit().putBoolean("services_perms_prompted", true).apply()
-                }
-            }
-        } else if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
-            locationTracker.requestLocationPermission()
-        } else if (locationTracker.hasPermission && liveUserLocation == null) {
+        if (locationTracker.hasPermission && liveUserLocation == null) {
             locationTracker.detectNow { fresh ->
                 if (fresh != null) liveUserLocation = fresh
             }

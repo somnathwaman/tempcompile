@@ -522,9 +522,13 @@ fun PartnerHomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                         QuickActionTile(
-                            title = if (isMr) "कमाई व खाते" else "Earnings & KYC",
-                            subtitle = "₹${String.format(Locale.US, "%.0f", dash?.totalEarnings ?: 0.0)}",
-                            icon = Icons.Default.AccountBalanceWallet,
+                            title = if (isMr) "खाते व KYC" else "Account & KYC",
+                            subtitle = when (profile?.kycStatus) {
+                                "verified" -> "पडताळणी पूर्ण ✓"
+                                "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
+                                else -> "पडताळणी प्रलंबित"
+                            },
+                            icon = Icons.Default.AccountCircle,
                             color = PartnerGreen,
                             onClick = { onOpenTab("account") },
                             modifier = Modifier.weight(1f)
@@ -548,18 +552,26 @@ fun PartnerHomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                         QuickActionTile(
-                            title = "खाते व KYC",
-                            subtitle = when (profile?.kycStatus) {
-                                "verified" -> "पडताळणी पूर्ण ✓"
-                                "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
-                                else -> "पडताळणी प्रलंबित"
-                            },
-                            icon = Icons.Default.AccountCircle,
-                            color = PartnerGreen,
-                            onClick = { onOpenTab("account") },
+                            title = if (isMr) "ग्राहक चॅट" else "Customer Chat",
+                            subtitle = "${state.chatThreads.size} chats",
+                            icon = Icons.Default.Chat,
+                            color = PartnerBlue,
+                            onClick = { onOpenTab("inbox") },
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    QuickActionTile(
+                        title = "खाते व KYC",
+                        subtitle = when (profile?.kycStatus) {
+                            "verified" -> "पडताळणी पूर्ण ✓"
+                            "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
+                            else -> "पडताळणी प्रलंबित"
+                        },
+                        icon = Icons.Default.AccountCircle,
+                        color = PartnerGreen,
+                        onClick = { onOpenTab("account") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickActionTile(
@@ -588,9 +600,13 @@ fun PartnerHomeScreen(
                         )
                     }
                     QuickActionTile(
-                        title = if (isMr) "कमाई व खाते" else "Earnings & KYC",
-                        subtitle = "₹${String.format(Locale.US, "%.0f", dash?.totalEarnings ?: 0.0)}",
-                        icon = Icons.Default.AccountBalanceWallet,
+                        title = if (isMr) "खाते व KYC" else "Account & KYC",
+                        subtitle = when (profile?.kycStatus) {
+                            "verified" -> "पडताळणी पूर्ण ✓"
+                            "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
+                            else -> "पडताळणी प्रलंबित"
+                        },
+                        icon = Icons.Default.AccountCircle,
                         color = PartnerGreen,
                         onClick = { onOpenTab("account") },
                         modifier = Modifier.fillMaxWidth()
@@ -1264,64 +1280,92 @@ fun PartnerManageScreen(
             loadingSubs = false
         }
 
-        AlertDialog(
-            onDismissRequest = { showAddListing = false },
-            title = { Text(if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Listing Title *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = type == "services", onClick = { type = "services" }, label = { Text("Service") })
-                        FilterChip(selected = type == "business", onClick = { type = "business" }, label = { Text("Business") })
-                    }
+        val categoryReady = pickedCat != null && (subCats.isEmpty() || pickedSub != null)
+        PartnerFullScreenFormScaffold(
+            title = if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing",
+            subtitle = if (isMr) "अ‍ॅडमिन मंजुरीनंतर हिंगोली कनेक्टवर दिसेल" else "Published after admin verification",
+            accent = roleColor(role),
+            submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
+            submitEnabled = title.isNotBlank() && categoryReady,
+            onDismiss = { showAddListing = false },
+            onSubmit = {
+                onCreateListing(
+                    title.trim(),
+                    type,
+                    desc.trim(),
+                    loc.trim(),
+                    state.profile?.phone ?: "",
+                    pickedSub?.categoryId ?: pickedCat?.categoryId,
+                    pickedCat?.categoryId
+                )
+                FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
+                showAddListing = false
+            }
+        ) {
+            PartnerFormInfoBanner("नोंद: नवीन व्यवसाय किंवा सेवा लिस्टिंग अ‍ॅडमिन पडताळणीनंतर लगेच लाईव्ह होईल.")
+
+            PartnerFormSectionCard(title = "1. लिस्टिंग प्रकार व श्रेणी", accent = roleColor(role)) {
+                Text("प्रकार निवडा", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                PartnerFormPillRow(
+                    items = listOf("services" to "सेवा (Service)", "business" to "व्यवसाय (Business)"),
+                    selectedKey = type,
+                    accent = roleColor(role),
+                    onSelect = { type = it }
+                )
+                PartnerCategoryPickerField(
+                    label = if (isMr) "मुख्य श्रेणी *" else "Category *",
+                    placeholder = if (isMr) "श्रेणी निवडा" else "Select category",
+                    items = parentCats,
+                    selected = pickedCat,
+                    isMr = isMr,
+                    isLoading = loadingCats,
+                    accent = roleColor(role),
+                    onSelect = { pickedCat = it }
+                )
+                if (pickedCat != null) {
                     PartnerCategoryPickerField(
-                        label = if (isMr) "मुख्य श्रेणी *" else "Category *",
-                        placeholder = if (isMr) "श्रेणी निवडा" else "Select category",
-                        items = parentCats,
-                        selected = pickedCat,
+                        label = if (isMr) "उप-श्रेणी *" else "Sub-category *",
+                        placeholder = if (subCats.isEmpty() && !loadingSubs) (if (isMr) "उप-श्रेणी उपलब्ध नाही" else "None") else (if (isMr) "उप-श्रेणी निवडा" else "Select sub-category"),
+                        items = subCats,
+                        selected = pickedSub,
                         isMr = isMr,
-                        isLoading = loadingCats,
+                        isLoading = loadingSubs,
+                        enabled = subCats.isNotEmpty() || loadingSubs,
                         accent = roleColor(role),
-                        onSelect = { pickedCat = it }
+                        onSelect = { pickedSub = it }
                     )
-                    if (pickedCat != null) {
-                        PartnerCategoryPickerField(
-                            label = if (isMr) "उप-श्रेणी *" else "Sub-category *",
-                            placeholder = if (subCats.isEmpty() && !loadingSubs) (if (isMr) "उप-श्रेणी उपलब्ध नाही" else "None") else (if (isMr) "उप-श्रेणी निवडा" else "Select sub-category"),
-                            items = subCats,
-                            selected = pickedSub,
-                            isMr = isMr,
-                            isLoading = loadingSubs,
-                            enabled = subCats.isNotEmpty() || loadingSubs,
-                            accent = roleColor(role),
-                            onSelect = { pickedSub = it }
-                        )
-                    }
-                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Hingoli Area / Address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 }
-            },
-            confirmButton = {
-                val categoryReady = pickedCat != null && (subCats.isEmpty() || pickedSub != null)
-                Button(
-                    enabled = title.isNotBlank() && categoryReady,
-                    onClick = {
-                        onCreateListing(
-                            title.trim(),
-                            type,
-                            desc.trim(),
-                            loc.trim(),
-                            state.profile?.phone ?: "",
-                            pickedSub?.categoryId ?: pickedCat?.categoryId,
-                            pickedCat?.categoryId
-                        )
-                        FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
-                        showAddListing = false
-                    }
-                ) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
-            },
-            dismissButton = { TextButton(onClick = { showAddListing = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
-        )
+            }
+
+            PartnerFormSectionCard(title = "2. नाव, पत्ता व माहिती", accent = roleColor(role)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(if (isMr) "व्यवसाय / सेवेचे नाव *" else "Listing Title *") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = loc,
+                    onValueChange = { loc = it },
+                    label = { Text(if (isMr) "हिंगोली परिसर / पत्ता" else "Hingoli Area / Address") },
+                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = desc,
+                    onValueChange = { desc = it },
+                    label = { Text(if (isMr) "अधिक माहिती" else "Description") },
+                    shape = RoundedCornerShape(12.dp),
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 
     if (showAddJob) {
@@ -1366,64 +1410,90 @@ fun PartnerManageScreen(
             )
         }
 
-        AlertDialog(
-            onDismissRequest = { showAddJob = false },
-            title = { Text(if (isMr) "नवीन नोकरी जाहिरात" else "Post Job in Hingoli") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Job Role (e.g. Sales Staff) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = loc, onValueChange = { loc = it }, label = { Text("Location") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = salMin, onValueChange = { salMin = it.filter { ch -> ch.isDigit() } }, label = { Text("Min Salary ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = salMax, onValueChange = { salMax = it.filter { ch -> ch.isDigit() } }, label = { Text("Max Salary ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("monthly" to "Monthly", "daily" to "Daily", "weekly" to "Weekly", "yearly" to "Yearly").forEach { (k, lbl) ->
-                            FilterChip(selected = salPeriod == k, onClick = { salPeriod = k }, label = { Text(lbl, fontSize = 11.sp) })
-                        }
-                    }
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("full_time" to "Full Time", "part_time" to "Part Time", "contract" to "Contract", "internship" to "Intern").forEach { (k, lbl) ->
-                            FilterChip(selected = empType == k, onClick = { empType = k }, label = { Text(lbl, fontSize = 11.sp) })
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("on_site" to "On-Site", "remote" to "Remote", "hybrid" to "Hybrid").forEach { (k, lbl) ->
-                            FilterChip(selected = remoteOpt == k, onClick = { remoteOpt = k }, label = { Text(lbl, fontSize = 11.sp) })
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = vacancies, onValueChange = { vacancies = it.filter { ch -> ch.isDigit() }.take(3) }, label = { Text("Vacancies") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = expYears, onValueChange = { expYears = it.filter { ch -> ch.isDigit() }.take(2) }, label = { Text("Exp (Yrs)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    OutlinedTextField(value = education, onValueChange = { education = it }, label = { Text("Education (e.g. 12th / Graduate)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Job Description") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+        PartnerFullScreenFormScaffold(
+            title = if (isMr) "नवीन नोकरी जाहिरात" else "Post Job in Hingoli",
+            subtitle = if (isMr) "हिंगोलीतील योग्य उमेदवारांपर्यंत पोहोचा" else "Hire local staff in Hingoli",
+            accent = roleColor(role),
+            submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
+            submitEnabled = title.isNotBlank(),
+            onDismiss = { showAddJob = false },
+            onSubmit = {
+                onPostJob(
+                    title.trim(),
+                    loc.trim().ifBlank { "Hingoli" },
+                    salMin.toDoubleOrNull() ?: 10000.0,
+                    salMax.toDoubleOrNull() ?: 18000.0,
+                    (vacancies.toIntOrNull() ?: 1).coerceAtLeast(1),
+                    desc.trim(),
+                    empType,
+                    salPeriod,
+                    remoteOpt,
+                    expYears.toIntOrNull() ?: 0,
+                    education.trim()
+                )
+                FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
+                showAddJob = false
+            }
+        ) {
+            PartnerFormInfoBanner("नोंद: नोकरीची जाहिरात अ‍ॅडमिन पडताळणीनंतर हिंगोली कनेक्टवर दिसेल.")
+
+            PartnerFormSectionCard(title = "1. पद व पगार", accent = roleColor(role)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(if (isMr) "पदाचे नाव (उदा. सेल्स स्टाफ) *" else "Job Role (e.g. Sales Staff) *") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = loc,
+                    onValueChange = { loc = it },
+                    label = { Text(if (isMr) "कामाचे ठिकाण" else "Location") },
+                    leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = salMin, onValueChange = { salMin = it.filter { ch -> ch.isDigit() } }, label = { Text("किमान पगार (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = salMax, onValueChange = { salMax = it.filter { ch -> ch.isDigit() } }, label = { Text("कमाल पगार (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = title.isNotBlank(),
-                    onClick = {
-                        onPostJob(
-                            title.trim(),
-                            loc.trim().ifBlank { "Hingoli" },
-                            salMin.toDoubleOrNull() ?: 10000.0,
-                            salMax.toDoubleOrNull() ?: 18000.0,
-                            (vacancies.toIntOrNull() ?: 1).coerceAtLeast(1),
-                            desc.trim(),
-                            empType,
-                            salPeriod,
-                            remoteOpt,
-                            expYears.toIntOrNull() ?: 0,
-                            education.trim()
-                        )
-                        FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
-                        showAddJob = false
-                    }
-                ) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
-            },
-            dismissButton = { TextButton(onClick = { showAddJob = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
-        )
+                Text("पगार कालावधी", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                PartnerFormPillRow(
+                    items = listOf("monthly" to "मासिक", "daily" to "रोजंदारी", "weekly" to "साप्ताहिक", "yearly" to "वार्षिक"),
+                    selectedKey = salPeriod,
+                    accent = roleColor(role),
+                    onSelect = { salPeriod = it }
+                )
+            }
+
+            PartnerFormSectionCard(title = "2. कामाचा प्रकार", accent = roleColor(role)) {
+                Text("नोकरी प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                PartnerFormPillRow(
+                    items = listOf("full_time" to "फुल्ल टाईम", "part_time" to "पार्ट टाईम", "contract" to "कंत्राटी", "internship" to "इंटर्नशिप"),
+                    selectedKey = empType,
+                    accent = roleColor(role),
+                    onSelect = { empType = it }
+                )
+                Text("कामाची पद्धत", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                PartnerFormPillRow(
+                    items = listOf("on_site" to "ऑन-साईट", "remote" to "रिमोट", "hybrid" to "हायब्रिड"),
+                    selectedKey = remoteOpt,
+                    accent = roleColor(role),
+                    onSelect = { remoteOpt = it }
+                )
+            }
+
+            PartnerFormSectionCard(title = "3. पात्रता व तपशील", accent = roleColor(role)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = vacancies, onValueChange = { vacancies = it.filter { ch -> ch.isDigit() }.take(3) }, label = { Text("जागा (Vacancies)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = expYears, onValueChange = { expYears = it.filter { ch -> ch.isDigit() }.take(2) }, label = { Text("अनुभव (वर्षे)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(value = education, onValueChange = { education = it }, label = { Text("शिक्षण (उदा. 12 वी / पदवीधर)") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("कामाची अधिक माहिती") }, shape = RoundedCornerShape(12.dp), minLines = 3, maxLines = 5, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 
     if (showAddProduct) {
@@ -1467,40 +1537,65 @@ fun PartnerManageScreen(
         }
         val prodCamPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) prodCamera.launch(null) }
 
-        AlertDialog(
-            onDismissRequest = { showAddProduct = false },
-            title = { Text(if (isMr) "नवीन उत्पादन जोडा" else "Add Bazaar Product") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Product Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("MRP (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = disc, onValueChange = { disc = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("Offer (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+        val pValCheck = price.toDoubleOrNull() ?: 0.0
+        PartnerFullScreenFormScaffold(
+            title = if (isMr) "नवीन उत्पादन जोडा" else "Add Bazaar Product",
+            subtitle = if (isMr) "तुमच्या दुकानातील वस्तू ऑनलाईन विक्रीसाठी" else "List product for online bazaar orders",
+            accent = roleColor(role),
+            submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
+            submitEnabled = name.isNotBlank() && pValCheck > 0.0,
+            onDismiss = { showAddProduct = false },
+            onSubmit = {
+                onAddProduct(name.trim(), pValCheck, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64)
+                FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
+                showAddProduct = false
+            }
+        ) {
+            PartnerFormInfoBanner("नोंद: नवीन उत्पादन अ‍ॅडमिन मंजुरीनंतर बाजारात दिसेल.")
+
+            PartnerFormSectionCard(title = "1. उत्पादन माहिती व किंमत", accent = roleColor(role)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("उत्पादनाचे नाव *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("MRP (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = disc, onValueChange = { disc = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("ऑफर दर (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("स्टॉक संख्या (Stock Qty)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("तपशील (ऐच्छिक)") }, shape = RoundedCornerShape(12.dp), minLines = 3, maxLines = 4, modifier = Modifier.fillMaxWidth())
+            }
+
+            PartnerFormSectionCard(title = "2. उत्पादन फोटो (ऐच्छिक)", accent = roleColor(role)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF1F5F9))
+                    ) {
+                        if (photoBmp != null) {
+                            Image(bitmap = photoBmp!!.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(26.dp))
+                        }
                     }
-                    OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("Stock Qty") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description (optional)") }, minLines = 2, maxLines = 3, modifier = Modifier.fillMaxWidth())
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        photoBmp?.let { Image(bitmap = it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) }
-                        OutlinedButton(onClick = {
-                            if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) prodCamera.launch(null)
-                            else prodCamPerm.launch(Manifest.permission.CAMERA)
-                        }) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Camera", fontSize = 11.5.sp) }
-                        OutlinedButton(onClick = { prodGallery.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Gallery", fontSize = 11.5.sp) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) prodCamera.launch(null)
+                                else prodCamPerm.launch(Manifest.permission.CAMERA)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("कॅमेरा फोटो", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = { prodGallery.launch("image/*") },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("गॅलरीमधून निवडा", fontSize = 12.sp) }
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val pVal = price.toDoubleOrNull() ?: 0.0
-                    if (name.isNotBlank() && pVal > 0) {
-                        onAddProduct(name.trim(), pVal, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64)
-                        FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
-                        showAddProduct = false
-                    }
-                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
-            },
-            dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
-        )
+            }
+        }
     }
 
     if (showAddVehicle) {
@@ -1549,55 +1644,83 @@ fun PartnerManageScreen(
         }
         val vehCamPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vehCamera.launch(null) }
 
-        AlertDialog(
-            onDismissRequest = { showAddVehicle = false },
-            title = { Text(if (isMr) "नवीन गाडी / टेम्पो जोडा" else "Add Fleet Vehicle") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Vehicle Name (e.g. Innova) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = seats, onValueChange = { seats = it }, label = { Text("Seats / Capacity") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = rate, onValueChange = { rate = it.filter { ch -> ch.isDigit() } }, label = { Text("AC ₹/km *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = nonAcRate, onValueChange = { nonAcRate = it.filter { ch -> ch.isDigit() } }, label = { Text("Non-AC ₹/km") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
+        PartnerFullScreenFormScaffold(
+            title = if (isMr) "नवीन गाडी / टेम्पो जोडा" else "Add Fleet Vehicle",
+            subtitle = if (isMr) "गाडीचे दर व तपशील ग्राहकांना दाखवा" else "Show vehicle rates & seating to travelers",
+            accent = roleColor(role),
+            submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
+            submitEnabled = name.isNotBlank(),
+            onDismiss = { showAddVehicle = false },
+            onSubmit = {
+                onAddFleet(
+                    name.trim(),
+                    seats.trim().ifBlank { "7 Seater" },
+                    isTempo,
+                    rate.toIntOrNull() ?: 14,
+                    nonAcRate.toIntOrNull()?.takeIf { it > 0 },
+                    minKm.toIntOrNull() ?: 300,
+                    flatLabel.trim().takeIf { it.isNotBlank() },
+                    vehB64
+                )
+                FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
+                showAddVehicle = false
+            }
+        ) {
+            PartnerFormInfoBanner("नोंद: नवीन गाडी अ‍ॅडमिन मंजुरीनंतर ट्रॅव्हल्स यादीत दिसेल.")
+
+            PartnerFormSectionCard(title = "1. गाडीची माहिती", accent = roleColor(role)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("गाडीचे नाव (उदा. Innova / Ertiga) *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = seats, onValueChange = { seats = it }, label = { Text("सीट्स / क्षमता (उदा. 7 Seater)") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { isTempo = !isTempo }
+                ) {
+                    Checkbox(checked = isTempo, onCheckedChange = { isTempo = it }, colors = CheckboxDefaults.colors(checkedColor = roleColor(role)))
+                    Text("सामान वाहू टेम्पो (Cargo / Shifting Tempo)", fontSize = 13.sp, color = PartnerTextPrimary, fontWeight = FontWeight.Medium)
+                }
+            }
+
+            PartnerFormSectionCard(title = "2. दर (Rates)", accent = roleColor(role)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = rate, onValueChange = { rate = it.filter { ch -> ch.isDigit() } }, label = { Text("AC दर ₹/km *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = nonAcRate, onValueChange = { nonAcRate = it.filter { ch -> ch.isDigit() } }, label = { Text("Non-AC ₹/km") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = minKm, onValueChange = { minKm = it.filter { ch -> ch.isDigit() } }, label = { Text("किमान km/दिवस") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = flatLabel, onValueChange = { flatLabel = it }, label = { Text("फ्लॅट दर (ऐच्छिक)") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                }
+            }
+
+            PartnerFormSectionCard(title = "3. गाडीचा फोटो (ऐच्छिक)", accent = roleColor(role)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F9))
+                    ) {
+                        if (vehBmp != null) {
+                            Image(bitmap = vehBmp!!.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(26.dp))
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = minKm, onValueChange = { minKm = it.filter { ch -> ch.isDigit() } }, label = { Text("Min km/day") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = flatLabel, onValueChange = { flatLabel = it }, label = { Text("Flat Rate Label") }, singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isTempo, onCheckedChange = { isTempo = it })
-                        Text("Cargo / Shifting Tempo")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        vehBmp?.let { Image(bitmap = it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) }
-                        OutlinedButton(onClick = {
-                            if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) vehCamera.launch(null)
-                            else vehCamPerm.launch(Manifest.permission.CAMERA)
-                        }) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Camera", fontSize = 11.5.sp) }
-                        OutlinedButton(onClick = { vehGallery.launch("image/*") }) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Gallery", fontSize = 11.5.sp) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (ContextCompat.checkSelfPermission(dlgCtx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) vehCamera.launch(null)
+                                else vehCamPerm.launch(Manifest.permission.CAMERA)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("कॅमेरा फोटो", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = { vehGallery.launch("image/*") },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Icon(Icons.Default.PhotoLibrary, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("गॅलरीमधून निवडा", fontSize = 12.sp) }
                     }
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    if (name.isNotBlank()) {
-                        onAddFleet(
-                            name.trim(),
-                            seats.trim().ifBlank { "7 Seater" },
-                            isTempo,
-                            rate.toIntOrNull() ?: 14,
-                            nonAcRate.toIntOrNull()?.takeIf { it > 0 },
-                            minKm.toIntOrNull() ?: 300,
-                            flatLabel.trim().takeIf { it.isNotBlank() },
-                            vehB64
-                        )
-                        FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
-                        showAddVehicle = false
-                    }
-                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
-            },
-            dismissButton = { TextButton(onClick = { showAddVehicle = false }) { Text(if (isMr) "रद्द" else "Cancel") } }
-        )
+            }
+        }
     }
 
     if (showAddRate || editingRate != null) {
@@ -1635,88 +1758,84 @@ fun PartnerManageScreen(
             )
         }
 
-        AlertDialog(
-            onDismissRequest = { showAddRate = false; editingRate = null },
-            title = {
-                Text(
-                    if (target != null) (if (isMr) "सेवा दर बदला" else "Edit Service Rate")
-                    else (if (isMr) "नवीन सेवा दर जोडा" else "Add Service Rate")
+        val prCheck = price.toDoubleOrNull() ?: 0.0
+        PartnerFullScreenFormScaffold(
+            title = if (target != null) (if (isMr) "सेवा दर बदला" else "Edit Service Rate") else (if (isMr) "नवीन सेवा दर जोडा" else "Add Service Rate"),
+            subtitle = if (isMr) "तुमच्या सेवा दर पत्रकात (Rate Card) दिसेल" else "Appears on your Hingoli Connect rate card",
+            accent = roleColor(role),
+            submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
+            submitEnabled = name.isNotBlank() && prCheck > 0.0,
+            onDismiss = { showAddRate = false; editingRate = null },
+            onSubmit = {
+                val offVal = offer.toDoubleOrNull()?.takeIf { it > 0 }
+                if (target != null) {
+                    onUpdateRateItem(target.id, name.trim(), prCheck, unit.code, offVal, desc.trim())
+                } else {
+                    onAddRateItem(name.trim(), prCheck, unit.code, offVal, desc.trim(), itemCat.trim(), durationMins.toIntOrNull()?.takeIf { it > 0 })
+                    FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
+                }
+                showAddRate = false
+                editingRate = null
+            }
+        ) {
+            PartnerFormInfoBanner("नोंद: नवीन किंवा बदललेले दर अ‍ॅडमिन मंजुरीनंतर लगेच दिसतील.")
+
+            PartnerFormSectionCard(title = "1. सेवा व दर", accent = roleColor(role)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(if (isMr) "सेवेचे नाव (उदा. बोअर नळ फिटिंग) *" else "Service Name *") },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(if (isMr) "सेवेचे नाव (उदा. बोअर नळ फिटिंग)" else "Service Name (e.g. Bor Nal Fitting)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = price,
                         onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(if (isMr) "दर (₹)" else "Price (₹)") },
+                        label = { Text(if (isMr) "दर (₹) *" else "Price (₹) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = offer,
                         onValueChange = { offer = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(if (isMr) "ऑफर दर (₹, ऐच्छिक)" else "Offer Price (₹, optional)") },
+                        label = { Text(if (isMr) "ऑफर दर (₹)" else "Offer (₹)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(if (isMr) "दर प्रकार निवडा:" else "Pricing Unit:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PriceUnit.entries.forEach { u ->
-                            FilterChip(
-                                selected = unit == u,
-                                onClick = { unit = u },
-                                label = { Text(if (isMr) u.labelMr else u.labelEn, fontSize = 11.sp) }
-                            )
-                        }
-                    }
-                    if (target == null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = itemCat, onValueChange = { itemCat = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = durationMins, onValueChange = { durationMins = it.filter { ch -> ch.isDigit() }.take(4) }, label = { Text("Mins") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(0.7f))
-                        }
-                    }
-                    OutlinedTextField(
-                        value = desc,
-                        onValueChange = { desc = it },
-                        label = { Text(if (isMr) "टीप (उदा. साहित्य वेगळे)" else "Note (e.g. Materials extra)") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val pr = price.toDoubleOrNull() ?: 0.0
-                    val offVal = offer.toDoubleOrNull()?.takeIf { it > 0 }
-                    if (name.isNotBlank() && pr > 0) {
-                        if (target != null) {
-                            onUpdateRateItem(target.id, name.trim(), pr, unit.code, offVal, desc.trim())
-                        } else {
-                            onAddRateItem(name.trim(), pr, unit.code, offVal, desc.trim(), itemCat.trim(), durationMins.toIntOrNull()?.takeIf { it > 0 })
-                            FormDraftStore.clearAll(dlgCtx, draftKey, emptyList())
-                        }
-                        showAddRate = false
-                        editingRate = null
-                    }
-                }) { Text(if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddRate = false; editingRate = null }) {
-                    Text(if (isMr) "रद्द" else "Cancel")
-                }
+                Text(if (isMr) "दर प्रकार निवडा" else "Pricing Unit", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PartnerTextSecondary)
+                PartnerFormPillRow(
+                    items = PriceUnit.entries.map { it.code to (if (isMr) it.labelMr else it.labelEn) },
+                    selectedKey = unit.code,
+                    accent = roleColor(role),
+                    onSelect = { code -> PriceUnit.entries.firstOrNull { it.code == code }?.let { unit = it } }
+                )
             }
-        )
+
+            PartnerFormSectionCard(title = "2. अधिक तपशील (ऐच्छिक)", accent = roleColor(role)) {
+                if (target == null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = itemCat, onValueChange = { itemCat = it }, label = { Text("प्रकार / श्रेणी") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = durationMins, onValueChange = { durationMins = it.filter { ch -> ch.isDigit() }.take(4) }, label = { Text("वेळ (मिनिटे)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(0.75f))
+                    }
+                }
+                OutlinedTextField(
+                    value = desc,
+                    onValueChange = { desc = it },
+                    label = { Text(if (isMr) "टीप (उदा. साहित्य वेगळे)" else "Note (e.g. Materials extra)") },
+                    shape = RoundedCornerShape(12.dp),
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 }
 
@@ -1738,40 +1857,47 @@ fun PartnerInboxScreen(
     var replyingReview by remember { mutableStateOf<PartnerReviewItem?>(null) }
 
     val role = state.profile?.roleEnum ?: state.selectedRole
+    val hasReviews = role != PartnerRole.REAL_ESTATE && role != PartnerRole.SELL_OLD && !role.isDeliveryBoy
     Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
         PartnerDynamicTopBar(
-            title = if (isMr) "चॅट, चौकशी व रिव्ह्यूज" else "Inbox & Reviews",
-            subtitle = if (isMr) "${state.chatThreads.size} लाइव्ह चॅट्स • ${state.reviews.size} रिव्ह्यूज"
-            else "${state.chatThreads.size} Live Chats • ${state.reviews.size} Reviews",
+            title = if (hasReviews) (if (isMr) "चॅट, चौकशी व रिव्ह्यूज" else "Inbox & Reviews") else (if (isMr) "ग्राहक चॅट" else "Customer Chat"),
+            subtitle = if (hasReviews) {
+                if (isMr) "${state.chatThreads.size} लाइव्ह चॅट्स • ${state.reviews.size} रिव्ह्यूज"
+                else "${state.chatThreads.size} Live Chats • ${state.reviews.size} Reviews"
+            } else {
+                if (isMr) "${state.chatThreads.size} लाइव्ह चॅट्स" else "${state.chatThreads.size} Live Chats"
+            },
             accent = roleColor(role),
             isOnline = state.profile?.isOnline == true,
             onRefresh = onRefresh,
             bottomContent = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = inboxTab == 0,
-                        onClick = { inboxTab = 0 },
-                        label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads", fontSize = 11.5.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = roleColor(role),
-                            selectedLabelColor = Color.White,
-                            containerColor = Color(0xFFF1F5F9),
-                            labelColor = PartnerTextPrimary
-                        ),
-                        border = null
-                    )
-                    FilterChip(
-                        selected = inboxTab == 1,
-                        onClick = { inboxTab = 1 },
-                        label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})", fontSize = 11.5.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = roleColor(role),
-                            selectedLabelColor = Color.White,
-                            containerColor = Color(0xFFF1F5F9),
-                            labelColor = PartnerTextPrimary
-                        ),
-                        border = null
-                    )
+                if (hasReviews) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = inboxTab == 0,
+                            onClick = { inboxTab = 0 },
+                            label = { Text(if (isMr) "चौकशी व बुकिंग" else "Chats & Leads", fontSize = 11.5.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = roleColor(role),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFFF1F5F9),
+                                labelColor = PartnerTextPrimary
+                            ),
+                            border = null
+                        )
+                        FilterChip(
+                            selected = inboxTab == 1,
+                            onClick = { inboxTab = 1 },
+                            label = { Text(if (isMr) "रिव्ह्यूज (${state.reviews.size})" else "Reviews (${state.reviews.size})", fontSize = 11.5.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = roleColor(role),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFFF1F5F9),
+                                labelColor = PartnerTextPrimary
+                            ),
+                            border = null
+                        )
+                    }
                 }
             }
         )
@@ -1977,6 +2103,7 @@ fun PartnerAccountScreen(
     val role = profile?.roleEnum ?: PartnerRole.SERVICE_PROVIDER
     val parsedKyc = remember(profile?.kycDocRef) { parseKycDocRef(profile?.kycDocRef) }
     val showVehicleFields = role.isRider || role.isDeliveryBoy
+    val isTransportPartner = showVehicleFields
 
     var upiId by remember(profile?.upiId) { mutableStateOf(profile?.upiId ?: "") }
     var showWithdrawDialog by remember { mutableStateOf(false) }
@@ -1986,9 +2113,9 @@ fun PartnerAccountScreen(
     val minWithdraw = wallet?.minWithdrawal ?: 100.0
     val canWithdraw = walletBalance >= minWithdraw
 
-    LaunchedEffect(Unit) { onRefreshWallet() }
+    LaunchedEffect(isTransportPartner) { if (isTransportPartner) onRefreshWallet() }
 
-    if (showWithdrawDialog) {
+    if (isTransportPartner && showWithdrawDialog) {
         var wdAmount by remember { mutableStateOf(walletBalance.toInt().toString()) }
         var wdUpi by remember { mutableStateOf(upiId.ifBlank { wallet?.upiId ?: "" }) }
         var wdBank by remember { mutableStateOf("") }
@@ -2066,7 +2193,8 @@ fun PartnerAccountScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Punchy Partner Wallet & Reward Card
+            // 1. Punchy Partner Wallet & Reward Card (ONLY Riders & Delivery Boy)
+            if (isTransportPartner) {
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -2193,6 +2321,7 @@ fun PartnerAccountScreen(
                     }
                 }
             }
+            } // end isTransportPartner (Wallet + Transactions + Earnings)
 
             // 3. Punchy KYC Verification Card (Clean parsed fields — ZERO raw JSON!)
             item {
@@ -2304,23 +2433,25 @@ fun PartnerAccountScreen(
                             KycInfoRow("वाहन नंबर", profile?.vehicleNumber?.ifBlank { "-" } ?: "-")
                         }
 
-                        HorizontalDivider(color = PartnerBorder)
+                        if (isTransportPartner) {
+                            HorizontalDivider(color = PartnerBorder)
 
-                        Text("पेमेंट UPI ID (फक्त हेच बदलता येईल)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = PartnerBlue)
-                        OutlinedTextField(
-                            value = upiId,
-                            onValueChange = { upiId = it.trim() },
-                            label = { Text("UPI ID (उदा. mobile@ybl)") },
-                            leadingIcon = { Icon(Icons.Default.Payments, contentDescription = null) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = { onSaveUpiOnly(upiId) },
-                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) { Text("UPI ID सेव्ह करा", fontWeight = FontWeight.ExtraBold) }
+                            Text("पेमेंट UPI ID (फक्त हेच बदलता येईल)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = PartnerBlue)
+                            OutlinedTextField(
+                                value = upiId,
+                                onValueChange = { upiId = it.trim() },
+                                label = { Text("UPI ID (उदा. mobile@ybl)") },
+                                leadingIcon = { Icon(Icons.Default.Payments, contentDescription = null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = { onSaveUpiOnly(upiId) },
+                                colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
+                            ) { Text("UPI ID सेव्ह करा", fontWeight = FontWeight.ExtraBold) }
+                        }
                     }
                 }
             }

@@ -458,6 +458,12 @@ class PartnerViewModel @Inject constructor(
                     is Result.Error -> Unit
                 }
             }
+            launch {
+                when (val ct = repo.getChatThreads()) {
+                    is Result.Success -> _uiState.update { it.copy(chatThreads = ct.data) }
+                    is Result.Error -> Unit
+                }
+            }
 
             // Strictly role-scoped fetches (zero wasted 403 calls!)
             when (currentRole) {

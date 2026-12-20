@@ -249,6 +249,9 @@ fun AppNavigation(
                 onListingClick = { listingId ->
                     navController.navigate(Screen.ListingDetail.createRoute(listingId))
                 },
+                onOpenChat = { convId, title ->
+                    navController.navigate(Screen.Conversation.createRoute(convId, title))
+                },
                 settingsManager = settingsManager
             )
         }
@@ -257,6 +260,9 @@ fun AppNavigation(
         composable(Screen.RealEstate.route) {
             com.hingoli.hub.ui.realestate.RealEstateScreen(
                 onBackClick = { navController.popBackStack() },
+                onOpenChat = { convId, title ->
+                    navController.navigate(Screen.Conversation.createRoute(convId, title))
+                },
                 settingsManager = settingsManager
             )
         }
@@ -265,6 +271,9 @@ fun AppNavigation(
         composable(Screen.OldProductsMarket.route) {
             com.hingoli.hub.ui.sellold.OldProductsMiniAppScreen(
                 onBackClick = { navController.popBackStack() },
+                onOpenChat = { convId, title ->
+                    navController.navigate(Screen.Conversation.createRoute(convId, title))
+                },
                 settingsManager = settingsManager
             )
         }

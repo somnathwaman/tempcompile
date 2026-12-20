@@ -128,6 +128,30 @@ data class TravelAgencyReview(
     val dateLabel: String
 )
 
+data class TravelPhotoItem(
+    val url: String,
+    val title: String
+)
+
+private fun isRealUploadedTravelPhoto(url: String?): Boolean {
+    val u = url?.trim().orEmpty()
+    if (u.isBlank()) return false
+    val lower = u.lowercase()
+    return !lower.contains("/assets/travel/") &&
+        !lower.contains("car_dzire") &&
+        !lower.contains("car_ertiga") &&
+        !lower.contains("car_carens") &&
+        !lower.contains("car_scorpio") &&
+        !lower.contains("car_cruiser") &&
+        !lower.contains("car_traveller") &&
+        !lower.contains("car_urbania") &&
+        !lower.contains("car_creta") &&
+        !lower.contains("tempo_ace") &&
+        !lower.contains("tempo_pickup") &&
+        !lower.contains("tempo_eicher") &&
+        !lower.contains("tempo_cargo_auto")
+}
+
 data class TravelAgencyCatalog(
     val id: String,
     val ownerUserId: Long,
@@ -146,7 +170,8 @@ data class TravelAgencyCatalog(
     val vehicles: List<TravelVehicleRate>,
     val initialReviews: List<TravelAgencyReview>,
     val bannerUrl: String? = R2_TRAVEL_BANNER,
-    val galleryUrls: List<String> = emptyList()
+    val galleryUrls: List<String> = emptyList(),
+    val labeledPhotos: List<TravelPhotoItem> = emptyList()
 )
 
 val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
@@ -1540,107 +1565,120 @@ fun TravelAgencyDetailSubScreen(
                     }
                 }
                 1 -> {
-                    // Tab 1: फोटो — Heading / number of each car + 3 horizontal photos of that car!
+                    // Tab 1: फोटो — ONLY real uploaded photos (ZERO 3D stock renders), each with its own title!
+                    val realPhotos = buildList {
+                        agency.labeledPhotos
+                            .filter { isRealUploadedTravelPhoto(it.url) }
+                            .forEach { add(it) }
+
+                        val existingUrls = map { it.url }.toMutableSet()
+                        agency.galleryUrls
+                            .filter { isRealUploadedTravelPhoto(it) && existingUrls.add(it) }
+                            .forEachIndexed { idx, gUrl ->
+                                val title = if (isMarathi) {
+                                    "${agency.nameMr} • फोटो ${idx + 1}"
+                                } else {
+                                    "${agency.nameEn} • Photo ${idx + 1}"
+                                }
+                                add(TravelPhotoItem(url = gUrl, title = title))
+                            }
+
+                        agency.vehicles
+                            .filter { isRealUploadedTravelPhoto(it.imageUrl) && existingUrls.add(it.imageUrl!!) }
+                            .forEach { v ->
+                                add(
+                                    TravelPhotoItem(
+                                        url = v.imageUrl!!,
+                                        title = "${v.name} (${v.seatsLabel})"
+                                    )
+                                )
+                            }
+                    }
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues),
                         contentPadding = PaddingValues(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (agency.galleryUrls.isNotEmpty()) {
-                            item(key = "gb_gallery") {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = if (isMarathi) "गूगल बिझनेस फोटो" else "Google Business Photos",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp,
-                                        color = TravelNavy
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        itemsIndexed(agency.galleryUrls) { idx, gUrl ->
-                                            Surface(
-                                                modifier = Modifier
-                                                    .width(176.dp)
-                                                    .height(124.dp)
-                                                    .clickable {
-                                                        previewPhoto = Triple(
-                                                            "${if (isMarathi) agency.nameMr else agency.nameEn} #${idx + 1}",
-                                                            gUrl,
-                                                            agency.bannerRes
-                                                        )
-                                                    },
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = Color.White,
-                                                border = BorderStroke(1.dp, InputBorder),
-                                                shadowElevation = 1.dp
-                                            ) {
-                                                CarIconFallbackImage(
-                                                    model = gUrl,
-                                                    contentDescription = "Google Business Photo ${idx + 1}",
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentScale = ContentScale.Crop,
-                                                    iconSize = 24.dp,
-                                                    bgColor = SurfaceMuted,
-                                                    iconTint = SlateGray
-                                                )
-                                            }
-                                        }
+                        if (realPhotos.isEmpty()) {
+                            item(key = "no_real_photos") {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, InputBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(28.dp).fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PhotoLibrary,
+                                            contentDescription = null,
+                                            tint = SlateGray,
+                                            modifier = Modifier.size(44.dp)
+                                        )
+                                        Text(
+                                            text = if (isMarathi) "अजून कोणतेही खरे फोटो अपलोड केलेले नाहीत" else "No real photos uploaded yet",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = TravelNavy
+                                        )
+                                        Text(
+                                            text = if (isMarathi) "एजन्सीने अपलोड केलेले खरे फोटो येथे शीर्षकासह दिसतील." else "Real photos uploaded by the agency will appear here with titles.",
+                                            fontSize = 12.sp,
+                                            color = TextSecondary
+                                        )
                                     }
                                 }
                             }
-                        }
-
-                        items(agency.vehicles, key = { "photos_${it.number}" }) { v ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                        } else {
+                            item(key = "real_photos_hdr") {
                                 Text(
-                                    text = "${v.number}. ${v.name} (${v.seatsLabel})",
+                                    text = if (isMarathi) "अपलोड केलेले खरे फोटो (${realPhotos.size})" else "Uploaded Photos (${realPhotos.size})",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp,
                                     color = TravelNavy
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                val photoAngles = if (isMarathi) {
-                                    listOf("फ्रंट व साइड लूक", "केबिन व सीटिंग", "प्रवास / बॅग स्पेस")
-                                } else {
-                                    listOf("Exterior View", "Interior Seating", "Luggage & Ride View")
-                                }
-
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    items(photoAngles.indices.toList()) { photoIdx ->
-                                        val caption = photoAngles[photoIdx]
-                                        Surface(
-                                            modifier = Modifier
-                                                .width(156.dp)
-                                                .clickable {
-                                                    previewPhoto = Triple("${v.number}. ${v.name} — $caption", v.imageUrl, v.imageRes)
-                                                },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = Color.White,
-                                            border = BorderStroke(1.dp, InputBorder),
-                                            shadowElevation = 1.dp
-                                        ) {
-                                            Column {
-                                                CarIconFallbackImage(
-                                                    model = v.imageUrl?.takeIf { it.isNotBlank() } ?: v.imageRes.takeIf { it != 0 },
-                                                    contentDescription = "${v.name} $caption",
-                                                    modifier = Modifier.fillMaxWidth().height(102.dp),
-                                                    imageModifier = Modifier.padding(10.dp),
-                                                    contentScale = ContentScale.Fit,
-                                                    iconSize = 28.dp
-                                                )
-                                                Text(
-                                                    text = caption,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = TextSecondary,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                    maxLines = 1
-                                                )
-                                            }
+                            }
+                            items(realPhotos, key = { "real_photo_${it.url}" }) { photo ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, InputBorder),
+                                    shadowElevation = 1.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            previewPhoto = Triple(photo.title, photo.url, 0)
                                         }
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        CarIconFallbackImage(
+                                            model = photo.url,
+                                            contentDescription = photo.title,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(210.dp),
+                                            contentScale = ContentScale.Crop,
+                                            iconSize = 28.dp,
+                                            bgColor = SurfaceMuted,
+                                            iconTint = SlateGray
+                                        )
+                                        Text(
+                                            text = photo.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TravelNavy,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }

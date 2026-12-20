@@ -2583,6 +2583,26 @@ function handleTravelAgenciesPublic(string $method): void {
         ];
     }
 
+    $photosByListing = [];
+    $listingIds = array_values(array_filter(array_map(fn($a) => $a['linked_listing_id'] ? (int)$a['linked_listing_id'] : 0, $agencies)));
+    if (!empty($listingIds)) {
+        $inList = implode(',', array_unique($listingIds));
+        $imgRows = $db->query("
+            SELECT listing_id, image_url, alt_text
+            FROM listing_images
+            WHERE listing_id IN ($inList)
+              AND image_url IS NOT NULL AND image_url != ''
+              AND image_url NOT LIKE '%/assets/travel/%'
+            ORDER BY sort_order ASC, image_id ASC
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($imgRows as $img) {
+            $photosByListing[(int)$img['listing_id']][] = [
+                'url' => (string)$img['image_url'],
+                'title' => trim((string)($img['alt_text'] ?? '')),
+            ];
+        }
+    }
+
     successResponse(array_map(fn($a) => [
         'partner_id' => (int)$a['partner_id'],
         'listing_id' => $a['linked_listing_id'] ? (int)$a['linked_listing_id'] : null,
@@ -2592,5 +2612,6 @@ function handleTravelAgenciesPublic(string $method): void {
         'trips_completed' => (int)$a['total_jobs'],
         'is_online' => (bool)$a['is_online'],
         'vehicles' => $byPartner[(int)$a['partner_id']] ?? [],
+        'photos' => $a['linked_listing_id'] ? ($photosByListing[(int)$a['linked_listing_id']] ?? []) : [],
     ], $agencies));
 }

@@ -9,7 +9,7 @@
  *   GET /api/v1/sell-old?q=&category_id=&page=1&per_page=20
  */
 
-function hc_format_sell_old_row(array $r): array {
+function hc_format_sell_old_row(array $r, ?float $viewerLat = null, ?float $viewerLng = null): array {
     $extra = [];
     if (!empty($r['additional_images'])) {
         $dec = json_decode((string)$r['additional_images'], true);
@@ -27,6 +27,26 @@ function hc_format_sell_old_row(array $r): array {
     $catName = trim((string)($r['old_cat_name'] ?: $r['cat_name'] ?: 'Used Item'));
     $catNameMr = trim((string)($r['old_cat_name_mr'] ?: $r['cat_name_mr'] ?: $catName));
 
+    $sellerLat = null;
+    $sellerLng = null;
+    if (isset($r['partner_lat']) && is_numeric($r['partner_lat']) && (float)$r['partner_lat'] != 0.0) {
+        $sellerLat = (float)$r['partner_lat'];
+        $sellerLng = (float)$r['partner_lng'];
+    } elseif (isset($r['listing_lat']) && is_numeric($r['listing_lat']) && (float)$r['listing_lat'] != 0.0) {
+        $sellerLat = (float)$r['listing_lat'];
+        $sellerLng = (float)$r['listing_lng'];
+    }
+    $distanceKm = null;
+    if ($viewerLat !== null && $viewerLng !== null && $sellerLat !== null && $sellerLng !== null && $sellerLat >= -90 && $sellerLat <= 90) {
+        $dLat = deg2rad($sellerLat - $viewerLat);
+        $dLon = deg2rad($sellerLng - $viewerLng);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($viewerLat)) * cos(deg2rad($sellerLat))
+            * sin($dLon / 2) * sin($dLon / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+        $distanceKm = round(6371.0 * $c, 1);
+    }
+
     return [
         'product_id' => (int)$r['product_id'],
         'user_id' => isset($r['user_id']) && $r['user_id'] !== null ? (int)$r['user_id'] : null,
@@ -43,6 +63,9 @@ function hc_format_sell_old_row(array $r): array {
         'has_warranty' => (int)($r['has_warranty'] ?? 0) === 1,
         'brand' => (string)($r['brand'] ?? ''),
         'city' => (string)($r['city'] ?? 'Hingoli'),
+        'seller_lat' => $sellerLat,
+        'seller_lng' => $sellerLng,
+        'distance_km' => $distanceKm,
         'category_id' => isset($r['old_category_id']) && $r['old_category_id'] !== null ? (int)$r['old_category_id'] : (int)($r['category_id'] ?? 0),
         'category_name' => $catName,
         'category_name_mr' => $catNameMr,
@@ -86,15 +109,23 @@ function handleSellOldEndpoint(string $method, array $segments): void {
         return;
     }
 
+    $viewerLat = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float)$_GET['lat'] : null;
+    $viewerLng = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float)$_GET['lng'] : null;
+    if ($viewerLat !== null && ($viewerLat == 0.0 || $viewerLat < -90 || $viewerLat > 90)) $viewerLat = null;
+    if ($viewerLng !== null && ($viewerLng == 0.0 || $viewerLng < -180 || $viewerLng > 180)) $viewerLng = null;
+
     $selectBase = "
         SELECT op.*,
                u.username AS owner_name, u.phone AS owner_phone, u.avatar_url AS owner_avatar, u.call_mode AS owner_call_mode,
                pp.name AS partner_name, pp.phone AS partner_phone, pp.call_mode AS partner_call_mode, pp.kyc_status AS partner_kyc,
+               pp.last_lat AS partner_lat, pp.last_lng AS partner_lng,
+               l.latitude AS listing_lat, l.longitude AS listing_lng,
                oc.name AS old_cat_name, oc.name_mr AS old_cat_name_mr,
                c.name AS cat_name, c.name_mr AS cat_name_mr
         FROM old_products op
         LEFT JOIN users u ON u.user_id = op.user_id
         LEFT JOIN partner_profiles pp ON pp.partner_id = op.partner_id
+        LEFT JOIN listings l ON l.listing_id = op.listing_id
         LEFT JOIN old_categories oc ON oc.id = op.old_category_id
         LEFT JOIN categories c ON c.category_id = op.category_id
     ";
@@ -109,7 +140,7 @@ function handleSellOldEndpoint(string $method, array $segments): void {
         ");
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
         $stmt->execute();
-        successResponse(array_map('hc_format_sell_old_row', $stmt->fetchAll(PDO::FETCH_ASSOC)));
+        successResponse(array_map(fn($r) => hc_format_sell_old_row($r, $viewerLat, $viewerLng), $stmt->fetchAll(PDO::FETCH_ASSOC)));
         return;
     }
 
@@ -154,7 +185,7 @@ function handleSellOldEndpoint(string $method, array $segments): void {
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     successResponse([
-        'items' => array_map('hc_format_sell_old_row', $rows),
+        'items' => array_map(fn($r) => hc_format_sell_old_row($r, $viewerLat, $viewerLng), $rows),
         'total' => $total,
         'page' => $page,
         'per_page' => $perPage,

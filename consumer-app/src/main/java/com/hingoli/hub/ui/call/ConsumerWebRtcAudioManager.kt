@@ -394,6 +394,8 @@ fun WebRtcOutgoingCallDialog(
     val mgr = remember { mutableStateOf<ConsumerWebRtcAudioManager?>(null) }
     val pendingLocalIce = remember { mutableListOf<Triple<String?, Int, String>>() }
 
+    var showMicRationale by remember { mutableStateOf(!hasMicPerm) }
+
     val micLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -401,9 +403,22 @@ fun WebRtcOutgoingCallDialog(
         if (!granted) statusText = "Microphone permission required"
     }
 
+    if (showMicRationale && !hasMicPerm) {
+        com.hingoli.hub.ui.components.MicrophoneRationaleDialog(
+            onAllow = {
+                showMicRationale = false
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onDismiss = {
+                showMicRationale = false
+                statusText = "Microphone permission required for voice call"
+                onDismiss()
+            }
+        )
+    }
+
     LaunchedEffect(hasMicPerm) {
         if (!hasMicPerm) {
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return@LaunchedEffect
         }
         val engine = ConsumerWebRtcAudioManager(

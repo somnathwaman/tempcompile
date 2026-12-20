@@ -146,6 +146,8 @@ fun ConsumerIncomingCallOverlay(
         }
     }
 
+    var showIncomingMicRationale by remember { mutableStateOf(false) }
+
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasMic = granted
         if (granted && pendingAutoAnswer) {
@@ -156,10 +158,24 @@ fun ConsumerIncomingCallOverlay(
         }
     }
 
+    if (showIncomingMicRationale && !hasMic) {
+        com.hingoli.hub.ui.components.MicrophoneRationaleDialog(
+            onAllow = {
+                showIncomingMicRationale = false
+                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            onDismiss = {
+                showIncomingMicRationale = false
+                pendingAutoAnswer = false
+                statusText = "Allow microphone to answer call"
+            }
+        )
+    }
+
     fun startAnswer() {
         if (!hasMic) {
             pendingAutoAnswer = true
-            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            showIncomingMicRationale = true
             statusText = "Allow microphone permission..."
             return
         }

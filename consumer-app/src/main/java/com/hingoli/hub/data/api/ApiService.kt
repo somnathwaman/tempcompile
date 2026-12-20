@@ -682,6 +682,8 @@ interface ApiService {
     suspend fun getSellOldListings(
         @Query("q") query: String? = null,
         @Query("category_id") categoryId: Int? = null,
+        @Query("lat") lat: Double? = null,
+        @Query("lng") lng: Double? = null,
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
     ): Response<ApiResponse<SellOldListResponse>>
