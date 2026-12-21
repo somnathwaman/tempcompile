@@ -79,6 +79,31 @@ fun OldProductsMiniAppScreen(
 
     var selectedItem by remember { mutableStateOf<SellOldItem?>(null) }
     var activeCall by remember { mutableStateOf<SellOldItem?>(null) }
+    val shareScope = rememberCoroutineScope()
+    val shareOldItem: (SellOldItem) -> Unit = { item ->
+        shareScope.launch {
+            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                context = context,
+                data = com.hingoli.core.share.BusinessShareData(
+                    listingId = item.productId,
+                    title = item.productName,
+                    categoryName = "${item.displayCategory(isMr)} • ${item.conditionLabel(isMr)}",
+                    location = item.city.ifBlank { "Hingoli" },
+                    phone = item.ownerPhone,
+                    imageUrl = item.imageUrl ?: item.additionalImages.firstOrNull(),
+                    description = item.description,
+                    highlights = listOfNotNull(
+                        "₹${String.format(Locale.US, "%,.0f", item.price)}",
+                        item.brand.takeIf { it.isNotBlank() },
+                        item.conditionLabel(isMr)
+                    ),
+                    isMarathi = isMr,
+                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.oldProductUrl(item.productId),
+                    priceText = "₹${String.format(Locale.US, "%,.0f", item.price)}"
+                )
+            )
+        }
+    }
 
     // Bazaar-style scroll collapse: hide title row & category strip on scroll so ONLY compact search bar sticks at top
     val isScrolledDown by remember {
@@ -320,31 +345,6 @@ fun OldProductsMiniAppScreen(
                     }
                 }
             }
-        }
-    }
-
-    val shareOldItem: (SellOldItem) -> Unit = { item ->
-        scope.launch {
-            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
-                context = context,
-                data = com.hingoli.core.share.BusinessShareData(
-                    listingId = item.productId,
-                    title = item.productName,
-                    categoryName = "${item.displayCategory(isMr)} • ${item.conditionLabel(isMr)}",
-                    location = item.city.ifBlank { "Hingoli" },
-                    phone = item.ownerPhone,
-                    imageUrl = item.imageUrl ?: item.additionalImages.firstOrNull(),
-                    description = item.description,
-                    highlights = listOfNotNull(
-                        "₹${String.format(Locale.US, "%,.0f", item.price)}",
-                        item.brand.takeIf { it.isNotBlank() },
-                        item.conditionLabel(isMr)
-                    ),
-                    isMarathi = isMr,
-                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.oldProductUrl(item.productId),
-                    priceText = "₹${String.format(Locale.US, "%,.0f", item.price)}"
-                )
-            )
         }
     }
 

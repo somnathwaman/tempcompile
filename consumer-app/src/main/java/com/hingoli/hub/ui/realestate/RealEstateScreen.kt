@@ -80,6 +80,33 @@ fun RealEstateScreen(
 
     var selectedDetail by remember { mutableStateOf<RealEstateListingItem?>(null) }
     var activeCall by remember { mutableStateOf<RealEstateListingItem?>(null) }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val ctxForShare = androidx.compose.ui.platform.LocalContext.current
+    val shareScope = rememberCoroutineScope()
+    val shareProperty: (RealEstateListingItem) -> Unit = { prop ->
+        shareScope.launch {
+            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                context = ctxForShare,
+                data = com.hingoli.core.share.BusinessShareData(
+                    listingId = prop.propertyId,
+                    title = prop.title,
+                    categoryName = "${prop.propertyTypeLabel(isMr)} • ${prop.dealTypeLabel(isMr)}",
+                    location = prop.location.ifBlank { prop.city },
+                    phone = prop.phone,
+                    imageUrl = prop.mainImageUrl ?: prop.additionalImages.firstOrNull(),
+                    description = prop.description,
+                    highlights = listOfNotNull(
+                        prop.priceLabel.takeIf { it.isNotBlank() },
+                        prop.areaText.takeIf { it.isNotBlank() },
+                        prop.location.takeIf { it.isNotBlank() }
+                    ),
+                    isMarathi = isMr,
+                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.propertyUrl(prop.propertyId),
+                    priceText = prop.priceLabel.takeIf { it.isNotBlank() }
+                )
+            )
+        }
+    }
 
     // Bazaar-style scroll collapse: hide title row & filter rows on scroll so ONLY compact search bar sticks at top
     val isScrolledDown by remember {
@@ -369,33 +396,6 @@ fun RealEstateScreen(
                     }
                 }
             }
-        }
-    }
-
-    val hostView = androidx.compose.ui.platform.LocalView.current
-    val ctxForShare = androidx.compose.ui.platform.LocalContext.current
-    val shareProperty: (RealEstateListingItem) -> Unit = { prop ->
-        scope.launch {
-            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
-                context = ctxForShare,
-                data = com.hingoli.core.share.BusinessShareData(
-                    listingId = prop.propertyId,
-                    title = prop.title,
-                    categoryName = "${prop.propertyTypeLabel(isMr)} • ${prop.dealTypeLabel(isMr)}",
-                    location = prop.location.ifBlank { prop.city },
-                    phone = prop.phone,
-                    imageUrl = prop.mainImageUrl ?: prop.additionalImages.firstOrNull(),
-                    description = prop.description,
-                    highlights = listOfNotNull(
-                        prop.priceLabel.takeIf { it.isNotBlank() },
-                        prop.areaText.takeIf { it.isNotBlank() },
-                        prop.location.takeIf { it.isNotBlank() }
-                    ),
-                    isMarathi = isMr,
-                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.propertyUrl(prop.propertyId),
-                    priceText = prop.priceLabel.takeIf { it.isNotBlank() }
-                )
-            )
         }
     }
 
