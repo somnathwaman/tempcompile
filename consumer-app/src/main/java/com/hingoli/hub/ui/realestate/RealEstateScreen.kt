@@ -357,7 +357,8 @@ fun RealEstateScreen(
                         isMr = isMr,
                         onClick = { selectedDetail = item },
                         onCallClick = { triggerCall(item) },
-                        onChatClick = { triggerChat(item) }
+                        onChatClick = { triggerChat(item) },
+                        onShareClick = { shareProperty(item) }
                     )
                 }
                 if (state.isLoadingMore) {
@@ -371,20 +372,58 @@ fun RealEstateScreen(
         }
     }
 
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val ctxForShare = androidx.compose.ui.platform.LocalContext.current
+    val shareProperty: (RealEstateListingItem) -> Unit = { prop ->
+        scope.launch {
+            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                context = ctxForShare,
+                data = com.hingoli.core.share.BusinessShareData(
+                    listingId = prop.propertyId,
+                    title = prop.title,
+                    categoryName = "${prop.propertyTypeLabel(isMr)} • ${prop.dealTypeLabel(isMr)}",
+                    location = prop.location.ifBlank { prop.city },
+                    phone = prop.phone,
+                    imageUrl = prop.mainImageUrl ?: prop.additionalImages.firstOrNull(),
+                    description = prop.description,
+                    highlights = listOfNotNull(
+                        prop.priceLabel.takeIf { it.isNotBlank() },
+                        prop.areaText.takeIf { it.isNotBlank() },
+                        prop.location.takeIf { it.isNotBlank() }
+                    ),
+                    isMarathi = isMr,
+                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.propertyUrl(prop.propertyId),
+                    priceText = prop.priceLabel.takeIf { it.isNotBlank() }
+                )
+            )
+        }
+    }
+
     selectedDetail?.let { prop ->
         val propPhotos = remember(prop.propertyId) { prop.allPhotos() }
         val propPager = rememberPagerState(pageCount = { maxOf(1, propPhotos.size) })
         val propScope = rememberCoroutineScope()
-        val navBottomPadding = WindowInsets.navigationBars
+        val navDensity = androidx.compose.ui.platform.LocalDensity.current
+        val composeNavBottom = WindowInsets.navigationBars
             .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
             .asPaddingValues()
             .calculateBottomPadding()
+        val activityNavBottom = remember(hostView) {
+            val act = (ctxForShare as? android.app.Activity) ?: (ctxForShare as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
+            val px = act?.window?.decorView?.let { dv ->
+                androidx.core.view.ViewCompat.getRootWindowInsets(dv)
+                    ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+                    ?.bottom ?: 0
+            } ?: 0
+            with(navDensity) { px.toDp() }
+        }
+        val navBottomPadding = maxOf(composeNavBottom, activityNavBottom)
 
         Dialog(
             onDismissRequest = { selectedDetail = null },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
+                decorFitsSystemWindows = true
             )
         ) {
             Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
@@ -400,6 +439,9 @@ fun RealEstateScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(prop.title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(prop.propertyTypeLabel(isMr), fontSize = 11.5.sp, color = SlateGray)
+                            }
+                            IconButton(onClick = { shareProperty(prop) }) {
+                                Icon(Icons.Default.Share, contentDescription = "Share", tint = RealtyEmerald)
                             }
                         }
                         HorizontalDivider(color = BorderLight)
@@ -545,7 +587,8 @@ private fun RealEstatePropertyCard(
     isMr: Boolean,
     onClick: () -> Unit,
     onCallClick: () -> Unit,
-    onChatClick: () -> Unit
+    onChatClick: () -> Unit,
+    onShareClick: () -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -624,20 +667,29 @@ private fun RealEstatePropertyCard(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFFE0F2FE),
-                    modifier = Modifier.size(38.dp).clickable(onClick = onChatClick)
+                    color = Color(0xFFF1F5F9),
+                    modifier = Modifier.size(36.dp).clickable(onClick = onShareClick)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Chat, contentDescription = "Chat", tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Share, contentDescription = "Share", tint = DarkSlate, modifier = Modifier.size(17.dp))
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFE0F2FE),
+                    modifier = Modifier.size(36.dp).clickable(onClick = onChatClick)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Chat, contentDescription = "Chat", tint = Color(0xFF0284C7), modifier = Modifier.size(17.dp))
                     }
                 }
                 Surface(
                     shape = CircleShape,
                     color = Color(0xFFECFDF5),
-                    modifier = Modifier.size(38.dp).clickable(onClick = onCallClick)
+                    modifier = Modifier.size(36.dp).clickable(onClick = onCallClick)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Call, contentDescription = "Call", tint = RealtyEmerald, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Call, contentDescription = "Call", tint = RealtyEmerald, modifier = Modifier.size(17.dp))
                     }
                 }
             }

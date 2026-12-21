@@ -288,12 +288,23 @@ function hc_calculate_dynamic_fare(
     ?float $pickupLat = null,
     ?float $pickupLng = null,
     ?float $dropLat = null,
-    ?float $dropLng = null
+    ?float $dropLng = null,
+    ?int $passengerCount = null
 ): array {
     $vt = strtolower(trim($vehicleType));
     if (!in_array($vt, ['auto', 'cab', 'tempo'], true)) {
         $vt = str_contains($vt, 'cab') || str_contains($vt, 'car') ? 'cab' : (str_contains($vt, 'tempo') ? 'tempo' : 'auto');
     }
+
+    // Load DB rule up front so default/max passenger caps always come from backend DB
+    $rStmt = $db->prepare("SELECT * FROM ride_fare_rules WHERE vehicle_type = ? AND is_active = 1 LIMIT 1");
+    $rStmt->execute([$vt]);
+    $rule = $rStmt->fetch();
+    $defaultPax = $rule ? max(1, (int)($rule['default_passengers'] ?? ($vt === 'cab' ? 4 : ($vt === 'tempo' ? 2 : 3)))) : ($vt === 'cab' ? 4 : ($vt === 'tempo' ? 2 : 3));
+    $maxPax = $rule ? max(1, (int)($rule['max_passengers'] ?? $defaultPax)) : $defaultPax;
+    $ruleBasePax = $rule ? max(1, (int)($rule['base_passengers'] ?? $defaultPax)) : $defaultPax;
+    $rulePaxDelta = $rule ? (float)($rule['per_passenger_delta'] ?? 0.0) : 0.0;
+    $effectivePax = $passengerCount !== null ? max(1, min($maxPax, $passengerCount)) : $defaultPax;
 
     // 1. Check stop-to-stop fixed fare override first (bidirectional match!)
     if ($pickupLat !== null && $pickupLng !== null && $dropLat !== null && $dropLng !== null) {
@@ -306,9 +317,13 @@ function hc_calculate_dynamic_fare(
             $rev = hc_haversine_km($pickupLat, $pickupLng, (float)$ov['to_lat'], (float)$ov['to_lng']) <= $rad
                 && hc_haversine_km($dropLat, $dropLng, (float)$ov['from_lat'], (float)$ov['from_lng']) <= $rad;
             if ($fwd || $rev) {
+                $ovBasePax = max(1, (int)($ov['base_passengers'] ?? $defaultPax));
+                $ovPaxDelta = (float)($ov['per_passenger_delta'] ?? $rulePaxDelta);
+                $fare = max(1.0, (float)$ov['fixed_fare'] + (($effectivePax - $ovBasePax) * $ovPaxDelta));
                 return [
-                    'fare' => round((float)$ov['fixed_fare'], 0),
+                    'fare' => round($fare, 0),
                     'vehicle_type' => $vt,
+                    'passenger_count' => $effectivePax,
                     'source' => 'stop_override',
                     'override_label' => $ov['from_label'] . ' ↔ ' . $ov['to_label'],
                 ];
@@ -316,10 +331,7 @@ function hc_calculate_dynamic_fare(
         }
     }
 
-    // 2. Fallback to dynamic DB distance rule
-    $rStmt = $db->prepare("SELECT * FROM ride_fare_rules WHERE vehicle_type = ? AND is_active = 1 LIMIT 1");
-    $rStmt->execute([$vt]);
-    $rule = $rStmt->fetch();
+    // 2. Fallback to dynamic DB distance rule (base + per-km + per-passenger adjustment)
     $baseFare = $rule ? (float)$rule['base_fare'] : ($vt === 'cab' ? 60.0 : ($vt === 'tempo' ? 150.0 : 25.0));
     $baseDist = $rule ? (float)$rule['base_distance_km'] : ($vt === 'auto' ? 1.5 : 2.0);
     $perKm = $rule ? (float)$rule['per_km_rate'] : ($vt === 'cab' ? 18.0 : ($vt === 'tempo' ? 30.0 : 12.0));
@@ -327,17 +339,22 @@ function hc_calculate_dynamic_fare(
     $nightMult = $rule ? (float)$rule['night_multiplier'] : 1.0;
 
     $extraKm = max(0.0, $distanceKm - $baseDist);
-    $fare = $baseFare + ($extraKm * $perKm);
+    $fare = $baseFare + ($extraKm * $perKm) + (($effectivePax - $ruleBasePax) * $rulePaxDelta);
     // Explicitly evaluate night hours in IST (Asia/Kolkata), NOT server UTC!
     $hourIst = (int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('G');
     if ($nightMult > 1.0 && ($hourIst >= 23 || $hourIst < 5)) {
         $fare *= $nightMult;
     }
-    $fare = max($minFare, $fare);
+    if ($rulePaxDelta < 0.0 && $effectivePax < $ruleBasePax) {
+        $fare = max(10.0, $fare);
+    } else {
+        $fare = max($minFare, $fare);
+    }
 
     return [
         'fare' => round($fare, 0),
         'vehicle_type' => $vt,
+        'passenger_count' => $effectivePax,
         'source' => 'distance_rule',
         'override_label' => null,
     ];
@@ -348,8 +365,8 @@ function handleRideFares(string $method, array $subSegments = []): void {
     $action = $subSegments[0] ?? 'fare-config';
 
     if ($method === 'GET' && $action === 'fare-config') {
-        $rules = $db->query("SELECT vehicle_type, base_fare, base_distance_km, per_km_rate, per_min_rate, min_fare, night_multiplier FROM ride_fare_rules WHERE is_active = 1 ORDER BY rule_id")->fetchAll();
-        $stops = $db->query("SELECT override_id, vehicle_type, from_label, to_label, from_lat, from_lng, to_lat, to_lng, radius_km, fixed_fare FROM ride_stop_fares WHERE is_active = 1 ORDER BY override_id")->fetchAll();
+        $rules = $db->query("SELECT vehicle_type, base_fare, base_distance_km, per_km_rate, per_min_rate, min_fare, night_multiplier, default_passengers, max_passengers, base_passengers, per_passenger_delta FROM ride_fare_rules WHERE is_active = 1 ORDER BY rule_id")->fetchAll();
+        $stops = $db->query("SELECT override_id, vehicle_type, from_label, to_label, from_lat, from_lng, to_lat, to_lng, radius_km, fixed_fare, base_passengers, per_passenger_delta FROM ride_stop_fares WHERE is_active = 1 ORDER BY override_id")->fetchAll();
         successResponse([
             'rules' => array_map(fn($r) => [
                 'vehicle_type' => (string)$r['vehicle_type'],
@@ -359,6 +376,10 @@ function handleRideFares(string $method, array $subSegments = []): void {
                 'per_min_rate' => (float)$r['per_min_rate'],
                 'min_fare' => (float)$r['min_fare'],
                 'night_multiplier' => (float)$r['night_multiplier'],
+                'default_passengers' => (int)($r['default_passengers'] ?? ($r['vehicle_type'] === 'cab' ? 4 : 3)),
+                'max_passengers' => (int)($r['max_passengers'] ?? ($r['vehicle_type'] === 'cab' ? 4 : 3)),
+                'base_passengers' => (int)($r['base_passengers'] ?? ($r['vehicle_type'] === 'cab' ? 4 : 3)),
+                'per_passenger_delta' => (float)($r['per_passenger_delta'] ?? 0.0),
             ], $rules),
             'stop_fares' => array_map(fn($s) => [
                 'override_id' => (int)$s['override_id'],
@@ -371,6 +392,8 @@ function handleRideFares(string $method, array $subSegments = []): void {
                 'to_lng' => (float)$s['to_lng'],
                 'radius_km' => (float)$s['radius_km'],
                 'fixed_fare' => (float)$s['fixed_fare'],
+                'base_passengers' => (int)($s['base_passengers'] ?? ($s['vehicle_type'] === 'cab' ? 4 : 3)),
+                'per_passenger_delta' => (float)($s['per_passenger_delta'] ?? 0.0),
             ], $stops),
         ]);
         return;
@@ -382,14 +405,15 @@ function handleRideFares(string $method, array $subSegments = []): void {
         $pLng = isset($b['pickup_lng']) ? (float)$b['pickup_lng'] : null;
         $dLat = isset($b['drop_lat']) ? (float)$b['drop_lat'] : null;
         $dLng = isset($b['drop_lng']) ? (float)$b['drop_lng'] : null;
+        $pax = isset($b['passenger_count']) ? (int)$b['passenger_count'] : null;
         $dist = isset($b['distance_km']) ? (float)$b['distance_km'] : (
             ($pLat && $pLng && $dLat && $dLng) ? hc_haversine_km($pLat, $pLng, $dLat, $dLng) * 1.25 : 0.0
         );
         successResponse([
             'distance_km' => round($dist, 2),
-            'auto' => hc_calculate_dynamic_fare($db, 'auto', $dist, $pLat, $pLng, $dLat, $dLng),
-            'cab' => hc_calculate_dynamic_fare($db, 'cab', $dist, $pLat, $pLng, $dLat, $dLng),
-            'tempo' => hc_calculate_dynamic_fare($db, 'tempo', $dist, $pLat, $pLng, $dLat, $dLng),
+            'auto' => hc_calculate_dynamic_fare($db, 'auto', $dist, $pLat, $pLng, $dLat, $dLng, $pax),
+            'cab' => hc_calculate_dynamic_fare($db, 'cab', $dist, $pLat, $pLng, $dLat, $dLng, $pax),
+            'tempo' => hc_calculate_dynamic_fare($db, 'tempo', $dist, $pLat, $pLng, $dLat, $dLng, $pax),
         ]);
         return;
     }
@@ -599,10 +623,16 @@ function handleBookings(string $method, array $subSegments = []): void {
             default => 'auto_rider',
         };
 
-        // Server-authoritative dynamic fare calculation (stop-to-stop override OR distance rule)
+        // Server-authoritative dynamic fare calculation (stop-to-stop override OR distance rule + passenger count)
+        $passengerCount = null;
+        if ($isLiveRide) {
+            $maxPaxCap = ($vehicleCategory === 'cab') ? 4 : (($vehicleCategory === 'tempo') ? 2 : 3);
+            $rawPax = isset($body['passenger_count']) && $body['passenger_count'] !== null ? (int)$body['passenger_count'] : $maxPaxCap;
+            $passengerCount = max(1, min($maxPaxCap, $rawPax));
+        }
         if ($isLiveRide && $dropLat !== null && $dropLng !== null && $vehicleCategory !== null) {
             $estDist = ($distanceKm !== null && $distanceKm > 0) ? $distanceKm : (hc_haversine_km($pickupLat, $pickupLng, $dropLat, $dropLng) * 1.25);
-            $calc = hc_calculate_dynamic_fare($db, $vehicleCategory, $estDist, $pickupLat, $pickupLng, $dropLat, $dropLng);
+            $calc = hc_calculate_dynamic_fare($db, $vehicleCategory, $estDist, $pickupLat, $pickupLng, $dropLat, $dropLng, $passengerCount);
             if ($calc['fare'] > 0) {
                 $amount = (float)$calc['fare'];
             }
@@ -616,14 +646,14 @@ function handleBookings(string $method, array $subSegments = []): void {
         $stmt = $db->prepare("
             INSERT INTO service_bookings
             (user_id, listing_id, listing_title, booking_type, selected_items, scheduled_date, time_slot,
-             pickup_location, drop_location, vehicle_type, vehicle_category, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
+             pickup_location, drop_location, vehicle_type, vehicle_category, passenger_count, ride_pin, pickup_lat, pickup_lng, drop_lat, drop_lng, distance_km,
              offer_expires_at, estimated_amount, payment_mode, status, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $offerExpiresSql, ?, 'pay_after_service', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, $offerExpiresSql, ?, 'pay_after_service', ?, ?)
         ");
         $stmt->execute([
             $userId, $listingId, $title, $bookingType, $selectedItems ?: null,
             $scheduledDate ?: null, $timeSlot ?: null, $pickup ?: null, $drop ?: null,
-            $vehicle ?: null, $vehicleCategory, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
+            $vehicle ?: null, $vehicleCategory, $passengerCount, $ridePin, $pickupLat, $pickupLng, $dropLat, $dropLng, $distanceKm,
             $amount, $initialStatus, $notes ?: null
         ]);
         $id = (int)$db->lastInsertId();
@@ -678,7 +708,7 @@ function handleBookings(string $method, array $subSegments = []): void {
                 if (!empty($candIds)) {
                     $idsOnly = array_column($candIds, 'partner_id');
                     $ph = implode(',', array_fill(0, count($idsOnly), '?'));
-                    $tokSt = $db->prepare("SELECT p.partner_id, p.name, COALESCE(t.fcm_token, p.fcm_token) AS fcm_token FROM partner_profiles p LEFT JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id WHERE p.partner_id IN ($ph) AND p.is_online = 1");
+                    $tokSt = $db->prepare("SELECT p.partner_id, p.name, COALESCE(t.fcm_token, p.fcm_token) AS fcm_token FROM partner_profiles p LEFT JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id WHERE p.partner_id IN ($ph) AND p.is_online = 1 AND p.phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9999999999','9595340264','9595340265')");
                     $tokSt->execute($idsOnly);
                     $nearbyCaptains = $tokSt->fetchAll();
                 }

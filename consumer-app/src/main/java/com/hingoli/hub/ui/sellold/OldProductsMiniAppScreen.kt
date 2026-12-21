@@ -303,6 +303,7 @@ fun OldProductsMiniAppScreen(
                                 item = item,
                                 isMr = isMr,
                                 onClick = { selectedItem = item },
+                                onShareClick = { shareOldItem(item) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -322,6 +323,31 @@ fun OldProductsMiniAppScreen(
         }
     }
 
+    val shareOldItem: (SellOldItem) -> Unit = { item ->
+        scope.launch {
+            com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                context = context,
+                data = com.hingoli.core.share.BusinessShareData(
+                    listingId = item.productId,
+                    title = item.productName,
+                    categoryName = "${item.displayCategory(isMr)} • ${item.conditionLabel(isMr)}",
+                    location = item.city.ifBlank { "Hingoli" },
+                    phone = item.ownerPhone,
+                    imageUrl = item.imageUrl ?: item.additionalImages.firstOrNull(),
+                    description = item.description,
+                    highlights = listOfNotNull(
+                        "₹${String.format(Locale.US, "%,.0f", item.price)}",
+                        item.brand.takeIf { it.isNotBlank() },
+                        item.conditionLabel(isMr)
+                    ),
+                    isMarathi = isMr,
+                    customShareUrl = com.hingoli.core.deeplink.HingoliDeepLink.oldProductUrl(item.productId),
+                    priceText = "₹${String.format(Locale.US, "%,.0f", item.price)}"
+                )
+            )
+        }
+    }
+
     selectedItem?.let { item ->
         OldProductFullDetailDialog(
             item = item,
@@ -331,7 +357,8 @@ fun OldProductsMiniAppScreen(
             onChatClick = {
                 selectedItem = null
                 triggerChat(item)
-            }
+            },
+            onShareClick = { shareOldItem(item) }
         )
     }
 
@@ -352,6 +379,7 @@ private fun OldProductGridCard(
     item: SellOldItem,
     isMr: Boolean,
     onClick: () -> Unit,
+    onShareClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extraCount = item.additionalImages.count { it.isNotBlank() && it != item.imageUrl }
@@ -413,13 +441,27 @@ private fun OldProductGridCard(
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    text = "₹${String.format(Locale.US, "%,.0f", item.price)}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = OldAmberDark,
-                    maxLines = 1
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "₹${String.format(Locale.US, "%,.0f", item.price)}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = OldAmberDark,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Share",
+                        tint = SlateGray,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable(onClick = onShareClick)
+                    )
+                }
                 Text(
                     text = item.productName,
                     fontSize = 12.5.sp,
@@ -469,22 +511,35 @@ private fun OldProductFullDetailDialog(
     isMr: Boolean,
     onDismiss: () -> Unit,
     onCallClick: () -> Unit,
-    onChatClick: () -> Unit
+    onChatClick: () -> Unit,
+    onShareClick: () -> Unit = {}
 ) {
     val photos = remember(item.productId) { item.allPhotos() }
     val pagerState = rememberPagerState(pageCount = { maxOf(1, photos.size) })
     val scope = rememberCoroutineScope()
     val distLabel = item.formattedDistance(isMr)
-    val navBottomPadding = WindowInsets.navigationBars
+    val hostCtx = androidx.compose.ui.platform.LocalContext.current
+    val navDensity = androidx.compose.ui.platform.LocalDensity.current
+    val composeNavBottom = WindowInsets.navigationBars
         .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
         .asPaddingValues()
         .calculateBottomPadding()
+    val activityNavBottom = remember(hostCtx) {
+        val act = (hostCtx as? android.app.Activity) ?: (hostCtx as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
+        val px = act?.window?.decorView?.let { dv ->
+            androidx.core.view.ViewCompat.getRootWindowInsets(dv)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+                ?.bottom ?: 0
+        } ?: 0
+        with(navDensity) { px.toDp() }
+    }
+    val navBottomPadding = maxOf(composeNavBottom, activityNavBottom)
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = true
         )
     ) {
         Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
@@ -513,6 +568,9 @@ private fun OldProductFullDetailDialog(
                                 color = SlateGray,
                                 maxLines = 1
                             )
+                        }
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share", tint = OldAmberDark)
                         }
                     }
                     HorizontalDivider(color = BorderLight)

@@ -303,6 +303,8 @@ fun CityTransportScreen(
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
+    var autoPassengers by remember { mutableIntStateOf(3) }
+    var cabPassengers by remember { mutableIntStateOf(4) }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
     var hasAutoSnappedGps by remember { mutableStateOf(sharedGps != null) }
     var isPickupClearedByUser by remember { mutableStateOf(false) }
@@ -411,13 +413,19 @@ fun CityTransportScreen(
     val etaMins = remember(distanceKm, routeDurationMins) {
         if (distanceKm <= 0.0) 0 else routeDurationMins ?: kotlin.math.round(distanceKm * 3.4).toInt().coerceIn(4, 45)
     }
-    val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
-        val baseFallback = if (distanceKm <= 0.0) 25.0 else calculateAutoFare(distanceKm)
-        viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback)
+    val autoMaxPax = remember(uiState.rideFareConfig) {
+        uiState.rideFareConfig?.rules?.firstOrNull { it.vehicleType == "auto" }?.maxPassengers?.coerceIn(1, 6) ?: 3
     }
-    val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
+    val cabMaxPax = remember(uiState.rideFareConfig) {
+        uiState.rideFareConfig?.rules?.firstOrNull { it.vehicleType == "cab" }?.maxPassengers?.coerceIn(1, 8) ?: 4
+    }
+    val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, autoPassengers) {
+        val baseFallback = if (distanceKm <= 0.0) 25.0 else calculateAutoFare(distanceKm)
+        viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, autoPassengers)
+    }
+    val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, cabPassengers) {
         val baseFallback = if (distanceKm <= 0.0) 60.0 else calculateCabFare(distanceKm)
-        viewModel.calculateDynamicFare("cab", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback)
+        viewModel.calculateDynamicFare("cab", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, cabPassengers)
     }
 
     val showRates = pickupText.isNotBlank() && dropPoint != null
@@ -1076,29 +1084,67 @@ fun CityTransportScreen(
                                                     }
                                                 }
 
-                                                val maxPersons = if (key == "Cab") 4 else 3
+                                                val isCabRow = key == "Cab"
+                                                val maxPersons = if (isCabRow) cabMaxPax else autoMaxPax
+                                                val currentPersons = (if (isCabRow) cabPassengers else autoPassengers).coerceIn(1, maxPersons)
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = if (active) StatusIndigoBg else SurfaceMuted,
                                                     border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else InputBorder)
                                                 ) {
                                                     Row(
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
                                                         verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                                                     ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(22.dp)
+                                                                .clip(CircleShape)
+                                                                .clickable(enabled = currentPersons > 1) {
+                                                                    selectedVehicleKey = key
+                                                                    if (isCabRow) cabPassengers = (currentPersons - 1).coerceAtLeast(1)
+                                                                    else autoPassengers = (currentPersons - 1).coerceAtLeast(1)
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.KeyboardArrowLeft,
+                                                                contentDescription = "Decrease persons",
+                                                                tint = if (currentPersons > 1) PravasThemeColor else DisabledButton,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
                                                         Icon(
                                                             imageVector = Icons.Default.Person,
-                                                            contentDescription = "Max persons",
+                                                            contentDescription = "Persons",
                                                             tint = if (active) PravasThemeColor else TextSecondary,
                                                             modifier = Modifier.size(13.dp)
                                                         )
                                                         Text(
-                                                            text = "$maxPersons person",
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold,
+                                                            text = "$currentPersons",
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
                                                             color = if (active) PravasThemeColor else DarkSlate
                                                         )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(22.dp)
+                                                                .clip(CircleShape)
+                                                                .clickable(enabled = currentPersons < maxPersons) {
+                                                                    selectedVehicleKey = key
+                                                                    if (isCabRow) cabPassengers = (currentPersons + 1).coerceAtMost(maxPersons)
+                                                                    else autoPassengers = (currentPersons + 1).coerceAtMost(maxPersons)
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.KeyboardArrowRight,
+                                                                contentDescription = "Increase persons",
+                                                                tint = if (currentPersons < maxPersons) PravasThemeColor else DisabledButton,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
                                                     }
                                                 }
 
@@ -1132,7 +1178,7 @@ fun CityTransportScreen(
                                                 validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
                                             } else {
                                                 validationTip = null
-                                                val passengerCount = if (selectedVehicleKey == "Cab") 4 else 3
+                                                val passengerCount = if (selectedVehicleKey == "Cab") cabPassengers.coerceIn(1, cabMaxPax) else autoPassengers.coerceIn(1, autoMaxPax)
                                                 viewModel.createBooking(
                                                     listingTitle = selectedVehicleLabel,
                                                     bookingType = "transport",
@@ -1142,6 +1188,7 @@ fun CityTransportScreen(
                                                     pickupLocation = pickupPoint.label,
                                                     dropLocation = dpPt.label,
                                                     vehicleType = selectedVehicleKey,
+                                                    passengerCount = passengerCount,
                                                     estimatedAmount = selectedFare,
                                                     pickupLat = pickupPoint.lat,
                                                     pickupLng = pickupPoint.lng,

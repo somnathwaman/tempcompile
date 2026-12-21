@@ -242,6 +242,8 @@ object HingoliDeepLink {
     fun transportUrl(vehicle: String? = null): String =
         if (vehicle.isNullOrBlank()) "$BASE_WEB_URL/auto" else "$BASE_WEB_URL/auto?vehicle=${encode(vehicle)}"
     fun listingUrl(listingId: Long): String = "$BASE_WEB_URL/listing/$listingId"
+    fun propertyUrl(propertyId: Long): String = "$BASE_WEB_URL/open?type=property&id=$propertyId"
+    fun oldProductUrl(productId: Long): String = "$BASE_WEB_URL/product/$productId?condition=old"
     fun listingsCategoryUrl(type: String, categoryId: Int, name: String): String =
         "$BASE_WEB_URL/listings/${encode(type)}/$categoryId/${encode(name)}"
     fun productUrl(productId: Long, condition: String = "auto"): String =

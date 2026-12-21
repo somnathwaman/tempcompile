@@ -93,6 +93,7 @@ data class CreateBookingRequest(
     @SerializedName("pickup_location") val pickupLocation: String = "",
     @SerializedName("drop_location") val dropLocation: String = "",
     @SerializedName("vehicle_type") val vehicleType: String = "",
+    @SerializedName("passenger_count") val passengerCount: Int? = null,
     @SerializedName("pickup_lat") val pickupLat: Double? = null,
     @SerializedName("pickup_lng") val pickupLng: Double? = null,
     @SerializedName("drop_lat") val dropLat: Double? = null,
@@ -108,7 +109,11 @@ data class RideFareRuleDto(
     @SerializedName("base_distance_km") val baseDistanceKm: Double = 1.5,
     @SerializedName("per_km_rate") val perKmRate: Double = 12.0,
     @SerializedName("min_fare") val minFare: Double = 25.0,
-    @SerializedName("night_multiplier") val nightMultiplier: Double = 1.0
+    @SerializedName("night_multiplier") val nightMultiplier: Double = 1.0,
+    @SerializedName("default_passengers") val defaultPassengers: Int = 3,
+    @SerializedName("max_passengers") val maxPassengers: Int = 3,
+    @SerializedName("base_passengers") val basePassengers: Int = 3,
+    @SerializedName("per_passenger_delta") val perPassengerDelta: Double = 0.0
 )
 
 data class RideStopFareDto(
@@ -121,7 +126,9 @@ data class RideStopFareDto(
     @SerializedName("to_lat") val toLat: Double = 0.0,
     @SerializedName("to_lng") val toLng: Double = 0.0,
     @SerializedName("radius_km") val radiusKm: Double = 0.6,
-    @SerializedName("fixed_fare") val fixedFare: Double = 25.0
+    @SerializedName("fixed_fare") val fixedFare: Double = 25.0,
+    @SerializedName("base_passengers") val basePassengers: Int = 3,
+    @SerializedName("per_passenger_delta") val perPassengerDelta: Double = 0.0
 )
 
 data class RideFareConfigDto(

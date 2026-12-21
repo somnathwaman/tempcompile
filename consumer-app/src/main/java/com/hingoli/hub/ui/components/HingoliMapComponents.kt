@@ -846,11 +846,8 @@ fun HingoliMapView(
     var onRoadNearbyFleet by remember { mutableStateOf<List<NearbyMapVehicle>>(emptyList()) }
 
     LaunchedEffect(showNearbyVehicles, anchorCacheKey) {
-        if (showNearbyVehicles) {
-            onRoadNearbyFleet = fetchOnRoadNearbyVehicles(vehicleAnchor)
-        } else {
-            onRoadNearbyFleet = emptyList()
-        }
+        // Real live captains only — dummy road-loop vehicles removed
+        onRoadNearbyFleet = emptyList()
     }
 
     Box(
@@ -873,7 +870,7 @@ fun HingoliMapView(
                 val mapProperties = remember(mapTypeSatellite, hasLocationPermission) {
                     MapProperties(
                         mapType = if (mapTypeSatellite) MapType.HYBRID else MapType.NORMAL,
-                        isMyLocationEnabled = hasLocationPermission,
+                        isMyLocationEnabled = hasLocationPermission && liveUserLocation == null,
                         isTrafficEnabled = true
                     )
                 }
@@ -979,7 +976,27 @@ fun HingoliMapView(
                         onMapCoordinateTap?.invoke(GeoPointWithFallback(latLng.latitude, latLng.longitude))
                     }
                 ) {
-                    if (pickupPoint != null) {
+                    val pickupMatchesLiveGps = pickupPoint != null && liveUserLocation != null &&
+                        kotlin.math.abs(pickupPoint.lat - liveUserLocation.lat) < 0.00025 &&
+                        kotlin.math.abs(pickupPoint.lng - liveUserLocation.lng) < 0.00025
+                    if (liveUserLocation != null && hasLocationPermission) {
+                        val blueDotIcon = remember(density.density) {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createGoogleBlueDotBitmap(density.density)) }.getOrNull()
+                        }
+                        if (blueDotIcon != null) {
+                            Marker(
+                                state = remember(liveUserLocation.lat, liveUserLocation.lng) {
+                                    MarkerState(position = LatLng(liveUserLocation.lat, liveUserLocation.lng))
+                                },
+                                title = "Your Location",
+                                anchor = Offset(0.5f, 0.5f),
+                                flat = true,
+                                zIndex = 2f,
+                                icon = blueDotIcon
+                            )
+                        }
+                    }
+                    if (pickupPoint != null && (!pickupMatchesLiveGps || dropPoint != null)) {
                         Marker(
                             state = remember(pickupPoint.lat, pickupPoint.lng) {
                                 MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng))
@@ -997,7 +1014,8 @@ fun HingoliMapView(
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
                     }
-                    val vehiclesToShow = if (liveCaptains.isNotEmpty()) liveCaptains else onRoadNearbyFleet
+                    // Show ONLY real live captains from Firebase RTDB / DB (zero dummy vehicles!)
+                    val vehiclesToShow = liveCaptains
                     if (showNearbyVehicles && isMapLoaded && vehiclesToShow.isNotEmpty()) {
                         val autoIcon = remember(density.density) {
                             runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap(density.density)) }.getOrNull()
@@ -1542,6 +1560,25 @@ private suspend fun fetchOnRoadNearbyVehicles(anchor: HingoliGeoPoint): List<Nea
         VERIFIED_HINGOLI_ROAD_VEHICLES
     }
 
+private fun createGoogleBlueDotBitmap(density: Float = 3f): android.graphics.Bitmap {
+    val size = (42f * density).roundToInt().coerceAtLeast(64)
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val cx = size / 2f
+    val cy = size / 2f
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    // Soft Google-style translucent blue halo
+    paint.color = android.graphics.Color.argb(58, 26, 115, 232)
+    canvas.drawCircle(cx, cy, size * 0.44f, paint)
+    // Crisp white border ring
+    paint.color = android.graphics.Color.WHITE
+    canvas.drawCircle(cx, cy, size * 0.23f, paint)
+    // Google Maps primary blue dot (#1A73E8)
+    paint.color = android.graphics.Color.parseColor("#1A73E8")
+    canvas.drawCircle(cx, cy, size * 0.17f, paint)
+    return bmp
+}
+
 private fun createAutoMarkerBitmap(density: Float = 3f): android.graphics.Bitmap {
     val scale = (density / 3f).coerceIn(0.85f, 1.25f)
     val w = (64f * scale).roundToInt().coerceAtLeast(48)
@@ -1675,6 +1712,21 @@ fun HingoliLocationPickerSheet(
         }
     }
 
+    val hostDensity = LocalDensity.current
+    val activityNavBottom = remember(context) {
+        val act = (context as? android.app.Activity) ?: (context as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
+        val px = act?.window?.decorView?.let { dv ->
+            androidx.core.view.ViewCompat.getRootWindowInsets(dv)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+                ?.bottom ?: 0
+        } ?: 0
+        with(hostDensity) { px.toDp() }
+    }
+    val sheetNavBottom = maxOf(
+        WindowInsets.navigationBars.union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)).asPaddingValues().calculateBottomPadding(),
+        activityNavBottom
+    )
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1687,14 +1739,13 @@ fun HingoliLocationPickerSheet(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(onClick = onDismiss)
-                .navigationBarsPadding()
                 .imePadding(),
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 6.dp)
+                    .heightIn(max = 590.dp)
                     .clickable(enabled = false, onClick = {}),
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 color = Color.White,
@@ -1703,8 +1754,14 @@ fun HingoliLocationPickerSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(bottom = maxOf(16.dp, sheetNavBottom + 12.dp))
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .verticalScroll(scrollState)
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -2037,8 +2094,10 @@ fun HingoliLocationPickerSheet(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
+                    }
+                }
+                if (!isSearchFocused) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Button(
                             onClick = {
                                 if (!isPinOutsideHingoli && isInsideHingoliCity(selectedPinPoint.lat, selectedPinPoint.lng)) {
@@ -2050,7 +2109,7 @@ fun HingoliLocationPickerSheet(
                             enabled = !isPinOutsideHingoli,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp),
+                                .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                         ) {
@@ -2063,6 +2122,7 @@ fun HingoliLocationPickerSheet(
                             )
                         }
                     }
+                }
                 }
             }
         }

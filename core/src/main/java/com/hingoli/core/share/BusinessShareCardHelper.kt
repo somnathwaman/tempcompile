@@ -31,7 +31,9 @@ data class BusinessShareData(
     val imageUrl: String? = null,
     val description: String? = null,
     val highlights: List<String> = emptyList(),
-    val isMarathi: Boolean = true
+    val isMarathi: Boolean = true,
+    val customShareUrl: String? = null,
+    val priceText: String? = null
 )
 
 /**
@@ -45,7 +47,7 @@ object BusinessShareCardHelper {
     private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
 
     suspend fun shareBusinessCard(context: Context, data: BusinessShareData) {
-        val listingUrl = HingoliDeepLink.listingUrl(data.listingId)
+        val listingUrl = data.customShareUrl?.takeIf { it.isNotBlank() } ?: HingoliDeepLink.listingUrl(data.listingId)
         val shareCaption = buildCaption(data, listingUrl)
 
         val imageUri: Uri? = withContext(Dispatchers.IO) {
@@ -96,6 +98,9 @@ object BusinessShareCardHelper {
         append("*$cleanTitle*$verifiedTag\n")
         if (data.categoryName.isNotBlank()) {
             append("🏷️ ${data.categoryName}\n")
+        }
+        if (!data.priceText.isNullOrBlank()) {
+            append("💰 ${data.priceText}\n")
         }
         if (data.rating > 0.0) {
             val revTxt = if (data.reviewCount > 0) " (${data.reviewCount})" else ""
@@ -235,7 +240,7 @@ object BusinessShareCardHelper {
             )
         }
 
-        // Category pill pinned near bottom-left of hero image
+        // Category + Price pill pinned near bottom-left of hero image
         if (data.categoryName.isNotBlank()) {
             drawPill(
                 canvas = canvas,
@@ -245,6 +250,23 @@ object BusinessShareCardHelper {
                 bgColor = Color.parseColor("#EA580C"),
                 textColor = Color.WHITE,
                 textSize = 26f,
+                bold = true
+            )
+        }
+        if (!data.priceText.isNullOrBlank()) {
+            val ptPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 30f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val pw = ptPaint.measureText(data.priceText) + 48f
+            drawPill(
+                canvas = canvas,
+                text = data.priceText,
+                left = CARD_W - cardMargin - 30f - pw,
+                top = heroBottom - 78f,
+                bgColor = Color.parseColor("#065F46"),
+                textColor = Color.WHITE,
+                textSize = 30f,
                 bold = true
             )
         }

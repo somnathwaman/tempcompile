@@ -2042,10 +2042,11 @@ fun PartnerInboxScreen(
                 if (inboxTab == 0) {
                 if (supPartnerId > 0L && !isSupportOp) {
                     item(key = "pinned_partner_support") {
+                        val supUnread = (existingSupportThread?.unreadPartner ?: 0) > 0
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFFF0FDF4),
-                            border = BorderStroke(1.dp, Color(0xFF86EFAC)),
+                            color = if (supUnread) Color(0xFFEFF6FF) else Color.White,
+                            border = BorderStroke(1.dp, if (supUnread) PartnerBlue else PartnerBorder),
                             modifier = Modifier.fillMaxWidth().clickable {
                                 if (existingSupportThread != null) onOpenThread(existingSupportThread)
                                 else onOpenSupportChat()
@@ -2056,29 +2057,43 @@ fun PartnerInboxScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF047857)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
-                                }
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(id = com.hingoli.delivery.R.mipmap.ic_launcher_round),
+                                    contentDescription = supName,
+                                    modifier = Modifier.size(40.dp).clip(CircleShape)
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(supName, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = Color(0xFF065F46), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF047857)) {
-                                            Text(if (isMr) "मदत" else "OFFICIAL", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            supName,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 13.5.sp,
+                                            color = PartnerTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (supUnread) {
+                                            Surface(shape = CircleShape, color = PartnerOrange) {
+                                                Text(
+                                                    "${existingSupportThread?.unreadPartner}",
+                                                    color = Color.White,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                     }
                                     Text(
                                         text = existingSupportThread?.lastMessage?.takeIf { it.isNotBlank() }
-                                            ?: if (isMr) "अ‍ॅप किंवा पेमेंटबद्दल मदतीसाठी येथे मेसेज करा" else "Chat with official Hingoli Connect Support",
-                                        fontSize = 11.5.sp,
-                                        color = Color(0xFF065F46).copy(alpha = 0.8f),
+                                            ?: if (isMr) "अ‍ॅप किंवा पेमेंटबद्दल मदतीसाठी येथे मेसेज करा" else "Tap to message support",
+                                        fontSize = 12.sp,
+                                        color = PartnerTextSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF047857))
                             }
                         }
                     }

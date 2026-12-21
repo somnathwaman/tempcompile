@@ -217,10 +217,11 @@ fun ConversationsListScreen(
                     ) {
                         if (showPinnedSupport) {
                             item(key = "pinned_hc_support") {
+                                val supportUnread = (existingSupportThread?.unreadUser ?: 0) > 0
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(Color(0xFFF0FDF4))
+                                        .background(if (supportUnread) StatusInfoBg else Color.White)
                                         .clickable {
                                             if (existingSupportThread != null) {
                                                 superAppViewModel.openCustomerChatThread(existingSupportThread)
@@ -240,56 +241,48 @@ fun ConversationsListScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(46.dp)
+                                            .size(44.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF047857)),
+                                            .background(Color(0xFF0F2942)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        com.hingoli.hub.ui.components.HingoliConnectLogoMark(size = 28.dp)
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 text = supportName,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 14.5.sp,
-                                                color = Color(0xFF065F46),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                color = TextPrimary,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
-                                            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF047857)) {
-                                                Text(
-                                                    text = if (uiState.isMarathi) "मदत" else "OFFICIAL",
-                                                    color = Color.White,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                )
+                                            if (supportUnread) {
+                                                Surface(shape = CircleShape, color = BazaarThemeColor) {
+                                                    Text(
+                                                        "${existingSupportThread?.unreadUser}",
+                                                        color = Color.White,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                         Text(
                                             text = existingSupportThread?.lastMessage?.takeIf { it.isNotBlank() }
-                                                ?: if (uiState.isMarathi) "कोणतीही मदत किंवा तक्रार असल्यास येथे मेसेज करा" else "Tap to chat with official support",
+                                                ?: if (uiState.isMarathi) "कोणतीही मदत किंवा तक्रार असल्यास येथे मेसेज करा" else "Tap to message support",
                                             fontSize = 12.sp,
-                                            color = Color(0xFF065F46).copy(alpha = 0.8f),
+                                            color = TextSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    if ((existingSupportThread?.unreadUser ?: 0) > 0) {
-                                        Surface(shape = CircleShape, color = Color(0xFF047857)) {
-                                            Text(
-                                                "${existingSupportThread?.unreadUser}",
-                                                color = Color.White,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
                                 }
-                                HorizontalDivider(color = Color(0xFFBBF7D0))
+                                HorizontalDivider(color = BorderLight)
                             }
                         }
                         if (filteredRtcThreads.isNotEmpty()) {

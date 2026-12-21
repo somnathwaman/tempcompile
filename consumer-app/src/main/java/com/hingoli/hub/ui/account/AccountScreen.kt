@@ -233,59 +233,6 @@ fun AccountScreen(
                 }
             }
 
-            // Fixed 4-Digit Ride Start PIN Card (reused across all Auto/Cab/Tempo rides)
-            profileState.profile?.ridePin?.takeIf { it.length == 4 }?.let { fixedPin ->
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFF0FDF4),
-                        border = BorderStroke(1.dp, Color(0xFF86EFAC)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (isMarathi) "तुमचा कायमस्वरूपी राईड PIN" else "Your Fixed Ride PIN",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 13.5.sp,
-                                    color = Color(0xFF14532D)
-                                )
-                                Text(
-                                    text = if (isMarathi) "सर्व ऑटो / कॅब राईड सुरू करताना ड्रायव्हरला सांगा"
-                                    else "Share this PIN with driver on every auto/cab ride",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF166534)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                fixedPin.toCharArray().forEach { digit ->
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(1.2.dp, StatusSuccess),
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = digit.toString(),
-                                                color = Color(0xFF14532D),
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 16.sp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // Language Toggle Card
             item {
                 Row(

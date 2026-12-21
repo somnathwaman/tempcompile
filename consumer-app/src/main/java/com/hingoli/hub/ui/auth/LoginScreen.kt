@@ -99,48 +99,53 @@ fun LoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        LoginDeepBlue,
-                        LoginBrandBlue,
-                        LoginSkyBlue,
-                        Color.White,
-                        Color.White
-                    )
-                )
-            )
+            .background(Color.White)
     ) {
-        // Decorative punchy glow orbs behind the logo hero
+        // Top hero gradient backdrop (capped cleanly so it NEVER leaks below Terms & Privacy)
         Box(
             modifier = Modifier
-                .size(210.dp)
-                .offset(x = (-65).dp, y = (-35).dp)
-                .clip(CircleShape)
+                .fillMaxWidth()
+                .height(420.dp)
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(LoginAmberBright.copy(alpha = 0.28f), Color.Transparent)
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            LoginDeepBlue,
+                            LoginBrandBlue,
+                            LoginSkyBlue
+                        )
                     )
                 )
-        )
-        Box(
-            modifier = Modifier
-                .size(230.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 70.dp, y = 24.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.36f), Color.Transparent)
+        ) {
+            // Decorative punchy glow orbs behind the logo hero
+            Box(
+                modifier = Modifier
+                    .size(210.dp)
+                    .offset(x = (-65).dp, y = (-35).dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(LoginAmberBright.copy(alpha = 0.28f), Color.Transparent)
+                        )
                     )
-                )
-        )
+            )
+            Box(
+                modifier = Modifier
+                    .size(230.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 70.dp, y = 24.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.36f), Color.Transparent)
+                        )
+                    )
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -273,18 +278,20 @@ fun LoginScreen(
                 }
             }
 
-            // Elevated White Auth Sheet (OTP ONLY)
+            // Elevated White Auth Sheet (OTP ONLY) — spans cleanly to bottom nav bar with zero background leak
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 380.dp),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 color = Color.White,
-                shadowElevation = 16.dp
+                shadowElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(Color.White)
+                        .navigationBarsPadding()
                         .padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {

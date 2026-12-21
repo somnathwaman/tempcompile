@@ -236,9 +236,19 @@ fun HomeScreen(
 
     val cityDisplayName = cityUiState.selectedCity?.getLocalizedName(isMarathi) ?: if (isMarathi) "हिंगोली" else "Hingoli"
     val homeListState = rememberLazyListState()
-    val isScrolledDown by remember {
-        derivedStateOf {
-            homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 36
+    var isScrolledDown by remember { mutableStateOf(false) }
+    LaunchedEffect(homeListState) {
+        snapshotFlow {
+            homeListState.firstVisibleItemIndex to homeListState.firstVisibleItemScrollOffset
+        }.collect { (idx, off) ->
+            // Hysteresis prevents header collapse/expand feedback-loop stutter around a single threshold
+            val shouldCollapse = idx > 0 || off > 120
+            val shouldExpand = idx == 0 && off < 10
+            if (shouldCollapse && !isScrolledDown) {
+                isScrolledDown = true
+            } else if (shouldExpand && isScrolledDown) {
+                isScrolledDown = false
+            }
         }
     }
 
@@ -258,8 +268,8 @@ fun HomeScreen(
             ) {
                 AnimatedVisibility(
                     visible = !isScrolledDown,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
+                    enter = expandVertically(animationSpec = tween(160)) + fadeIn(animationSpec = tween(140)),
+                    exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(100))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -517,7 +527,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(14.dp),
                                     color = Color.White,
                                     border = BorderStroke(1.dp, InputBorder),
-                                    shadowElevation = 1.dp
+                                    shadowElevation = 0.dp
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
                                         Box(
@@ -528,7 +538,11 @@ fun HomeScreen(
                                                 .background(CanvasLight)
                                         ) {
                                             AsyncImage(
-                                                model = product.imageUrl,
+                                                model = coil.request.ImageRequest.Builder(LocalContext.current)
+                                                    .data(product.imageUrl)
+                                                    .size(280, 200)
+                                                    .crossfade(false)
+                                                    .build(),
                                                 contentDescription = product.productName,
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop
@@ -2383,7 +2397,7 @@ private fun SuperAppServiceGrid(
 
     val homeServiceCards = remember {
         listOf(
-            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_1b8af5904d64f7.jpg"),
+            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://hingoliconnect.in/uploads/categories/ac_repair_service.jpg"),
             HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/painter.jpg"),
             HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_bf6691d48e9878.jpg"),
             HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/plumber.jpg")
@@ -2494,7 +2508,11 @@ private fun SuperAppServiceGrid(
                         .clickable { onServiceCardClick(card.routeId, singleLineTitle) }
                 ) {
                     AsyncImage(
-                        model = card.imageUrl,
+                        model = coil.request.ImageRequest.Builder(LocalContext.current)
+                            .data(card.imageUrl)
+                            .size(280, 320)
+                            .crossfade(false)
+                            .build(),
                         contentDescription = singleLineTitle,
                         modifier = Modifier
                             .fillMaxSize()
