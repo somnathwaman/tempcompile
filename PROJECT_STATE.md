@@ -42,10 +42,11 @@
 
 ---
 
-## 3. Database Snapshot (`hingoliconnect_v1`, 40 Tables)
+## 3. Database Snapshot (`hingoliconnect_v1`, 67 Tables — updated 2026-12-21)
 
-- **Catalog & Listings:** `listings` (`365`), `business_listings` (`348`), `categories` (`293`), `shop_categories` (`97`), `listing_images` (`92`), `old_categories` (`85`), `old_products` (`40`), `shop_products` (`29`), `listing_price_list` (`20`), `reviews` (`16`), `reels` (`13`), `reel_likes` (`28`), `reel_views` (`10`), `services_listings` (`12`), `job_listings` (`5`), `banners` (`3`), `cities` (`5`), `service_pincodes` (`4`), `states` (`1`).
-- **Users, Orders & Notifications:** `user_notifications` (`353`), `otp_send_logs` (`182`), `user_fcm_tokens` (`139`), `otp_verifications` (`96`), `order_items` (`53`), `users` (`46`), `enquiries` (`44`), `orders` (`39`), `notification_logs` (`20`), `app_config` (`14`), `user_addresses` (`10`), `notification_settings` (`9`), `cart_items` (`8`), `gateway_devices` (`6`), `settings` (`2`), `delivery_users` (`1`), plus empty tables `calls`, `conversations`, `favorites`, `messages`, `notifications` (`0`).
+- **Active Listings (`465` total + `2` pending business):** `business` (`387` active, `2` pending), `services` (`67` active), `jobs` (`11` active) — includes the **`57`** visiting-card batch (`listing_id` `2150736`+, `26` business / `30` services / `1` job, `0` missing phone links, all `57` cropped photos live at `https://hingoliconnect.in/uploads/listings/vc_*.jpg` ready for AI regeneration later).
+- **Prior Catalog & Baseline Tables:** `categories` (`293`), `shop_categories` (`97`), `listing_images` (`92`), `old_categories` (`85`), `old_products` (`40`), `shop_products` (`29`), `listing_price_list` (`20`), `reviews` (`16`), `reels` (`13`), `reel_likes` (`28`), `reel_views` (`10`), `banners` (`3`), `cities` (`5`), `service_pincodes` (`4`), `states` (`1`).
+- **Users, Orders & Notifications:** `user_notifications` (`353`), `otp_send_logs` (`182`), `user_fcm_tokens` (`139`), `otp_verifications` (`96`), `order_items` (`53`), `users` (`46` baseline + `57` new vcard owners), `enquiries` (`44`), `orders` (`39`), `notification_logs` (`20`), `app_config` (`14`), `user_addresses` (`10`), `notification_settings` (`9`), `cart_items` (`8`), `gateway_devices` (`6`), `settings` (`2`), `delivery_users` (`1`), plus empty tables `calls`, `conversations`, `favorites`, `messages`, `notifications` (`0`).
 
 ---
 
