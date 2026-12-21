@@ -599,13 +599,15 @@ class PartnerViewModel @Inject constructor(
                     }
                     val p = _uiState.value.profile
                     if (p != null) {
+                        val dLat = _uiState.value.lastLat
+                        val dLng = _uiState.value.lastLng
                         if (!r.data) {
                             PartnerRtdbLive.removeCaptain(p.partnerId)
-                        } else if (p.roleEnum.isRider && _uiState.value.lastLat != 0.0) {
+                        } else if (p.roleEnum.isRider && dLat != null && dLng != null && dLat != 0.0) {
                             ensureRtdbSignedIn()
                             PartnerRtdbLive.pushCaptainLocation(
                                 p.partnerId, p.role, p.vehicleType, p.rating,
-                                _uiState.value.lastLat, _uiState.value.lastLng
+                                dLat, dLng
                             )
                         }
                     }
