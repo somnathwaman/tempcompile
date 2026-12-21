@@ -495,6 +495,21 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                     'max_duration_seconds' => 300,
                 ]);
             }
+            if (function_exists('hc_rtdb_sync_incoming_call')) {
+                hc_rtdb_sync_incoming_call('customer', $calleeId, $callId, [
+                    'call_id' => $callId,
+                    'caller_type' => $callerType,
+                    'caller_id' => $callerId,
+                    'caller_name' => $callerName,
+                    'callee_id' => $calleeId,
+                    'callee_name' => $calleeName,
+                    'listing_id' => $listingId,
+                    'listing_title' => $listingTitle,
+                    'status' => 'ringing',
+                    'sdp_offer' => $sdpOffer ?: '',
+                    'created_at_ms' => (int)(microtime(true) * 1000),
+                ]);
+            }
 
             $pushed = false;
             if (function_exists('hc_push_to_user')) {
@@ -562,6 +577,21 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                 'max_duration_seconds' => 300,
             ]);
         }
+        if (function_exists('hc_rtdb_sync_incoming_call')) {
+            hc_rtdb_sync_incoming_call('partner', $calleeId, $callId, [
+                'call_id' => $callId,
+                'caller_type' => $callerType,
+                'caller_id' => $callerId,
+                'caller_name' => $callerName,
+                'callee_id' => $calleeId,
+                'callee_name' => $calleeName,
+                'listing_id' => $listingId,
+                'listing_title' => $listingTitle,
+                'status' => 'ringing',
+                'sdp_offer' => $sdpOffer ?: '',
+                'created_at_ms' => (int)(microtime(true) * 1000),
+            ]);
+        }
 
         // Instant high-priority FCM push wakes Partner phone immediately (0 idle polling!)
         $pushed = false;
@@ -594,7 +624,21 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
     // GET /calls/incoming (supports partner JWT or customer ?for=customer&user_id=...)
     if ($action === 'incoming' && $method === 'GET') {
         // Expire stale ringing calls (>90s) and enforce 5-minute (300s) hard cap on connected calls
-        $db->exec("UPDATE webrtc_calls SET status = 'missed', ended_at = NOW() WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+        $staleRows = $db->query("
+            SELECT call_id, callee_type, callee_id FROM webrtc_calls
+            WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        if (!empty($staleRows)) {
+            $db->exec("UPDATE webrtc_calls SET status = 'missed', ended_at = NOW() WHERE status = 'ringing' AND created_at < DATE_SUB(NOW(), INTERVAL 90 SECOND)");
+            foreach ($staleRows as $sr) {
+                if (function_exists('hc_rtdb_sync_call')) {
+                    hc_rtdb_sync_call((int)$sr['call_id'], ['status' => 'missed', 'ended_at_ms' => (int)(microtime(true) * 1000)]);
+                }
+                if (function_exists('hc_rtdb_sync_incoming_call')) {
+                    hc_rtdb_sync_incoming_call((string)$sr['callee_type'], (int)$sr['callee_id'], (int)$sr['call_id'], null);
+                }
+            }
+        }
         $db->exec("UPDATE webrtc_calls SET status = 'ended', ended_at = NOW() WHERE status = 'connected' AND answered_at IS NOT NULL AND answered_at < DATE_SUB(NOW(), INTERVAL 300 SECOND)");
         if ((getQueryParam('for') ?: '') === 'customer') {
             $authUser = requireAuth();
@@ -699,6 +743,9 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                     'max_duration_seconds' => $maxCallSeconds,
                 ]);
             }
+            if (function_exists('hc_rtdb_sync_incoming_call')) {
+                hc_rtdb_sync_incoming_call((string)$callRow['callee_type'], (int)$callRow['callee_id'], $callId, null);
+            }
             successResponse([
                 'call_id' => $callId,
                 'status' => 'connected',
@@ -770,6 +817,9 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                     'status' => $endStatus,
                     'ended_at_ms' => (int)(microtime(true) * 1000),
                 ]);
+            }
+            if (function_exists('hc_rtdb_sync_incoming_call')) {
+                hc_rtdb_sync_incoming_call((string)$callRow['callee_type'], (int)$callRow['callee_id'], $callId, null);
             }
             $endData = ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus];
             if ($callRow['callee_type'] === 'partner' && function_exists('hc_push_to_partner')) {

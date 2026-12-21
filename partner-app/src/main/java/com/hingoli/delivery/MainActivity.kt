@@ -455,21 +455,34 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Live Firebase RTDB partner threads listener (zero polling!)
+    // Live Firebase RTDB partner threads & incoming calls listener (zero polling, <100ms call delivery!)
     DisposableEffect(state.isLoggedIn, state.profile?.partnerId) {
         val pid = state.profile?.partnerId ?: 0L
         if (!state.isLoggedIn || pid <= 0L) return@DisposableEffect onDispose {}
-        var detach: () -> Unit = {}
+        if (PartnerPushBus.consumePendingIncomingCall() > 0L) {
+            viewModel.pollIncomingCalls {}
+        }
+        var detachThreads: () -> Unit = {}
+        var detachIncoming: () -> Unit = {}
         val job = scope.launch {
             if (viewModel.ensureRtdbSignedIn()) {
-                detach = PartnerRtdbLive.observePartnerThreads(pid) {
+                detachThreads = PartnerRtdbLive.observePartnerThreads(pid) {
                     viewModel.pollChatThreads {}
                 }
+                detachIncoming = PartnerRtdbLive.observeIncomingCalls(
+                    partnerId = pid,
+                    onIncoming = { call -> viewModel.onRtdbIncomingCall(call) },
+                    onRemoved = { callId ->
+                        PartnerRideAlertHelper.cancelIncomingCallNotification(context, callId)
+                        viewModel.onRtdbIncomingCallRemoved(callId)
+                    }
+                )
             }
         }
         onDispose {
             job.cancel()
-            detach()
+            detachThreads()
+            detachIncoming()
         }
     }
 

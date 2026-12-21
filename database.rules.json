@@ -34,6 +34,18 @@
           }
         }
       },
+      "partner_incoming_calls": {
+        "$partnerId": {
+          ".read": "auth != null && auth.token.hc_type === 'partner' && auth.token.hc_id === $partnerId",
+          ".write": false
+        }
+      },
+      "user_incoming_calls": {
+        "$userId": {
+          ".read": "auth != null && auth.token.hc_type === 'customer' && auth.token.hc_id === $userId",
+          ".write": false
+        }
+      },
       "rides": {
         "$bookingId": {
           ".read": "auth != null && ((auth.token.hc_type === 'customer' && auth.token.hc_id === data.child('user_id').val()) || (auth.token.hc_type === 'partner' && auth.token.hc_id === data.child('assigned_partner_id').val()))",

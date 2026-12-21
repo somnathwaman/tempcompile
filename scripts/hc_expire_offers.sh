@@ -36,12 +36,13 @@ foreach ($expiredRides as $r) {
 }
 
 $expiredCalls = $pdo->query("
-    SELECT call_id FROM webrtc_calls
+    SELECT call_id, callee_type, callee_id FROM webrtc_calls
      WHERE status = \"ringing\" AND created_at < NOW() - INTERVAL 90 SECOND
-")->fetchAll(PDO::FETCH_COLUMN);
-foreach ($expiredCalls as $cid) {
-    $cid = (int)$cid;
+")->fetchAll(PDO::FETCH_ASSOC);
+foreach ($expiredCalls as $c) {
+    $cid = (int)$c["call_id"];
     $pdo->prepare("UPDATE webrtc_calls SET status = \"missed\", ended_at = NOW() WHERE call_id = ?")->execute([$cid]);
     hc_rtdb_sync_call($cid, ["status" => "missed", "ended_at_ms" => (int)(microtime(true) * 1000)]);
+    hc_rtdb_sync_incoming_call((string)$c["callee_type"], (int)$c["callee_id"], $cid, null);
 }
 '

@@ -375,7 +375,9 @@ fun WebRtcOutgoingCallDialog(
     var remainingSeconds by remember { mutableStateOf(300) }
     val isConnected = remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)
     val isRinging = !remoteAnswerApplied &&
-        (statusText.contains("Ringing", ignoreCase = true) || statusText.contains("Starting", ignoreCase = true))
+        (statusText.contains("Ringing", ignoreCase = true) ||
+            statusText.contains("Starting", ignoreCase = true) ||
+            statusText.contains("Waiting", ignoreCase = true))
     val ringbackPlayer = remember { com.hingoli.core.call.CallRingbackPlayer() }
 
     // Play authentic phone ringback tone ("trring... trring...") while caller waits for answer
@@ -421,6 +423,7 @@ fun WebRtcOutgoingCallDialog(
         if (!hasMicPerm) {
             return@LaunchedEffect
         }
+        superAppViewModel.ensureRtdbSignedIn()
         val engine = ConsumerWebRtcAudioManager(
             context = context,
             onLocalIceCandidate = { mid, idx, sdp ->
@@ -438,15 +441,21 @@ fun WebRtcOutgoingCallDialog(
         engine.createOffer(
             onOfferReady = { offerSdp ->
                 scope.launch {
-                    val createdId = superAppViewModel.initiateWebRtcCall(
+                    val initRes = superAppViewModel.initiateWebRtcCall(
                         partnerId = partnerId,
                         listingId = listingId,
                         listingTitle = listingTitle,
                         sdpOffer = offerSdp
                     )
-                    if (createdId != null) {
+                    if (initRes != null) {
+                        val createdId = initRes.callId
+                        superAppViewModel.ensureRtdbSignedIn()
                         callId = createdId
-                        statusText = "Ringing $calleeName..."
+                        statusText = if (initRes.fcmPushed) {
+                            "Ringing $calleeName..."
+                        } else {
+                            "Waiting for $calleeName to open app..."
+                        }
                         val buffered = synchronized(pendingLocalIce) {
                             val c = pendingLocalIce.toList()
                             pendingLocalIce.clear()

@@ -58,6 +58,52 @@ object ConsumerRtdbLive {
         }
     }
 
+    fun isSignedIn(): Boolean = runCatching { auth().currentUser != null }.getOrDefault(false)
+
+    /**
+     * Live <100ms incoming-call watcher (/hc_live/user_incoming_calls/{userId}).
+     */
+    fun observeIncomingCalls(
+        userId: Long,
+        onIncoming: (callId: Long, callerName: String, listingTitle: String) -> Unit,
+        onRemoved: (Long) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/user_incoming_calls/$userId") }.getOrNull() ?: return {}
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                val status = snapshot.child("status").value as? String ?: "ringing"
+                if (status != "ringing") return
+                val createdMs = (snapshot.child("created_at_ms").value as? Number)?.toLong() ?: 0L
+                if (createdMs > 0L && (System.currentTimeMillis() - createdMs) > 90_000L) return
+                val caller = snapshot.child("caller_name").value as? String ?: "Hingoli Partner"
+                val title = snapshot.child("listing_title").value as? String ?: "In-App Voice Call"
+                onIncoming(callId, caller, title)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                val status = snapshot.child("status").value as? String ?: return
+                if (status != "ringing") {
+                    val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                        ?: snapshot.key?.toLongOrNull() ?: return
+                    onRemoved(callId)
+                }
+            }
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                onRemoved(callId)
+            }
+
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
     /**
      * Public read-only live listener for online captains on the Hingoli Auto/Cab/Tempo map.
      */

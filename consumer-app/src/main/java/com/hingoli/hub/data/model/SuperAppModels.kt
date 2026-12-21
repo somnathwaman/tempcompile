@@ -151,7 +151,8 @@ data class WebRtcCallInitResponse(
     @SerializedName("call_id") val callId: Long,
     val status: String = "ringing",
     @SerializedName("callee_id") val calleeId: Long = 1,
-    @SerializedName("callee_name") val calleeName: String = "Business Owner"
+    @SerializedName("callee_name") val calleeName: String = "Business Owner",
+    @SerializedName("fcm_pushed") val fcmPushed: Boolean = true
 )
 
 data class CustomerRtcThreadDto(

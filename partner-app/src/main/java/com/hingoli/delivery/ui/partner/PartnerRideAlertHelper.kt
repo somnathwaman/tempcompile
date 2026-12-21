@@ -206,7 +206,10 @@ object PartnerRideAlertHelper {
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
+            if (!granted) {
+                android.util.Log.w("PartnerRideAlert", "POST_NOTIFICATIONS denied — incoming call $callId notification skipped")
+                return
+            }
         }
         ensureChannel(context)
         val notifId = (20_000L + callId).toInt()

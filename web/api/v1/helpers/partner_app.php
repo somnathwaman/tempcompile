@@ -547,8 +547,8 @@ function hc_partner_register(): void {
     } else {
         $db->prepare("
             INSERT INTO partner_profiles
-                (user_id, phone, password_hash, name, role, business_name, address, city, vehicle_type, vehicle_number, is_online, kyc_status, kyc_doc_ref)
-            VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Hingoli', ?, ?, ?, ?, ?)
+                (user_id, phone, password_hash, name, role, business_name, address, city, vehicle_type, vehicle_number, call_mode, is_online, kyc_status, kyc_doc_ref)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, 'Hingoli', ?, ?, 'inapp', ?, ?, ?)
         ")->execute([
             $phone, $pwHash, $name, $role, $businessName, $address, $vehicleType, $vehicleNumber, $initialOnline, $initialStatus, $docRef,
         ]);

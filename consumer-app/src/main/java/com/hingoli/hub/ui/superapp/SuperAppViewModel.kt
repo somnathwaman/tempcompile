@@ -148,7 +148,12 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
-    suspend fun initiateWebRtcCall(partnerId: Long, listingId: Long, listingTitle: String, sdpOffer: String): Long? {
+    suspend fun initiateWebRtcCall(
+        partnerId: Long,
+        listingId: Long,
+        listingTitle: String,
+        sdpOffer: String
+    ): com.hingoli.hub.data.model.WebRtcCallInitResponse? {
         return try {
             val myId = tokenManager.getOrCreateEffectiveUserId()
             val myName = tokenManager.getEffectiveUserName()
@@ -163,7 +168,7 @@ class SuperAppViewModel @Inject constructor(
                     "sdp_offer" to sdpOffer
                 )
             )
-            if (res.isSuccessful && res.body()?.success == true) res.body()?.data?.callId else null
+            if (res.isSuccessful && res.body()?.success == true) res.body()?.data else null
         } catch (_: Exception) { null }
     }
 
@@ -171,6 +176,9 @@ class SuperAppViewModel @Inject constructor(
         com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)
 
     suspend fun sendWebRtcIce(callId: Long, sdpMid: String?, mLineIndex: Int, candSdp: String) {
+        if (!com.hingoli.hub.ui.call.ConsumerRtdbLive.isSignedIn()) {
+            com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)
+        }
         com.hingoli.hub.ui.call.ConsumerRtdbLive.pushIce(callId, "caller", sdpMid, mLineIndex, candSdp)
     }
 

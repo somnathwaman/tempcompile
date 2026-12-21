@@ -609,6 +609,33 @@ fun MainScreen(
         )
     }
 
+    // Live Firebase RTDB incoming-call watcher for Consumer (<100ms delivery even if FCM dropped!)
+    DisposableEffect(currentUserPhone) {
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            val uid = authRepository.getCurrentUserId() ?: return@launch
+            if (uid <= 0L) return@launch
+            if (com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)) {
+                detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeIncomingCalls(
+                    userId = uid,
+                    onIncoming = { callId, callerName, listingTitle ->
+                        com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, callerName, listingTitle, false)
+                    },
+                    onRemoved = { callId ->
+                        com.hingoli.hub.service.ChatMessagingService.cancelIncomingCallNotification(context, callId)
+                        if (com.hingoli.hub.ui.call.ConsumerCallBus.incoming.value?.callId == callId) {
+                            com.hingoli.hub.ui.call.ConsumerCallBus.clear()
+                        }
+                    }
+                )
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+
     // Incoming In-App WebRTC Call from Partner (Drivers / Delivery / Shops / Services)
     val incomingPartnerCall by com.hingoli.hub.ui.call.ConsumerCallBus.incoming.collectAsState()
     incomingPartnerCall?.let { call ->

@@ -158,6 +158,19 @@ function hc_rtdb_sync_call(int $callId, array $payload): void {
     } catch (Throwable $ignore) {}
 }
 
+function hc_rtdb_sync_incoming_call(string $calleeType, int $calleeId, int $callId, ?array $payload): void {
+    if ($calleeId <= 0 || $callId <= 0) return;
+    $bucket = ($calleeType === 'partner') ? 'partner_incoming_calls' : 'user_incoming_calls';
+    try {
+        if ($payload === null) {
+            hc_rtdb_request('DELETE', "hc_live/$bucket/$calleeId/$callId");
+        } else {
+            $payload['updated_at'] = (int)(microtime(true) * 1000);
+            hc_rtdb_request('PUT', "hc_live/$bucket/$calleeId/$callId", $payload);
+        }
+    } catch (Throwable $ignore) {}
+}
+
 function hc_rtdb_sync_ride(int $bookingId, array $payload): void {
     if ($bookingId <= 0) return;
     $payload['updated_at'] = (int)(microtime(true) * 1000);

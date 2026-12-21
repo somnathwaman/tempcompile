@@ -1063,6 +1063,21 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
+    fun onRtdbIncomingCall(call: WebRtcCallInfo) {
+        val s = _uiState.value
+        if (!s.isLoggedIn || s.activeCall != null) return
+        notifiedCallIds.add(call.callId)
+        _uiState.update { cur ->
+            if (cur.activeCall != null) cur else cur.copy(incomingCall = call)
+        }
+    }
+
+    fun onRtdbIncomingCallRemoved(callId: Long) {
+        _uiState.update { cur ->
+            if (cur.incomingCall?.callId == callId) cur.copy(incomingCall = null) else cur
+        }
+    }
+
     fun setActiveCall(call: WebRtcCallInfo?, statusText: String = "") {
         _uiState.update { it.copy(activeCall = call, incomingCall = null, callStatusText = statusText, isCallMuted = false, isCallSpeaker = false) }
     }
@@ -1093,10 +1108,12 @@ class PartnerViewModel @Inject constructor(
 
     suspend fun ensureRtdbSignedIn(): Boolean = PartnerRtdbLive.ensureSignedIn(repo)
     suspend fun answerCallSdp(callId: Long, sdpAnswer: String): Result<Boolean> {
+        if (!PartnerRtdbLive.isSignedIn()) PartnerRtdbLive.ensureSignedIn(repo)
         PartnerRtdbLive.writeAnswer(callId, sdpAnswer)
         return repo.answerCall(callId, sdpAnswer)
     }
     suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) {
+        if (!PartnerRtdbLive.isSignedIn()) PartnerRtdbLive.ensureSignedIn(repo)
         PartnerRtdbLive.pushIce(callId, side, sdpMid, mLine, cand)
     }
     suspend fun fetchCallState(callId: Long, afterIceId: Long, forSide: String = "callee") = repo.getCallState(callId, forSide, afterIceId)

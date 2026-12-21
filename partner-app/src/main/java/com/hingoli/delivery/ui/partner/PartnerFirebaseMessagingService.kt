@@ -18,6 +18,23 @@ object PartnerPushBus {
     @Volatile
     var activeChatThreadId: Long = 0L
 
+    @Volatile
+    private var pendingIncomingCallId: Long = 0L
+
+    fun markPendingIncomingCall(callId: Long) {
+        if (callId > 0L) pendingIncomingCallId = callId
+    }
+
+    fun consumePendingIncomingCall(): Long {
+        val id = pendingIncomingCallId
+        pendingIncomingCallId = 0L
+        return id
+    }
+
+    fun clearPendingIncomingCall(callId: Long) {
+        if (callId <= 0L || pendingIncomingCallId == callId) pendingIncomingCallId = 0L
+    }
+
     private val dismissedRideIds = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
 
     private val _events = MutableSharedFlow<PartnerPushEvent>(extraBufferCapacity = 16)
@@ -74,12 +91,14 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                 val callId = data["call_id"]?.toLongOrNull() ?: 0L
                 val caller = data["caller_name"] ?: "Hingoli Customer"
                 val title = data["listing_title"]
+                PartnerPushBus.markPendingIncomingCall(callId)
                 if (!isAppInForeground()) {
                     PartnerRideAlertHelper.showIncomingCallNotification(this, callId, caller, title)
                 }
             }
             "call_ended" -> {
                 val callId = data["call_id"]?.toLongOrNull() ?: 0L
+                PartnerPushBus.clearPendingIncomingCall(callId)
                 if (callId > 0L) PartnerRideAlertHelper.cancelIncomingCallNotification(this, callId)
             }
             "new_chat" -> {

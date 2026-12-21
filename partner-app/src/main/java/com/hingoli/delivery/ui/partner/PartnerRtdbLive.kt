@@ -226,6 +226,62 @@ object PartnerRtdbLive {
         return { runCatching { ref.removeEventListener(listener) } }
     }
 
+    /**
+     * Live <100ms incoming-call watcher (/hc_live/partner_incoming_calls/{partnerId}).
+     * Ensures ringing calls reach open Partner apps instantly even if FCM is dropped/throttled.
+     */
+    fun observeIncomingCalls(
+        partnerId: Long,
+        onIncoming: (com.hingoli.delivery.data.model.WebRtcCallInfo) -> Unit,
+        onRemoved: (Long) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/partner_incoming_calls/$partnerId") }.getOrNull() ?: return {}
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                val status = snapshot.child("status").value as? String ?: "ringing"
+                if (status != "ringing") return
+                val createdMs = (snapshot.child("created_at_ms").value as? Number)?.toLong() ?: 0L
+                if (createdMs > 0L && (System.currentTimeMillis() - createdMs) > 90_000L) return
+                onIncoming(
+                    com.hingoli.delivery.data.model.WebRtcCallInfo(
+                        callId = callId,
+                        callerType = snapshot.child("caller_type").value as? String ?: "customer",
+                        callerId = (snapshot.child("caller_id").value as? Number)?.toLong() ?: 0L,
+                        callerName = snapshot.child("caller_name").value as? String ?: "Hingoli Customer",
+                        calleeId = (snapshot.child("callee_id").value as? Number)?.toLong() ?: partnerId,
+                        calleeName = snapshot.child("callee_name").value as? String ?: "Partner",
+                        listingId = (snapshot.child("listing_id").value as? Number)?.toLong(),
+                        listingTitle = snapshot.child("listing_title").value as? String,
+                        status = status,
+                        sdpOffer = snapshot.child("sdp_offer").value as? String
+                    )
+                )
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                val status = snapshot.child("status").value as? String ?: return
+                if (status != "ringing") {
+                    val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                        ?: snapshot.key?.toLongOrNull() ?: return
+                    onRemoved(callId)
+                }
+            }
+
+            override fun onChildRemoved(snapshot: DataSnapshot) {
+                val callId = (snapshot.child("call_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                onRemoved(callId)
+            }
+
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
     fun observeRideOffers(
         vehicleCategory: String,
         onOfferAdded: (Long) -> Unit
