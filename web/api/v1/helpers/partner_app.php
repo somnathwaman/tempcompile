@@ -964,6 +964,9 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
             'driver_name' => (string)($partner['name'] ?? ''),
             'vehicle_number' => (string)($partner['vehicle_number'] ?? ''),
         ]);
+        if (function_exists('hc_rtdb_sync_ride_offer')) {
+            hc_rtdb_sync_ride_offer($vehCat, $bookingId, null);
+        }
     }
     if ($row && !empty($row['user_id']) && function_exists('hc_push_to_user')) {
         try {
@@ -1399,6 +1402,9 @@ function hc_partner_delivery_accept(array $partner, int $orderId): void {
         WHERE o.order_id = ? LIMIT 1
     ");
     $stmt->execute([$orderId]);
+    if (function_exists('hc_rtdb_sync_delivery_offer')) {
+        hc_rtdb_sync_delivery_offer($orderId, null);
+    }
     successResponse(hc_format_delivery_order($stmt->fetch()), 'Delivery accepted! Head to the shop for pickup.');
 }
 
@@ -2079,11 +2085,20 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
     if ($status === 'packed') {
         $db->prepare("UPDATE orders SET order_status = 'packed', delivery_offer_expires_at = DATE_ADD(NOW(), INTERVAL 90 SECOND) WHERE order_id = ?")
             ->execute([$orderId]);
+        $ord = $db->prepare("SELECT order_number, delivery_earnings FROM orders WHERE order_id = ? LIMIT 1");
+        $ord->execute([$orderId]);
+        $ordData = $ord->fetch();
+        $fee = (int)round((float)($ordData['delivery_earnings'] ?? 40));
+        $onum = (string)($ordData['order_number'] ?? $orderId);
+        if (function_exists('hc_rtdb_sync_delivery_offer')) {
+            hc_rtdb_sync_delivery_offer($orderId, [
+                'order_id' => $orderId,
+                'order_number' => $onum,
+                'delivery_fee' => $fee,
+            ]);
+        }
         // Push instant FCM delivery offer to online delivery_boy devices in PARALLEL (non-blocking curl_multi)
         if (function_exists('hc_broadcast_fcm_data')) {
-            $ord = $db->prepare("SELECT order_number, delivery_earnings FROM orders WHERE order_id = ? LIMIT 1");
-            $ord->execute([$orderId]);
-            $ordData = $ord->fetch();
             $boys = $db->query("
                 SELECT DISTINCT t.fcm_token
                 FROM partner_profiles p
@@ -2092,8 +2107,6 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
                 LIMIT 40
             ")->fetchAll(PDO::FETCH_COLUMN);
             if (!empty($boys)) {
-                $fee = (int)round((float)($ordData['delivery_earnings'] ?? 40));
-                $onum = (string)($ordData['order_number'] ?? $orderId);
                 hc_broadcast_fcm_data($boys, "New Delivery #$onum • ₹$fee", "Ready for pickup at Hingoli Bazaar shop", [
                     'type' => 'new_delivery',
                     'order_id' => (string)$orderId,
@@ -2104,6 +2117,9 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
         }
     } else {
         $db->prepare("UPDATE orders SET order_status = ? WHERE order_id = ?")->execute([$status, $orderId]);
+        if (in_array($status, ['cancelled', 'delivered'], true) && function_exists('hc_rtdb_sync_delivery_offer')) {
+            hc_rtdb_sync_delivery_offer($orderId, null);
+        }
     }
     successResponse(['order_id' => $orderId, 'order_status' => $status], $status === 'packed' ? 'Order packed! Dispatched to online Delivery Boys.' : 'Order updated to ' . $status);
 }

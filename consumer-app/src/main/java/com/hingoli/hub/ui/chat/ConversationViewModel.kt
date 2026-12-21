@@ -67,6 +67,8 @@ class ConversationViewModel @Inject constructor(
     
     override fun onCleared() {
         super.onCleared()
+        rtdbDetach?.invoke()
+        rtdbDetach = null
         // Clear active conversation / thread when leaving chat
         if (ChatMessagingService.activeConversationId == conversationId) {
             ChatMessagingService.setActiveConversation(null)
@@ -100,8 +102,28 @@ class ConversationViewModel @Inject constructor(
         )
     }
 
+    private var rtdbDetach: (() -> Unit)? = null
+
     private fun listenForRtcPushAndFallback(threadId: Long) {
-        // Instant FCM push listener so Partner replies render immediately while chat is open
+        // Real-time Firebase RTDB listener (/hc_live/chats/{threadId}/messages) — zero polling!
+        viewModelScope.launch {
+            if (com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)) {
+                val userId = _uiState.value.currentUserId.takeIf { it > 0L } ?: tokenManager.getOrCreateEffectiveUserId()
+                rtdbDetach?.invoke()
+                rtdbDetach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeChatMessages(threadId) { dto ->
+                    val mapped = dto.toChatMessage(userId)
+                    val cur = _uiState.value.messages
+                    if (cur.none { it.messageId == mapped.messageId }) {
+                        _uiState.value = _uiState.value.copy(
+                            messages = cur + mapped,
+                            isLoading = false,
+                            error = null
+                        )
+                    }
+                }
+            }
+        }
+        // Instant FCM push trigger keeps messages synced even if app woke from background
         viewModelScope.launch {
             ConsumerChatBus.events.collect { data ->
                 val type = data["type"]
@@ -109,13 +131,6 @@ class ConversationViewModel @Inject constructor(
                 if (type == "new_chat" && (pushedThread == 0L || pushedThread == threadId)) {
                     refreshRtcMessages(threadId, silent = true)
                 }
-            }
-        }
-        // Gentle fallback poll ONLY while this chat screen is visibly open (stops onCleared)
-        viewModelScope.launch {
-            while (true) {
-                delay(8_000L)
-                refreshRtcMessages(threadId, silent = true)
             }
         }
     }

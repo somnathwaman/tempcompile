@@ -455,13 +455,39 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Gentle fallback ONLY while visibly inside an open chat thread (8s; FCM refreshes instantly!)
-    LaunchedEffect(state.activeChatThread?.threadId) {
-        val openTid = state.activeChatThread?.threadId ?: return@LaunchedEffect
+    // Live Firebase RTDB partner threads listener (zero polling!)
+    DisposableEffect(state.isLoggedIn, state.profile?.partnerId) {
+        val pid = state.profile?.partnerId ?: 0L
+        if (!state.isLoggedIn || pid <= 0L) return@DisposableEffect onDispose {}
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (viewModel.ensureRtdbSignedIn()) {
+                detach = PartnerRtdbLive.observePartnerThreads(pid) {
+                    viewModel.pollChatThreads {}
+                }
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+
+    // Live Firebase RTDB open chat messages listener (zero 8s polling!)
+    DisposableEffect(state.activeChatThread?.threadId) {
+        val openTid = state.activeChatThread?.threadId ?: return@DisposableEffect onDispose {}
         PartnerRideAlertHelper.cancelChatNotification(context, openTid)
-        while (true) {
-            delay(8_000L)
-            viewModel.refreshActiveChatMessages()
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (viewModel.ensureRtdbSignedIn()) {
+                detach = PartnerRtdbLive.observeChatMessages(openTid) { msg ->
+                    viewModel.appendPartnerChatMessageFromRtdb(msg)
+                }
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
         }
     }
 
@@ -499,41 +525,6 @@ fun HingoliPartnerAppRoot(
         onDispose {
             job.cancel()
             detach()
-        }
-    }
-
-    LaunchedEffect(state.activeCall?.callId, isOutgoingWebRtcCall) {
-        val active = state.activeCall ?: return@LaunchedEffect
-        if (active.callId <= 0L) return@LaunchedEffect
-        val forSide = if (isOutgoingWebRtcCall) "caller" else "callee"
-        var lastIceId = 0L
-        var attempts = 0
-        while (attempts < 35) {
-            attempts++
-            delay(10_000L)
-            when (val st = viewModel.fetchCallState(active.callId, lastIceId, forSide)) {
-                is Result.Success -> {
-                    val d = st.data
-                    if (isOutgoingWebRtcCall && !outgoingAnswerApplied && !d.sdpAnswer.isNullOrBlank()) {
-                        outgoingAnswerApplied = true
-                        rtcManager.value?.setRemoteAnswer(d.sdpAnswer)
-                        viewModel.updateCallStatus("कनेक्ट होत आहे...")
-                    }
-                    d.peerIce.forEach { ice ->
-                        rtcManager.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)
-                        if (ice.candidateId > lastIceId) lastIceId = ice.candidateId
-                    }
-                    if (d.status in listOf("ended", "rejected", "missed")) {
-                        rtcManager.value?.release()
-                        rtcManager.value = null
-                        isOutgoingWebRtcCall = false
-                        outgoingAnswerApplied = false
-                        viewModel.setActiveCall(null)
-                        break
-                    }
-                }
-                is Result.Error -> Unit
-            }
         }
     }
 
@@ -691,29 +682,46 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Gentle 30s safety fallback poll for nearby offers while idle online (primary delivery is instant FCM push!)
-    LaunchedEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role, onActiveTrip) {
-        val role = state.profile?.roleEnum ?: return@LaunchedEffect
-        if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true || onActiveTrip) return@LaunchedEffect
+    // Pure Firebase RTDB live offer listeners (zero 30s REST polling!)
+    DisposableEffect(state.isLoggedIn, state.profile?.isOnline, state.profile?.role, onActiveTrip) {
+        val role = state.profile?.roleEnum ?: return@DisposableEffect onDispose {}
+        if (!state.isLoggedIn || (!role.isRider && !role.isDeliveryBoy) || state.profile?.isOnline != true || onActiveTrip) {
+            return@DisposableEffect onDispose {}
+        }
         PartnerRideAlertHelper.ensureChannel(context)
-        while (true) {
-            if (role.isRider) {
-                viewModel.pollNearbyRides { ride ->
-                    PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
-                }
-            } else if (role.isDeliveryBoy) {
-                viewModel.pollNearbyDeliveries { order ->
-                    PartnerRideAlertHelper.showNearbyDeliveryNotification(
-                        context = context,
-                        orderId = order.orderId,
-                        orderNumber = order.orderNumber,
-                        shopName = order.shopName,
-                        dropAddress = order.deliveryAddress,
-                        deliveryFee = order.deliveryEarnings
-                    )
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (viewModel.ensureRtdbSignedIn()) {
+                detach = if (role.isRider) {
+                    val vehCat = when (role) {
+                        com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> "cab"
+                        com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER -> "tempo"
+                        else -> "auto"
+                    }
+                    PartnerRtdbLive.observeRideOffers(vehCat) {
+                        viewModel.pollNearbyRides { ride ->
+                            PartnerRideAlertHelper.showNearbyRideNotification(context, ride)
+                        }
+                    }
+                } else {
+                    PartnerRtdbLive.observeDeliveryOffers {
+                        viewModel.pollNearbyDeliveries { order ->
+                            PartnerRideAlertHelper.showNearbyDeliveryNotification(
+                                context = context,
+                                orderId = order.orderId,
+                                orderNumber = order.orderNumber,
+                                shopName = order.shopName,
+                                dropAddress = order.deliveryAddress,
+                                deliveryFee = order.deliveryEarnings
+                            )
+                        }
+                    }
                 }
             }
-            delay(30_000L)
+        }
+        onDispose {
+            job.cancel()
+            detach()
         }
     }
 

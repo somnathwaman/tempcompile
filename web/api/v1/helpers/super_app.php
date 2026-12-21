@@ -418,6 +418,9 @@ function handleBookings(string $method, array $subSegments = []): void {
                 'status' => 'cancelled',
             ]);
         }
+        if (function_exists('hc_rtdb_sync_ride_offer') && !empty($row['vehicle_category'])) {
+            hc_rtdb_sync_ride_offer((string)$row['vehicle_category'], $bid, null);
+        }
         $partnerId = (int)($row['assigned_partner_id'] ?? 0);
         if ($partnerId > 0) {
             $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
@@ -619,29 +622,53 @@ function handleBookings(string $method, array $subSegments = []): void {
                 'vehicle_category' => (string)($vehicleCategory ?? ''),
                 'ride_pin' => (string)($ridePin ?? ''),
             ]);
+            if (function_exists('hc_rtdb_sync_ride_offer') && !empty($vehicleCategory)) {
+                hc_rtdb_sync_ride_offer((string)$vehicleCategory, $id, [
+                    'booking_id' => $id,
+                    'pickup_location' => (string)($pickup ?: 'Hingoli'),
+                    'drop_location' => (string)($drop ?: 'Destination'),
+                    'estimated_amount' => round((float)$amount, 2),
+                    'distance_km' => $distanceKm !== null ? round((float)$distanceKm, 2) : 0,
+                ]);
+            }
         }
 
-        // Dispatch proximity alert ONLY to matching online rider role within captain_dispatch_radius_km (default 3.0 km)
+        // Dispatch proximity alert using live Firebase RTDB captain coordinates (zero MySQL GPS polling!)
         $notifiedCount = 0;
         if ($isLiveRide) {
             $radiusRaw = $db->query("SELECT config_value FROM app_config WHERE config_key = 'captain_dispatch_radius_km' LIMIT 1")->fetchColumn();
             $radiusKm = $radiusRaw !== false ? max(0.5, (float)$radiusRaw) : 3.0;
-            $capStmt = $db->prepare("
-                SELECT partner_id, name, fcm_token,
-                       (6371 * ACOS(LEAST(1, GREATEST(-1,
-                           COS(RADIANS(?)) * COS(RADIANS(last_lat)) * COS(RADIANS(last_lng) - RADIANS(?)) +
-                           SIN(RADIANS(?)) * SIN(RADIANS(last_lat))
-                       )))) AS dist_km
-                FROM partner_profiles
-                WHERE is_online = 1
-                  AND role = ?
-                  AND last_lat IS NOT NULL AND last_lng IS NOT NULL
-                HAVING dist_km <= ?
-                ORDER BY dist_km ASC
-                LIMIT 10
-            ");
-            $capStmt->execute([$pickupLat, $pickupLng, $pickupLat, $targetRiderRole, $radiusKm]);
-            $nearbyCaptains = $capStmt->fetchAll();
+            $nearbyCaptains = [];
+            $rtdbCaps = function_exists('hc_rtdb_get') ? hc_rtdb_get('hc_live/captains') : null;
+            if (is_array($rtdbCaps) && !empty($rtdbCaps)) {
+                $nowMs = (int)(microtime(true) * 1000);
+                $candIds = [];
+                foreach ($rtdbCaps as $cKey => $cap) {
+                    if (!is_array($cap)) continue;
+                    if ((string)($cap['role'] ?? '') !== $targetRiderRole) continue;
+                    $upd = (int)($cap['updated_at'] ?? 0);
+                    if ($upd > 0 && ($nowMs - $upd) > 300000) continue;
+                    $cLat = (float)($cap['lat'] ?? 0);
+                    $cLng = (float)($cap['lng'] ?? 0);
+                    if ($cLat == 0.0 || $cLng == 0.0) continue;
+                    $dLat = deg2rad($cLat - (float)$pickupLat);
+                    $dLon = deg2rad($cLng - (float)$pickupLng);
+                    $a = sin($dLat / 2) * sin($dLat / 2) + cos(deg2rad((float)$pickupLat)) * cos(deg2rad($cLat)) * sin($dLon / 2) * sin($dLon / 2);
+                    $distKm = 6371.0 * 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+                    if ($distKm <= $radiusKm) {
+                        $candIds[] = ['partner_id' => (int)($cap['partner_id'] ?? $cKey), 'dist_km' => $distKm];
+                    }
+                }
+                usort($candIds, fn($x, $y) => $x['dist_km'] <=> $y['dist_km']);
+                $candIds = array_slice($candIds, 0, 15);
+                if (!empty($candIds)) {
+                    $idsOnly = array_column($candIds, 'partner_id');
+                    $ph = implode(',', array_fill(0, count($idsOnly), '?'));
+                    $tokSt = $db->prepare("SELECT p.partner_id, p.name, COALESCE(t.fcm_token, p.fcm_token) AS fcm_token FROM partner_profiles p LEFT JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id WHERE p.partner_id IN ($ph) AND p.is_online = 1");
+                    $tokSt->execute($idsOnly);
+                    $nearbyCaptains = $tokSt->fetchAll();
+                }
+            }
             $notifiedCount = count($nearbyCaptains);
 
             if (function_exists('sendFcmNotification')) {

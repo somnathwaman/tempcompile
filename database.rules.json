@@ -1,20 +1,9 @@
 {
   "rules": {
-    "conversations": { ".read": true, ".write": true },
-    "messages": {
-      ".read": true,
-      ".write": true,
-      "$conversationId": {
-        ".indexOn": ["isRead", "timestamp"]
-      }
-    },
-    "userTokens": { ".read": true, ".write": true },
-    "test_connection": { ".read": true, ".write": true },
-    "calls": { ".read": true, ".write": true },
+    ".read": false,
+    ".write": false,
     "otp_requests": { ".read": true, ".write": true },
     "gateway_devices": { ".read": true, ".write": true },
-    "userConversations": { ".read": true, ".write": true },
-    "notifications": { ".read": true, ".write": true },
     "hc_live": {
       ".read": false,
       ".write": false,
@@ -48,6 +37,34 @@
       "rides": {
         "$bookingId": {
           ".read": "auth != null && ((auth.token.hc_type === 'customer' && auth.token.hc_id === data.child('user_id').val()) || (auth.token.hc_type === 'partner' && auth.token.hc_id === data.child('assigned_partner_id').val()))",
+          ".write": false
+        }
+      },
+      "ride_offers": {
+        "$vehicleCategory": {
+          ".read": "auth != null && auth.token.hc_type === 'partner'",
+          ".write": false
+        }
+      },
+      "delivery_offers": {
+        ".read": "auth != null && auth.token.hc_type === 'partner'",
+        ".write": false
+      },
+      "chats": {
+        "$threadId": {
+          ".read": "auth != null && ((auth.token.hc_type === 'customer' && auth.token.hc_id === data.child('meta/user_id').val()) || (auth.token.hc_type === 'partner' && (auth.token.hc_id === data.child('meta/partner_id').val() || auth.token.support_partner_id === data.child('meta/partner_id').val())))",
+          ".write": false
+        }
+      },
+      "partner_threads": {
+        "$partnerId": {
+          ".read": "auth != null && auth.token.hc_type === 'partner' && (auth.token.hc_id === $partnerId || auth.token.support_partner_id === $partnerId)",
+          ".write": false
+        }
+      },
+      "user_threads": {
+        "$userId": {
+          ".read": "auth != null && auth.token.hc_type === 'customer' && auth.token.hc_id === $userId",
           ".write": false
         }
       }

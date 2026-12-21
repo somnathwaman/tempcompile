@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.hingoli.hub.data.model.Conversation
 import com.hingoli.hub.ui.components.EmptyView
 import com.hingoli.hub.ui.components.ErrorView
@@ -62,12 +63,37 @@ fun ConversationsListScreen(
             }
         }
     }
-    LaunchedEffect(superState.activeCustomerThread?.threadId) {
-        val activeTid = superState.activeCustomerThread?.threadId ?: return@LaunchedEffect
+    val rtdbScope = rememberCoroutineScope()
+    DisposableEffect(uiState.currentUserId) {
+        val uid = uiState.currentUserId
+        if (uid <= 0L) return@DisposableEffect onDispose {}
+        var detach: () -> Unit = {}
+        val job = rtdbScope.launch {
+            if (superAppViewModel.ensureRtdbSignedIn()) {
+                detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeUserThreads(uid) {
+                    superAppViewModel.loadCustomerChatThreads()
+                }
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+    DisposableEffect(superState.activeCustomerThread?.threadId) {
+        val activeTid = superState.activeCustomerThread?.threadId ?: return@DisposableEffect onDispose {}
         com.hingoli.hub.service.ChatMessagingService.cancelChatNotification(context, activeTid)
-        while (true) {
-            kotlinx.coroutines.delay(8_000L)
-            superAppViewModel.refreshCustomerChatMessages()
+        var detach: () -> Unit = {}
+        val job = rtdbScope.launch {
+            if (superAppViewModel.ensureRtdbSignedIn()) {
+                detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeChatMessages(activeTid) { dto ->
+                    superAppViewModel.appendCustomerChatMessageFromRtdb(dto)
+                }
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
         }
     }
     

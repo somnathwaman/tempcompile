@@ -104,17 +104,7 @@ fun ConsumerIncomingCallOverlay(
         val engine = ConsumerWebRtcAudioManager(
             context = context,
             onLocalIceCandidate = { mid, idx, sdp ->
-                val ok = ConsumerRtdbLive.pushIce(call.callId, "callee", mid, idx, sdp)
-                if (!ok) {
-                    scope.launch {
-                        runCatching {
-                            apiService.sendWebRtcIce(
-                                call.callId,
-                                mapOf("sender_side" to "callee", "sdp_mid" to mid, "sdp_mline_index" to idx, "candidate_sdp" to sdp)
-                            )
-                        }
-                    }
-                }
+                ConsumerRtdbLive.pushIce(call.callId, "callee", mid, idx, sdp)
             },
             onConnected = { statusText = "Connected (In-App Voice)" },
             onDisconnected = {
@@ -217,28 +207,6 @@ fun ConsumerIncomingCallOverlay(
         onDispose {
             job.cancel()
             detach()
-        }
-    }
-
-    LaunchedEffect(accepted, call.callId) {
-        if (!accepted) return@LaunchedEffect
-        var attempts = 0
-        while (attempts < 35) {
-            attempts++
-            delay(10_000L)
-            val resp = runCatching { apiService.getWebRtcCallState(call.callId, "callee", lastIceId) }.getOrNull()
-            val data = resp?.body()?.data
-            if (data != null) {
-                data.peerIce.forEach { ice ->
-                    mgr.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)
-                    if (ice.candidateId > lastIceId) lastIceId = ice.candidateId
-                }
-                if (data.status in listOf("ended", "rejected", "missed")) {
-                    mgr.value?.release()
-                    onDismiss()
-                    break
-                }
-            }
         }
     }
 

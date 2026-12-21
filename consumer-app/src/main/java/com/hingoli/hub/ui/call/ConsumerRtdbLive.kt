@@ -214,4 +214,64 @@ object ConsumerRtdbLive {
             callRef.child("updated_at").setValue(System.currentTimeMillis())
         }
     }
+
+    /**
+     * Live listener for new messages in an open chat thread (/hc_live/chats/{threadId}/messages).
+     */
+    fun observeChatMessages(
+        threadId: Long,
+        onNewMessage: (com.hingoli.hub.data.model.CustomerRtcMessageDto) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/chats/$threadId/messages") }.getOrNull() ?: return {}
+        val seenIds = HashSet<Long>()
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val msgId = (snapshot.child("message_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                if (!seenIds.add(msgId)) return
+                val text = snapshot.child("message_text").value as? String ?: return
+                val dto = com.hingoli.hub.data.model.CustomerRtcMessageDto(
+                    messageId = msgId,
+                    threadId = threadId,
+                    senderType = snapshot.child("sender_type").value as? String ?: "customer",
+                    senderName = snapshot.child("sender_name").value as? String ?: "",
+                    messageText = text,
+                    isRead = (snapshot.child("is_read").value as? Number)?.toInt() ?: 0,
+                    createdAt = snapshot.child("created_at").value as? String
+                )
+                onNewMessage(dto)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onChildRemoved(snapshot: DataSnapshot) = Unit
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
+    /**
+     * Live listener for customer thread list updates (/hc_live/user_threads/{userId}).
+     */
+    fun observeUserThreads(
+        userId: Long,
+        onChanged: () -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/user_threads/$userId") }.getOrNull() ?: return {}
+        var first = true
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (first) {
+                    first = false
+                    return
+                }
+                onChanged()
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addValueEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
 }

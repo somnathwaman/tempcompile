@@ -91,6 +91,8 @@ $rules = [
     "hc_live/calls" => 2 * 3600 * 1000,
     "hc_live/captains" => 3600 * 1000,
     "hc_live/rides" => 24 * 3600 * 1000,
+    "hc_live/delivery_offers" => 2 * 3600 * 1000,
+    "hc_live/chats" => 30 * 24 * 3600 * 1000,
 ];
 foreach ($rules as $path => $maxAgeMs) {
     $ch = curl_init("$base/$path.json");
@@ -100,7 +102,7 @@ foreach ($rules as $path => $maxAgeMs) {
     $map = json_decode((string)$raw, true);
     if (!is_array($map)) continue;
     foreach ($map as $k => $node) {
-        $upd = (int)($node["updated_at"] ?? 0);
+        $upd = (int)($node["updated_at"] ?? ($node["meta"]["updated_at"] ?? 0));
         if ($upd > 0 && ($nowMs - $upd) > $maxAgeMs) {
             hc_rtdb_request("DELETE", "$path/$k");
         }

@@ -780,32 +780,17 @@ fun CityTransportScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadRideFareConfig()
-        viewModel.loadOnlineCaptains()
     }
 
-    // Live Firebase RTDB captain pins (zero 30s PHP polling! Falls back cleanly if RTDB fails)
-    var rtdbCaptainsFailed by remember { mutableStateOf(false) }
+    // Live Firebase RTDB captain pins (pure RTDB — zero REST polling!)
     DisposableEffect(Unit) {
         val detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeOnlineCaptains(
-            onUpdate = { list ->
-                if (list.isNotEmpty()) {
-                    rtdbCaptainsFailed = false
-                    viewModel.setOnlineCaptainsFromRtdb(list)
-                }
-            },
-            onError = { rtdbCaptainsFailed = true }
+            onUpdate = { list -> viewModel.setOnlineCaptainsFromRtdb(list) }
         )
         onDispose { detach() }
     }
-    LaunchedEffect(rtdbCaptainsFailed) {
-        if (!rtdbCaptainsFailed) return@LaunchedEffect
-        while (true) {
-            kotlinx.coroutines.delay(30_000L)
-            viewModel.loadOnlineCaptains()
-        }
-    }
 
-    // Live Firebase RTDB ride status listener (instant update on accept/start/complete/cancel!) + gentle 45s REST safety net
+    // Live Firebase RTDB ride status listener (pure RTDB — zero REST polling!)
     val activeRide = uiState.activeRideBooking
     DisposableEffect(activeRide?.bookingId, activeRide?.status) {
         val ride = activeRide ?: return@DisposableEffect onDispose {}
@@ -827,14 +812,6 @@ fun CityTransportScreen(
         onDispose {
             job.cancel()
             detach()
-        }
-    }
-    LaunchedEffect(activeRide?.bookingId, activeRide?.status) {
-        val ride = activeRide ?: return@LaunchedEffect
-        if (ride.status !in listOf("pending", "confirmed", "accepted", "in_progress")) return@LaunchedEffect
-        while (true) {
-            kotlinx.coroutines.delay(45_000L)
-            viewModel.pollActiveRideBooking(ride.bookingId)
         }
     }
 

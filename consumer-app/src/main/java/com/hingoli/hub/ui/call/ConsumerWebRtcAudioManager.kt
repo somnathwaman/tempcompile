@@ -497,35 +497,6 @@ fun WebRtcOutgoingCallDialog(
         }
     }
 
-    // Gentle 10s REST safety fallback if RTDB isn't reachable
-    LaunchedEffect(callId) {
-        val cid = callId ?: return@LaunchedEffect
-        var attempts = 0
-        while (attempts < 35) {
-            attempts++
-            delay(10_000L)
-            val st = superAppViewModel.pollWebRtcCallState(cid, lastIceId)
-            if (st != null) {
-                if (!remoteAnswerApplied && !st.sdpAnswer.isNullOrBlank()) {
-                    mgr.value?.setRemoteAnswer(st.sdpAnswer)
-                    remoteAnswerApplied = true
-                    statusText = "Connecting audio..."
-                }
-                st.peerIce.forEach { ice ->
-                    mgr.value?.addRemoteIce(ice.sdpMid, ice.sdpMLineIndex, ice.candidateSdp)
-                    if (ice.candidateId > lastIceId) lastIceId = ice.candidateId
-                }
-                if (st.status in listOf("ended", "rejected", "missed")) {
-                    statusText = "Call ${st.status}"
-                    mgr.value?.release()
-                    delay(700)
-                    onDismiss()
-                    break
-                }
-            }
-        }
-    }
-
     // Hard 5-minute (300s) call duration limit with live countdown and auto-disconnect
     LaunchedEffect(callId, isConnected) {
         val cid = callId ?: return@LaunchedEffect

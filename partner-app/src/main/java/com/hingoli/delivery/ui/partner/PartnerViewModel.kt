@@ -883,7 +883,7 @@ class PartnerViewModel @Inject constructor(
         } else 999f
         val rtdbThresholdMeters = if (forceIntervalMs <= 10_000L) 15f else 40f
         val prof = _uiState.value.profile
-        // Offload high-frequency GPS straight to Firebase RTDB (zero PHP-FPM/MySQL load!)
+        // Pure Firebase RTDB live GPS (zero MySQL GPS writes or REST polling!)
         if (prof != null && prof.isOnline && prof.roleEnum.isRider &&
             (rtdbMovedMeters >= rtdbThresholdMeters || now - lastRtdbPushAtMs >= forceIntervalMs)
         ) {
@@ -912,16 +912,6 @@ class PartnerViewModel @Inject constructor(
                         )
                     }
                 }
-            }
-        }
-        // Throttle MySQL REST GPS backup to 60s when RTDB is active (12x fewer DB writes!)
-        val mysqlIntervalMs = if (PartnerRtdbLive.isSignedIn()) 60_000L else forceIntervalMs
-        if (movedMeters >= 150f || now - lastUploadAtMs >= mysqlIntervalMs) {
-            lastUploadedLat = lat
-            lastUploadedLng = lng
-            lastUploadAtMs = now
-            viewModelScope.launch {
-                repo.updateLocation(lat, lng)
             }
         }
     }
@@ -981,6 +971,15 @@ class PartnerViewModel @Inject constructor(
         val prevId = _uiState.value.activeChatThread?.threadId ?: 0L
         if (prevId > 0L && PartnerPushBus.activeChatThreadId == prevId) {
             PartnerPushBus.activeChatThreadId = 0L
+        }
+    }
+
+    fun appendPartnerChatMessageFromRtdb(msg: RtcChatMessage) {
+        val active = _uiState.value.activeChatThread ?: return
+        if (msg.threadId != active.threadId) return
+        val cur = _uiState.value.activeChatMessages
+        if (cur.none { it.messageId == msg.messageId }) {
+            _uiState.update { it.copy(activeChatMessages = cur + msg) }
         }
     }
 
@@ -1098,9 +1097,7 @@ class PartnerViewModel @Inject constructor(
         return repo.answerCall(callId, sdpAnswer)
     }
     suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) {
-        if (!PartnerRtdbLive.pushIce(callId, side, sdpMid, mLine, cand)) {
-            repo.sendIce(callId, side, sdpMid, mLine, cand)
-        }
+        PartnerRtdbLive.pushIce(callId, side, sdpMid, mLine, cand)
     }
     suspend fun fetchCallState(callId: Long, afterIceId: Long, forSide: String = "callee") = repo.getCallState(callId, forSide, afterIceId)
     fun endCallRemote(callId: Long, status: String = "ended") {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hingoli Connect — Lightweight 2-minute offer & ringing call expiry worker
-# Moves table-wide UPDATE expiry out of driver poll requests.
+# Syncs expirations cleanly to both MySQL and Firebase RTDB (/hc_live/).
 # Scope: hingoliconnect_v1 ONLY.
 set -euo pipefail
 
@@ -8,26 +8,40 @@ exec 9>/tmp/hc_expire_offers.lock
 flock -n 9 || exit 0
 
 php8.3 -r '
-$s = require "/var/www/hingoliconnect/secrets.php";
-$pdo = new PDO(
-    "mysql:host=" . ($s["db_host"] ?? "127.0.0.1") . ";port=" . ($s["db_port"] ?? 29333) . ";dbname=hingoliconnect_v1;charset=utf8mb4",
-    $s["db_user"] ?? "",
-    $s["db_pass"] ?? "",
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3]
-);
-$pdo->exec("
-    UPDATE service_bookings
-       SET status = \"expired\"
+require "/var/www/hingoliconnect/api/v1/db_connect.php";
+require "/var/www/hingoliconnect/api/v1/helpers/rtdb_live.php";
+$pdo = hingoli_get_pdo();
+
+$expiredRides = $pdo->query("
+    SELECT booking_id, user_id, vehicle_category
+      FROM service_bookings
      WHERE booking_type = \"transport\"
        AND assigned_partner_id IS NULL
        AND status IN (\"pending\", \"confirmed\")
        AND offer_expires_at IS NOT NULL
        AND offer_expires_at < NOW()
-");
-$pdo->exec("
-    UPDATE webrtc_calls
-       SET status = \"missed\", ended_at = NOW()
-     WHERE status = \"ringing\"
-       AND created_at < NOW() - INTERVAL 90 SECOND
-");
+")->fetchAll(PDO::FETCH_ASSOC);
+foreach ($expiredRides as $r) {
+    $bid = (int)$r["booking_id"];
+    $pdo->prepare("UPDATE service_bookings SET status = \"expired\" WHERE booking_id = ?")->execute([$bid]);
+    hc_rtdb_sync_ride($bid, [
+        "booking_id" => $bid,
+        "user_id" => (string)($r["user_id"] ?? 0),
+        "assigned_partner_id" => "0",
+        "status" => "expired",
+    ]);
+    if (!empty($r["vehicle_category"])) {
+        hc_rtdb_sync_ride_offer((string)$r["vehicle_category"], $bid, null);
+    }
+}
+
+$expiredCalls = $pdo->query("
+    SELECT call_id FROM webrtc_calls
+     WHERE status = \"ringing\" AND created_at < NOW() - INTERVAL 90 SECOND
+")->fetchAll(PDO::FETCH_COLUMN);
+foreach ($expiredCalls as $cid) {
+    $cid = (int)$cid;
+    $pdo->prepare("UPDATE webrtc_calls SET status = \"missed\", ended_at = NOW() WHERE call_id = ?")->execute([$cid]);
+    hc_rtdb_sync_call($cid, ["status" => "missed", "ended_at_ms" => (int)(microtime(true) * 1000)]);
+}
 '

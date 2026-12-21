@@ -178,6 +178,82 @@ function hc_rtdb_sync_captain(int $partnerId, ?array $payload): void {
     } catch (Throwable $ignore) {}
 }
 
+function hc_rtdb_get(string $path): ?array {
+    $tok = hc_rtdb_access_token();
+    if (!$tok) return null;
+    $url = hc_rtdb_base_url() . '/' . ltrim($path, '/') . '.json';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok],
+    ]);
+    $raw = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code < 200 || $code >= 300) return null;
+    $dec = json_decode((string)$raw, true);
+    return is_array($dec) ? $dec : null;
+}
+
+function hc_rtdb_sync_chat_event(int $threadId, int $partnerId, int $userId, array $msg, string $lastMessage, string $lastSender): void {
+    if ($threadId <= 0) return;
+    $nowMs = (int)(microtime(true) * 1000);
+    $msgId = (int)($msg['message_id'] ?? 0);
+    try {
+        hc_rtdb_request('PATCH', "hc_live/chats/$threadId/meta", [
+            'thread_id' => $threadId,
+            'partner_id' => (string)$partnerId,
+            'user_id' => (string)$userId,
+            'last_message' => mb_substr($lastMessage, 0, 200),
+            'last_sender' => $lastSender,
+            'updated_at' => $nowMs,
+        ]);
+        if ($msgId > 0) {
+            $msg['created_at_ms'] = $nowMs;
+            hc_rtdb_request('PUT', "hc_live/chats/$threadId/messages/$msgId", $msg);
+        }
+        $summary = [
+            'thread_id' => $threadId,
+            'last_message' => mb_substr($lastMessage, 0, 200),
+            'last_sender' => $lastSender,
+            'updated_at' => $nowMs,
+        ];
+        if ($partnerId > 0) {
+            hc_rtdb_request('PATCH', "hc_live/partner_threads/$partnerId/$threadId", $summary);
+        }
+        if ($userId > 0) {
+            hc_rtdb_request('PATCH', "hc_live/user_threads/$userId/$threadId", $summary);
+        }
+    } catch (Throwable $ignore) {}
+}
+
+function hc_rtdb_sync_ride_offer(string $vehicleCategory, int $bookingId, ?array $payload): void {
+    $cat = trim($vehicleCategory);
+    if ($cat === '' || $bookingId <= 0) return;
+    try {
+        if ($payload === null) {
+            hc_rtdb_request('DELETE', "hc_live/ride_offers/$cat/$bookingId");
+        } else {
+            $payload['updated_at'] = (int)(microtime(true) * 1000);
+            hc_rtdb_request('PUT', "hc_live/ride_offers/$cat/$bookingId", $payload);
+        }
+    } catch (Throwable $ignore) {}
+}
+
+function hc_rtdb_sync_delivery_offer(int $orderId, ?array $payload): void {
+    if ($orderId <= 0) return;
+    try {
+        if ($payload === null) {
+            hc_rtdb_request('DELETE', "hc_live/delivery_offers/$orderId");
+        } else {
+            $payload['updated_at'] = (int)(microtime(true) * 1000);
+            hc_rtdb_request('PUT', "hc_live/delivery_offers/$orderId", $payload);
+        }
+    } catch (Throwable $ignore) {}
+}
+
 /**
  * POST /api/v1/firebase/custom-token
  * Authenticates Consumer JWT or Partner JWT and returns a 1-hour Firebase Custom Token
@@ -198,10 +274,21 @@ function handleFirebaseCustomTokenEndpoint(string $method): void {
         errorResponse('Invalid token identity', 401);
     }
     $uid = "{$hcType}_{$hcId}";
-    $token = hc_firebase_custom_token($uid, [
+    $claims = [
         'hc_type' => $hcType,
         'hc_id' => (string)$hcId,
-    ]);
+    ];
+    if ($isPartner) {
+        try {
+            $db = getDB();
+            $sup = function_exists('hc_support_chat_config') ? hc_support_chat_config($db) : ['partner_id' => 0, 'phone' => ''];
+            $pPhone = trim((string)($jwt['phone'] ?? ''));
+            if ($sup['partner_id'] > 0 && ($hcId === $sup['partner_id'] || ($sup['phone'] !== '' && $pPhone === $sup['phone']))) {
+                $claims['support_partner_id'] = (string)$sup['partner_id'];
+            }
+        } catch (Throwable $ignore) {}
+    }
+    $token = hc_firebase_custom_token($uid, $claims);
     if (!$token) {
         errorResponse('Firebase auth unavailable', 503);
     }

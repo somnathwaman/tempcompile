@@ -171,4 +171,99 @@ object PartnerRtdbLive {
         lastAuthMs = 0L
         runCatching { auth().signOut() }
     }
+
+    fun observeChatMessages(
+        threadId: Long,
+        onNewMessage: (com.hingoli.delivery.data.model.RtcChatMessage) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/chats/$threadId/messages") }.getOrNull() ?: return {}
+        val seenIds = HashSet<Long>()
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val msgId = (snapshot.child("message_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                if (!seenIds.add(msgId)) return
+                val text = snapshot.child("message_text").value as? String ?: return
+                val msg = com.hingoli.delivery.data.model.RtcChatMessage(
+                    messageId = msgId,
+                    threadId = threadId,
+                    senderType = snapshot.child("sender_type").value as? String ?: "customer",
+                    senderName = snapshot.child("sender_name").value as? String ?: "",
+                    messageText = text,
+                    isRead = (snapshot.child("is_read").value as? Number)?.toInt() ?: 0,
+                    createdAt = snapshot.child("created_at").value as? String
+                )
+                onNewMessage(msg)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onChildRemoved(snapshot: DataSnapshot) = Unit
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
+    fun observePartnerThreads(
+        partnerId: Long,
+        onChanged: () -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/partner_threads/$partnerId") }.getOrNull() ?: return {}
+        var first = true
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (first) {
+                    first = false
+                    return
+                }
+                onChanged()
+            }
+
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addValueEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
+    fun observeRideOffers(
+        vehicleCategory: String,
+        onOfferAdded: (Long) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/ride_offers/$vehicleCategory") }.getOrNull() ?: return {}
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val bid = (snapshot.child("booking_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                onOfferAdded(bid)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onChildRemoved(snapshot: DataSnapshot) = Unit
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
+
+    fun observeDeliveryOffers(
+        onOfferAdded: (Long) -> Unit
+    ): () -> Unit {
+        val ref = runCatching { db().getReference("$ROOT/delivery_offers") }.getOrNull() ?: return {}
+        val listener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val oid = (snapshot.child("order_id").value as? Number)?.toLong()
+                    ?: snapshot.key?.toLongOrNull() ?: return
+                onOfferAdded(oid)
+            }
+
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onChildRemoved(snapshot: DataSnapshot) = Unit
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) = Unit
+            override fun onCancelled(error: DatabaseError) = Unit
+        }
+        runCatching { ref.addChildEventListener(listener) }
+        return { runCatching { ref.removeEventListener(listener) } }
+    }
 }

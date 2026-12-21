@@ -273,6 +273,25 @@ function handleRtcChatApi(string $method, array $segments): void {
             ")->execute([$threadId, $senderType, $senderName, $text]);
             $msgId = (int)$db->lastInsertId();
 
+            if (function_exists('hc_rtdb_sync_chat_event')) {
+                hc_rtdb_sync_chat_event(
+                    $threadId,
+                    (int)($thread['partner_id'] ?? 0),
+                    (int)($thread['user_id'] ?? 0),
+                    [
+                        'message_id' => $msgId,
+                        'thread_id' => $threadId,
+                        'sender_type' => $senderType,
+                        'sender_name' => $senderName,
+                        'message_text' => $text,
+                        'is_read' => 0,
+                        'created_at' => gmdate('Y-m-d H:i:s'),
+                    ],
+                    $text,
+                    $senderType
+                );
+            }
+
             if ($senderType === 'customer') {
                 $db->prepare("
                     UPDATE partner_chat_threads

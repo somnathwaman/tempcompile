@@ -171,15 +171,7 @@ class SuperAppViewModel @Inject constructor(
         com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)
 
     suspend fun sendWebRtcIce(callId: Long, sdpMid: String?, mLineIndex: Int, candSdp: String) {
-        val rtdbOk = com.hingoli.hub.ui.call.ConsumerRtdbLive.pushIce(callId, "caller", sdpMid, mLineIndex, candSdp)
-        if (!rtdbOk) {
-            try {
-                apiService.sendWebRtcIce(
-                    callId,
-                    mapOf("sender_side" to "caller", "sdp_mid" to sdpMid, "sdp_mline_index" to mLineIndex, "candidate_sdp" to candSdp)
-                )
-            } catch (_: Exception) {}
-        }
+        com.hingoli.hub.ui.call.ConsumerRtdbLive.pushIce(callId, "caller", sdpMid, mLineIndex, candSdp)
     }
 
     suspend fun pollWebRtcCallState(callId: Long, afterIceId: Long): WebRtcCallStateResponse? {
@@ -535,6 +527,15 @@ class SuperAppViewModel @Inject constructor(
         val prevId = _uiState.value.activeCustomerThread?.threadId ?: 0L
         if (prevId > 0L && com.hingoli.hub.service.ConsumerChatBus.activeThreadId == prevId) {
             com.hingoli.hub.service.ConsumerChatBus.activeThreadId = 0L
+        }
+    }
+
+    fun appendCustomerChatMessageFromRtdb(msg: CustomerRtcMessageDto) {
+        val active = _uiState.value.activeCustomerThread ?: return
+        if (msg.threadId != active.threadId) return
+        val cur = _uiState.value.activeCustomerMessages
+        if (cur.none { it.messageId == msg.messageId }) {
+            _uiState.value = _uiState.value.copy(activeCustomerMessages = cur + msg)
         }
     }
 
