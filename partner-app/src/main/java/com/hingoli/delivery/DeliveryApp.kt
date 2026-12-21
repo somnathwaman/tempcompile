@@ -10,6 +10,17 @@ import dagger.hilt.android.HiltAndroidApp
 @HiltAndroidApp
 class DeliveryApp : Application(), ImageLoaderFactory {
 
+    override fun onCreate() {
+        super.onCreate()
+        com.hingoli.core.telemetry.HingoliTelemetry.install(
+            com.hingoli.delivery.util.FirebaseTelemetrySink(this)
+        )
+        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+            com.hingoli.core.telemetry.HingoliTelemetry.Events.APP_START,
+            mapOf("version_name" to BuildConfig.VERSION_NAME, "debug" to BuildConfig.DEBUG)
+        )
+    }
+
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
             .memoryCache {

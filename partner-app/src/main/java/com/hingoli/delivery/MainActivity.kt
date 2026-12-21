@@ -458,7 +458,11 @@ fun HingoliPartnerAppRoot(
     // Live Firebase RTDB partner threads & incoming calls listener (zero polling, <100ms call delivery!)
     DisposableEffect(state.isLoggedIn, state.profile?.partnerId) {
         val pid = state.profile?.partnerId ?: 0L
-        if (!state.isLoggedIn || pid <= 0L) return@DisposableEffect onDispose {}
+        if (!state.isLoggedIn || pid <= 0L) {
+            if (!state.isLoggedIn) com.hingoli.core.telemetry.HingoliTelemetry.clearUser()
+            return@DisposableEffect onDispose {}
+        }
+        com.hingoli.core.telemetry.HingoliTelemetry.setUser("partner", pid, state.profile?.role)
         if (PartnerPushBus.consumePendingIncomingCall() > 0L) {
             viewModel.pollIncomingCalls {}
         }
@@ -471,7 +475,13 @@ fun HingoliPartnerAppRoot(
                 }
                 detachIncoming = PartnerRtdbLive.observeIncomingCalls(
                     partnerId = pid,
-                    onIncoming = { call -> viewModel.onRtdbIncomingCall(call) },
+                    onIncoming = { call ->
+                        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                            com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_INCOMING,
+                            mapOf("source" to "rtdb", "call_id" to call.callId)
+                        )
+                        viewModel.onRtdbIncomingCall(call)
+                    },
                     onRemoved = { callId ->
                         PartnerRideAlertHelper.cancelIncomingCallNotification(context, callId)
                         viewModel.onRtdbIncomingCallRemoved(callId)
@@ -891,6 +901,7 @@ fun HingoliPartnerAppRoot(
 
     LaunchedEffect(currentPartnerRoute) {
         if (!currentPartnerRoute.isNullOrBlank()) {
+            com.hingoli.core.telemetry.HingoliTelemetry.logScreen("partner_$currentPartnerRoute", mapOf("role" to role.name.lowercase()))
             val isOpen = !appOpenPopupTriggered
             appOpenPopupTriggered = true
             popupAdManager.onScreenVisited(currentPartnerRoute, isAppOpen = isOpen)

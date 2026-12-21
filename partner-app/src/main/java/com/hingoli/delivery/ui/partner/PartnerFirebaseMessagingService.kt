@@ -73,6 +73,10 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val data = message.data
         val type = data["type"] ?: if (!data["template"].isNullOrBlank()) "rich_notification" else return
+        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+            com.hingoli.core.telemetry.HingoliTelemetry.Events.FCM_RECEIVED,
+            mapOf("type" to type)
+        )
 
         // Handle Rich Custom Notification Templates (9 templates in :core)
         if (com.hingoli.core.notifications.RichNotificationPayload.isRichPayload(data)) {

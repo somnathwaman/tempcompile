@@ -183,6 +183,7 @@ object NetworkModule {
             .cache(cache)
             .addInterceptor(offlineFallbackInterceptor)
             .addInterceptor(authInterceptor)
+            .addInterceptor(com.hingoli.hub.util.ConsumerTelemetryOkHttpInterceptor())
             .addInterceptor(loggingInterceptor)
             .authenticator(tokenAuthenticator)
             .connectTimeout(12, TimeUnit.SECONDS)

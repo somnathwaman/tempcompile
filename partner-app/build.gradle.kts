@@ -1,3 +1,4 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -54,6 +56,9 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+            }
             buildConfigField("String", "API_BASE_URL", "\"https://hingoliconnect.in/api/v1/\"")
         }
         release {
@@ -139,8 +144,10 @@ dependencies {
     // Google Identity Phone Number Hint API (zero-permission Dual-SIM selector)
     implementation("com.google.android.gms:play-services-auth:21.0.0")
 
-    // Firebase Cloud Messaging + Realtime Database offload (live GPS & WebRTC signaling)
+    // Firebase Cloud Messaging + Analytics + Crashlytics + Realtime Database offload
     implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.auth)
     implementation(libs.firebase.database)
     implementation(libs.firebase.messaging)

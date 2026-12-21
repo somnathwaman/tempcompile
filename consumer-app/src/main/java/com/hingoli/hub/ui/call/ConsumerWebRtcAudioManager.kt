@@ -434,7 +434,13 @@ fun WebRtcOutgoingCallDialog(
                     synchronized(pendingLocalIce) { pendingLocalIce.add(Triple(mid, idx, sdp)) }
                 }
             },
-            onConnected = { statusText = "Connected (In-App Voice)" },
+            onConnected = {
+                statusText = "Connected (In-App Voice)"
+                com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                    com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_CONNECTED,
+                    mapOf("direction" to "customer_to_partner", "call_id" to (callId ?: 0L))
+                )
+            },
             onDisconnected = { statusText = "Call ended" }
         )
         mgr.value = engine
@@ -449,6 +455,10 @@ fun WebRtcOutgoingCallDialog(
                     )
                     if (initRes != null) {
                         val createdId = initRes.callId
+                        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                            com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_INITIATE,
+                            mapOf("direction" to "customer_to_partner", "partner_id" to partnerId, "fcm_pushed" to initRes.fcmPushed)
+                        )
                         superAppViewModel.ensureRtdbSignedIn()
                         callId = createdId
                         statusText = if (initRes.fcmPushed) {
@@ -465,11 +475,21 @@ fun WebRtcOutgoingCallDialog(
                             superAppViewModel.sendWebRtcIce(createdId, mid, idx, sdp)
                         }
                     } else {
+                        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                            com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_FAILED,
+                            mapOf("reason" to "initiate_failed", "partner_id" to partnerId)
+                        )
                         statusText = "Could not reach owner"
                     }
                 }
             },
-            onError = { err -> statusText = err }
+            onError = { err ->
+                com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                    com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_FAILED,
+                    mapOf("reason" to err.take(60), "partner_id" to partnerId)
+                )
+                statusText = err
+            }
         )
     }
 

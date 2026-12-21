@@ -1108,6 +1108,10 @@ class PartnerViewModel @Inject constructor(
 
     suspend fun ensureRtdbSignedIn(): Boolean = PartnerRtdbLive.ensureSignedIn(repo)
     suspend fun answerCallSdp(callId: Long, sdpAnswer: String): Result<Boolean> {
+        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+            com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_ANSWERED,
+            mapOf("call_id" to callId)
+        )
         if (!PartnerRtdbLive.isSignedIn()) PartnerRtdbLive.ensureSignedIn(repo)
         PartnerRtdbLive.writeAnswer(callId, sdpAnswer)
         return repo.answerCall(callId, sdpAnswer)

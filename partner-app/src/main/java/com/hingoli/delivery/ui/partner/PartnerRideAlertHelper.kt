@@ -208,6 +208,10 @@ object PartnerRideAlertHelper {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 android.util.Log.w("PartnerRideAlert", "POST_NOTIFICATIONS denied — incoming call $callId notification skipped")
+                com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                    com.hingoli.core.telemetry.HingoliTelemetry.Events.NOTIFICATION_BLOCKED,
+                    mapOf("kind" to "incoming_call", "call_id" to callId)
+                )
                 return
             }
         }

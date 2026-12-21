@@ -47,6 +47,13 @@ class HingoliHubApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.hingoli.core.telemetry.HingoliTelemetry.install(
+            com.hingoli.hub.util.FirebaseTelemetrySink(this)
+        )
+        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+            com.hingoli.core.telemetry.HingoliTelemetry.Events.APP_START,
+            mapOf("version_name" to BuildConfig.VERSION_NAME, "debug" to BuildConfig.DEBUG)
+        )
         Log.d("HingoliConnectApp", "App started: hydrating disk cache, preloading images & refreshing API")
         applicationScope.launch {
             sharedDataRepository.hydrateCacheFromDisk()

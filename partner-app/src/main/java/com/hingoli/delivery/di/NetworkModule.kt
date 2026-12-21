@@ -96,6 +96,7 @@ object NetworkModule {
             .cache(cache)
             .addInterceptor(offlineFallbackInterceptor)
             .addInterceptor(authInterceptor)
+            .addInterceptor(com.hingoli.delivery.util.PartnerTelemetryOkHttpInterceptor())
             .addInterceptor(loggingInterceptor)
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)

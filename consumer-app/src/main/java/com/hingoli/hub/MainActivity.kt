@@ -162,6 +162,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
+        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+            com.hingoli.core.telemetry.HingoliTelemetry.Events.PERMISSION_RESULT,
+            mapOf("perm" to "notifications", "granted" to isGranted)
+        )
         if (isGranted) {
             Log.d("MainActivity", "✅ Notification permission granted")
         } else {
@@ -356,6 +360,9 @@ fun MainScreen(
     val hostView = androidx.compose.ui.platform.LocalView.current
     val currentRoute = currentDestination?.route
     LaunchedEffect(currentRoute) {
+        if (!currentRoute.isNullOrBlank()) {
+            com.hingoli.core.telemetry.HingoliTelemetry.logScreen(currentRoute)
+        }
         if (!hostView.isInEditMode) {
             val activity = hostView.context as? android.app.Activity ?: return@LaunchedEffect
             val useDarkStatusIcons = currentRoute in setOf(
@@ -564,6 +571,8 @@ fun MainScreen(
     // Logout handler
     val handleLogout: () -> Unit = {
         scope.launch {
+            com.hingoli.core.telemetry.HingoliTelemetry.logEvent(com.hingoli.core.telemetry.HingoliTelemetry.Events.LOGOUT)
+            com.hingoli.core.telemetry.HingoliTelemetry.clearUser()
             authRepository.logout()
             sharedDataRepository.clearCache()
             currentUserName = null
@@ -615,10 +624,15 @@ fun MainScreen(
         val job = scope.launch {
             val uid = authRepository.getCurrentUserId() ?: return@launch
             if (uid <= 0L) return@launch
+            com.hingoli.core.telemetry.HingoliTelemetry.setUser("customer", uid)
             if (com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)) {
                 detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeIncomingCalls(
                     userId = uid,
                     onIncoming = { callId, callerName, listingTitle ->
+                        com.hingoli.core.telemetry.HingoliTelemetry.logEvent(
+                            com.hingoli.core.telemetry.HingoliTelemetry.Events.CALL_INCOMING,
+                            mapOf("source" to "rtdb", "call_id" to callId)
+                        )
                         com.hingoli.hub.ui.call.ConsumerCallBus.notifyIncoming(callId, callerName, listingTitle, false)
                     },
                     onRemoved = { callId ->
