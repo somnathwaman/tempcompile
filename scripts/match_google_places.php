@@ -17,11 +17,13 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$opts = getopt('', ['bucket:', 'limit:', 'skip-existing', 'apply', 'min-score:', 'rollback', 'force']);
+$opts = getopt('', ['bucket:', 'limit:', 'skip-existing', 'apply', 'sync-gallery', 'max-gallery:', 'min-score:', 'rollback', 'force']);
 $bucket = (string)($opts['bucket'] ?? 'priority');
 $limit = isset($opts['limit']) ? max(1, (int)$opts['limit']) : 100;
 $skipExisting = array_key_exists('skip-existing', $opts);
 $doApply = array_key_exists('apply', $opts);
+$doSyncGallery = array_key_exists('sync-gallery', $opts);
+$maxGallery = isset($opts['max-gallery']) ? max(0, min(9, (int)$opts['max-gallery'])) : 5;
 $doRollback = array_key_exists('rollback', $opts);
 $force = array_key_exists('force', $opts);
 $minScore = isset($opts['min-score']) ? (float)$opts['min-score'] : 0.50;
@@ -47,18 +49,66 @@ $pdo = new PDO(
 if ($doRollback) {
     $rows = $pdo->query("SELECT listing_id, original_image_url FROM listing_google_places WHERE match_status = 'applied'")->fetchAll(PDO::FETCH_ASSOC);
     $updL = $pdo->prepare("UPDATE listings SET main_image_url = ? WHERE listing_id = ?");
+    $delImg = $pdo->prepare("DELETE FROM listing_images WHERE listing_id = ? AND image_url LIKE '%/api/v1/place_photo.php%'");
     $updG = $pdo->prepare("UPDATE listing_google_places SET match_status = 'matched', applied_at = NULL WHERE listing_id = ?");
     foreach ($rows as $r) {
         $updL->execute([$r['original_image_url'], $r['listing_id']]);
+        $delImg->execute([$r['listing_id']]);
         $updG->execute([$r['listing_id']]);
     }
     echo "ROLLED_BACK: " . count($rows) . "\n";
     exit(0);
 }
 
+function sync_google_gallery(PDO $pdo, int $listingId, int $photoCount, string $attrsJson, int $maxGallery): int
+{
+    // Remove only previous Google Places proxy rows; never touch owner-uploaded images.
+    $pdo->prepare("DELETE FROM listing_images WHERE listing_id = ? AND image_url LIKE '%/api/v1/place_photo.php%'")
+        ->execute([$listingId]);
+    if ($photoCount <= 1 || $maxGallery <= 0) {
+        return 0;
+    }
+    $attrs = json_decode($attrsJson, true);
+    if (!is_array($attrs)) $attrs = [];
+    $nextOrder = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM listing_images WHERE listing_id = {$listingId}")->fetchColumn();
+    $ins = $pdo->prepare("
+        INSERT INTO listing_images (listing_id, image_url, thumbnail_url, sort_order, image_type, alt_text)
+        VALUES (?, ?, ?, ?, 'gallery', ?)
+    ");
+    $added = 0;
+    $lastIdx = min($photoCount - 1, $maxGallery);
+    for ($i = 1; $i <= $lastIdx; $i++) {
+        // Use same w=800 for both image_url and thumbnail_url to halve Places API quota usage
+        $url = "https://hingoliconnect.in/api/v1/place_photo.php?listing_id={$listingId}&idx={$i}&w=800";
+        $author = trim((string)($attrs[$i]['name'] ?? ''));
+        $alt = $author ? "Photo by {$author} (Google)" : 'Google Business photo';
+        $ins->execute([$listingId, $url, $url, $nextOrder + $added, mb_substr($alt, 0, 250)]);
+        $added++;
+    }
+    return $added;
+}
+
+if ($doSyncGallery) {
+    $rows = $pdo->query("
+        SELECT listing_id, photo_count, COALESCE(attributions_json, '[]') AS attributions_json, matched_name
+        FROM listing_google_places
+        WHERE match_status = 'applied' AND photo_count > 1
+        ORDER BY listing_id
+    ")->fetchAll(PDO::FETCH_ASSOC);
+    $totalAdded = 0;
+    foreach ($rows as $r) {
+        $added = sync_google_gallery($pdo, (int)$r['listing_id'], (int)$r['photo_count'], (string)$r['attributions_json'], $maxGallery);
+        $totalAdded += $added;
+        echo "GALLERY\t{$r['listing_id']}\t+{$added}\t{$r['matched_name']}\n";
+    }
+    echo "TOTAL_GALLERY_LISTINGS: " . count($rows) . " | TOTAL_GALLERY_PHOTOS_ADDED: {$totalAdded}\n";
+    exit(0);
+}
+
 if ($doApply) {
     $stmt = $pdo->prepare("
-        SELECT gp.listing_id, gp.matched_name, gp.match_score, gp.distance_km, gp.photo_count, gp.original_image_url
+        SELECT gp.listing_id, gp.matched_name, gp.match_score, gp.distance_km, gp.photo_count,
+               COALESCE(gp.attributions_json, '[]') AS attributions_json, gp.original_image_url
         FROM listing_google_places gp
         WHERE gp.match_status = 'matched'
           AND gp.google_place_id IS NOT NULL
@@ -71,15 +121,18 @@ if ($doApply) {
     $updL = $pdo->prepare("UPDATE listings SET main_image_url = ?, updated_at = NOW() WHERE listing_id = ?");
     $updG = $pdo->prepare("UPDATE listing_google_places SET match_status = 'applied', applied_at = NOW() WHERE listing_id = ?");
     $applied = 0;
+    $galleryAdded = 0;
     foreach ($rows as $r) {
         $id = (int)$r['listing_id'];
         $proxyUrl = "https://hingoliconnect.in/api/v1/place_photo.php?listing_id={$id}&idx=0&w=800";
         $updL->execute([$proxyUrl, $id]);
         $updG->execute([$id]);
+        $gCount = sync_google_gallery($pdo, $id, (int)$r['photo_count'], (string)$r['attributions_json'], $maxGallery);
+        $galleryAdded += $gCount;
         $applied++;
-        echo "APPLIED\t{$id}\tscore={$r['match_score']}\tdist={$r['distance_km']}km\tphotos={$r['photo_count']}\t{$r['matched_name']}\n";
+        echo "APPLIED\t{$id}\tscore={$r['match_score']}\tdist={$r['distance_km']}km\tp=1+{$gCount}\t{$r['matched_name']}\n";
     }
-    echo "TOTAL_APPLIED: {$applied}\n";
+    echo "TOTAL_APPLIED: {$applied} | TOTAL_GALLERY_PHOTOS_ADDED: {$galleryAdded}\n";
     exit(0);
 }
 

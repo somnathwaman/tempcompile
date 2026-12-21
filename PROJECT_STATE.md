@@ -52,11 +52,11 @@
 
 ## 4. Milestone History
 
-### Milestone 17: Google Places (New) Live Photo Integration (2026-12-21)
+### Milestone 17: Google Places (New) Live Photo Integration & Multi-Photo Galleries (2026-12-21)
 - Stored `google_places_api_key` strictly outside web root in `/var/www/hingoliconnect/secrets.php` (`0640`, `root:www-data`; never in Git).
 - Added migration `db/migrations/024_google_places_integration.sql` (`listing_google_places` storing permanent `google_place_id`, `matched_name`/`address`, distance, confidence score, photo refs, attributions, and backup `original_image_url` for instant `--rollback`).
 - Deployed ToS-compliant redirect proxy `web/api/v1/place_photo.php` -> `/var/www/hingoliconnect/api/v1/place_photo.php` (`302` to Google's signed `lh3.googleusercontent.com` URI, zero copyrighted bytes saved on disk, 12h APCu cache, auto photo-ref refresh, automatic fallback to `original_image_url`, plus `?format=meta` attribution endpoint).
-- Ran `scripts/match_google_places.php --bucket=priority` across the `81` priority listings (`3` missing, `21` duplicates, `57` visiting cards) and applied **`30` verified Hingoli matches** (`1` missing `Saraswati Foundation Academy`, `9` duplicates, `20` visiting cards). Verified live `HTTP 302` -> `200 image/jpeg` (`google-places-live` & `google-places-cache` hits), `GET /api/v1/listings?search=Fit+%26+Bold`, and `health.php` `HTTP 200`.
+- Matched **all `465` active listings** (`--bucket=priority` + `--bucket=all --skip-existing`, `0` API errors) and audited/rejected `20` false-positive or out-of-city matches (`260` rejected, `11` no_match), leaving **`194` verified real Hingoli listings applied** with live cover photos + **`741` extra Google Business gallery photos** across **`178` listings** in `listing_images` (up to `6` total photos per business, using shared `w=800` proxy URLs to halve quota usage; all `110` original owner gallery rows preserved). Verified live `HTTP 302` -> `200 image/jpeg`, `GET /api/v1/listings/2150721` (`5` gallery images), and `health.php` `HTTP 200`.
 
 ### Milestone 16 (Local Pending Push): Bazaar-Style Sticky Search, Tight Filters, Full-Screen Partner Forms, Soft JIT Permissions & Role-Scoped Wallet/UPI (2026-12-20)
 - **Connect App (`BusinessDirectoryScreen`, `RealEstateScreen`, `OldProductsMiniAppScreen`):** Inverted scroll collapse to match `OldCategoryScreen` (Bazaar) — title row AND filter rows collapse on scroll down while the compact white search bar stays pinned at top with inline Back arrow; replaced Material 3 `FilterChip` (hidden `48dp` gap) with compact border-only `32dp`/`30dp` `Surface` pills and `6dp` spacing.
