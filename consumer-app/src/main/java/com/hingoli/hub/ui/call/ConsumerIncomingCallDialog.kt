@@ -104,12 +104,15 @@ fun ConsumerIncomingCallOverlay(
         val engine = ConsumerWebRtcAudioManager(
             context = context,
             onLocalIceCandidate = { mid, idx, sdp ->
-                scope.launch {
-                    runCatching {
-                        apiService.sendWebRtcIce(
-                            call.callId,
-                            mapOf("sender_side" to "callee", "sdp_mid" to mid, "sdp_mline_index" to idx, "candidate_sdp" to sdp)
-                        )
+                val ok = ConsumerRtdbLive.pushIce(call.callId, "callee", mid, idx, sdp)
+                if (!ok) {
+                    scope.launch {
+                        runCatching {
+                            apiService.sendWebRtcIce(
+                                call.callId,
+                                mapOf("sender_side" to "callee", "sdp_mid" to mid, "sdp_mline_index" to idx, "candidate_sdp" to sdp)
+                            )
+                        }
                     }
                 }
             },
@@ -121,12 +124,14 @@ fun ConsumerIncomingCallOverlay(
         )
         mgr.value = engine
         scope.launch {
+            ConsumerRtdbLive.ensureSignedIn(apiService)
             val stResp = runCatching { apiService.getWebRtcCallState(call.callId, "callee", 0L) }.getOrNull()
             val offerSdp = stResp?.body()?.data?.sdpOffer
             if (!offerSdp.isNullOrBlank()) {
                 engine.answerOffer(
                     remoteOfferSdp = offerSdp,
                     onAnswerReady = { answerSdp ->
+                        ConsumerRtdbLive.writeAnswer(call.callId, answerSdp)
                         scope.launch {
                             val ans = runCatching {
                                 apiService.answerWebRtcCall(call.callId, mapOf("sdp_answer" to answerSdp))
@@ -189,12 +194,38 @@ fun ConsumerIncomingCallOverlay(
         }
     }
 
+    // Instant Firebase RTDB call signaling listener (<100ms ICE/hangup!) + gentle 10s REST fallback
+    DisposableEffect(accepted, call.callId) {
+        if (!accepted) return@DisposableEffect onDispose {}
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (ConsumerRtdbLive.ensureSignedIn(apiService)) {
+                detach = ConsumerRtdbLive.observeCall(
+                    callId = call.callId,
+                    mySide = "callee",
+                    onAnswer = {},
+                    onRemoteIce = { mid, idx, cand -> mgr.value?.addRemoteIce(mid, idx, cand) },
+                    onStatus = { st ->
+                        if (st in listOf("ended", "rejected", "missed")) {
+                            mgr.value?.release()
+                            onDismiss()
+                        }
+                    }
+                )
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+
     LaunchedEffect(accepted, call.callId) {
         if (!accepted) return@LaunchedEffect
         var attempts = 0
-        while (attempts < 80) {
+        while (attempts < 35) {
             attempts++
-            val pollMs = if (statusText.contains("Connected", ignoreCase = true)) 12_000L else 1_500L
+            delay(10_000L)
             val resp = runCatching { apiService.getWebRtcCallState(call.callId, "callee", lastIceId) }.getOrNull()
             val data = resp?.body()?.data
             if (data != null) {
@@ -208,7 +239,6 @@ fun ConsumerIncomingCallOverlay(
                     break
                 }
             }
-            delay(pollMs)
         }
     }
 
@@ -222,6 +252,7 @@ fun ConsumerIncomingCallOverlay(
         }
         statusText = "5-minute limit reached — ending call"
         ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
+        ConsumerRtdbLive.writeCallStatus(call.callId, "ended")
         scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "ended")) } }
         mgr.value?.release()
         delay(600L)
@@ -362,6 +393,7 @@ fun ConsumerIncomingCallOverlay(
                                 Button(
                                     onClick = {
                                         ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
+                                        ConsumerRtdbLive.writeCallStatus(call.callId, "rejected")
                                         scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "rejected")) } }
                                         onDismiss()
                                     },
@@ -449,7 +481,8 @@ fun ConsumerIncomingCallOverlay(
                         FloatingActionButton(
                             onClick = {
                                 ChatMessagingService.cancelIncomingCallNotification(context, call.callId)
-                                scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "ended")) } }
+                                ConsumerRtdbLive.writeCallStatus(call.callId, "ended")
+        scope.launch { runCatching { apiService.endWebRtcCall(call.callId, mapOf("status" to "ended")) } }
                                 mgr.value?.release()
                                 onDismiss()
                             },

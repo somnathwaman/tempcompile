@@ -461,6 +461,22 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $ins->execute([$callerType, $callerId, $callerName, $calleeId, $calleeName, $listingId, $listingTitle, $sdpOffer ?: null]);
             $callId = (int)$db->lastInsertId();
 
+            if (function_exists('hc_rtdb_sync_call')) {
+                hc_rtdb_sync_call($callId, [
+                    'call_id' => $callId,
+                    'status' => 'ringing',
+                    'caller_type' => $callerType,
+                    'caller_id' => (string)$callerId,
+                    'caller_name' => $callerName,
+                    'callee_type' => 'customer',
+                    'callee_id' => (string)$calleeId,
+                    'callee_name' => $calleeName,
+                    'listing_title' => $listingTitle,
+                    'sdp_offer' => $sdpOffer ?: '',
+                    'max_duration_seconds' => 300,
+                ]);
+            }
+
             $pushed = false;
             if (function_exists('hc_push_to_user')) {
                 $pushed = hc_push_to_user(
@@ -511,6 +527,22 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         ");
         $ins->execute([$callerType, $callerId, $callerName, $calleeId, $calleeName, $listingId, $listingTitle, $sdpOffer ?: null]);
         $callId = (int)$db->lastInsertId();
+
+        if (function_exists('hc_rtdb_sync_call')) {
+            hc_rtdb_sync_call($callId, [
+                'call_id' => $callId,
+                'status' => 'ringing',
+                'caller_type' => $callerType,
+                'caller_id' => (string)$callerId,
+                'caller_name' => $callerName,
+                'callee_type' => 'partner',
+                'callee_id' => (string)$calleeId,
+                'callee_name' => $calleeName,
+                'listing_title' => $listingTitle,
+                'sdp_offer' => $sdpOffer ?: '',
+                'max_duration_seconds' => 300,
+            ]);
+        }
 
         // Instant high-priority FCM push wakes Partner phone immediately (0 idle polling!)
         $pushed = false;
@@ -616,6 +648,9 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $endUpd = $db->prepare("UPDATE webrtc_calls SET status = 'ended', ended_at = NOW() WHERE call_id = ? AND status = 'connected'");
             $endUpd->execute([$callId]);
             $callRow['status'] = 'ended';
+            if (function_exists('hc_rtdb_sync_call')) {
+                hc_rtdb_sync_call($callId, ['status' => 'ended', 'reason' => 'max_duration']);
+            }
             if ($endUpd->rowCount() > 0) {
                 $limitData = ['type' => 'call_ended', 'call_id' => $callId, 'status' => 'ended', 'reason' => 'max_duration'];
                 if ($callRow['callee_type'] === 'partner' && function_exists('hc_push_to_partner')) {
@@ -637,6 +672,14 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $sdpAnswer = (string)($body['sdp_answer'] ?? '');
             $db->prepare("UPDATE webrtc_calls SET sdp_answer = ?, status = 'connected', answered_at = NOW() WHERE call_id = ?")
                 ->execute([$sdpAnswer, $callId]);
+            if (function_exists('hc_rtdb_sync_call')) {
+                hc_rtdb_sync_call($callId, [
+                    'status' => 'connected',
+                    'sdp_answer' => $sdpAnswer,
+                    'answered_at_ms' => (int)(microtime(true) * 1000),
+                    'max_duration_seconds' => $maxCallSeconds,
+                ]);
+            }
             successResponse([
                 'call_id' => $callId,
                 'status' => 'connected',
@@ -703,6 +746,12 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
             $body = getJsonBody();
             $endStatus = in_array(($body['status'] ?? 'ended'), ['ended', 'rejected', 'missed'], true) ? $body['status'] : 'ended';
             $db->prepare("UPDATE webrtc_calls SET status = ?, ended_at = NOW() WHERE call_id = ?")->execute([$endStatus, $callId]);
+            if (function_exists('hc_rtdb_sync_call')) {
+                hc_rtdb_sync_call($callId, [
+                    'status' => $endStatus,
+                    'ended_at_ms' => (int)(microtime(true) * 1000),
+                ]);
+            }
             $endData = ['type' => 'call_ended', 'call_id' => $callId, 'status' => $endStatus];
             if ($callRow['callee_type'] === 'partner' && function_exists('hc_push_to_partner')) {
                 hc_push_to_partner($db, (int)$callRow['callee_id'], 'Call ended', '', $endData, true);

@@ -23,6 +23,7 @@ require_once __DIR__ . '/helpers/categories.php';
 require_once __DIR__ . '/helpers/otp.php';
 require_once __DIR__ . '/helpers/reviews.php';
 require_once __DIR__ . '/helpers/fcm_v1.php';
+require_once __DIR__ . '/helpers/rtdb_live.php';
 require_once __DIR__ . '/helpers/super_app.php';
 require_once __DIR__ . '/helpers/partner_app.php';
 require_once __DIR__ . '/helpers/rtc_chat.php';
@@ -291,6 +292,14 @@ function routeRequest(string $method, array $segments): void {
                 handleIceServersEndpoint($method);
             } else {
                 handleWebRtcCallsApi($method, array_slice($segments, 1));
+            }
+            break;
+
+        case 'firebase':
+            if (($segments[1] ?? '') === 'custom-token') {
+                handleFirebaseCustomTokenEndpoint($method);
+            } else {
+                errorResponse('Firebase endpoint not found', 404);
             }
             break;
 

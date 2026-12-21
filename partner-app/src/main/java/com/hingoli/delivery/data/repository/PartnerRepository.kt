@@ -983,6 +983,15 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun getFirebaseCustomToken(): String? = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getFirebaseCustomToken()
+            if (res.isSuccessful && res.body()?.success == true) {
+                res.body()?.data?.get("custom_token") as? String
+            } else null
+        } catch (_: Exception) { null }
+    }
+
     suspend fun endCall(callId: Long, status: String = "ended") = withContext(Dispatchers.IO) {
         try { api.endCall(callId, mapOf("status" to status)) } catch (_: Exception) {}
     }

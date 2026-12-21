@@ -597,6 +597,18 @@ class PartnerViewModel @Inject constructor(
                             message = if (r.data) "Duty ONLINE — visible to Hingoli customers" else "Duty OFFLINE"
                         )
                     }
+                    val p = _uiState.value.profile
+                    if (p != null) {
+                        if (!r.data) {
+                            PartnerRtdbLive.removeCaptain(p.partnerId)
+                        } else if (p.roleEnum.isRider && _uiState.value.lastLat != 0.0) {
+                            ensureRtdbSignedIn()
+                            PartnerRtdbLive.pushCaptainLocation(
+                                p.partnerId, p.role, p.vehicleType, p.rating,
+                                _uiState.value.lastLat, _uiState.value.lastLng
+                            )
+                        }
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -829,6 +841,9 @@ class PartnerViewModel @Inject constructor(
     private var lastUploadedLat: Double? = null
     private var lastUploadedLng: Double? = null
     private var lastUploadAtMs: Long = 0L
+    private var lastRtdbLat: Double? = null
+    private var lastRtdbLng: Double? = null
+    private var lastRtdbPushAtMs: Long = 0L
 
     fun registerFcmToken(token: String) {
         if (!_uiState.value.isLoggedIn || token.isBlank()) return
@@ -859,9 +874,47 @@ class PartnerViewModel @Inject constructor(
             android.location.Location.distanceBetween(prevLat, prevLng, lat, lng, results)
             results[0]
         } else 999f
-        val uploadThresholdMeters = if (forceIntervalMs <= 10_000L) 20f else 50f
-        // Instant local UI updates (1s), while server uploads stay throttled to cut DB load
-        if (movedMeters >= uploadThresholdMeters || now - lastUploadAtMs >= forceIntervalMs) {
+        val rtdbMovedMeters = if (lastRtdbLat != null && lastRtdbLng != null) {
+            val res = FloatArray(1)
+            android.location.Location.distanceBetween(lastRtdbLat!!, lastRtdbLng!!, lat, lng, res)
+            res[0]
+        } else 999f
+        val rtdbThresholdMeters = if (forceIntervalMs <= 10_000L) 15f else 40f
+        val prof = _uiState.value.profile
+        // Offload high-frequency GPS straight to Firebase RTDB (zero PHP-FPM/MySQL load!)
+        if (prof != null && prof.isOnline && prof.roleEnum.isRider &&
+            (rtdbMovedMeters >= rtdbThresholdMeters || now - lastRtdbPushAtMs >= forceIntervalMs)
+        ) {
+            lastRtdbLat = lat
+            lastRtdbLng = lng
+            lastRtdbPushAtMs = now
+            if (PartnerRtdbLive.isSignedIn()) {
+                PartnerRtdbLive.pushCaptainLocation(
+                    partnerId = prof.partnerId,
+                    role = prof.role,
+                    vehicleType = prof.vehicleType,
+                    rating = prof.rating,
+                    lat = lat,
+                    lng = lng
+                )
+            } else {
+                viewModelScope.launch {
+                    if (PartnerRtdbLive.ensureSignedIn(repo)) {
+                        PartnerRtdbLive.pushCaptainLocation(
+                            partnerId = prof.partnerId,
+                            role = prof.role,
+                            vehicleType = prof.vehicleType,
+                            rating = prof.rating,
+                            lat = lat,
+                            lng = lng
+                        )
+                    }
+                }
+            }
+        }
+        // Throttle MySQL REST GPS backup to 60s when RTDB is active (12x fewer DB writes!)
+        val mysqlIntervalMs = if (PartnerRtdbLive.isSignedIn()) 60_000L else forceIntervalMs
+        if (movedMeters >= 150f || now - lastUploadAtMs >= mysqlIntervalMs) {
             lastUploadedLat = lat
             lastUploadedLng = lng
             lastUploadAtMs = now
@@ -1037,10 +1090,19 @@ class PartnerViewModel @Inject constructor(
         )
     }
 
-    suspend fun answerCallSdp(callId: Long, sdpAnswer: String) = repo.answerCall(callId, sdpAnswer)
-    suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) = repo.sendIce(callId, side, sdpMid, mLine, cand)
+    suspend fun ensureRtdbSignedIn(): Boolean = PartnerRtdbLive.ensureSignedIn(repo)
+    suspend fun answerCallSdp(callId: Long, sdpAnswer: String): Result<Boolean> {
+        PartnerRtdbLive.writeAnswer(callId, sdpAnswer)
+        return repo.answerCall(callId, sdpAnswer)
+    }
+    suspend fun sendIce(callId: Long, side: String, sdpMid: String?, mLine: Int, cand: String) {
+        if (!PartnerRtdbLive.pushIce(callId, side, sdpMid, mLine, cand)) {
+            repo.sendIce(callId, side, sdpMid, mLine, cand)
+        }
+    }
     suspend fun fetchCallState(callId: Long, afterIceId: Long, forSide: String = "callee") = repo.getCallState(callId, forSide, afterIceId)
     fun endCallRemote(callId: Long, status: String = "ended") {
+        PartnerRtdbLive.writeCallStatus(callId, status)
         viewModelScope.launch { repo.endCall(callId, status) }
         _uiState.update { it.copy(incomingCall = null, activeCall = null, callStatusText = "") }
     }
@@ -1482,6 +1544,8 @@ class PartnerViewModel @Inject constructor(
 
     fun logout() {
         PartnerPushBus.activeChatThreadId = 0L
+        _uiState.value.profile?.partnerId?.let { PartnerRtdbLive.removeCaptain(it) }
+        PartnerRtdbLive.signOut()
         viewModelScope.launch {
             repo.logout()
             _uiState.update { PartnerUiState(isCheckingAuth = false, isMarathi = it.isMarathi) }

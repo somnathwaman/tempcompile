@@ -139,8 +139,10 @@ dependencies {
     // Google Identity Phone Number Hint API (zero-permission Dual-SIM selector)
     implementation("com.google.android.gms:play-services-auth:21.0.0")
 
-    // Firebase Cloud Messaging (zero-polling instant call, ride, delivery & chat pushes)
+    // Firebase Cloud Messaging + Realtime Database offload (live GPS & WebRTC signaling)
     implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.database)
     implementation(libs.firebase.messaging)
     
     // DataStore

@@ -410,6 +410,14 @@ function handleBookings(string $method, array $subSegments = []): void {
             ->execute([$noteSuffix, $bid]);
 
         // Notify assigned driver immediately via FCM HTTP v1 push + dismiss ride permanently for them
+        if (function_exists('hc_rtdb_sync_ride')) {
+            hc_rtdb_sync_ride($bid, [
+                'booking_id' => $bid,
+                'user_id' => (string)$uid,
+                'assigned_partner_id' => (string)($row['assigned_partner_id'] ?? 0),
+                'status' => 'cancelled',
+            ]);
+        }
         $partnerId = (int)($row['assigned_partner_id'] ?? 0);
         if ($partnerId > 0) {
             $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
@@ -601,6 +609,17 @@ function handleBookings(string $method, array $subSegments = []): void {
             $amount, $initialStatus, $notes ?: null
         ]);
         $id = (int)$db->lastInsertId();
+
+        if ($isLiveRide && function_exists('hc_rtdb_sync_ride')) {
+            hc_rtdb_sync_ride($id, [
+                'booking_id' => $id,
+                'user_id' => (string)$userId,
+                'assigned_partner_id' => '0',
+                'status' => $initialStatus,
+                'vehicle_category' => (string)($vehicleCategory ?? ''),
+                'ride_pin' => (string)($ridePin ?? ''),
+            ]);
+        }
 
         // Dispatch proximity alert ONLY to matching online rider role within captain_dispatch_radius_km (default 3.0 km)
         $notifiedCount = 0;

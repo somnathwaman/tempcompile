@@ -464,16 +464,46 @@ fun WebRtcOutgoingCallDialog(
         )
     }
 
+    // Instant Firebase RTDB signaling listener (<100ms SDP answer, ICE & hangup!)
+    DisposableEffect(callId) {
+        val cid = callId ?: return@DisposableEffect onDispose {}
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (superAppViewModel.ensureRtdbSignedIn()) {
+                detach = ConsumerRtdbLive.observeCall(
+                    callId = cid,
+                    mySide = "caller",
+                    onAnswer = { ans ->
+                        if (!remoteAnswerApplied && ans.isNotBlank()) {
+                            mgr.value?.setRemoteAnswer(ans)
+                            remoteAnswerApplied = true
+                            statusText = "Connecting audio..."
+                        }
+                    },
+                    onRemoteIce = { mid, idx, cand -> mgr.value?.addRemoteIce(mid, idx, cand) },
+                    onStatus = { st ->
+                        if (st in listOf("ended", "rejected", "missed")) {
+                            statusText = "Call $st"
+                            mgr.value?.release()
+                            onDismiss()
+                        }
+                    }
+                )
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+
+    // Gentle 10s REST safety fallback if RTDB isn't reachable
     LaunchedEffect(callId) {
         val cid = callId ?: return@LaunchedEffect
         var attempts = 0
-        while (attempts < 80) {
+        while (attempts < 35) {
             attempts++
-            val pollIntervalMs = if (remoteAnswerApplied && statusText.contains("Connected", ignoreCase = true)) {
-                12_000L
-            } else {
-                1_500L
-            }
+            delay(10_000L)
             val st = superAppViewModel.pollWebRtcCallState(cid, lastIceId)
             if (st != null) {
                 if (!remoteAnswerApplied && !st.sdpAnswer.isNullOrBlank()) {
@@ -493,7 +523,6 @@ fun WebRtcOutgoingCallDialog(
                     break
                 }
             }
-            delay(pollIntervalMs)
         }
     }
 

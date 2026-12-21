@@ -167,13 +167,19 @@ class SuperAppViewModel @Inject constructor(
         } catch (_: Exception) { null }
     }
 
+    suspend fun ensureRtdbSignedIn(): Boolean =
+        com.hingoli.hub.ui.call.ConsumerRtdbLive.ensureSignedIn(apiService)
+
     suspend fun sendWebRtcIce(callId: Long, sdpMid: String?, mLineIndex: Int, candSdp: String) {
-        try {
-            apiService.sendWebRtcIce(
-                callId,
-                mapOf("sender_side" to "caller", "sdp_mid" to sdpMid, "sdp_mline_index" to mLineIndex, "candidate_sdp" to candSdp)
-            )
-        } catch (_: Exception) {}
+        val rtdbOk = com.hingoli.hub.ui.call.ConsumerRtdbLive.pushIce(callId, "caller", sdpMid, mLineIndex, candSdp)
+        if (!rtdbOk) {
+            try {
+                apiService.sendWebRtcIce(
+                    callId,
+                    mapOf("sender_side" to "caller", "sdp_mid" to sdpMid, "sdp_mline_index" to mLineIndex, "candidate_sdp" to candSdp)
+                )
+            } catch (_: Exception) {}
+        }
     }
 
     suspend fun pollWebRtcCallState(callId: Long, afterIceId: Long): WebRtcCallStateResponse? {
@@ -184,6 +190,7 @@ class SuperAppViewModel @Inject constructor(
     }
 
     fun endWebRtcCall(callId: Long) {
+        com.hingoli.hub.ui.call.ConsumerRtdbLive.writeCallStatus(callId, "ended")
         viewModelScope.launch {
             try { apiService.endWebRtcCall(callId, mapOf("status" to "ended")) } catch (_: Exception) {}
         }
@@ -301,6 +308,10 @@ class SuperAppViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
             }
         }
+    }
+
+    fun setOnlineCaptainsFromRtdb(items: List<LiveCaptainDto>) {
+        _uiState.value = _uiState.value.copy(onlineCaptains = items)
     }
 
     fun loadOnlineCaptains() {

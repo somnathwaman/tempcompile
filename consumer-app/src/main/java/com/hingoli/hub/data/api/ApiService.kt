@@ -610,6 +610,9 @@ interface ApiService {
         @Query("after_ice_id") afterIceId: Long = 0
     ): Response<ApiResponse<WebRtcCallStateResponse>>
 
+    @POST("firebase/custom-token")
+    suspend fun getFirebaseCustomToken(): Response<ApiResponse<Map<String, Any>>>
+
     @POST("calls/{id}/end")
     suspend fun endWebRtcCall(
         @Path("id") callId: Long,

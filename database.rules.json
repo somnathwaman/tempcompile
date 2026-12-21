@@ -1,14 +1,56 @@
 {
-    "rules": {
+  "rules": {
+    "conversations": { ".read": true, ".write": true },
+    "messages": {
+      ".read": true,
+      ".write": true,
+      "$conversationId": {
+        ".indexOn": ["isRead", "timestamp"]
+      }
+    },
+    "userTokens": { ".read": true, ".write": true },
+    "test_connection": { ".read": true, ".write": true },
+    "calls": { ".read": true, ".write": true },
+    "otp_requests": { ".read": true, ".write": true },
+    "gateway_devices": { ".read": true, ".write": true },
+    "userConversations": { ".read": true, ".write": true },
+    "notifications": { ".read": true, ".write": true },
+    "hc_live": {
+      ".read": false,
+      ".write": false,
+      "captains": {
         ".read": true,
-        ".write": true,
-        "messages": {
-            "$conversationId": {
-                ".indexOn": [
-                    "isRead",
-                    "timestamp"
-                ]
-            }
+        ".indexOn": ["role", "updated_at"],
+        "$partnerId": {
+          ".write": "auth != null && auth.token.hc_type === 'partner' && auth.token.hc_id === $partnerId"
         }
+      },
+      "calls": {
+        "$callId": {
+          ".read": "auth != null && ((auth.token.hc_type === data.child('caller_type').val() && auth.token.hc_id === data.child('caller_id').val()) || (auth.token.hc_type === data.child('callee_type').val() && auth.token.hc_id === data.child('callee_id').val()))",
+          "ice_caller": {
+            ".write": "auth != null && auth.token.hc_type === data.parent().child('caller_type').val() && auth.token.hc_id === data.parent().child('caller_id').val()"
+          },
+          "ice_callee": {
+            ".write": "auth != null && auth.token.hc_type === data.parent().child('callee_type').val() && auth.token.hc_id === data.parent().child('callee_id').val()"
+          },
+          "status": {
+            ".write": "auth != null && ((auth.token.hc_type === data.parent().child('caller_type').val() && auth.token.hc_id === data.parent().child('caller_id').val()) || (auth.token.hc_type === data.parent().child('callee_type').val() && auth.token.hc_id === data.parent().child('callee_id').val()))"
+          },
+          "sdp_answer": {
+            ".write": "auth != null && auth.token.hc_type === data.parent().child('callee_type').val() && auth.token.hc_id === data.parent().child('callee_id').val()"
+          },
+          "updated_at": {
+            ".write": "auth != null && ((auth.token.hc_type === data.parent().child('caller_type').val() && auth.token.hc_id === data.parent().child('caller_id').val()) || (auth.token.hc_type === data.parent().child('callee_type').val() && auth.token.hc_id === data.parent().child('callee_id').val()))"
+          }
+        }
+      },
+      "rides": {
+        "$bookingId": {
+          ".read": "auth != null && ((auth.token.hc_type === 'customer' && auth.token.hc_id === data.child('user_id').val()) || (auth.token.hc_type === 'partner' && auth.token.hc_id === data.child('assigned_partner_id').val()))",
+          ".write": false
+        }
+      }
     }
+  }
 }

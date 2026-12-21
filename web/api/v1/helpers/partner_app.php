@@ -778,6 +778,16 @@ function hc_partner_update_location(array $partner): void {
     if ($movedDeg >= 0.00014 || (time() - $prevAt) >= 20) {
         $db->prepare("UPDATE partner_profiles SET last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?")
             ->execute([$lat, $lng, $pid]);
+        if (!empty($partner['is_online']) && in_array((string)($partner['role'] ?? ''), ['auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
+            hc_rtdb_sync_captain($pid, [
+                'partner_id' => $pid,
+                'role' => (string)$partner['role'],
+                'vehicle_type' => (string)($partner['vehicle_type'] ?? ''),
+                'rating' => (float)($partner['rating'] ?? 4.8),
+                'lat' => $lat,
+                'lng' => $lng,
+            ]);
+        }
     }
     successResponse(['lat' => $lat, 'lng' => $lng], 'Location updated');
 }
@@ -945,6 +955,16 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
     ");
     $fetchStmt->execute([$bookingId]);
     $row = $fetchStmt->fetch();
+    if ($row && function_exists('hc_rtdb_sync_ride')) {
+        hc_rtdb_sync_ride($bookingId, [
+            'booking_id' => $bookingId,
+            'user_id' => (string)($row['user_id'] ?? 0),
+            'assigned_partner_id' => (string)$pid,
+            'status' => 'accepted',
+            'driver_name' => (string)($partner['name'] ?? ''),
+            'vehicle_number' => (string)($partner['vehicle_number'] ?? ''),
+        ]);
+    }
     if ($row && !empty($row['user_id']) && function_exists('hc_push_to_user')) {
         try {
             hc_push_to_user($db, (int)$row['user_id'], 'Driver Accepted Your Ride', ($partner['name'] ?? 'Captain') . ' is heading to your pickup.', [
@@ -1014,6 +1034,14 @@ function hc_partner_ride_start(array $partner, int $bookingId): void {
     }
     $db->prepare("UPDATE service_bookings SET status = 'in_progress', ride_started_at = NOW() WHERE booking_id = ?")
         ->execute([$bookingId]);
+    if (function_exists('hc_rtdb_sync_ride')) {
+        hc_rtdb_sync_ride($bookingId, [
+            'booking_id' => $bookingId,
+            'user_id' => (string)($row['user_id'] ?? 0),
+            'assigned_partner_id' => (string)$pid,
+            'status' => 'in_progress',
+        ]);
+    }
     if (!empty($row['user_id']) && function_exists('hc_push_to_user')) {
         try {
             hc_push_to_user($db, (int)$row['user_id'], 'Ride Started', 'Have a safe ride with Hingoli Connect!', [
@@ -1074,6 +1102,15 @@ function hc_partner_ride_complete(array $partner, int $bookingId): void {
         errorResponse('Could not complete ride. Please try again.', 500);
     }
 
+    if (function_exists('hc_rtdb_sync_ride')) {
+        hc_rtdb_sync_ride($bookingId, [
+            'booking_id' => $bookingId,
+            'user_id' => (string)($row['user_id'] ?? 0),
+            'assigned_partner_id' => (string)$pid,
+            'status' => 'completed',
+            'estimated_amount' => $amount,
+        ]);
+    }
     if (!empty($row['user_id']) && function_exists('hc_push_to_user')) {
         try {
             hc_push_to_user($db, (int)$row['user_id'], 'Ride Completed', 'Thank you for riding with Hingoli Connect!', [
@@ -1197,6 +1234,15 @@ function hc_partner_ride_cancel(array $partner, int $bookingId): void {
     $noteSuffix = ' | Cancelled by driver: ' . substr($reason, 0, 140);
     $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ?) WHERE booking_id = ?")
         ->execute([$noteSuffix, $bookingId]);
+
+    if (function_exists('hc_rtdb_sync_ride')) {
+        hc_rtdb_sync_ride($bookingId, [
+            'booking_id' => $bookingId,
+            'user_id' => (string)($row['user_id'] ?? 0),
+            'assigned_partner_id' => (string)$pid,
+            'status' => 'cancelled',
+        ]);
+    }
 
     // Dismiss permanently for this driver so it never reappears
     $db->prepare("INSERT IGNORE INTO ride_offer_dismissals (booking_id, partner_id, reason) VALUES (?, ?, 'declined')")
@@ -1471,6 +1517,21 @@ function hc_partner_toggle_duty(array $partner): void {
 
     $stmt = $db->prepare("UPDATE partner_profiles SET is_online = ?, last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?");
     $stmt->execute([$isOnline, $lat, $lng, $pid]);
+
+    if (in_array((string)($partner['role'] ?? ''), ['auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
+        if ($isOnline) {
+            hc_rtdb_sync_captain($pid, [
+                'partner_id' => $pid,
+                'role' => (string)$partner['role'],
+                'vehicle_type' => (string)($partner['vehicle_type'] ?? ''),
+                'rating' => (float)($partner['rating'] ?? 4.8),
+                'lat' => $lat,
+                'lng' => $lng,
+            ]);
+        } else {
+            hc_rtdb_sync_captain($pid, null);
+        }
+    }
 
     successResponse([
         'is_online' => (bool)$isOnline,

@@ -78,3 +78,33 @@ SET c.listing_count = COALESCE(agg.cnt, 0);
 SQL
 
 echo "[$(date -u +%FT%TZ)] OK backup=$DUMP_FILE size=$(stat -c%s "$DUMP_FILE")B"
+
+# 3. Prune stale /hc_live/ RTDB ephemeral nodes (ended calls >2h, idle captains >1h, completed rides >24h)
+php8.3 -r '
+require "/var/www/hingoliconnect/api/v1/db_connect.php";
+require "/var/www/hingoliconnect/api/v1/helpers/rtdb_live.php";
+$tok = hc_rtdb_access_token();
+if (!$tok) exit(0);
+$base = hc_rtdb_base_url();
+$nowMs = (int)(microtime(true) * 1000);
+$rules = [
+    "hc_live/calls" => 2 * 3600 * 1000,
+    "hc_live/captains" => 3600 * 1000,
+    "hc_live/rides" => 24 * 3600 * 1000,
+];
+foreach ($rules as $path => $maxAgeMs) {
+    $ch = curl_init("$base/$path.json");
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>8, CURLOPT_HTTPHEADER=>["Authorization: Bearer $tok"]]);
+    $raw = curl_exec($ch);
+    curl_close($ch);
+    $map = json_decode((string)$raw, true);
+    if (!is_array($map)) continue;
+    foreach ($map as $k => $node) {
+        $upd = (int)($node["updated_at"] ?? 0);
+        if ($upd > 0 && ($nowMs - $upd) > $maxAgeMs) {
+            hc_rtdb_request("DELETE", "$path/$k");
+        }
+    }
+}
+echo "[RTDB] cleanup OK\n";
+' || true

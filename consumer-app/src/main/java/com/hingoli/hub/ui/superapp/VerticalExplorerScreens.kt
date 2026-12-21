@@ -780,23 +780,60 @@ fun CityTransportScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadRideFareConfig()
+        viewModel.loadOnlineCaptains()
+    }
+
+    // Live Firebase RTDB captain pins (zero 30s PHP polling! Falls back cleanly if RTDB fails)
+    var rtdbCaptainsFailed by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeOnlineCaptains(
+            onUpdate = { list ->
+                if (list.isNotEmpty()) {
+                    rtdbCaptainsFailed = false
+                    viewModel.setOnlineCaptainsFromRtdb(list)
+                }
+            },
+            onError = { rtdbCaptainsFailed = true }
+        )
+        onDispose { detach() }
+    }
+    LaunchedEffect(rtdbCaptainsFailed) {
+        if (!rtdbCaptainsFailed) return@LaunchedEffect
         while (true) {
-            viewModel.loadOnlineCaptains()
             kotlinx.coroutines.delay(30_000L)
+            viewModel.loadOnlineCaptains()
         }
     }
 
-    // Poll while searching (5s) and gently while ride is accepted/in_progress (12s) so Consumer auto-updates to in_progress & completed!
+    // Live Firebase RTDB ride status listener (instant update on accept/start/complete/cancel!) + gentle 45s REST safety net
     val activeRide = uiState.activeRideBooking
+    DisposableEffect(activeRide?.bookingId, activeRide?.status) {
+        val ride = activeRide ?: return@DisposableEffect onDispose {}
+        if (ride.status !in listOf("pending", "confirmed", "accepted", "in_progress")) {
+            return@DisposableEffect onDispose {}
+        }
+        var lastSeen = ride.status
+        var detach: () -> Unit = {}
+        val job = coroutineScope.launch {
+            if (viewModel.ensureRtdbSignedIn()) {
+                detach = com.hingoli.hub.ui.call.ConsumerRtdbLive.observeRideStatus(ride.bookingId) { newStatus ->
+                    if (newStatus != lastSeen) {
+                        lastSeen = newStatus
+                        viewModel.pollActiveRideBooking(ride.bookingId)
+                    }
+                }
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
     LaunchedEffect(activeRide?.bookingId, activeRide?.status) {
         val ride = activeRide ?: return@LaunchedEffect
-        val intervalMs = when (ride.status) {
-            "pending", "confirmed" -> 5_000L
-            "accepted", "in_progress" -> 12_000L
-            else -> return@LaunchedEffect
-        }
+        if (ride.status !in listOf("pending", "confirmed", "accepted", "in_progress")) return@LaunchedEffect
         while (true) {
-            kotlinx.coroutines.delay(intervalMs)
+            kotlinx.coroutines.delay(45_000L)
             viewModel.pollActiveRideBooking(ride.bookingId)
         }
     }

@@ -465,20 +465,52 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Active WebRTC call ICE/status polling — supports BOTH incoming ("callee") & outgoing ("caller")!
+    // Active WebRTC call signaling via Firebase RTDB (<100ms SDP/ICE/hangup!) + gentle 10s REST fallback
+    DisposableEffect(state.activeCall?.callId, isOutgoingWebRtcCall) {
+        val active = state.activeCall ?: return@DisposableEffect onDispose {}
+        if (active.callId <= 0L) return@DisposableEffect onDispose {}
+        val forSide = if (isOutgoingWebRtcCall) "caller" else "callee"
+        var detach: () -> Unit = {}
+        val job = scope.launch {
+            if (viewModel.ensureRtdbSignedIn()) {
+                detach = PartnerRtdbLive.observeCall(
+                    callId = active.callId,
+                    mySide = forSide,
+                    onAnswer = { ans ->
+                        if (isOutgoingWebRtcCall && !outgoingAnswerApplied && ans.isNotBlank()) {
+                            outgoingAnswerApplied = true
+                            rtcManager.value?.setRemoteAnswer(ans)
+                            viewModel.updateCallStatus("कनेक्ट होत आहे...")
+                        }
+                    },
+                    onRemoteIce = { mid, idx, cand -> rtcManager.value?.addRemoteIce(mid, idx, cand) },
+                    onStatus = { st ->
+                        if (st in listOf("ended", "rejected", "missed")) {
+                            rtcManager.value?.release()
+                            rtcManager.value = null
+                            isOutgoingWebRtcCall = false
+                            outgoingAnswerApplied = false
+                            viewModel.setActiveCall(null)
+                        }
+                    }
+                )
+            }
+        }
+        onDispose {
+            job.cancel()
+            detach()
+        }
+    }
+
     LaunchedEffect(state.activeCall?.callId, isOutgoingWebRtcCall) {
         val active = state.activeCall ?: return@LaunchedEffect
         if (active.callId <= 0L) return@LaunchedEffect
         val forSide = if (isOutgoingWebRtcCall) "caller" else "callee"
         var lastIceId = 0L
         var attempts = 0
-        while (attempts < 60) {
+        while (attempts < 35) {
             attempts++
-            val connected = state.callStatusText.contains("कनेक्ट झाले") || state.callStatusText.contains("Connected", ignoreCase = true)
-            if (connected) {
-                delay(15_000L)
-                continue
-            }
+            delay(10_000L)
             when (val st = viewModel.fetchCallState(active.callId, lastIceId, forSide)) {
                 is Result.Success -> {
                     val d = st.data
@@ -502,7 +534,6 @@ fun HingoliPartnerAppRoot(
                 }
                 is Result.Error -> Unit
             }
-            delay(1_800L)
         }
     }
 

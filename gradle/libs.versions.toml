@@ -62,6 +62,7 @@ datastore-preferences = { group = "androidx.datastore", name = "datastore-prefer
 
 # Firebase (BoM 34+ merged KTX APIs directly into main artifacts)
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-database = { group = "com.google.firebase", name = "firebase-database" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 
