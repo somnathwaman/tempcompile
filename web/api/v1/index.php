@@ -2228,23 +2228,23 @@ function createListing(): void {
                 // ========== OLD/USED PRODUCTS -> OLD_PRODUCTS TABLE ==========
                 // Old products are sold directly by users (C2C), no business listing needed
                 
-                $productId = getNextAvailableId($db, 'old_products', 'product_id');
                 $autoModOld = $db->query("SELECT setting_value FROM settings WHERE setting_key = 'auto_moderation_products'")->fetchColumn() === 'true';
                 $oldStatus = $autoModOld ? 'active' : 'pending';
                 $oldCond = in_array(($data['condition_detail'] ?? ($data['item_condition'] ?? '')), ['like_new', 'good', 'fair', 'poor'], true)
                     ? ($data['condition_detail'] ?? $data['item_condition'])
                     : 'good';
 
-                // Insert into old_products (user-to-user marketplace)
+                // Insert into old_products via native AUTO_INCREMENT (no race-prone gap scan)
                 $stmt = $db->prepare("
                     INSERT INTO old_products 
-                    (product_id, user_id, product_name, description, old_category_id, subcategory_id, price, original_price, image_url, `condition`, city, status, listing_fee, listing_fee_status) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 'waived')
+                    (user_id, product_name, description, old_category_id, subcategory_id, price, original_price, image_url, `condition`, city, status, listing_fee, listing_fee_status) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, 'waived')
                 ");
                 $stmt->execute([
-                    $productId, $userId, $title, $description, $categoryId, $subcategoryId,
+                    $userId, $title, $description, $categoryId, $subcategoryId,
                     $price, $discountedPrice, $mainImageUrl, $oldCond, $city, $oldStatus
                 ]);
+                $productId = (int)$db->lastInsertId();
                 
                 $db->commit();
                 
@@ -2276,15 +2276,13 @@ function createListing(): void {
                 $userInfo = $stmt->fetch();
                 $businessName = ($userInfo['username'] ?? 'Seller') . "'s Shop";
                 
-                // Get next available listing_id (reuses gaps)
-                $businessListingId = getNextAvailableId($db, 'listings', 'listing_id');
-                
-                // Create personal business listing
+                // Create personal business listing via native AUTO_INCREMENT
                 $stmt = $db->prepare("
-                    INSERT INTO listings (listing_id, listing_type, title, description, category_id, city, state, user_id, status, is_verified)
-                    VALUES (?, 'business', ?, 'Personal seller shop', 3, ?, 'Maharashtra', ?, 'active', 1)
+                    INSERT INTO listings (listing_type, title, description, category_id, city, state, user_id, status, is_verified)
+                    VALUES ('business', ?, 'Personal seller shop', 3, ?, 'Maharashtra', ?, 'active', 1)
                 ");
-                $stmt->execute([$businessListingId, $businessName, $city, $userId]);
+                $stmt->execute([$businessName, $city, $userId]);
+                $businessListingId = (int)$db->lastInsertId();
                 
                 // Create business listing entry
                 $db->prepare("INSERT INTO business_listings (listing_id, business_name) VALUES (?, ?)")
@@ -2294,26 +2292,23 @@ function createListing(): void {
                 $db->prepare("UPDATE users SET listing_count = listing_count + 1 WHERE user_id = ?")->execute([$userId]);
             }
             
-            // Get next available product_id (reuses gaps)
-            $productId = getNextAvailableId($db, 'shop_products', 'product_id');
-            
             // Check auto-moderation setting for products
             $stmt = $db->prepare("SELECT setting_value FROM settings WHERE setting_key = 'auto_moderation_products'");
             $stmt->execute();
             $autoModProducts = $stmt->fetchColumn() === 'true';
             $isActive = $autoModProducts ? 1 : 0;
             
-            // Insert into shop_products (linked to user's own business) - always 'new' condition
-            // Only using shop_category_id now (category_id is legacy/nullable)
+            // Insert into shop_products (linked to user's own business) via native AUTO_INCREMENT
             $stmt = $db->prepare("
                 INSERT INTO shop_products 
-                (product_id, listing_id, product_name, description, shop_category_id, subcategory_id, price, discounted_price, stock_qty, image_url, sell_online, `condition`, is_active) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)
+                (listing_id, product_name, description, shop_category_id, subcategory_id, price, discounted_price, stock_qty, image_url, sell_online, `condition`, is_active) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)
             ");
             $stmt->execute([
-                $productId, $businessListingId, $title, $description, $shopCategoryId, $subcategoryId,
+                $businessListingId, $title, $description, $shopCategoryId, $subcategoryId,
                 $price, $discountedPrice, $stockQty, $mainImageUrl, $sellOnline, $isActive
             ]);
+            $productId = (int)$db->lastInsertId();
             
             $db->commit();
             
@@ -2342,18 +2337,17 @@ function createListing(): void {
         $autoModListings = $stmt->fetchColumn() === 'true';
         $listingStatus = $autoModListings ? 'active' : 'pending';
         
-        // Get next available listing_id (reuses gaps from deleted listings)
-        $listingId = getNextAvailableId($db, 'listings', 'listing_id');
-        
+        // Insert main listing via native AUTO_INCREMENT (no race-prone gap scan)
         $stmt = $db->prepare("
             INSERT INTO listings 
-            (listing_id, listing_type, title, description, category_id, subcategory_id, location, city, state, latitude, longitude, main_image_url, user_id, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (listing_type, title, description, category_id, subcategory_id, location, city, state, latitude, longitude, main_image_url, user_id, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         $stmt->execute([
-            $listingId, $listingType, $title, $description, $categoryId, $subcategoryId, 
+            $listingType, $title, $description, $categoryId, $subcategoryId, 
             $location, $city, $state, $latitude, $longitude, $mainImageUrl, $userId, $listingStatus
         ]);
+        $listingId = (int)$db->lastInsertId();
         
         // Insert type-specific data
         if ($listingType === 'services') {
@@ -3844,15 +3838,13 @@ function addListingReview(int $listingId): void {
     try {
         $db->beginTransaction();
         
-        // Get next available review_id (reuses gaps)
-        $reviewId = getNextAvailableId($db, 'reviews', 'review_id');
-        
-        // Insert the review (auto-approved for now, you can change to is_approved = 0 for moderation)
+        // Insert the review via native AUTO_INCREMENT
         $stmt = $db->prepare("
-            INSERT INTO reviews (review_id, listing_id, reviewer_id, rating, title, content, is_approved, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, 1, NOW())
+            INSERT INTO reviews (listing_id, reviewer_id, rating, title, content, is_approved, created_at)
+            VALUES (?, ?, ?, ?, ?, 1, NOW())
         ");
-        $stmt->execute([$reviewId, $listingId, $userId, $rating, $title, $content]);
+        $stmt->execute([$listingId, $userId, $rating, $title, $content]);
+        $reviewId = (int)$db->lastInsertId();
         
         // Update listing's average rating and review count
         // Exclusion: only count listing reviews (where product_id IS NULL)
@@ -3993,15 +3985,13 @@ function addProductReview(int $productId): void {
     try {
         $db->beginTransaction();
         
-        // Get next available review_id
-        $reviewId = getNextAvailableId($db, 'reviews', 'review_id');
-        
-        // Insert the review (auto-approved for now)
+        // Insert the review via native AUTO_INCREMENT
         $stmt = $db->prepare("
-            INSERT INTO reviews (review_id, product_id, reviewer_id, rating, title, content, images, is_approved, approval_status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'approved', NOW())
+            INSERT INTO reviews (product_id, reviewer_id, rating, title, content, images, is_approved, approval_status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, 'approved', NOW())
         ");
-        $stmt->execute([$reviewId, $productId, $userId, $rating, $title, $content, $imagesJson]);
+        $stmt->execute([$productId, $userId, $rating, $title, $content, $imagesJson]);
+        $reviewId = (int)$db->lastInsertId();
         
         $db->commit();
         
@@ -5373,20 +5363,27 @@ function createOrder(int $userId): void {
     try {
         $db->beginTransaction();
         
-        // Generate order number
-        $orderNumber = 'HH' . date('Ymd') . strtoupper(substr(uniqid(), -6));
-        
-        // Create order with delivery estimate
-        $stmt = $db->prepare("
+        // Create order with collision-safe cryptographic order_number (retry up to 3 times on rare 1062)
+        $orderNumber = '';
+        $orderId = 0;
+        $orderStmt = $db->prepare("
             INSERT INTO orders (order_number, user_id, address_id, subtotal, shipping_fee, total_amount, 
                                payment_method, payment_status, order_status, estimated_delivery_date, delivery_time_slot)
             VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)
         ");
-        $stmt->execute([
-            $orderNumber, $userId, $addressId, $subtotal, $shippingFee, $totalAmount, $paymentMethod,
-            $deliveryEstimate['estimated_date'], $deliveryEstimate['delivery_time_slot']
-        ]);
-        $orderId = (int)$db->lastInsertId();
+        for ($ordTry = 0; $ordTry < 3; $ordTry++) {
+            $orderNumber = 'HH' . date('Ymd') . strtoupper(bin2hex(random_bytes(3)));
+            try {
+                $orderStmt->execute([
+                    $orderNumber, $userId, $addressId, $subtotal, $shippingFee, $totalAmount, $paymentMethod,
+                    $deliveryEstimate['estimated_date'], $deliveryEstimate['delivery_time_slot']
+                ]);
+                $orderId = (int)$db->lastInsertId();
+                break;
+            } catch (PDOException $ordEx) {
+                if ((int)($ordEx->errorInfo[1] ?? 0) !== 1062 || $ordTry === 2) throw $ordEx;
+            }
+        }
         
         // Create order items and atomically decrement stock where tracked
         $stmt = $db->prepare("
@@ -6912,13 +6909,11 @@ function addBusinessProduct(): void {
     
     // Insert based on condition
     if ($condition === 'old') {
-        // OLD products go to old_products table (with listing_id to link to business)
-        $productId = getNextAvailableId($db, 'old_products', 'product_id');
-        
+        // OLD products go to old_products table via native AUTO_INCREMENT
         $stmt = $db->prepare("
             INSERT INTO old_products 
-            (product_id, user_id, listing_id, product_name, description, old_category_id, subcategory_id, price, image_url, `condition`, city, status, delivery_by) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'good', ?, 'active', ?)
+            (user_id, listing_id, product_name, description, old_category_id, subcategory_id, price, image_url, `condition`, city, status, delivery_by) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'good', ?, 'active', ?)
         ");
         
         // Get city from listing
@@ -6927,8 +6922,9 @@ function addBusinessProduct(): void {
         $city = $cityStmt->fetchColumn() ?: 'Hingoli';
         
         $stmt->execute([
-            $productId, $userId, $listingId, $productName, $description, $categoryId, $subcategoryId, $price, $imageUrl, $city, $deliveryBy
+            $userId, $listingId, $productName, $description, $categoryId, $subcategoryId, $price, $imageUrl, $city, $deliveryBy
         ]);
+        $productId = (int)$db->lastInsertId();
         
         successResponse([
             'product_id' => $productId,
@@ -8461,14 +8457,13 @@ function getReels(): void {
         $totalUnwatched = (int)$db->query("SELECT COUNT(*) FROM reels WHERE status = 'active'")->fetchColumn();
     }
     
-    // Get reels with likes count
-    // Priority/sponsored reels (sort_order > 0) show first, then random reels
+    // Deterministic fast sort (avoids full-table ORDER BY RAND() filesort under traffic)
     $sql = "
         SELECT r.reel_id, r.instagram_url, r.video_url, r.title, r.thumbnail_url, 
                r.sort_order, r.created_at, r.likes_count
         FROM reels r
         WHERE r.status = 'active' $excludeWatched
-        ORDER BY CASE WHEN r.sort_order > 0 THEN 0 ELSE 1 END, r.sort_order ASC, RAND()
+        ORDER BY CASE WHEN r.sort_order > 0 THEN 0 ELSE 1 END, r.sort_order ASC, r.created_at DESC, r.reel_id DESC
         LIMIT " . (int)$limit . " OFFSET " . (int)$offset . "
     ";
     $stmt = $db->prepare($sql);

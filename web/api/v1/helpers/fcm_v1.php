@@ -139,6 +139,7 @@ function sendFcmNotification(string $fcmToken, string $title, string $body, arra
     if ($code === 404 || str_contains($errStr, 'UNREGISTERED') || str_contains($errStr, 'NotRegistered')) {
         try {
             $db = getDB();
+            $db->prepare("DELETE FROM partner_fcm_tokens WHERE fcm_token = ?")->execute([$fcmToken]);
             $db->prepare("UPDATE partner_profiles SET fcm_token = NULL WHERE fcm_token = ?")->execute([$fcmToken]);
             $db->prepare("DELETE FROM user_fcm_tokens WHERE fcm_token = ?")->execute([$fcmToken]);
         } catch (Throwable $ignore) {}
@@ -248,9 +249,11 @@ function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array
     if (!empty($deadTokens)) {
         try {
             $db = getDB();
+            $delPT = $db->prepare("DELETE FROM partner_fcm_tokens WHERE fcm_token = ?");
             $delP = $db->prepare("UPDATE partner_profiles SET fcm_token = NULL WHERE fcm_token = ?");
             $delU = $db->prepare("DELETE FROM user_fcm_tokens WHERE fcm_token = ?");
             foreach ($deadTokens as $dt) {
+                $delPT->execute([$dt]);
                 $delP->execute([$dt]);
                 $delU->execute([$dt]);
             }
@@ -261,16 +264,47 @@ function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array
 }
 
 /**
- * Push to a specific partner's device token.
+ * Store or refresh a partner FCM token (multi-device safe) while keeping legacy column synced.
+ */
+function hc_upsert_partner_fcm_token(PDO $db, int $partnerId, string $fcmToken, ?string $deviceInfo = null): void {
+    $tok = trim($fcmToken);
+    if ($partnerId <= 0 || $tok === '') return;
+    try {
+        $db->prepare("
+            INSERT INTO partner_fcm_tokens (partner_id, fcm_token, device_info)
+            VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE partner_id = VALUES(partner_id), device_info = COALESCE(VALUES(device_info), device_info), updated_at = NOW()
+        ")->execute([$partnerId, $tok, $deviceInfo]);
+        $db->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
+            ->execute([$tok, $partnerId]);
+    } catch (Throwable $e) {
+        error_log('hc_upsert_partner_fcm_token err: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Push to all active devices registered to a partner_id (multi-device safe via curl_multi).
  */
 function hc_push_to_partner(PDO $db, int $partnerId, string $title, string $body, array $data = [], bool $dataOnly = true): bool {
     if ($partnerId <= 0) return false;
     try {
-        $stmt = $db->prepare("SELECT fcm_token FROM partner_profiles WHERE partner_id = ? LIMIT 1");
-        $stmt->execute([$partnerId]);
-        $tok = (string)($stmt->fetchColumn() ?: '');
-        if ($tok === '') return false;
-        return sendFcmNotification($tok, $title, $body, $data, $dataOnly);
+        $tokens = [];
+        try {
+            $stmt = $db->prepare("SELECT fcm_token FROM partner_fcm_tokens WHERE partner_id = ? AND fcm_token != '' ORDER BY updated_at DESC LIMIT 5");
+            $stmt->execute([$partnerId]);
+            $tokens = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        } catch (Throwable $ignore) {}
+        if (empty($tokens)) {
+            $stmt = $db->prepare("SELECT fcm_token FROM partner_profiles WHERE partner_id = ? LIMIT 1");
+            $stmt->execute([$partnerId]);
+            $tok = trim((string)($stmt->fetchColumn() ?: ''));
+            if ($tok !== '') $tokens[] = $tok;
+        }
+        if (empty($tokens)) return false;
+        if (count($tokens) === 1) {
+            return sendFcmNotification((string)$tokens[0], $title, $body, $data, $dataOnly);
+        }
+        return hc_broadcast_fcm_data($tokens, $title, $body, $data) > 0;
     } catch (Throwable $e) {
         error_log('hc_push_to_partner err: ' . $e->getMessage());
         return false;
@@ -380,7 +414,12 @@ function hc_send_rich_notification(PDO $db, array $spec, string $audience = 'con
     $uniqueTokens = array_values(array_unique(array_filter(array_map('trim', $tokens))));
     $sent = 0;
     foreach (array_chunk($uniqueTokens, 200) as $chunk) {
-        $sent += hc_broadcast_fcm_data($chunk, $data);
+        $sent += hc_broadcast_fcm_data(
+            $chunk,
+            (string)($data['title'] ?? ''),
+            (string)($data['body'] ?? ''),
+            $data
+        );
     }
 
     return [

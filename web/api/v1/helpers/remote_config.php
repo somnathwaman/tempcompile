@@ -6,8 +6,18 @@
  */
 
 function hc_load_app_config_map(PDO $db): array {
+    $cacheKey = 'hc_app_config_map_v1';
+    if (function_exists('apcu_fetch')) {
+        $ok = false;
+        $cached = apcu_fetch($cacheKey, $ok);
+        if ($ok && is_array($cached)) return $cached;
+    }
     $rows = $db->query("SELECT config_key, config_value FROM app_config")->fetchAll(PDO::FETCH_KEY_PAIR);
-    return is_array($rows) ? $rows : [];
+    $map = is_array($rows) ? $rows : [];
+    if (function_exists('apcu_store') && !empty($map)) {
+        apcu_store($cacheKey, $map, 60);
+    }
+    return $map;
 }
 
 function hc_decode_json_array(string $raw, array $fallback): array {
@@ -16,6 +26,12 @@ function hc_decode_json_array(string $raw, array $fallback): array {
 }
 
 function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
+    $cacheKey = 'hc_landmarks_v1_' . ($activeOnly ? '1' : '0');
+    if (function_exists('apcu_fetch')) {
+        $ok = false;
+        $cached = apcu_fetch($cacheKey, $ok);
+        if ($ok && is_array($cached)) return $cached;
+    }
     $sql = "SELECT id, name_en, name_mr, landmark_type, latitude, longitude, is_popular, sort_order, is_active
             FROM map_landmarks"
         . ($activeOnly ? " WHERE is_active = 1" : "")
@@ -75,6 +91,9 @@ function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
                 'is_active' => true,
             ];
         }
+    }
+    if (function_exists('apcu_store') && !empty($items)) {
+        apcu_store($cacheKey, $items, 60);
     }
     return $items;
 }

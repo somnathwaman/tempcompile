@@ -912,9 +912,15 @@ function handleAccountDeletionRequest(string $method): void {
     }
 
     $last10 = substr(preg_replace('/\D/', '', $phone), -10);
-    $userStmt = $db->prepare("SELECT user_id FROM users WHERE RIGHT(REPLACE(REPLACE(phone, ' ', ''), '+91', ''), 10) = ? LIMIT 1");
-    $userStmt->execute([$last10]);
+    // Indexed exact lookup first (hits idx_phone_active); fallback handles legacy formatted rows
+    $userStmt = $db->prepare("SELECT user_id FROM users WHERE phone IN (?, ?, ?) LIMIT 1");
+    $userStmt->execute([$phone, $last10, '+91' . $last10]);
     $matchedUserId = $userStmt->fetchColumn();
+    if (!$matchedUserId) {
+        $fallbackStmt = $db->prepare("SELECT user_id FROM users WHERE RIGHT(REPLACE(REPLACE(phone, ' ', ''), '+91', ''), 10) = ? LIMIT 1");
+        $fallbackStmt->execute([$last10]);
+        $matchedUserId = $fallbackStmt->fetchColumn();
+    }
 
     $stmt = $db->prepare("
         INSERT INTO account_deletion_requests (user_id, phone, full_name, reason, notes, source, status)

@@ -153,8 +153,13 @@ function handlePartnerApi(string $method, array $segments): void {
             $body = getJsonBody();
             $tok = trim((string)($body['fcm_token'] ?? ''));
             if ($tok === '') errorResponse('fcm_token required', 400);
-            getDB()->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
-                ->execute([$tok, (int)$partner['partner_id']]);
+            $dev = trim((string)($body['device_info'] ?? '')) ?: null;
+            if (function_exists('hc_upsert_partner_fcm_token')) {
+                hc_upsert_partner_fcm_token(getDB(), (int)$partner['partner_id'], $tok, $dev);
+            } else {
+                getDB()->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
+                    ->execute([$tok, (int)$partner['partner_id']]);
+            }
             successResponse(['saved' => true], 'FCM token registered');
             return;
 
@@ -759,9 +764,18 @@ function hc_partner_update_location(array $partner): void {
     }
     $fcm = trim((string)($body['fcm_token'] ?? ''));
     if ($fcm !== '') {
-        $db->prepare("UPDATE partner_profiles SET last_lat = ?, last_lng = ?, last_loc_at = NOW(), fcm_token = ? WHERE partner_id = ?")
-            ->execute([$lat, $lng, $fcm, $pid]);
-    } else {
+        if (function_exists('hc_upsert_partner_fcm_token')) {
+            hc_upsert_partner_fcm_token($db, $pid, $fcm);
+        } else {
+            $db->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")->execute([$fcm, $pid]);
+        }
+    }
+    // Skip redundant InnoDB + binlog writes when driver barely moved (<15m) within last 20s
+    $prevLat = isset($partner['last_lat']) ? (float)$partner['last_lat'] : 0.0;
+    $prevLng = isset($partner['last_lng']) ? (float)$partner['last_lng'] : 0.0;
+    $prevAt = !empty($partner['last_loc_at']) ? strtotime((string)$partner['last_loc_at']) : 0;
+    $movedDeg = max(abs($lat - $prevLat), abs($lng - $prevLng));
+    if ($movedDeg >= 0.00014 || (time() - $prevAt) >= 20) {
         $db->prepare("UPDATE partner_profiles SET last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?")
             ->execute([$lat, $lng, $pid]);
     }
@@ -778,16 +792,14 @@ function hc_partner_rides_nearby(array $partner): void {
     $lng = isset($_GET['lng']) ? (float)$_GET['lng'] : (float)($partner['last_lng'] ?? 77.1494);
     $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '3.0'));
 
-    // Auto-expire unassigned rides whose 90s TTL has passed
-    $db->exec("
-        UPDATE service_bookings
-        SET status = 'expired'
-        WHERE booking_type = 'transport'
-          AND assigned_partner_id IS NULL
-          AND status IN ('pending', 'confirmed')
-          AND offer_expires_at IS NOT NULL
-          AND offer_expires_at < NOW()
-    ");
+    // Note: Expired offer cleanup runs every 2 min via hc-expire-offers.timer (not on every driver poll!).
+    // Bounding-box pre-filter (~0.009 deg/km lat) avoids unnecessary Haversine math at scale.
+    $latDelta = $radiusKm / 110.574;
+    $lngDelta = $radiusKm / max(10.0, 111.320 * cos(deg2rad($lat)));
+    $minLat = $lat - $latDelta;
+    $maxLat = $lat + $latDelta;
+    $minLng = $lng - $lngDelta;
+    $maxLng = $lng + $lngDelta;
 
     // 1. Active rides already assigned to this rider (include customer contact for pickup calls)
     $mineStmt = $db->prepare("
@@ -816,6 +828,7 @@ function hc_partner_rides_nearby(array $partner): void {
           AND sb.status IN ('pending', 'confirmed')
           AND sb.assigned_partner_id IS NULL
           AND (sb.offer_expires_at IS NULL OR sb.offer_expires_at >= NOW())
+          AND (sb.pickup_lat IS NULL OR (sb.pickup_lat BETWEEN ? AND ? AND sb.pickup_lng BETWEEN ? AND ?))
           AND NOT EXISTS (
               SELECT 1 FROM ride_offer_dismissals d
               WHERE d.booking_id = sb.booking_id AND d.partner_id = ?
@@ -824,7 +837,7 @@ function hc_partner_rides_nearby(array $partner): void {
         ORDER BY pickup_distance_km ASC, sb.booking_id DESC
         LIMIT 10
     ");
-    $openStmt->execute([$lat, $lng, $lat, $vehCat, $pid, $radiusKm]);
+    $openStmt->execute([$lat, $lng, $lat, $vehCat, $minLat, $maxLat, $minLng, $maxLng, $pid, $radiusKm]);
     $open = $openStmt->fetchAll();
 
     successResponse([
@@ -944,13 +957,13 @@ function hc_partner_ride_accept(array $partner, int $bookingId): void {
     if (function_exists('hc_broadcast_fcm_data')) {
         try {
             $otherStmt = $db->prepare("
-                SELECT fcm_token
-                FROM partner_profiles
-                WHERE role = ?
-                  AND partner_id != ?
-                  AND fcm_token IS NOT NULL AND fcm_token != ''
-                  AND (is_online = 1 OR updated_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE))
-                LIMIT 50
+                SELECT DISTINCT t.fcm_token
+                FROM partner_profiles p
+                JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id
+                WHERE p.role = ?
+                  AND p.partner_id != ?
+                  AND (p.is_online = 1 OR p.updated_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE))
+                LIMIT 100
             ");
             $otherStmt->execute([(string)$partner['role'], $pid]);
             $otherTokens = $otherStmt->fetchAll(PDO::FETCH_COLUMN);
@@ -1415,10 +1428,14 @@ function hc_partner_update_profile(array $partner): void {
     $db = getDB();
     $pid = (int)$partner['partner_id'];
 
-    // FCM token updates immediately for live alerts
+    // FCM token updates immediately for live alerts (multi-device safe)
     if (isset($body['fcm_token']) && trim((string)$body['fcm_token']) !== '') {
-        $db->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
-            ->execute([trim((string)$body['fcm_token']), $pid]);
+        if (function_exists('hc_upsert_partner_fcm_token')) {
+            hc_upsert_partner_fcm_token($db, $pid, trim((string)$body['fcm_token']));
+        } else {
+            $db->prepare("UPDATE partner_profiles SET fcm_token = ? WHERE partner_id = ?")
+                ->execute([trim((string)$body['fcm_token']), $pid]);
+        }
     }
 
     // Security & KYC Lock: Once registered, name, address, role & vehicle details CANNOT be edited.
@@ -2001,21 +2018,27 @@ function hc_partner_update_order_status(array $partner, int $orderId): void {
     if ($status === 'packed') {
         $db->prepare("UPDATE orders SET order_status = 'packed', delivery_offer_expires_at = DATE_ADD(NOW(), INTERVAL 90 SECOND) WHERE order_id = ?")
             ->execute([$orderId]);
-        // Push instant FCM delivery offer to online delivery_boy devices (capped + fast timeouts)
-        if (function_exists('sendFcmNotification')) {
+        // Push instant FCM delivery offer to online delivery_boy devices in PARALLEL (non-blocking curl_multi)
+        if (function_exists('hc_broadcast_fcm_data')) {
             $ord = $db->prepare("SELECT order_number, delivery_earnings FROM orders WHERE order_id = ? LIMIT 1");
             $ord->execute([$orderId]);
             $ordData = $ord->fetch();
-            $boys = $db->query("SELECT fcm_token FROM partner_profiles WHERE role = 'delivery_boy' AND is_online = 1 AND fcm_token IS NOT NULL AND fcm_token != '' LIMIT 15")->fetchAll(PDO::FETCH_COLUMN);
-            $fee = (int)round((float)($ordData['delivery_earnings'] ?? 40));
-            $onum = (string)($ordData['order_number'] ?? $orderId);
-            foreach ($boys as $tok) {
-                sendFcmNotification((string)$tok, "New Delivery #$onum • ₹$fee", "Ready for pickup at Hingoli Bazaar shop", [
+            $boys = $db->query("
+                SELECT DISTINCT t.fcm_token
+                FROM partner_profiles p
+                JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id
+                WHERE p.role = 'delivery_boy' AND p.is_online = 1
+                LIMIT 40
+            ")->fetchAll(PDO::FETCH_COLUMN);
+            if (!empty($boys)) {
+                $fee = (int)round((float)($ordData['delivery_earnings'] ?? 40));
+                $onum = (string)($ordData['order_number'] ?? $orderId);
+                hc_broadcast_fcm_data($boys, "New Delivery #$onum • ₹$fee", "Ready for pickup at Hingoli Bazaar shop", [
                     'type' => 'new_delivery',
-                    'order_id' => $orderId,
+                    'order_id' => (string)$orderId,
                     'order_number' => $onum,
-                    'delivery_fee' => $fee,
-                ], true);
+                    'delivery_fee' => (string)$fee,
+                ]);
             }
         }
     } else {
