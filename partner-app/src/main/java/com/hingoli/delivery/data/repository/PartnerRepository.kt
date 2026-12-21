@@ -348,7 +348,8 @@ class PartnerRepository @Inject constructor(
         stockQty: Int,
         description: String = "",
         imageBase64: String = "",
-        shopCategoryId: Int = 1
+        shopCategoryId: Int = 1,
+        sellOnline: Boolean = false
     ): Result<String> =
         withContext(Dispatchers.IO) {
             try {
@@ -357,7 +358,8 @@ class PartnerRepository @Inject constructor(
                     "price" to price,
                     "discounted_price" to discounted,
                     "stock_qty" to stockQty,
-                    "shop_category_id" to shopCategoryId
+                    "shop_category_id" to shopCategoryId,
+                    "sell_online" to if (sellOnline) 1 else 0
                 )
                 if (description.isNotBlank()) payload["description"] = description
                 if (imageBase64.isNotBlank()) payload["image_base64"] = imageBase64
@@ -885,6 +887,32 @@ class PartnerRepository @Inject constructor(
             if (res.isSuccessful && res.body()?.success == true) Result.Success(true)
             else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to send message"))
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun startPartnerSupportChat(supportPartnerId: Long, text: String): Result<Long> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.sendChatMessage(
+                mapOf(
+                    "sender_type" to "partner",
+                    "thread_id" to 0,
+                    "partner_id" to supportPartnerId,
+                    "message_text" to text
+                )
+            )
+            if (res.isSuccessful && res.body()?.success == true) {
+                val rawTid = res.body()?.data?.get("thread_id")
+                val tid = when (rawTid) {
+                    is Number -> rawTid.toLong()
+                    is String -> rawTid.toLongOrNull() ?: 0L
+                    else -> 0L
+                }
+                Result.Success(tid)
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to start support chat"))
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
     }
 
     suspend fun getIncomingCalls(): Result<List<WebRtcCallInfo>> = withContext(Dispatchers.IO) {

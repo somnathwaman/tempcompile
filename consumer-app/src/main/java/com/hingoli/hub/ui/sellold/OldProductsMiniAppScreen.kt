@@ -110,16 +110,18 @@ fun OldProductsMiniAppScreen(
     }
 
     val triggerChat: (SellOldItem) -> Unit = { item ->
-        val pid = item.partnerId ?: 0L
-        if (pid > 0L) {
-            val msg = "नमस्कार! Hingoli Connect वर तुमची जुनी वस्तू पाहिली: ${item.productName} (₹${item.price.toInt()})"
+        val supPid = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.chatPartnerId
+        val pid = (item.partnerId ?: 0L).takeIf { it > 0L } ?: supPid
+        val ownerUid = (item.userId ?: 0L).takeIf { (item.partnerId ?: 0L) <= 0L && it > 0L } ?: 0L
+        val msg = "नमस्कार! Hingoli Connect वर तुमची जुनी वस्तू पाहिली: ${item.productName} (₹${item.price.toInt()})"
+        if (pid > 0L || ownerUid > 0L) {
             superAppViewModel.startProviderChat(
-                ownerUserId = 0L,
-                listingId = item.productId,
+                ownerUserId = ownerUid,
+                listingId = if ((item.partnerId ?: 0L) > 0L) item.productId else 0L,
                 providerTitle = item.productName,
                 listingImage = item.imageUrl,
                 initialMessage = msg,
-                partnerId = pid,
+                partnerId = if ((item.partnerId ?: 0L) > 0L) item.partnerId!! else supPid,
                 onReady = { convId, title -> onOpenChat(convId, title) }
             )
         }
@@ -408,8 +410,8 @@ private fun OldProductGridCard(
             }
 
             Column(
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = "₹${String.format(Locale.US, "%,.0f", item.price)}",
@@ -423,15 +425,14 @@ private fun OldProductGridCard(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
-                    minLines = 2,
                     maxLines = 2,
-                    lineHeight = 16.sp,
+                    lineHeight = 15.5.sp,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
@@ -722,17 +723,15 @@ private fun OldProductFullDetailDialog(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(if (isMr) "कॉल" else "Call", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
-                        if ((item.partnerId ?: 0L) > 0L) {
-                            Button(
-                                onClick = onChatClick,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (isMr) "चॅट" else "Chat", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                            }
+                        Button(
+                            onClick = onChatClick,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isMr) "चॅट" else "Chat", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }

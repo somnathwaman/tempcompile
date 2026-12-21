@@ -1681,7 +1681,7 @@ function hc_partner_catalog_products(string $method, array $partner, string $idS
             return;
         }
         $search = trim((string)getQueryParam('search', ''));
-        $sql = "SELECT product_id, listing_id, product_name, shop_category_id, price, discounted_price, image_url, stock_qty, is_active
+        $sql = "SELECT product_id, listing_id, product_name, shop_category_id, price, discounted_price, image_url, stock_qty, sell_online, is_active
                 FROM shop_products WHERE listing_id = ?";
         $params = [$linkedId];
         if ($search !== '') {
@@ -1701,6 +1701,7 @@ function hc_partner_catalog_products(string $method, array $partner, string $idS
             'discounted_price' => $r['discounted_price'] !== null ? (float)$r['discounted_price'] : null,
             'image_url' => $r['image_url'],
             'stock_qty' => (int)($r['stock_qty'] ?? 10),
+            'sell_online' => (bool)($r['sell_online'] ?? 0),
             'is_active' => (bool)$r['is_active'],
         ], $rows));
     } elseif ($method === 'PUT' && ctype_digit($idStr) && $subAction === 'availability') {
@@ -1732,6 +1733,7 @@ function hc_partner_catalog_products(string $method, array $partner, string $idS
             'price' => $price,
             'discounted_price' => isset($body['discounted_price']) && $body['discounted_price'] !== null && (float)$body['discounted_price'] > 0 ? (float)$body['discounted_price'] : null,
             'stock_qty' => max(1, (int)($body['stock_qty'] ?? 20)),
+            'sell_online' => !empty($body['sell_online']) ? 1 : 0,
             'image_url' => $imgUrl !== '' ? $imgUrl : null,
             'listing_id' => $linkedId ?: null,
         ];
@@ -2144,13 +2146,20 @@ function hc_partner_real_estate(string $method, array $partner, string $idStr, s
         }
         $extrasJson = empty($extras) ? null : json_encode($extras);
 
+        $lat = isset($body['latitude']) && is_numeric($body['latitude']) ? (float)$body['latitude'] : null;
+        $lng = isset($body['longitude']) && is_numeric($body['longitude']) ? (float)$body['longitude'] : null;
+        if ($lat === null || $lng === null || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || ($lat == 0.0 && $lng == 0.0)) {
+            $lat = null;
+            $lng = null;
+        }
         $ins = $db->prepare("
             INSERT INTO real_estate_listings
-                (partner_id, user_id, property_type, deal_type, title, description, price, area_text, location, city, main_image_url, additional_images, owner_name, phone, call_mode, status)
-            VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                (partner_id, user_id, property_type, deal_type, title, description, price, area_text, location, city, latitude, longitude, main_image_url, additional_images, owner_name, phone, call_mode, status)
+            VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         ");
         $ins->execute([
             $pid, $propType, $dealType, $title, $desc, $price, $areaText, $location, $city,
+            $lat, $lng,
             $mainUrl !== '' ? $mainUrl : null, $extrasJson, $ownerName, $phone, $callMode
         ]);
         $newId = (int)$db->lastInsertId();
@@ -2231,14 +2240,20 @@ function hc_partner_old_products(string $method, array $partner, string $idStr, 
         }
         $extrasJson = empty($extras) ? null : json_encode($extras);
 
+        $lat = isset($body['latitude']) && is_numeric($body['latitude']) ? (float)$body['latitude'] : null;
+        $lng = isset($body['longitude']) && is_numeric($body['longitude']) ? (float)$body['longitude'] : null;
+        if ($lat === null || $lng === null || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || ($lat == 0.0 && $lng == 0.0)) {
+            $lat = null;
+            $lng = null;
+        }
         $ins = $db->prepare("
             INSERT INTO old_products
-                (user_id, partner_id, product_name, description, old_category_id, price, image_url, additional_images, `condition`, age_months, has_bill, brand, city, show_phone, status, listing_fee, listing_fee_status)
-            VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', 0.00, 'waived')
+                (user_id, partner_id, product_name, description, old_category_id, price, image_url, additional_images, `condition`, age_months, has_bill, brand, city, latitude, longitude, show_phone, status, listing_fee, listing_fee_status)
+            VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', 0.00, 'waived')
         ");
         $ins->execute([
             $pid, $name, $desc, $oldCatId, $price,
-            $mainUrl !== '' ? $mainUrl : null, $extrasJson, $condition, $ageMonths, $hasBill, $brand, $city
+            $mainUrl !== '' ? $mainUrl : null, $extrasJson, $condition, $ageMonths, $hasBill, $brand, $city, $lat, $lng
         ]);
         $newId = (int)$db->lastInsertId();
         $rowStmt = $db->prepare("

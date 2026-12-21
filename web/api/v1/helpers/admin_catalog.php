@@ -1020,9 +1020,10 @@ function hc_admin_pending_edits(string $method, ?string $idSeg, ?string $action)
             } elseif ($eType === 'product' && $eAction === 'create') {
                 $targetListing = (int)($payload['listing_id'] ?? $linkedId ?? 0);
                 if ($targetListing <= 0) throw new RuntimeException('Partner has no linked shop listing yet');
+                $sellOnline = !empty($payload['sell_online']) ? 1 : 0;
                 $db->prepare("
                     INSERT INTO shop_products (listing_id, product_name, description, shop_category_id, price, discounted_price, stock_qty, image_url, sell_online, `condition`, is_active)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'new', 1)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', 1)
                 ")->execute([
                     $targetListing,
                     trim((string)($payload['product_name'] ?? 'Product')),
@@ -1032,12 +1033,13 @@ function hc_admin_pending_edits(string $method, ?string $idSeg, ?string $action)
                     isset($payload['discounted_price']) && $payload['discounted_price'] !== null ? (float)$payload['discounted_price'] : null,
                     max(1, (int)($payload['stock_qty'] ?? 20)),
                     $payload['image_url'] ?? null,
+                    $sellOnline,
                 ]);
                 $appliedId = (int)$db->lastInsertId();
             } elseif ($eType === 'product' && $eAction === 'update' && $eId) {
                 $sets = [];
                 $vals = [];
-                foreach (['product_name', 'description', 'price', 'discounted_price', 'stock_qty', 'image_url'] as $col) {
+                foreach (['product_name', 'description', 'price', 'discounted_price', 'stock_qty', 'sell_online', 'image_url'] as $col) {
                     if (array_key_exists($col, $payload)) {
                         $sets[] = "`$col` = ?";
                         $vals[] = $payload[$col];

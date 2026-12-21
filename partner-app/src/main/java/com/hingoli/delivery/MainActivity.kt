@@ -1139,7 +1139,7 @@ fun HingoliPartnerAppRoot(
                             onLoadCategories = viewModel::fetchCategories,
                             onToggleListingStatus = viewModel::toggleListingStatus,
                             onToggleProductStock = viewModel::toggleProductStock,
-                            onAddProduct = { n, p, d, q, desc, img -> viewModel.addProduct(n, p, d, q, desc, img) },
+                            onAddProduct = { n, p, d, q, desc, img, online -> viewModel.addProduct(n, p, d, q, desc, img, sellOnline = online) },
                             onToggleFleet = viewModel::toggleFleetAvailability,
                             onUpdateFleetRate = viewModel::updateFleetRate,
                             onAddFleet = { n, s, t, ac, nac, mk, fl, img -> viewModel.addFleetVehicle(n, s, t, ac, nac, mk, fl, img) },
@@ -1160,6 +1160,7 @@ fun HingoliPartnerAppRoot(
                         onReplyReview = viewModel::replyReview,
                         onRefresh = viewModel::refreshAll,
                         onOpenThread = viewModel::openChatThread,
+                        onOpenSupportChat = viewModel::openSupportChat,
                         onCloseThread = viewModel::closeChatThread,
                         onSendChatReply = viewModel::sendPartnerChatReply,
                         onRefreshChat = viewModel::refreshActiveChatMessages
@@ -1174,6 +1175,7 @@ fun HingoliPartnerAppRoot(
                     onRequestWithdraw = viewModel::requestWithdrawal,
                     onRefreshWallet = viewModel::loadWallet,
                     onSubmitKyc = viewModel::submitKyc,
+                    onOpenSupportChat = viewModel::openSupportChat,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onLogout = viewModel::logout
                 )
@@ -1244,7 +1246,11 @@ fun HingoliPartnerAppRoot(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(state.activeChatMessages, key = { it.messageId }) { msg ->
-                        val isMe = msg.senderType == "partner"
+                        val sup = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
+                        val myPhone = state.profile?.phone?.trim().orEmpty()
+                        val isSupportOp = sup.chatPartnerId > 0L && (state.profile?.partnerId == sup.chatPartnerId || (sup.chatPhone.isNotBlank() && myPhone == sup.chatPhone))
+                        val isRequesterSupportChat = sup.chatPartnerId > 0L && thread.partnerId == sup.chatPartnerId && !isSupportOp
+                        val isMe = if (isRequesterSupportChat) msg.senderType == "customer" else msg.senderType == "partner"
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start

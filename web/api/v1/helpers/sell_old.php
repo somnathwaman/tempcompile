@@ -29,7 +29,10 @@ function hc_format_sell_old_row(array $r, ?float $viewerLat = null, ?float $view
 
     $sellerLat = null;
     $sellerLng = null;
-    if (isset($r['partner_lat']) && is_numeric($r['partner_lat']) && (float)$r['partner_lat'] != 0.0) {
+    if (isset($r['latitude']) && is_numeric($r['latitude']) && (float)$r['latitude'] != 0.0 && isset($r['longitude']) && is_numeric($r['longitude']) && (float)$r['longitude'] != 0.0) {
+        $sellerLat = (float)$r['latitude'];
+        $sellerLng = (float)$r['longitude'];
+    } elseif (isset($r['partner_lat']) && is_numeric($r['partner_lat']) && (float)$r['partner_lat'] != 0.0) {
         $sellerLat = (float)$r['partner_lat'];
         $sellerLng = (float)$r['partner_lng'];
     } elseif (isset($r['listing_lat']) && is_numeric($r['listing_lat']) && (float)$r['listing_lat'] != 0.0) {

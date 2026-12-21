@@ -48,7 +48,11 @@ data class RemoteSupportConfig(
     @SerializedName("whatsapp") val whatsapp: String = HingoliConfig.SUPPORT_WHATSAPP_NUMBER,
     @SerializedName("email") val email: String = HingoliConfig.SUPPORT_EMAIL,
     @SerializedName("partner_play_store_url") val partnerPlayStoreUrl: String = "https://play.google.com/store/apps/details?id=com.hellohingoli.info",
-    @SerializedName("play_store_url") val playStoreUrl: String = "https://play.google.com/store/apps/details?id=com.hingoli.hub"
+    @SerializedName("play_store_url") val playStoreUrl: String = "https://play.google.com/store/apps/details?id=com.hingoli.hub",
+    @SerializedName("chat_partner_id") val chatPartnerId: Long = 0L,
+    @SerializedName("chat_name") val chatName: String = "Hingoli Connect Support",
+    @SerializedName("chat_phone") val chatPhone: String = "",
+    @SerializedName("chat_user_id") val chatUserId: Long = 0L
 ) {
     fun whatsappUrl(prefillText: String = "Hingoli%20Connect"): String {
         val digits = whatsapp.filter { it.isDigit() }

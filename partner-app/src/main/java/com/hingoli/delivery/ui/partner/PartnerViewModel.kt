@@ -650,10 +650,11 @@ class PartnerViewModel @Inject constructor(
         stockQty: Int,
         description: String = "",
         imageBase64: String = "",
-        shopCategoryId: Int = 1
+        shopCategoryId: Int = 1,
+        sellOnline: Boolean = false
     ) {
         viewModelScope.launch {
-            when (val r = repo.addProduct(name, price, discounted, stockQty, description, imageBase64, shopCategoryId)) {
+            when (val r = repo.addProduct(name, price, discounted, stockQty, description, imageBase64, shopCategoryId, sellOnline)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
                     refreshAll()
@@ -947,6 +948,40 @@ class PartnerViewModel @Inject constructor(
                 is Result.Success -> {
                     refreshActiveChatMessages()
                     pollChatThreads {}
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
+    fun openSupportChat() {
+        val sup = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
+        if (sup.chatPartnerId <= 0L) return
+        val existing = _uiState.value.chatThreads.firstOrNull { it.partnerId == sup.chatPartnerId }
+        if (existing != null) {
+            openChatThread(existing)
+            return
+        }
+        viewModelScope.launch {
+            val greet = if (_uiState.value.isMarathi) {
+                "नमस्कार! मला हिंगोली कनेक्ट पार्टनर सपोर्टची मदत हवी आहे."
+            } else {
+                "Hello! I need help from Hingoli Connect Partner Support."
+            }
+            when (val r = repo.startPartnerSupportChat(sup.chatPartnerId, greet)) {
+                is Result.Success -> {
+                    val tid = r.data
+                    pollChatThreads {}
+                    if (tid > 0L) {
+                        val newThread = RtcChatThread(
+                            threadId = tid,
+                            partnerId = sup.chatPartnerId,
+                            customerName = sup.chatName.ifBlank { "Hingoli Connect Support" },
+                            listingTitle = sup.chatName.ifBlank { "Hingoli Connect Support" },
+                            lastMessage = greet
+                        )
+                        openChatThread(newThread)
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }

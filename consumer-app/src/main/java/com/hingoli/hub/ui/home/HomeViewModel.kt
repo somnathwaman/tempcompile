@@ -171,7 +171,12 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadSellOldHome() {
         try {
-            val response = apiService.getSellOldHome(limit = 8)
+            val pt = com.hingoli.hub.ui.components.HingoliLiveLocationStore.currentLocation.value
+            val response = apiService.getSellOldHome(
+                limit = 8,
+                lat = pt?.lat?.takeIf { it != 0.0 },
+                lng = pt?.lng?.takeIf { it != 0.0 }
+            )
             if (response.isSuccessful && response.body()?.success == true) {
                 val items = response.body()?.data.orEmpty()
                 if (items.isNotEmpty()) {

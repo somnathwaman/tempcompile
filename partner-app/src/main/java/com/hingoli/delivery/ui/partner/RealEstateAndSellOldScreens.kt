@@ -1,10 +1,12 @@
 package com.hingoli.delivery.ui.partner
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.location.LocationManager
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,6 +56,22 @@ private val ReSaleTag = Color(0xFFEA580C)
 private val ReRentTag = Color(0xFF1D4ED8)
 private val OldAmber = Color(0xFFD97706)
 private val OldAmberDark = Color(0xFF92400E)
+
+@SuppressLint("MissingPermission")
+private fun getSilentCachedGps(context: Context): Pair<Double, Double>? {
+    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    if (!fine && !coarse) return null
+    return runCatching {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        val best = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+        if (best != null && best.latitude != 0.0 && best.longitude != 0.0) {
+            best.latitude to best.longitude
+        } else null
+    }.getOrNull()
+}
 
 internal suspend fun reOldUriToBase64(context: Context, uri: Uri): Pair<Bitmap, String>? =
     withContext(Dispatchers.IO) {
@@ -555,8 +573,9 @@ private fun AddRealEstateDialog(
                 priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
                 location.trim().length < 2 -> localError = "कृपया परिसर / पत्ता टाका."
                 photoBase64.isBlank() -> localError = "कृपया प्रॉपर्टीचा मुख्य फोटो जोडा."
-                else -> onSubmit(
-                    mapOf(
+                else -> {
+                    val coords = getSilentCachedGps(context)
+                    val payload = mutableMapOf<String, Any?>(
                         "property_type" to propType,
                         "deal_type" to dealType,
                         "title" to title.trim(),
@@ -568,12 +587,15 @@ private fun AddRealEstateDialog(
                         "main_image_base64" to photoBase64,
                         "extra_images_base64" to extraPhotos.map { it.second }
                     )
-                )
+                    if (coords != null) {
+                        payload["latitude"] = coords.first
+                        payload["longitude"] = coords.second
+                    }
+                    onSubmit(payload)
+                }
             }
         }
     ) {
-        PartnerFormInfoBanner("नोंद: नवीन प्रॉपर्टी अ‍ॅडमिन मंजुरीनंतर लगेच हिंगोली कनेक्टवर दिसेल. शुल्क ₹0 (मोफत).")
-
         PartnerFormSectionCard(title = "1. प्रॉपर्टी व व्यवहार प्रकार", accent = ReForest) {
             Text("प्रॉपर्टी प्रकार", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
             PartnerFormPillRow(
@@ -966,8 +988,9 @@ private fun AddSellOldDialog(
                 name.trim().length < 2 -> localError = "कृपया वस्तूचे नाव टाका."
                 priceVal <= 0.0 -> localError = "कृपया योग्य किंमत टाका."
                 photoBase64.isBlank() -> localError = "कृपया वस्तूचा किमान 1 फोटो जोडा."
-                else -> onSubmit(
-                    mapOf(
+                else -> {
+                    val coords = getSilentCachedGps(context)
+                    val payload = mutableMapOf<String, Any?>(
                         "category_id" to (selectedCat?.categoryId ?: 3),
                         "product_name" to name.trim(),
                         "price" to priceVal,
@@ -980,12 +1003,15 @@ private fun AddSellOldDialog(
                         "main_image_base64" to photoBase64,
                         "extra_images_base64" to extraPhotos.map { it.second }
                     )
-                )
+                    if (coords != null) {
+                        payload["latitude"] = coords.first
+                        payload["longitude"] = coords.second
+                    }
+                    onSubmit(payload)
+                }
             }
         }
     ) {
-        PartnerFormInfoBanner("नोंद: कोणतेही शुल्क नाही (मोफत ₹0). नवीन वस्तू अ‍ॅडमिन मंजुरीनंतर लगेच दिसेल.")
-
         PartnerFormSectionCard(title = "1. श्रेणी व वस्तू माहिती", accent = OldAmber) {
             if (categories.isNotEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth()) {

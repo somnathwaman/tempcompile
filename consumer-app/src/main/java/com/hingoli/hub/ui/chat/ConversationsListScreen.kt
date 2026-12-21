@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.HeadsetMic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.*
@@ -70,11 +71,24 @@ fun ConversationsListScreen(
         }
     }
     
+    val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+    val supportCfg = remoteCfg.support
+    val supportPartnerId = supportCfg.chatPartnerId
+    val supportName = supportCfg.chatName.ifBlank { "Hingoli Connect Support" }
     var selectedFilter by remember { mutableStateOf("All") }
-    val filteredRtcThreads = remember(superState.customerChatThreads, selectedFilter) {
-        if (selectedFilter == "All") superState.customerChatThreads
-        else superState.customerChatThreads.filter { classifyRtcThread(it) == selectedFilter }
+    val existingSupportThread = remember(superState.customerChatThreads, supportPartnerId) {
+        if (supportPartnerId > 0L) superState.customerChatThreads.firstOrNull { it.partnerId == supportPartnerId } else null
     }
+    val filteredRtcThreads = remember(superState.customerChatThreads, selectedFilter, supportPartnerId) {
+        val base = if (supportPartnerId > 0L) {
+            superState.customerChatThreads.filterNot { it.partnerId == supportPartnerId }
+        } else {
+            superState.customerChatThreads
+        }
+        if (selectedFilter == "All") base
+        else base.filter { classifyRtcThread(it) == selectedFilter }
+    }
+    val showPinnedSupport = supportPartnerId > 0L && (selectedFilter == "All" || selectedFilter == "Support")
     val filteredLegacyConversations = remember(uiState.conversations, selectedFilter) {
         if (selectedFilter == "All") uiState.conversations
         else uiState.conversations.filter { classifyLegacyConversation(it) == selectedFilter }
@@ -164,7 +178,7 @@ fun ConversationsListScreen(
                         superAppViewModel.loadCustomerChatThreads()
                     }
                 )
-                filteredRtcThreads.isEmpty() && filteredLegacyConversations.isEmpty() -> EmptyView(
+                filteredRtcThreads.isEmpty() && filteredLegacyConversations.isEmpty() && !showPinnedSupport -> EmptyView(
                     message = if (selectedFilter == "All") {
                         "No conversations yet.\nStart chatting from a listing!"
                     } else {
@@ -175,6 +189,83 @@ fun ConversationsListScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        if (showPinnedSupport) {
+                            item(key = "pinned_hc_support") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color(0xFFF0FDF4))
+                                        .clickable {
+                                            if (existingSupportThread != null) {
+                                                superAppViewModel.openCustomerChatThread(existingSupportThread)
+                                            } else {
+                                                superAppViewModel.startProviderChat(
+                                                    ownerUserId = 0L,
+                                                    listingId = 0L,
+                                                    providerTitle = supportName,
+                                                    initialMessage = if (uiState.isMarathi) "नमस्कार! मला हिंगोली कनेक्ट सपोर्टची मदत हवी आहे." else "Hello! I need help from Hingoli Connect Support.",
+                                                    partnerId = supportPartnerId,
+                                                    onReady = { convId, title -> onConversationClick(convId, title) }
+                                                )
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF047857)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                text = supportName,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 14.5.sp,
+                                                color = Color(0xFF065F46),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF047857)) {
+                                                Text(
+                                                    text = if (uiState.isMarathi) "मदत" else "OFFICIAL",
+                                                    color = Color.White,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = existingSupportThread?.lastMessage?.takeIf { it.isNotBlank() }
+                                                ?: if (uiState.isMarathi) "कोणतीही मदत किंवा तक्रार असल्यास येथे मेसेज करा" else "Tap to chat with official support",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF065F46).copy(alpha = 0.8f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if ((existingSupportThread?.unreadUser ?: 0) > 0) {
+                                        Surface(shape = CircleShape, color = Color(0xFF047857)) {
+                                            Text(
+                                                "${existingSupportThread?.unreadUser}",
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(color = Color(0xFFBBF7D0))
+                            }
+                        }
                         if (filteredRtcThreads.isNotEmpty()) {
                             item(key = "partner_threads_hdr") {
                                 Text(

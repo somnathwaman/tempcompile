@@ -531,15 +531,15 @@ fun PartnerJoinAsLandingScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cards.chunked(2).forEach { pair ->
+                    cards.chunked(3).forEach { rowCards ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            pair.forEach { card ->
+                            rowCards.forEach { card ->
                                 val selected = state.joinRole == card.role
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     color = if (selected) card.bgTint else Color.White,
                                     border = BorderStroke(
                                         width = if (selected) 2.dp else 1.dp,
@@ -550,36 +550,35 @@ fun PartnerJoinAsLandingScreen(
                                         .weight(1f)
                                         .clickable { onSelectRole(card.role) }
                                 ) {
-                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
-                                        // Checkmark badge when selected
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp)) {
                                         if (selected) {
                                             Surface(
                                                 shape = CircleShape,
                                                 color = card.accent,
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
-                                                    .size(20.dp)
+                                                    .size(18.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
                                                         Icons.Default.Check,
                                                         contentDescription = null,
                                                         tint = Color.White,
-                                                        modifier = Modifier.size(13.dp)
+                                                        modifier = Modifier.size(11.dp)
                                                     )
                                                 }
                                             }
                                         }
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             val isHoldingThis = holdingRole == card.role
                                             Box(
                                                 contentAlignment = Alignment.Center,
                                                 modifier = Modifier
-                                                    .size(58.dp)
+                                                    .size(60.dp)
                                                     .pointerInput(card.role, state.isLoading, state.isLoggedIn) {
                                                         detectTapGestures(
                                                             onTap = { onSelectRole(card.role) },
@@ -617,13 +616,13 @@ fun PartnerJoinAsLandingScreen(
                                                         color = card.accent,
                                                         trackColor = card.accent.copy(alpha = 0.2f),
                                                         strokeWidth = 3.dp,
-                                                        modifier = Modifier.size(58.dp)
+                                                        modifier = Modifier.size(60.dp)
                                                     )
                                                 }
                                                 Surface(
-                                                    shape = RoundedCornerShape(13.dp),
+                                                    shape = RoundedCornerShape(14.dp),
                                                     color = card.bgTint,
-                                                    modifier = Modifier.size(52.dp)
+                                                    modifier = Modifier.size(54.dp)
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         if (card.drawableRes != null) {
@@ -631,14 +630,14 @@ fun PartnerJoinAsLandingScreen(
                                                                 painter = painterResource(id = card.drawableRes),
                                                                 contentDescription = card.titleEn,
                                                                 contentScale = ContentScale.Fit,
-                                                                modifier = Modifier.size(44.dp)
+                                                                modifier = Modifier.size(46.dp)
                                                             )
                                                         } else if (card.fallbackIcon != null) {
                                                             Icon(
                                                                 imageVector = card.fallbackIcon,
                                                                 contentDescription = card.titleEn,
                                                                 tint = card.accent,
-                                                                modifier = Modifier.size(34.dp)
+                                                                modifier = Modifier.size(36.dp)
                                                             )
                                                         }
                                                     }
@@ -646,23 +645,20 @@ fun PartnerJoinAsLandingScreen(
                                             }
                                             Text(
                                                 text = if (isMr) card.titleMr else card.titleEn,
-                                                fontSize = 13.5.sp,
+                                                fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = if (selected) card.accent else PartnerTextPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = if (isMr) card.subtitleMr else card.subtitleEn,
-                                                fontSize = 10.sp,
-                                                color = PartnerTextSecondary,
                                                 textAlign = TextAlign.Center,
-                                                maxLines = 1,
+                                                maxLines = 2,
+                                                lineHeight = 14.sp,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
                                 }
+                            }
+                            repeat((3 - rowCards.size).coerceAtLeast(0)) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

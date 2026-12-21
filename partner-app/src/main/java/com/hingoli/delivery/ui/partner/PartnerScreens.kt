@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import com.hingoli.delivery.data.model.*
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartnerHomeScreen(
     state: PartnerUiState,
@@ -67,7 +69,25 @@ fun PartnerHomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isSharingHomeCard by remember { mutableStateOf(false) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
 
+    LaunchedEffect(isPullRefreshing) {
+        if (isPullRefreshing) {
+            kotlinx.coroutines.delay(950L)
+            isPullRefreshing = false
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = isPullRefreshing,
+        onRefresh = {
+            isPullRefreshing = true
+            onRefresh()
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PartnerCanvas)
+    ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -124,9 +144,6 @@ fun PartnerHomeScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            IconButton(onClick = onRefresh) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                            }
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = Color.White.copy(alpha = 0.2f),
@@ -143,49 +160,96 @@ fun PartnerHomeScreen(
                         }
                     }
 
-                    // Live Duty / Online Toggle Card
+                    // Punchy High-Contrast Live Duty / Online Toggle Card
+                    val isOnline = profile?.isOnline == true
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (profile?.isOnline == true) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (isOnline) Color(0xFF4ADE80) else Color.White.copy(alpha = 0.28f)
+                        ),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    if (isOnline) listOf(Color(0xFF059669), Color(0xFF047857))
+                                    else listOf(Color(0xFF1E293B), Color(0xFF334155))
+                                )
+                            )
+                            .clickable { onToggleDuty(!isOnline) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(if (profile?.isOnline == true) PartnerGreen else PartnerRed)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isOnline) Color(0xFF4ADE80).copy(alpha = 0.24f) else Color.White.copy(alpha = 0.14f))
+                            ) {
+                                Icon(
+                                    imageVector = if (isOnline) Icons.Default.WifiTethering else Icons.Default.PowerSettingsNew,
+                                    contentDescription = null,
+                                    tint = if (isOnline) Color(0xFFDCFCE7) else Color(0xFFFCA5A5),
+                                    modifier = Modifier.size(24.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isOnline) Color(0xFF4ADE80) else Color(0xFFEF4444)
+                                    ) {
+                                        Text(
+                                            text = if (isOnline) "● LIVE" else "● OFF",
+                                            color = if (isOnline) Color(0xFF064E3B) else Color.White,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
                                     Text(
-                                        text = if (profile?.isOnline == true) {
-                                            if (isMr) "ऑनलाइन — ऑर्डर्स व राईड्स सुरू" else "ONLINE — Accepting Requests"
+                                        text = if (isOnline) {
+                                            if (isMr) "तुम्ही ऑनलाइन आहात" else "You are ONLINE"
                                         } else {
-                                            if (isMr) "ऑफलाइन — ड्युटी बंद" else "OFFLINE — Duty Paused"
+                                            if (isMr) "ड्युटी बंद (ऑफलाइन)" else "Duty Paused"
                                         },
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 12.5.sp,
-                                        color = if (profile?.isOnline == true) Color(0xFF166534) else Color(0xFF991B1B)
-                                    )
-                                    Text(
-                                        text = if (isMr) "हिंगोली कनेक्ट मुख्य अ‍ॅपवर लाइव्ह स्थिती" else "Live status synced with Hingoli Connect app",
-                                        fontSize = 10.5.sp,
-                                        color = PartnerTextSecondary
+                                        fontSize = 14.sp,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                Text(
+                                    text = if (isOnline) {
+                                        if (isMr) "ग्राहकांच्या राईड्स व ऑर्डर्स मिळत आहेत" else "Receiving live customer requests"
+                                    } else {
+                                        if (isMr) "नवीन ऑर्डर्स मिळवण्यासाठी चालू करा" else "Turn ON to accept rides & orders"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             Switch(
-                                checked = profile?.isOnline == true,
+                                checked = isOnline,
                                 onCheckedChange = onToggleDuty,
-                                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = PartnerGreen)
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color(0xFF065F46),
+                                    checkedTrackColor = Color(0xFF86EFAC),
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = Color(0xFF64748B)
+                                )
                             )
                         }
                     }
@@ -670,6 +734,7 @@ fun PartnerHomeScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -885,7 +950,7 @@ fun PartnerManageScreen(
     onLoadCategories: suspend (String, Int?) -> List<com.hingoli.delivery.data.model.PartnerCategoryDto> = { _, _ -> emptyList() },
     onToggleListingStatus: (Long, Boolean) -> Unit,
     onToggleProductStock: (Long, Boolean) -> Unit,
-    onAddProduct: (String, Double, Double?, Int, String, String) -> Unit,
+    onAddProduct: (String, Double, Double?, Int, String, String, Boolean) -> Unit,
     onToggleFleet: (Long, Boolean) -> Unit,
     onUpdateFleetRate: (Long, Int, Int?) -> Unit,
     onAddFleet: (String, String, Boolean, Int, Int?, Int, String?, String) -> Unit,
@@ -1094,7 +1159,21 @@ fun PartnerManageScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(p.productName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val displayPrice = p.discountedPrice ?: p.price
-                                    Text("₹${String.format(Locale.US, "%.0f", displayPrice)} • Qty ${p.stockQty}", fontSize = 12.sp, color = PartnerOrange, fontWeight = FontWeight.SemiBold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("₹${String.format(Locale.US, "%.0f", displayPrice)} • Qty ${p.stockQty}", fontSize = 12.sp, color = PartnerOrange, fontWeight = FontWeight.SemiBold)
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (p.sellOnline) Color(0xFFECFDF5) else Color(0xFFF1F5F9)
+                                        ) {
+                                            Text(
+                                                text = if (p.sellOnline) "बाजार" else "फक्त कॅटलॉग",
+                                                color = if (p.sellOnline) Color(0xFF047857) else Color(0xFF475569),
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 Switch(checked = p.isActive, onCheckedChange = { onToggleProductStock(p.productId, it) })
                             }
@@ -1302,8 +1381,6 @@ fun PartnerManageScreen(
                 showAddListing = false
             }
         ) {
-            PartnerFormInfoBanner("नोंद: नवीन व्यवसाय किंवा सेवा लिस्टिंग अ‍ॅडमिन पडताळणीनंतर लगेच लाईव्ह होईल.")
-
             PartnerFormSectionCard(title = "1. लिस्टिंग प्रकार व श्रेणी", accent = roleColor(role)) {
                 Text("प्रकार निवडा", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
                 PartnerFormPillRow(
@@ -1435,8 +1512,6 @@ fun PartnerManageScreen(
                 showAddJob = false
             }
         ) {
-            PartnerFormInfoBanner("नोंद: नोकरीची जाहिरात अ‍ॅडमिन पडताळणीनंतर हिंगोली कनेक्टवर दिसेल.")
-
             PartnerFormSectionCard(title = "1. पद व पगार", accent = roleColor(role)) {
                 OutlinedTextField(
                     value = title,
@@ -1505,6 +1580,7 @@ fun PartnerManageScreen(
         var disc by remember { mutableStateOf("") }
         var stock by remember { mutableStateOf("20") }
         var desc by remember { mutableStateOf("") }
+        var sellOnline by remember { mutableStateOf(false) }
         var photoBmp by remember { mutableStateOf<Bitmap?>(null) }
         var photoB64 by remember { mutableStateOf("") }
         var draftReady by remember { mutableStateOf(false) }
@@ -1516,13 +1592,25 @@ fun PartnerManageScreen(
                 FormDraftStore.loadField(dlgCtx, draftKey, "disc").takeIf { it.isNotBlank() }?.let { disc = it }
                 FormDraftStore.loadField(dlgCtx, draftKey, "stock").takeIf { it.isNotBlank() }?.let { stock = it }
                 FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
+                FormDraftStore.loadField(dlgCtx, draftKey, "sellOnline").takeIf { it.isNotBlank() }?.let { sellOnline = it == "1" }
                 if (photoBmp == null) FormDraftStore.loadBitmapAndBase64(dlgCtx, draftKey, "main")?.let { photoBmp = it.first; photoB64 = it.second }
                 draftReady = true
             }
         }
-        LaunchedEffect(draftReady, name, price, disc, stock, desc) {
+        LaunchedEffect(draftReady, name, price, disc, stock, desc, sellOnline) {
             if (!draftReady) return@LaunchedEffect
-            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("name" to name, "price" to price, "disc" to disc, "stock" to stock, "desc" to desc))
+            FormDraftStore.saveFields(
+                dlgCtx,
+                draftKey,
+                mapOf(
+                    "name" to name,
+                    "price" to price,
+                    "disc" to disc,
+                    "stock" to stock,
+                    "desc" to desc,
+                    "sellOnline" to if (sellOnline) "1" else "0"
+                )
+            )
         }
         val prodGallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) dlgScope.launch {
@@ -1546,13 +1634,11 @@ fun PartnerManageScreen(
             submitEnabled = name.isNotBlank() && pValCheck > 0.0,
             onDismiss = { showAddProduct = false },
             onSubmit = {
-                onAddProduct(name.trim(), pValCheck, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64)
+                onAddProduct(name.trim(), pValCheck, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64, sellOnline)
                 FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
                 showAddProduct = false
             }
         ) {
-            PartnerFormInfoBanner("नोंद: नवीन उत्पादन अ‍ॅडमिन मंजुरीनंतर बाजारात दिसेल.")
-
             PartnerFormSectionCard(title = "1. उत्पादन माहिती व किंमत", accent = roleColor(role)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("उत्पादनाचे नाव *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1561,6 +1647,44 @@ fun PartnerManageScreen(
                 }
                 OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("स्टॉक संख्या (Stock Qty)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("तपशील (ऐच्छिक)") }, shape = RoundedCornerShape(12.dp), minLines = 3, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (sellOnline) Color(0xFFECFDF5) else Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, if (sellOnline) Color(0xFF6EE7B7) else PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = if (isMr) "ऑनलाईन बाजारात विक्री (Sell Online)" else "Sell Online in Bazaar",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sellOnline) Color(0xFF065F46) else PartnerTextPrimary
+                            )
+                            Text(
+                                text = if (sellOnline) {
+                                    if (isMr) "चालू: मुख्य हिंगोली बाजार व कॅटलॉग दोन्हीकडे दिसेल" else "ON: Visible in Bazaar & your catalog"
+                                } else {
+                                    if (isMr) "बंद: फक्त तुमच्या वैयक्तिक कॅटलॉग पेजवर दिसेल" else "OFF: Visible only on your catalog page"
+                                },
+                                fontSize = 11.sp,
+                                color = PartnerTextSecondary
+                            )
+                        }
+                        Switch(
+                            checked = sellOnline,
+                            onCheckedChange = { sellOnline = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF059669)
+                            )
+                        )
+                    }
+                }
             }
 
             PartnerFormSectionCard(title = "2. उत्पादन फोटो (ऐच्छिक)", accent = roleColor(role)) {
@@ -1666,8 +1790,6 @@ fun PartnerManageScreen(
                 showAddVehicle = false
             }
         ) {
-            PartnerFormInfoBanner("नोंद: नवीन गाडी अ‍ॅडमिन मंजुरीनंतर ट्रॅव्हल्स यादीत दिसेल.")
-
             PartnerFormSectionCard(title = "1. गाडीची माहिती", accent = roleColor(role)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("गाडीचे नाव (उदा. Innova / Ertiga) *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = seats, onValueChange = { seats = it }, label = { Text("सीट्स / क्षमता (उदा. 7 Seater)") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1778,8 +1900,6 @@ fun PartnerManageScreen(
                 editingRate = null
             }
         ) {
-            PartnerFormInfoBanner("नोंद: नवीन किंवा बदललेले दर अ‍ॅडमिन मंजुरीनंतर लगेच दिसतील.")
-
             PartnerFormSectionCard(title = "1. सेवा व दर", accent = roleColor(role)) {
                 OutlinedTextField(
                     value = name,
@@ -1845,6 +1965,7 @@ fun PartnerInboxScreen(
     onReplyReview: (Long, String) -> Unit,
     onRefresh: () -> Unit,
     onOpenThread: (RtcChatThread) -> Unit = {},
+    onOpenSupportChat: () -> Unit = {},
     onCloseThread: () -> Unit = {},
     onSendChatReply: (String) -> Unit = {},
     onRefreshChat: () -> Unit = {}
@@ -1853,6 +1974,18 @@ fun PartnerInboxScreen(
     val context = LocalContext.current
     val enquiries = state.inbox?.enquiries.orEmpty()
     val bookings = state.inbox?.bookings.orEmpty()
+    val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+    val supCfg = remoteCfg.support
+    val supPartnerId = supCfg.chatPartnerId
+    val supName = supCfg.chatName.ifBlank { "Hingoli Connect Support" }
+    val myPhone = state.profile?.phone?.trim().orEmpty()
+    val isSupportOp = supPartnerId > 0L && (state.profile?.partnerId == supPartnerId || (supCfg.chatPhone.isNotBlank() && myPhone == supCfg.chatPhone))
+    val existingSupportThread = remember(state.chatThreads, supPartnerId, isSupportOp) {
+        if (supPartnerId > 0L && !isSupportOp) state.chatThreads.firstOrNull { it.partnerId == supPartnerId } else null
+    }
+    val nonSupportThreads = remember(state.chatThreads, supPartnerId, isSupportOp) {
+        if (supPartnerId > 0L && !isSupportOp) state.chatThreads.filterNot { it.partnerId == supPartnerId } else state.chatThreads
+    }
     var inboxTab by remember { mutableIntStateOf(0) }
     var replyingReview by remember { mutableStateOf<PartnerReviewItem?>(null) }
 
@@ -1907,16 +2040,59 @@ fun PartnerInboxScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
                 if (inboxTab == 0) {
-                if (state.chatThreads.isNotEmpty()) {
+                if (supPartnerId > 0L && !isSupportOp) {
+                    item(key = "pinned_partner_support") {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF0FDF4),
+                            border = BorderStroke(1.dp, Color(0xFF86EFAC)),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (existingSupportThread != null) onOpenThread(existingSupportThread)
+                                else onOpenSupportChat()
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF047857)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(supName, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = Color(0xFF065F46), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFF047857)) {
+                                            Text(if (isMr) "मदत" else "OFFICIAL", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                        }
+                                    }
+                                    Text(
+                                        text = existingSupportThread?.lastMessage?.takeIf { it.isNotBlank() }
+                                            ?: if (isMr) "अ‍ॅप किंवा पेमेंटबद्दल मदतीसाठी येथे मेसेज करा" else "Chat with official Hingoli Connect Support",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFF065F46).copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF047857))
+                            }
+                        }
+                    }
+                }
+                if (nonSupportThreads.isNotEmpty()) {
                     item {
                         Text(
-                            text = if (isMr) "लाइव्ह ग्राहक चॅट्स (${state.chatThreads.size})" else "Live Customer Chats (${state.chatThreads.size})",
+                            text = if (isMr) "लाइव्ह ग्राहक चॅट्स (${nonSupportThreads.size})" else "Live Customer Chats (${nonSupportThreads.size})",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 14.sp,
                             color = PartnerBlue
                         )
                     }
-                    items(state.chatThreads, key = { "chat_${it.threadId}" }) { t ->
+                    items(nonSupportThreads, key = { "chat_${it.threadId}" }) { t ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (t.unreadPartner > 0) Color(0xFFEFF6FF) else Color.White,
@@ -2094,6 +2270,7 @@ fun PartnerAccountScreen(
     onRequestWithdraw: (Double, String, String) -> Unit = { _, _, _ -> },
     onRefreshWallet: () -> Unit = {},
     onSubmitKyc: (String) -> Unit,
+    onOpenSupportChat: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -2456,9 +2633,10 @@ fun PartnerAccountScreen(
                 }
             }
 
-            // 4b. Support & Legal Links (Backend-driven from HingoliRemoteConfigStore)
+            // 4b. Polished Support & Legal Card (Backend-driven from HingoliRemoteConfigStore)
             item {
-                val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
+                val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+                val supportCfg = remoteCfg.support
                 val legalCtx = androidx.compose.ui.platform.LocalContext.current
                 val openExternalUrl: (String) -> Unit = { url ->
                     runCatching {
@@ -2468,44 +2646,86 @@ fun PartnerAccountScreen(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = Color.White,
                     border = BorderStroke(1.dp, PartnerBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("मदत व नियम (Support & Legal)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PartnerNavy)
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(Color(0xFFECFDF5))
+                            ) {
+                                Icon(Icons.Default.SupportAgent, contentDescription = null, tint = Color(0xFF047857), modifier = Modifier.size(22.dp))
+                            }
+                            Column {
+                                Text("मदत व कायदेशीर माहिती", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PartnerNavy)
+                                Text("Support & Legal", fontSize = 11.sp, color = PartnerTextSecondary)
+                            }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Button(
+                                onClick = onOpenSupportChat,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) {
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("सपोर्ट चॅट", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                             OutlinedButton(
                                 onClick = { openExternalUrl("tel:${supportCfg.phone}") },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) { Text("कॉल: ${supportCfg.phone}", fontSize = 11.5.sp, maxLines = 1) }
-                            OutlinedButton(
-                                onClick = { openExternalUrl(supportCfg.whatsappUrl("Hingoli%20Connect%20Partner")) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) { Text("WhatsApp", fontSize = 11.5.sp, maxLines = 1) }
+                                border = BorderStroke(1.dp, PartnerBlue),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1f).height(44.dp)
+                            ) {
+                                Icon(Icons.Default.Call, contentDescription = null, tint = PartnerBlue, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("कॉल करा", color = PartnerBlue, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TextButton(
-                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.PRIVACY_POLICY_URL) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Privacy", fontSize = 12.sp) }
-                            TextButton(
-                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.TERMS_OF_SERVICE_URL) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Terms", fontSize = 12.sp) }
-                            TextButton(
-                                onClick = { openExternalUrl(com.hingoli.core.config.HingoliConfig.DELETE_ACCOUNT_URL) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Delete Acc", fontSize = 11.5.sp, color = PartnerRed) }
+
+                        HorizontalDivider(color = PartnerBorder)
+
+                        val legalRows = listOf(
+                            Triple(Icons.Default.PrivacyTip, "गोपनीयता धोरण (Privacy Policy)", com.hingoli.core.config.HingoliConfig.PRIVACY_POLICY_URL to PartnerTextPrimary),
+                            Triple(Icons.Default.Description, "सेवा अटी (Terms of Service)", com.hingoli.core.config.HingoliConfig.TERMS_OF_SERVICE_URL to PartnerTextPrimary),
+                            Triple(Icons.Default.Email, "ईमेल सपोर्ट (${supportCfg.email})", "mailto:${supportCfg.email}" to PartnerTextPrimary),
+                            Triple(Icons.Default.DeleteForever, "खाते हटवा (Delete Account)", com.hingoli.core.config.HingoliConfig.DELETE_ACCOUNT_URL to PartnerRed)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            legalRows.forEachIndexed { idx, (icon, label, target) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { openExternalUrl(target.first) }
+                                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = if (target.second == PartnerRed) PartnerRed else PartnerTextSecondary, modifier = Modifier.size(19.dp))
+                                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = target.second, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(18.dp))
+                                }
+                                if (idx < legalRows.lastIndex) {
+                                    HorizontalDivider(color = PartnerBorder.copy(alpha = 0.5f), modifier = Modifier.padding(start = 34.dp))
+                                }
+                            }
                         }
                     }
                 }

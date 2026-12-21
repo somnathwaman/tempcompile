@@ -898,93 +898,38 @@ fun CityTransportScreen(
                             .statusBarsPadding()
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
+                        pickupDropTimelineCard()
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = Color.White,
-                                shadowElevation = 6.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            if (onBackClick != null) {
+                                Surface(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clickable { onBackClick() },
+                                    shape = CircleShape,
+                                    color = Color.White,
+                                    shadowElevation = 6.dp
                                 ) {
-                                    if (onBackClick != null) {
+                                    Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = "Back",
                                             tint = DarkSlate,
-                                            modifier = Modifier
-                                                .size(20.dp)
-                                                .clickable { onBackClick() }
+                                            modifier = Modifier.size(19.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Image(
-                                        painter = painterResource(id = R.drawable.ic_rapido_auto),
-                                        contentDescription = "Auto",
-                                        modifier = Modifier.size(24.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    val headerGpsLabel = (liveGpsPoint ?: sharedGps)?.let { pt ->
-                                        if (isMarathi) pt.labelMr else pt.label
-                                    }
-                                    Column(modifier = Modifier.widthIn(max = 210.dp)) {
-                                        Text(
-                                            text = if (isMarathi) "हिंगोली ऑटो" else "Hingoli Auto",
-                                            color = DarkSlate,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.sp,
-                                            lineHeight = 16.sp
-                                        )
-                                        if (!headerGpsLabel.isNullOrBlank()) {
-                                            Text(
-                                                text = headerGpsLabel,
-                                                color = PravasThemeColor,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 10.sp,
-                                                lineHeight = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
                                     }
                                 }
+                            } else {
+                                Spacer(modifier = Modifier.width(1.dp))
                             }
-
                             Surface(
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clickable { onOpenMessages() },
-                                shape = CircleShape,
-                                color = Color.White,
-                                shadowElevation = 6.dp
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.Chat,
-                                        contentDescription = "Messages",
-                                        tint = DarkSlate,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        pickupDropTimelineCard()
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
                                     .clickable { triggerPickupGpsDetect() },
                                 shape = RoundedCornerShape(20.dp),
                                 color = Color.White,

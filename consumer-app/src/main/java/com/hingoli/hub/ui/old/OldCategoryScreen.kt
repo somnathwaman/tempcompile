@@ -132,7 +132,7 @@ fun OldCategoryScreen(
     LaunchedEffect(Unit) {
         superAppViewModel.loadMarketNewProducts()
         if (!locationTracker.hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
-            locationTracker.requestLocationPermission()
+            locationTracker.requestLocationPermissionDirect()
         } else if (locationTracker.hasPermission && liveUserLocation == null) {
             locationTracker.detectNow { fresh ->
                 if (fresh != null) liveUserLocation = fresh

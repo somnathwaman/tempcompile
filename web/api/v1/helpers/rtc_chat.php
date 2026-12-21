@@ -71,6 +71,19 @@ function hc_resolve_call_mode(string $method): void {
     ]);
 }
 
+function hc_support_chat_config(PDO $db): array {
+    $rows = $db->query("
+        SELECT config_key, config_value FROM app_config
+        WHERE config_key IN ('support_chat_partner_id', 'support_chat_phone', 'support_chat_name', 'support_chat_user_id')
+    ")->fetchAll(PDO::FETCH_KEY_PAIR);
+    return [
+        'partner_id' => (int)($rows['support_chat_partner_id'] ?? 0),
+        'phone' => trim((string)($rows['support_chat_phone'] ?? '')),
+        'name' => trim((string)($rows['support_chat_name'] ?? 'Hingoli Connect Support')),
+        'user_id' => (int)($rows['support_chat_user_id'] ?? 0),
+    ];
+}
+
 function handleRtcChatApi(string $method, array $segments): void {
     $db = getDB();
     $section = $segments[0] ?? '';
@@ -83,13 +96,36 @@ function handleRtcChatApi(string $method, array $segments): void {
             if ($role === 'partner') {
                 $partner = hc_partner_auth();
                 $pid = (int)$partner['partner_id'];
-                $stmt = $db->prepare("
-                    SELECT * FROM partner_chat_threads
-                    WHERE partner_id = ?
-                    ORDER BY updated_at DESC, thread_id DESC
-                    LIMIT 50
-                ");
-                $stmt->execute([$pid]);
+                $sup = hc_support_chat_config($db);
+                $supPid = $sup['partner_id'];
+                $partnerUid = !empty($partner['user_id']) ? (int)$partner['user_id'] : (int)preg_replace('/\D/', '', (string)($partner['phone'] ?? ''));
+                $isSupportOp = $supPid > 0 && ($pid === $supPid || ($sup['phone'] !== '' && trim((string)($partner['phone'] ?? '')) === $sup['phone']));
+
+                if ($isSupportOp) {
+                    $stmt = $db->prepare("
+                        SELECT * FROM partner_chat_threads
+                        WHERE partner_id = ? OR partner_id = ?
+                        ORDER BY updated_at DESC, thread_id DESC
+                        LIMIT 60
+                    ");
+                    $stmt->execute([$pid, $supPid]);
+                } elseif ($supPid > 0 && $partnerUid > 0) {
+                    $stmt = $db->prepare("
+                        SELECT * FROM partner_chat_threads
+                        WHERE partner_id = ? OR (partner_id = ? AND user_id = ?)
+                        ORDER BY updated_at DESC, thread_id DESC
+                        LIMIT 60
+                    ");
+                    $stmt->execute([$pid, $supPid, $partnerUid]);
+                } else {
+                    $stmt = $db->prepare("
+                        SELECT * FROM partner_chat_threads
+                        WHERE partner_id = ?
+                        ORDER BY updated_at DESC, thread_id DESC
+                        LIMIT 50
+                    ");
+                    $stmt->execute([$pid]);
+                }
                 $rows = $stmt->fetchAll();
             } else {
                 $authUser = requireAuth();
@@ -122,12 +158,52 @@ function handleRtcChatApi(string $method, array $segments): void {
             if ($senderType === 'partner') {
                 $partner = hc_partner_auth();
                 $pid = (int)$partner['partner_id'];
+                $sup = hc_support_chat_config($db);
+                $supPid = $sup['partner_id'];
+                $partnerUid = !empty($partner['user_id']) ? (int)$partner['user_id'] : (int)preg_replace('/\D/', '', (string)($partner['phone'] ?? ''));
+                $isSupportOp = $supPid > 0 && ($pid === $supPid || ($sup['phone'] !== '' && trim((string)($partner['phone'] ?? '')) === $sup['phone']));
+                $reqPartnerId = !empty($body['partner_id']) ? (int)$body['partner_id'] : 0;
+
                 if ($senderName === '') $senderName = (string)($partner['business_name'] ?: $partner['name']);
-                if ($threadId <= 0) errorResponse('thread_id required for partner reply', 400);
-                $chk = $db->prepare("SELECT * FROM partner_chat_threads WHERE thread_id = ? AND partner_id = ? LIMIT 1");
-                $chk->execute([$threadId, $pid]);
-                $thread = $chk->fetch();
-                if (!$thread) errorResponse('Thread not found', 404);
+                if ($threadId <= 0 && $supPid > 0 && $reqPartnerId === $supPid && $partnerUid > 0) {
+                    // Partner starting/reusing a support thread with Hingoli Connect Support
+                    $find = $db->prepare("
+                        SELECT * FROM partner_chat_threads
+                        WHERE partner_id = ? AND user_id = ? AND listing_id IS NULL
+                        LIMIT 1
+                    ");
+                    $find->execute([$supPid, $partnerUid]);
+                    $thread = $find->fetch();
+                    if (!$thread) {
+                        $db->prepare("
+                            INSERT INTO partner_chat_threads
+                                (partner_id, user_id, customer_name, customer_phone, listing_id, listing_title, last_message, last_sender, unread_partner, unread_user)
+                            VALUES (?, ?, ?, ?, NULL, ?, ?, 'customer', 0, 0)
+                        ")->execute([$supPid, $partnerUid, $senderName, (string)($partner['phone'] ?? '') ?: null, $sup['name'], mb_substr($text, 0, 480)]);
+                        $threadId = (int)$db->lastInsertId();
+                        $thread = $db->query("SELECT * FROM partner_chat_threads WHERE thread_id = $threadId")->fetch();
+                    } else {
+                        $threadId = (int)$thread['thread_id'];
+                    }
+                    $senderType = 'customer'; // route unread badge/push to support operator
+                } else {
+                    if ($threadId <= 0) errorResponse('thread_id required for partner reply', 400);
+                    $chk = $db->prepare("SELECT * FROM partner_chat_threads WHERE thread_id = ? LIMIT 1");
+                    $chk->execute([$threadId]);
+                    $cand = $chk->fetch();
+                    if (!$cand) errorResponse('Thread not found', 404);
+                    $tPid = (int)$cand['partner_id'];
+                    $tUid = (int)($cand['user_id'] ?? 0);
+                    $allowedAsOwner = ($tPid === $pid) || ($isSupportOp && $tPid === $supPid);
+                    $allowedAsRequester = ($supPid > 0 && $tPid === $supPid && $partnerUid > 0 && $tUid === $partnerUid);
+                    if (!$allowedAsOwner && !$allowedAsRequester) {
+                        errorResponse('Thread not found', 404);
+                    }
+                    $thread = $cand;
+                    if ($allowedAsRequester && !$allowedAsOwner) {
+                        $senderType = 'customer';
+                    }
+                }
             } else {
                 // Customer / Book Now message (require verified consumer JWT!)
                 $authUser = requireAuth();
@@ -205,10 +281,18 @@ function handleRtcChatApi(string $method, array $segments): void {
                 ")->execute([mb_substr($text, 0, 480), $senderName, $threadId]);
                 if (function_exists('hc_push_to_partner')) {
                     $targetPid = (int)($thread['partner_id'] ?? 0);
+                    $sup = hc_support_chat_config($db);
+                    $pushPid = $targetPid;
+                    if ($sup['partner_id'] > 0 && $targetPid === $sup['partner_id'] && $sup['phone'] !== '') {
+                        $opSt = $db->prepare("SELECT partner_id FROM partner_profiles WHERE phone = ? LIMIT 1");
+                        $opSt->execute([$sup['phone']]);
+                        $opPid = (int)$opSt->fetchColumn();
+                        if ($opPid > 0) $pushPid = $opPid;
+                    }
                     $lt = (string)($thread['listing_title'] ?? '');
                     hc_push_to_partner(
                         $db,
-                        $targetPid,
+                        $pushPid,
                         $lt !== '' ? "$senderName • $lt" : "Message from $senderName",
                         mb_substr($text, 0, 140),
                         [
@@ -265,15 +349,29 @@ function handleRtcChatApi(string $method, array $segments): void {
 
             if ($role === 'partner') {
                 $partner = hc_partner_auth();
-                $chk = $db->prepare("SELECT thread_id FROM partner_chat_threads WHERE thread_id = ? AND partner_id = ? LIMIT 1");
-                $chk->execute([$tid, (int)$partner['partner_id']]);
+                $pid = (int)$partner['partner_id'];
+                $sup = hc_support_chat_config($db);
+                $supPid = $sup['partner_id'];
+                $partnerUid = !empty($partner['user_id']) ? (int)$partner['user_id'] : (int)preg_replace('/\D/', '', (string)($partner['phone'] ?? ''));
+                $isSupportOp = $supPid > 0 && ($pid === $supPid || ($sup['phone'] !== '' && trim((string)($partner['phone'] ?? '')) === $sup['phone']));
+                $chk = $db->prepare("SELECT thread_id, partner_id, user_id FROM partner_chat_threads WHERE thread_id = ? LIMIT 1");
+                $chk->execute([$tid]);
+                $tRow = $chk->fetch();
+                $ok = $tRow && (
+                    (int)$tRow['partner_id'] === $pid ||
+                    ($isSupportOp && (int)$tRow['partner_id'] === $supPid) ||
+                    ($supPid > 0 && (int)$tRow['partner_id'] === $supPid && $partnerUid > 0 && (int)($tRow['user_id'] ?? 0) === $partnerUid)
+                );
+                if (!$ok) {
+                    errorResponse('Thread not found', 404);
+                }
             } else {
                 $authUser = requireAuth();
                 $chk = $db->prepare("SELECT thread_id FROM partner_chat_threads WHERE thread_id = ? AND user_id = ? LIMIT 1");
                 $chk->execute([$tid, (int)$authUser['user_id']]);
-            }
-            if (!$chk->fetchColumn()) {
-                errorResponse('Thread not found', 404);
+                if (!$chk->fetchColumn()) {
+                    errorResponse('Thread not found', 404);
+                }
             }
 
             $stmt = $db->prepare("

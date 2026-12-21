@@ -312,6 +312,7 @@ data class PartnerProductItem(
     @SerializedName("discounted_price") val discountedPrice: Double? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("stock_qty") val stockQty: Int = 10,
+    @SerializedName("sell_online") val sellOnline: Boolean = false,
     @SerializedName("is_active") val isActive: Boolean = true
 )
 

@@ -672,7 +672,9 @@ interface ApiService {
 
     @GET("sell-old/home")
     suspend fun getSellOldHome(
-        @Query("limit") limit: Int = 8
+        @Query("limit") limit: Int = 8,
+        @Query("lat") lat: Double? = null,
+        @Query("lng") lng: Double? = null
     ): Response<ApiResponse<List<SellOldItem>>>
 
     @GET("sell-old/categories")

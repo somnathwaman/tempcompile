@@ -2203,7 +2203,7 @@ function createListing(): void {
     $condition = in_array($data['condition'] ?? '', ['old', 'new']) ? $data['condition'] : 'new';
     $discountedPrice = !empty($data['discounted_price']) ? (float)$data['discounted_price'] : null;
     $stockQty = !empty($data['stock_qty']) ? (int)$data['stock_qty'] : 1;
-    $sellOnline = isset($data['sell_online']) ? (in_array($data['sell_online'], ['1', 'true', true, 1], true) ? 1 : 0) : 1;
+    $sellOnline = isset($data['sell_online']) ? (in_array($data['sell_online'], ['1', 'true', true, 1], true) ? 1 : 0) : 0;
     $latitude = !empty($data['latitude']) ? (float)$data['latitude'] : null;
     $longitude = !empty($data['longitude']) ? (float)$data['longitude'] : null;
     

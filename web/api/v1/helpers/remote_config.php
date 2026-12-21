@@ -21,17 +21,62 @@ function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
         . ($activeOnly ? " WHERE is_active = 1" : "")
         . " ORDER BY sort_order, id";
     $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
-    return array_map(fn($r) => [
-        'id' => (int)$r['id'],
-        'name_en' => (string)$r['name_en'],
-        'name_mr' => (string)$r['name_mr'],
-        'landmark_type' => (string)$r['landmark_type'],
-        'latitude' => (float)$r['latitude'],
-        'longitude' => (float)$r['longitude'],
-        'is_popular' => (bool)$r['is_popular'],
-        'sort_order' => (int)$r['sort_order'],
-        'is_active' => (bool)$r['is_active'],
-    ], $rows);
+    $items = [];
+    $seen = [];
+    foreach ($rows as $r) {
+        $nameEn = trim((string)$r['name_en']);
+        $seen[mb_strtolower($nameEn)] = true;
+        $items[] = [
+            'id' => (int)$r['id'],
+            'name_en' => $nameEn,
+            'name_mr' => (string)$r['name_mr'],
+            'landmark_type' => (string)$r['landmark_type'],
+            'latitude' => (float)$r['latitude'],
+            'longitude' => (float)$r['longitude'],
+            'is_popular' => (bool)$r['is_popular'],
+            'sort_order' => (int)$r['sort_order'],
+            'is_active' => (bool)$r['is_active'],
+        ];
+    }
+
+    // Merge real active geocoded businesses/shops/services (excluding generic city centroid placeholders)
+    if ($activeOnly) {
+        $lRows = $db->query("
+            SELECT listing_id, title, location, latitude, longitude
+            FROM listings
+            WHERE status = 'active'
+              AND latitude IS NOT NULL AND longitude IS NOT NULL
+              AND latitude BETWEEN 19.65 AND 19.79
+              AND longitude BETWEEN 77.08 AND 77.22
+              AND NOT (ABS(latitude - 19.7157) < 0.0001 AND ABS(longitude - 77.1494) < 0.0001)
+              AND NOT (ABS(latitude - 19.7173) < 0.0001 AND ABS(longitude - 77.1489) < 0.0001)
+            ORDER BY is_featured DESC, listing_id ASC
+            LIMIT 250
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($lRows as $lr) {
+            $title = trim((string)($lr['title'] ?? ''));
+            if ($title === '') continue;
+            $key = mb_strtolower($title);
+            if (isset($seen[$key])) continue;
+            $seen[$key] = true;
+            $locShort = trim(explode(',', (string)($lr['location'] ?? 'हिंगोली'))[0]);
+            $labelMr = $locShort !== '' && strcasecmp($locShort, 'Hingoli') !== 0
+                ? "$title • $locShort"
+                : "$title, हिंगोली";
+            $items[] = [
+                'id' => 100000 + (int)$lr['listing_id'],
+                'name_en' => $title . ($locShort !== '' ? ", $locShort" : ''),
+                'name_mr' => $labelMr,
+                'landmark_type' => 'business',
+                'latitude' => (float)$lr['latitude'],
+                'longitude' => (float)$lr['longitude'],
+                'is_popular' => false,
+                'sort_order' => 500,
+                'is_active' => true,
+            ];
+        }
+    }
+    return $items;
 }
 
 function hc_get_transport_catalog(PDO $db, ?string $catalogType = null, bool $activeOnly = true): array {
@@ -112,6 +157,10 @@ function handleRemoteConfigBootstrap(string $method): void {
             'email' => (string)($cfg['support_email'] ?? 'support@hingoliconnect.in'),
             'partner_play_store_url' => (string)($cfg['partner_play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hellohingoli.info'),
             'play_store_url' => (string)($cfg['play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hingoli.hub'),
+            'chat_partner_id' => (int)($cfg['support_chat_partner_id'] ?? 0),
+            'chat_name' => (string)($cfg['support_chat_name'] ?? 'Hingoli Connect Support'),
+            'chat_phone' => (string)($cfg['support_chat_phone'] ?? ''),
+            'chat_user_id' => (int)($cfg['support_chat_user_id'] ?? 0),
         ],
         'monetization' => [
             'plan_monthly_inr' => (int)($cfg['plan_monthly_inr'] ?? 199),

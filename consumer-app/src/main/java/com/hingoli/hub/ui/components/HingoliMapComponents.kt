@@ -253,11 +253,17 @@ suspend fun resolvePlaceName(context: Context, lat: Double, lng: Double, isMarat
 @Suppress("DEPRECATION")
 suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGeoPoint> =
     withContext(Dispatchers.IO) {
+        val allLandmarks = activeHingoliLandmarks()
         val q = query.trim()
-        if (q.isBlank()) return@withContext HINGOLI_LANDMARKS
+        if (q.isBlank()) return@withContext allLandmarks.take(15)
 
-        val localMatches = HINGOLI_LANDMARKS.filter {
+        val localMatches = allLandmarks.filter {
             it.label.contains(q, ignoreCase = true) || it.labelMr.contains(q, ignoreCase = true)
+        }
+        if (localMatches.size >= 5) {
+            return@withContext localMatches
+                .distinctBy { "${(it.lat * 10000).roundToInt()}_${(it.lng * 10000).roundToInt()}_${it.labelMr}" }
+                .take(10)
         }
 
         val (geoMatches, osmMatches) = coroutineScope {
@@ -322,7 +328,7 @@ suspend fun searchHingoliPlaces(context: Context, query: String): List<HingoliGe
         (localMatches + osmMatches + geoMatches)
             .filter { isInsideHingoliCity(it.lat, it.lng) }
             .distinctBy { "${(it.lat * 1000).roundToInt()}_${(it.lng * 1000).roundToInt()}" }
-            .take(5)
+            .take(10)
     }
 
 suspend fun fetchRoadRoute(
@@ -506,6 +512,7 @@ class HingoliLocationTrackerState(
     val isTracking: Boolean,
     val currentLocation: HingoliGeoPoint?,
     val requestLocationPermission: () -> Unit,
+    val requestLocationPermissionDirect: () -> Unit = requestLocationPermission,
     val detectNow: ((HingoliGeoPoint?) -> Unit) -> Unit = {}
 )
 
@@ -719,6 +726,17 @@ fun rememberHingoliLocationTracker(
         requestLocationPermission = {
             if (!hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
                 showSoftLocationRationale = true
+            }
+        },
+        requestLocationPermissionDirect = {
+            if (!hasPermission && !HingoliLiveLocationStore.hasRequestedPermissionThisSession) {
+                HingoliLiveLocationStore.hasRequestedPermissionThisSession = true
+                launcher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
             }
         },
         detectNow = { onResult ->

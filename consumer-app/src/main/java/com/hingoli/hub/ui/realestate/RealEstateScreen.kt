@@ -128,16 +128,18 @@ fun RealEstateScreen(
     }
 
     val triggerChat: (RealEstateListingItem) -> Unit = { item ->
-        val pid = item.partnerId ?: 0L
-        if (pid > 0L) {
-            val msg = "नमस्कार! Hingoli Connect वर तुमची प्रॉपर्टी पाहिली: ${item.title} (${item.priceLabel})"
+        val supPid = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.chatPartnerId
+        val pid = (item.partnerId ?: 0L).takeIf { it > 0L } ?: supPid
+        val ownerUid = (item.userId ?: 0L).takeIf { (item.partnerId ?: 0L) <= 0L && it > 0L } ?: 0L
+        val msg = "नमस्कार! Hingoli Connect वर तुमची प्रॉपर्टी पाहिली: ${item.title} (${item.priceLabel})"
+        if (pid > 0L || ownerUid > 0L) {
             superAppViewModel.startProviderChat(
-                ownerUserId = 0L,
-                listingId = item.propertyId,
+                ownerUserId = ownerUid,
+                listingId = if ((item.partnerId ?: 0L) > 0L) item.propertyId else 0L,
                 providerTitle = item.title,
                 listingImage = item.mainImageUrl,
                 initialMessage = msg,
-                partnerId = pid,
+                partnerId = if ((item.partnerId ?: 0L) > 0L) item.partnerId!! else supPid,
                 onReady = { convId, title -> onOpenChat(convId, title) }
             )
         }
@@ -508,17 +510,15 @@ fun RealEstateScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(if (isMr) "कॉल" else "Call", color = Color.White, fontWeight = FontWeight.ExtraBold)
                             }
-                            if ((prop.partnerId ?: 0L) > 0L) {
-                                Button(
-                                    onClick = { selectedDetail = null; triggerChat(prop) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (isMr) "चॅट" else "Chat", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                                }
+                            Button(
+                                onClick = { selectedDetail = null; triggerChat(prop) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (isMr) "चॅट" else "Chat", color = Color.White, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
@@ -622,15 +622,13 @@ private fun RealEstatePropertyCard(
                     }
                     Text(item.ownerName, fontSize = 11.sp, color = SlateGray, maxLines = 1)
                 }
-                if ((item.partnerId ?: 0L) > 0L) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFFE0F2FE),
-                        modifier = Modifier.size(38.dp).clickable(onClick = onChatClick)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Chat, contentDescription = "Chat", tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
-                        }
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFE0F2FE),
+                    modifier = Modifier.size(38.dp).clickable(onClick = onChatClick)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Chat, contentDescription = "Chat", tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
                     }
                 }
                 Surface(

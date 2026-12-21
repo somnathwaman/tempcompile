@@ -676,21 +676,6 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // High-CTR top hook pill
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xFFFACC15),
-                    modifier = Modifier.wrapContentWidth()
-                ) {
-                    Text(
-                        text = if (isMarathi) "★ मोफत नोंदणी • 20 सेकंदात सुरू करा" else "★ FREE REGISTRATION • START IN 20 SEC",
-                        color = Color(0xFF0F172A),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-
                 // Hero Header with Partner Logo
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -784,28 +769,6 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                                 }
                             }
                         }
-                    }
-                }
-
-                // Trust strip highlighting frictionless onboarding & live leads
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val trustItems = if (isMarathi) {
-                        listOf("✓ आधार/PAN नको*", "✓ थेट कॉल व चॅट", "✓ मोफत लिस्टिंग")
-                    } else {
-                        listOf("✓ No ID needed*", "✓ Call & Chat", "✓ Free Listing")
-                    }
-                    trustItems.forEach { txt ->
-                        Text(
-                            text = txt,
-                            color = Color(0xFFA7F3D0),
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
                     }
                 }
 
@@ -1591,51 +1554,55 @@ private fun SellOldHomeSection(
                                 targetWidthPx = 320,
                                 targetHeightPx = 240
                             )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xCC0F172A),
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(6.dp)
-                            ) {
-                                Text(
-                                    text = "₹${String.format(java.util.Locale.US, "%,.0f", item.price)}",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
                         }
+                        val distLabel = item.formattedDistance(isMarathi)
                         Column(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
+                                text = "₹${String.format(java.util.Locale.US, "%,.0f", item.price)}",
+                                color = amberDark,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                            Text(
                                 text = item.productName,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Person,
+                                    imageVector = Icons.Default.LocationOn,
                                     contentDescription = null,
-                                    tint = amberDark,
-                                    modifier = Modifier.size(12.dp)
+                                    tint = amber,
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Text(
-                                    text = item.ownerName,
+                                    text = item.city.ifBlank { "Hingoli" },
                                     fontSize = 10.5.sp,
                                     color = SlateGray,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+                                if (!distLabel.isNullOrBlank()) {
+                                    Text(
+                                        text = "• $distLabel",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = amberDark,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
