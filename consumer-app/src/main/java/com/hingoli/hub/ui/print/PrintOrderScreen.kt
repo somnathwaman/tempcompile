@@ -46,12 +46,13 @@ private val PrintSoftBg = Color(0xFFEFF6FF)
 @Composable
 fun PrintOrderScreen(
     onBackClick: () -> Unit,
-    settingsManager: SettingsManager,
+    settingsManager: SettingsManager? = null,
     viewModel: PrintOrderViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val lang by settingsManager.languageFlow.collectAsState(initial = AppLanguage.MARATHI)
+    val lang by (settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
+        ?: remember { mutableStateOf(AppLanguage.MARATHI) })
     val isMr = lang == AppLanguage.MARATHI
 
     val filePicker = rememberLauncherForActivityResult(
