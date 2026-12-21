@@ -97,13 +97,13 @@
 
             <h2>2. Information We Collect</h2>
             <ul>
-                <li><strong>Account &amp; Profile Details:</strong> Name, 10-digit mobile phone number (selected via Google Phone Number Hint SIM picker or entered during partner login), optional email address, Hingoli city/locality, and optional profile photo.</li>
-                <li><strong>Orders, Bookings &amp; Marketplace Activity:</strong> Delivery address, shopping cart items, online order totals, home/professional service enquiries, local Auto/Cab/Tempo ride requests (pickup &amp; drop locations/coordinates), and tour/travel booking requests.</li>
-                <li><strong>In-App Chat &amp; Voice Call Signaling:</strong> Text messages exchanged between customers, local providers, and support (stored on our secure API database at <code>hingoliconnect.in/api/v1/</code> with Firebase Cloud Messaging push alerts and legacy Firebase Realtime Database support). For optional in-app voice calls, we process temporary call-signaling metadata (caller ID, recipient ID, call status/duration) to connect WebRTC calls.</li>
+                <li><strong>Account, Authentication &amp; Profile Details:</strong> Name, 10-digit mobile phone number (selected via Google Phone Number Hint SIM picker or entered during partner login), optional email address, Hingoli city/locality, optional profile photo, a hashed 4-digit Partner App login PIN (replacing passwords, protected by rate-limited verification), and a fixed 4-digit customer Ride Verification PIN shared with assigned drivers to start rides.</li>
+                <li><strong>Orders, Bookings &amp; Marketplace Activity:</strong> Delivery address, shopping cart items, online order totals, home/professional service enquiries, local Auto/Cab/Tempo ride requests (pickup/drop coordinates and passenger count), tour/travel booking requests, and Real Estate or Pre-Owned (<em>Junya Vastu</em>) listings.</li>
+                <li><strong>In-App Chat &amp; Voice Call Signaling:</strong> Text messages exchanged between customers, local providers, and support (stored on our secure API database at <code>hingoliconnect.in/api/v1/</code> with Firebase Cloud Messaging push alerts and active real-time sync via Firebase Realtime Database). For optional in-app voice calls (automatically capped at <strong>5 minutes</strong> maximum duration), we process temporary call-signaling metadata (caller ID, recipient ID, call status/duration) to connect WebRTC calls.</li>
                 <li><strong>Ephemeral Audio During In-App Calls:</strong> When a user places or answers an in-app voice call, the microphone (<code>RECORD_AUDIO</code>) streams live encrypted audio solely to connect the two call participants via WebRTC. <strong>We do not record, store, or analyze call audio on our servers.</strong></li>
-                <li><strong>Foreground Location Data:</strong> Approximate and precise GPS location (with explicit runtime permission) used <strong>only while the app is in use (foreground)</strong> to detect your Hingoli locality, place map pickup/drop pins, calculate distance-based fares, show nearby services/businesses, and (for online partners) navigate to a customer pickup location. <strong>Neither app accesses background location.</strong></li>
-                <li><strong>Partner App KYC, Vehicle &amp; Payout Details (<code>com.hellohingoli.info</code> only):</strong> Partners submitting verification provide business/shop name, address, live camera selfie, uploaded owner/vehicle/auto/shop photos, KYC document reference details, optional UPI ID, and bank payout/withdrawal request records for partner wallet rewards.</li>
-                <li><strong>Device &amp; Notification Tokens:</strong> Firebase Cloud Messaging (FCM) token, app version, and basic device connectivity state used solely to deliver ride alerts, call notifications, order updates, chat alerts, and security/version checks.</li>
+                <li><strong>Foreground Location Data:</strong> Approximate and precise GPS location (with explicit runtime permission requested just-in-time when needed) used <strong>only while the app is in use (foreground)</strong> to detect your Hingoli locality, place map pickup/drop pins, calculate distance-based fares, show nearby services/businesses, attach approximate coordinates when posting a Pre-Owned or Real Estate listing (so buyers can see distance in km), and (for online partners) navigate to a customer pickup location. <strong>Neither app accesses background location.</strong></li>
+                <li><strong>Partner App KYC, Vehicle &amp; Payout Details (<code>com.hellohingoli.info</code> only):</strong> Partners submitting verification provide tiered onboarding details based on role: business/shop name, address, live camera selfie, uploaded owner/vehicle/auto/shop photos, KYC document reference details (required only for higher verification tiers), optional UPI ID, and bank payout/withdrawal request records for eligible rider/delivery reward wallets.</li>
+                <li><strong>Device, Analytics, Crash &amp; Notification Diagnostics:</strong> Firebase Cloud Messaging (FCM) token, app version, anonymized usage/screen-view events, non-sensitive API error codes/latencies (Firebase Analytics), and crash stack traces with device model/OS version (Firebase Crashlytics) used strictly to fix bugs, improve reliability, and deliver alerts.</li>
             </ul>
 
             <h2>3. Online Payments &amp; Financial Security</h2>
@@ -194,14 +194,20 @@
                         <td>Push notifications, call ringing, security &amp; fraud prevention</td>
                         <td>Processed via Google Firebase Cloud Messaging</td>
                     </tr>
+                    <tr>
+                        <td>App Interactions, Crash Logs &amp; Diagnostics</td>
+                        <td>Yes</td>
+                        <td>App performance monitoring, API error tracking, and crash fixes</td>
+                        <td>Processed via Google Firebase Analytics &amp; Crashlytics; no ad resale</td>
+                    </tr>
                 </table>
             </div>
 
             <h2>6. Third-Party SDKs &amp; Service Providers</h2>
             <ul>
                 <li><strong>Razorpay Checkout SDK:</strong> Secure online order payments (<a href="https://razorpay.com/privacy/" target="_blank" rel="noopener">Razorpay Privacy Policy</a>).</li>
-                <li><strong>Google Maps, Location &amp; Routes SDKs:</strong> Map rendering, geocoding, and ride route/distance fare estimates (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>).</li>
-                <li><strong>Google Firebase (FCM &amp; Realtime Database):</strong> Push notifications, incoming call alerts, and legacy real-time sync (<a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase Privacy</a>).</li>
+                <li><strong>Google Maps, Location, Routes &amp; Places API (New):</strong> Map rendering, geocoding, ride route/distance fare estimates, and dynamic display of public business photos and contributor attributions referenced by Google <code>place_id</code> without permanently re-hosting Google photo files (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>).</li>
+                <li><strong>Google Firebase (FCM, Realtime Database, Analytics &amp; Crashlytics):</strong> Push notifications, incoming call alerts, active real-time ride/chat/call signaling sync, anonymized usage analytics, and crash diagnostics (<a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase Privacy</a>).</li>
                 <li><strong>Google Play Services Auth &amp; SMS Retriever:</strong> SIM Phone Number Hint picker and single-message OTP retrieval.</li>
                 <li><strong>WebRTC (<code>stream-webrtc-android</code>):</strong> Real-time peer-to-peer/relay audio calling; audio streams are encrypted in transit and never recorded.</li>
                 <li><strong>Cloudflare R2 Storage:</strong> CDN hosting for product images, category/listing media, and first-party promotional image/video popups.</li>
@@ -210,7 +216,7 @@
 
             <h2>7. Data Security, Retention &amp; Deletion</h2>
             <ul>
-                <li><strong>Security:</strong> All network communication between both apps and our backend uses HTTPS/TLS encryption (cleartext HTTP is disabled in Hingoli Connect). Passwords are hashed, access tokens are JWT-signed, and private partner KYC files are blocked from public web access.</li>
+                <li><strong>Security:</strong> All network communication between both apps and our backend uses HTTPS/TLS encryption (cleartext HTTP is disabled in Hingoli Connect). Partner login PINs and passwords are stored hashed with rate-limited verification, access tokens are JWT-signed, and private partner KYC files are blocked from public web access.</li>
                 <li><strong>Retention:</strong> Account, listing, order, and chat data are retained while your account remains active so you can access history and support. Temporary OTP codes and expired call-signaling entries are purged periodically.</li>
                 <li><strong>Permanent Deletion:</strong> Request deletion anytime via:
                     <ul>
@@ -242,7 +248,7 @@
                 <a href="https://hingoliconnect.in/about-app.html">About App</a>
             </p>
 
-            <p class="updated">Last updated: December 20, 2026</p>
+            <p class="updated">Last updated: December 21, 2026</p>
         </div>
     </div>
 
