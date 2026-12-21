@@ -1941,7 +1941,7 @@ function getUserProfile(int $userId): void {
     $db = getDB();
     
     $stmt = $db->prepare("
-        SELECT user_id, username, phone, email, avatar_url, gender, date_of_birth,
+        SELECT user_id, username, phone, ride_pin, email, avatar_url, gender, date_of_birth,
                is_verified, listing_count, avg_rating, created_at
         FROM users 
         WHERE user_id = ?
@@ -1952,11 +1952,18 @@ function getUserProfile(int $userId): void {
     if (!$user) {
         errorResponse('User not found', 404);
     }
+
+    $ridePin = trim((string)($user['ride_pin'] ?? ''));
+    if (!preg_match('/^\d{4}$/', $ridePin)) {
+        $ridePin = str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare("UPDATE users SET ride_pin = ? WHERE user_id = ?")->execute([$ridePin, $userId]);
+    }
     
     $profile = [
         'user_id' => (int)$user['user_id'],
         'username' => $user['username'],
         'phone' => $user['phone'],
+        'ride_pin' => $ridePin,
         'email' => $user['email'] ?? null,
         'avatar_url' => $user['avatar_url'] ?? null,
         'gender' => $user['gender'] ?? null,

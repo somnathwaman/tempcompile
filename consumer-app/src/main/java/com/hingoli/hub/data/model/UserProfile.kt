@@ -6,6 +6,7 @@ data class UserProfile(
     @SerializedName("user_id") val userId: Long,
     @SerializedName("username") val username: String,
     @SerializedName("phone") val phone: String,
+    @SerializedName("ride_pin") val ridePin: String? = null,
     @SerializedName("email") val email: String?,
     @SerializedName("avatar_url") val avatarUrl: String?,
     @SerializedName("gender") val gender: String?,

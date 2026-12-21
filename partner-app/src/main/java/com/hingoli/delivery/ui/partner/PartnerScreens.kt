@@ -2270,6 +2270,7 @@ fun PartnerAccountScreen(
     onRequestWithdraw: (Double, String, String) -> Unit = { _, _, _ -> },
     onRefreshWallet: () -> Unit = {},
     onSubmitKyc: (String) -> Unit,
+    onChangePin: (String, String, (Boolean, String) -> Unit) -> Unit = { _, _, cb -> cb(false, "Unavailable") },
     onOpenSupportChat: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onLogout: () -> Unit
@@ -2628,6 +2629,85 @@ fun PartnerAccountScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) { Text("UPI ID सेव्ह करा", fontWeight = FontWeight.ExtraBold) }
+                        }
+                    }
+                }
+            }
+
+            // 4a. Login PIN Change Card (lets legacy-password or existing partners set an easy 4-digit PIN)
+            item {
+                var currentPin by remember { mutableStateOf("") }
+                var newPin by remember { mutableStateOf("") }
+                var pinMsg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+                var isSavingPin by remember { mutableStateOf(false) }
+                var useOldPass by remember { mutableStateOf(false) }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, PartnerBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.Pin, contentDescription = null, tint = PartnerBlue)
+                            Text("लॉगिन PIN बदला (4 अंकी)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PartnerTextPrimary)
+                        }
+                        OutlinedTextField(
+                            value = currentPin,
+                            onValueChange = { raw -> currentPin = if (useOldPass) raw else raw.filter { it.isDigit() }.take(4) },
+                            label = { Text(if (useOldPass) "सध्याचा जुना पासवर्ड" else "सध्याचा 4-अंकी PIN") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = if (useOldPass) androidx.compose.ui.text.input.KeyboardType.Password else androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(
+                                onClick = { useOldPass = !useOldPass; currentPin = "" },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    if (useOldPass) "सध्याचा PIN वापरा" else "सध्याचा पासवर्ड वापरा?",
+                                    fontSize = 11.sp,
+                                    color = PartnerBlue
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = { newPin = it.filter { ch -> ch.isDigit() }.take(4) },
+                            label = { Text("नवीन 4-अंकी PIN") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                            ),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        pinMsg?.let { (ok, msg) ->
+                            Text(msg, fontSize = 12.sp, color = if (ok) PartnerGreen else PartnerRed, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = {
+                                if (currentPin.isBlank() || newPin.length != 4) {
+                                    pinMsg = false to "सध्याचा PIN व नवीन 4 अंकी PIN टाका."
+                                } else {
+                                    isSavingPin = true
+                                    onChangePin(currentPin, newPin) { ok, msg ->
+                                        isSavingPin = false
+                                        pinMsg = ok to msg
+                                        if (ok) { currentPin = ""; newPin = ""; useOldPass = false }
+                                    }
+                                }
+                            },
+                            enabled = !isSavingPin,
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) {
+                            Text(if (isSavingPin) "सेव्ह होत आहे..." else "नवीन PIN सेव्ह करा", fontWeight = FontWeight.Bold)
                         }
                     }
                 }

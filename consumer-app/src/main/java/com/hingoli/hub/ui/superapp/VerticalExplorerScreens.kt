@@ -1773,13 +1773,13 @@ private fun InlineRideBookingStatusView(
                             ) {
                                 Column {
                                     Text(
-                                        text = if (isMarathi) "राईड PIN" else "Start PIN",
+                                        text = if (isMarathi) "तुमचा कायमस्वरूपी राईड PIN" else "Your Fixed Ride PIN",
                                         color = TextHeading,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 12.sp
                                     )
                                     Text(
-                                        text = if (isMarathi) "ड्रायव्हरला सांगा" else "Share with driver",
+                                        text = if (isMarathi) "सर्व राईडसाठी हाच PIN ड्रायव्हरला सांगा" else "Same PIN for every ride • share with driver",
                                         color = SlateGray,
                                         fontSize = 10.sp
                                     )

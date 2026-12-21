@@ -272,6 +272,15 @@ class PartnerViewModel @Inject constructor(
         }
     }
 
+    fun changePin(currentPin: String, newPin: String, onDone: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            when (val r = repo.changePin(currentPin, newPin)) {
+                is Result.Success -> onDone(true, if (_uiState.value.isMarathi) "लॉगिन PIN यशस्वीरित्या बदलला!" else r.data)
+                is Result.Error -> onDone(false, r.message)
+            }
+        }
+    }
+
     fun loginWithPassword() {
         val s = _uiState.value
         val phone = s.phone.trim()
@@ -287,7 +296,7 @@ class PartnerViewModel @Inject constructor(
         if (password.isBlank()) {
             _uiState.update {
                 it.copy(
-                    error = if (it.isMarathi) "कृपया पासवर्ड टाका" else "Please enter your password"
+                    error = if (it.isMarathi) "कृपया 4 अंकी PIN टाका" else "Please enter your 4-digit PIN"
                 )
             }
             return

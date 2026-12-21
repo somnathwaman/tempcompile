@@ -1385,15 +1385,26 @@ fun PartnerRegisterKycScreen(
                         )
                         OutlinedTextField(
                             value = password,
-                            onValueChange = { password = it },
-                            label = { Text(if (isMr) "लॉगिन पासवर्ड तयार करा *" else "Create Login Password *") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            onValueChange = { password = it.filter { ch -> ch.isDigit() }.take(4) },
+                            label = { Text(if (isMr) "4-अंकी लॉगिन PIN तयार करा *" else "Create 4-Digit Login PIN *") },
+                            supportingText = {
+                                Text(
+                                    if (isMr) "लॉगिन करताना लक्षात ठेवण्यास सोपा 4 अंकी PIN (उदा. 4821)"
+                                    else "Easy 4-digit numeric PIN for future logins",
+                                    fontSize = 11.sp
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.Pin, contentDescription = null) },
                             trailingIcon = {
                                 IconButton(onClick = { showPass = !showPass }) {
                                     Icon(if (showPass) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = null)
                                 }
                             },
                             visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.NumberPassword,
+                                imeAction = ImeAction.Done
+                            ),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1665,7 +1676,7 @@ fun PartnerRegisterKycScreen(
                                 localError = "कृपया सिम निवडकमधून तुमचा 10-अंकी मोबाईल नंबर निवडा."
                                 launchPartnerSimHint()
                             }
-                            password.length < 4 -> localError = "पासवर्ड किमान 4 अक्षरांचा ठेवा."
+                            password.length != 4 -> localError = if (isMr) "कृपया 4 अंकी PIN टाका (फक्त अंक)." else "Please enter a 4-digit numeric PIN."
                             address.trim().length < 2 -> localError = "कृपया पत्ता / हिंगोली परिसर टाका."
                             role.isRider && cleanVeh.length < 6 -> localError = "कृपया वैध वाहन नंबर टाका (उदा. MH-38-AB-1234)."
                             needsBusinessName && businessName.trim().length < 2 -> localError = "कृपया दुकान / व्यवसायाचे नाव टाका."
@@ -1841,6 +1852,7 @@ fun PartnerLoginScreen(
 ) {
     val isMr = state.isMarathi
     var showPassword by remember { mutableStateOf(false) }
+    var useLegacyPassword by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -1938,8 +1950,8 @@ fun PartnerLoginScreen(
                                 color = PartnerTextPrimary
                             )
                             Text(
-                                text = if (isMr) "तुमचा युझर आयडी (मोबाईल नंबर) व पासवर्ड टाका"
-                                else "Sign in with your User ID (mobile number) & password",
+                                text = if (isMr) "तुमचा मोबाईल नंबर व 4-अंकी PIN टाका"
+                                else "Sign in with your mobile number & 4-digit PIN",
                                 fontSize = 12.5.sp,
                                 color = PartnerTextSecondary
                             )
@@ -1963,20 +1975,30 @@ fun PartnerLoginScreen(
 
                         OutlinedTextField(
                             value = state.password,
-                            onValueChange = onPasswordChange,
-                            label = { Text(if (isMr) "पासवर्ड" else "Password") },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            onValueChange = { raw ->
+                                onPasswordChange(if (useLegacyPassword) raw else raw.filter { ch -> ch.isDigit() }.take(4))
+                            },
+                            label = {
+                                Text(
+                                    if (useLegacyPassword) {
+                                        if (isMr) "जुना पासवर्ड" else "Legacy Password"
+                                    } else {
+                                        if (isMr) "4-अंकी PIN" else "4-Digit PIN"
+                                    }
+                                )
+                            },
+                            leadingIcon = { Icon(if (useLegacyPassword) Icons.Default.Lock else Icons.Default.Pin, contentDescription = null) },
                             trailingIcon = {
                                 IconButton(onClick = { showPassword = !showPassword }) {
                                     Icon(
                                         imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = if (showPassword) "Hide password" else "Show password"
+                                        contentDescription = if (showPassword) "Hide PIN" else "Show PIN"
                                     )
                                 }
                             },
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
+                                keyboardType = if (useLegacyPassword) KeyboardType.Password else KeyboardType.NumberPassword,
                                 imeAction = ImeAction.Done
                             ),
                             keyboardActions = KeyboardActions(onDone = { onLogin() }),
@@ -1984,6 +2006,28 @@ fun PartnerLoginScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    useLegacyPassword = !useLegacyPassword
+                                    onPasswordChange("")
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    text = if (useLegacyPassword) {
+                                        if (isMr) "4-अंकी PIN वापरा" else "Use 4-digit PIN"
+                                    } else {
+                                        if (isMr) "जुना पासवर्ड वापरायचा आहे?" else "Use old password?"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    color = PartnerBlue
+                                )
+                            }
+                        }
 
                         if (state.showUnregisteredWarning) {
                             Surface(
@@ -2073,9 +2117,9 @@ fun PartnerLoginScreen(
                         )
                         Text(
                             text = if (isMr) {
-                                "नवीन पार्टनर खात्यासाठी किंवा पासवर्ड मदतीसाठी संपर्क: ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
+                                "नवीन पार्टनर खात्यासाठी किंवा PIN मदतीसाठी संपर्क: ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
                             } else {
-                                "Need a partner account or password help? Contact ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
+                                "Need a partner account or PIN help? Contact ${com.hingoli.core.config.HingoliConfig.SUPPORT_EMAIL}"
                             },
                             fontSize = 12.sp,
                             color = PartnerTextSecondary

@@ -106,6 +106,21 @@ function handleSuperAppHub(string $method): void {
     ]);
 }
 
+function hc_get_or_create_user_ride_pin(PDO $db, int $userId): string {
+    if ($userId > 0) {
+        $stmt = $db->prepare("SELECT ride_pin FROM users WHERE user_id = ? LIMIT 1");
+        $stmt->execute([$userId]);
+        $existing = trim((string)($stmt->fetchColumn() ?: ''));
+        if (preg_match('/^\d{4}$/', $existing)) {
+            return $existing;
+        }
+        $pin = str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+        $db->prepare("UPDATE users SET ride_pin = ? WHERE user_id = ?")->execute([$pin, $userId]);
+        return $pin;
+    }
+    return str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+}
+
 function hingoli_format_booking(array $b): array {
     return [
         'booking_id' => (int)$b['booking_id'],
@@ -593,8 +608,8 @@ function handleBookings(string $method, array $subSegments = []): void {
             }
         }
 
-        // Generate 4-digit Ride Start PIN & 90s offer TTL for live transport rides
-        $ridePin = $isLiveRide ? str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT) : null;
+        // Reuse customer's fixed permanent 4-digit Ride Start PIN & 90s offer TTL for live transport rides
+        $ridePin = $isLiveRide ? hc_get_or_create_user_ride_pin($db, $userId) : null;
         $offerExpiresSql = $isLiveRide ? 'DATE_ADD(NOW(), INTERVAL 90 SECOND)' : 'NULL';
 
         $initialStatus = $isLiveRide ? 'pending' : 'confirmed';
@@ -620,7 +635,6 @@ function handleBookings(string $method, array $subSegments = []): void {
                 'assigned_partner_id' => '0',
                 'status' => $initialStatus,
                 'vehicle_category' => (string)($vehicleCategory ?? ''),
-                'ride_pin' => (string)($ridePin ?? ''),
             ]);
             if (function_exists('hc_rtdb_sync_ride_offer') && !empty($vehicleCategory)) {
                 hc_rtdb_sync_ride_offer((string)$vehicleCategory, $id, [

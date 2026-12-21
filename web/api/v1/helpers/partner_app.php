@@ -26,7 +26,7 @@ const HC_PRICE_UNITS = [
 function hc_partner_auth(): array {
     $payload = getAuthUser();
     if (!$payload || ($payload['scope'] ?? '') !== 'partner' || ($payload['type'] ?? 'access') === 'refresh') {
-        errorResponse('Unauthorized. Please log in with Mobile Number and Password.', 401);
+        errorResponse('Unauthorized. Please log in with Mobile Number and PIN.', 401);
     }
     $db = getDB();
     $partnerId = (int)($payload['partner_id'] ?? 0);
@@ -117,12 +117,16 @@ function handlePartnerApi(string $method, array $segments): void {
                 hc_partner_register();
                 return;
             }
+            if ($sub === 'change-pin' && $method === 'POST') {
+                hc_partner_change_pin(hc_partner_auth());
+                return;
+            }
             if ($sub === 'reviewer-login' && $method === 'POST') {
                 hc_partner_reviewer_login();
                 return;
             }
             if (($sub === 'send-otp' || $sub === 'verify-otp') && $method === 'POST') {
-                errorResponse('OTP login is disabled. Please login with Mobile Number and Password.', 403);
+                errorResponse('OTP login is disabled. Please login with Mobile Number and PIN.', 403);
             }
             errorResponse('Endpoint not found', 404);
 
@@ -344,10 +348,17 @@ function hc_partner_normalize_phone(string $raw): string {
 function hc_partner_login(): void {
     $body = getJsonBody();
     $phone = hc_partner_normalize_phone((string)($body['phone'] ?? ($body['user_id'] ?? '')));
-    $password = (string)($body['password'] ?? '');
+    $pin = (string)($body['pin'] ?? ($body['password'] ?? ''));
 
-    if (strlen($phone) !== 10 || $password === '') {
-        errorResponse('Enter a valid 10-digit mobile number and password.', 400);
+    if (strlen($phone) !== 10 || $pin === '') {
+        errorResponse('Enter a valid 10-digit mobile number and 4-digit PIN.', 400);
+    }
+
+    // Brute-force guard (5 wrong PIN attempts per 15 min per phone via APCu)
+    $useApcu = function_exists('apcu_enabled') && apcu_enabled();
+    $failKey = "hc_pin_fail_{$phone}";
+    if ($useApcu && (int)apcu_fetch($failKey) >= 5) {
+        errorResponse('Too many wrong PIN attempts. Please try again after 15 minutes.', 429);
     }
 
     $db = getDB();
@@ -360,8 +371,15 @@ function hc_partner_login(): void {
     }
 
     $storedHash = (string)($partner['password_hash'] ?? '');
-    if ($storedHash === '' || !password_verify($password, $storedHash)) {
-        errorResponse('Invalid mobile number or password.', 401);
+    if ($storedHash === '' || !password_verify($pin, $storedHash)) {
+        if ($useApcu) {
+            apcu_store($failKey, (int)apcu_fetch($failKey) + 1, 900);
+        }
+        errorResponse('Invalid mobile number or PIN.', 401);
+    }
+
+    if ($useApcu) {
+        apcu_delete($failKey);
     }
 
     $accessToken = generateJWT([
@@ -384,6 +402,35 @@ function hc_partner_login(): void {
         'is_new_partner' => false,
         'partner' => hc_format_partner($partner),
     ], 'Partner login successful');
+}
+
+function hc_partner_change_pin(array $partner): void {
+    $body = getJsonBody();
+    $current = (string)($body['current_pin'] ?? ($body['current_password'] ?? ''));
+    $newPin = trim((string)($body['new_pin'] ?? ''));
+    if (!preg_match('/^\d{4}$/', $newPin)) {
+        errorResponse('New PIN must be exactly 4 digits.', 400);
+    }
+    $phone = (string)($partner['phone'] ?? '');
+    $useApcu = function_exists('apcu_enabled') && apcu_enabled();
+    $failKey = "hc_chgpin_fail_{$phone}";
+    if ($useApcu && (int)apcu_fetch($failKey) >= 5) {
+        errorResponse('Too many wrong attempts. Please try again after 15 minutes.', 429);
+    }
+    $storedHash = (string)($partner['password_hash'] ?? '');
+    if ($storedHash === '' || !password_verify($current, $storedHash)) {
+        if ($useApcu) {
+            apcu_store($failKey, (int)apcu_fetch($failKey) + 1, 900);
+        }
+        errorResponse('Current PIN is incorrect.', 401);
+    }
+    if ($useApcu) {
+        apcu_delete($failKey);
+    }
+    $db = getDB();
+    $db->prepare("UPDATE partner_profiles SET password_hash = ?, updated_at = NOW() WHERE partner_id = ?")
+        ->execute([password_hash($newPin, PASSWORD_DEFAULT), (int)$partner['partner_id']]);
+    successResponse(['ok' => true], 'Login PIN updated successfully');
 }
 
 function hc_partner_register(): void {
@@ -411,7 +458,7 @@ function hc_partner_register(): void {
     $vehicleNumber = substr(strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['vehicle_number'] ?? '')))), 0, 40);
     $identityType = strtolower(preg_replace('/[^a-z_]/', '', trim((string)($body['identity_type'] ?? 'aadhaar'))));
     $identityNumber = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['identity_number'] ?? ''))));
-    $password = (string)($body['password'] ?? '');
+    $password = (string)($body['pin'] ?? ($body['password'] ?? ''));
     $photoB64 = (string)($body['kyc_photo_base64'] ?? '');
     $selfieB64 = (string)($body['selfie_photo_base64'] ?? '');
     $vehiclePhotoB64 = (string)($body['vehicle_photo_base64'] ?? '');
@@ -429,7 +476,7 @@ function hc_partner_register(): void {
         errorResponse('Please select a valid partner role.', 400);
     }
     if (strlen($password) < 4) {
-        errorResponse('Password must be at least 4 characters.', 400);
+        errorResponse('Please enter a 4-digit numeric PIN.', 400);
     }
     if (mb_strlen($address) < 2) {
         errorResponse('Please enter your address or Hingoli area.', 400);
@@ -468,14 +515,18 @@ function hc_partner_register(): void {
     $existing->execute([$phone]);
     $row = $existing->fetch();
 
+    if (!$row && !preg_match('/^\d{4}$/', $password)) {
+        errorResponse('Please create a 4-digit numeric PIN (digits 0-9 only).', 400);
+    }
+
     if ($row) {
         $st = strtolower((string)$row['kyc_status']);
         if ($st === 'verified') {
-            errorResponse('This mobile number is already registered and verified. Please login instead.', 409);
+            errorResponse('This mobile number is already registered and verified. Please login with your PIN instead.', 409);
         }
         $oldHash = (string)($row['password_hash'] ?? '');
         if ($oldHash === '' || !password_verify($password, $oldHash)) {
-            errorResponse('This mobile number is already registered. Please login with your password or contact support.', 409);
+            errorResponse('This mobile number is already registered. Please login with your PIN or contact support.', 409);
         }
     }
 

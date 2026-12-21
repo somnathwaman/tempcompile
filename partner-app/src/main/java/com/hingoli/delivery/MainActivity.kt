@@ -1238,6 +1238,7 @@ fun HingoliPartnerAppRoot(
                     onRequestWithdraw = viewModel::requestWithdrawal,
                     onRefreshWallet = viewModel::loadWallet,
                     onSubmitKyc = viewModel::submitKyc,
+                    onChangePin = viewModel::changePin,
                     onOpenSupportChat = viewModel::openSupportChat,
                     onToggleLanguage = viewModel::toggleLanguage,
                     onLogout = viewModel::logout

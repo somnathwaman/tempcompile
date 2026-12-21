@@ -117,7 +117,20 @@ class PartnerRepository @Inject constructor(
                 tokenManager.saveUser(auth.partner.partnerId, auth.partner.name, auth.partner.phone, auth.partner.role)
                 Result.Success(auth)
             } else {
-                Result.Error(extractErrorMessage(res, res.body()?.message, "Invalid mobile number or password."))
+                Result.Error(extractErrorMessage(res, res.body()?.message, "Invalid mobile number or PIN."))
+            }
+        } catch (e: Exception) {
+            Result.Error(e.message ?: "Network error")
+        }
+    }
+
+    suspend fun changePin(currentPin: String, newPin: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.changePin(mapOf("current_pin" to currentPin, "new_pin" to newPin))
+            if (res.isSuccessful && res.body()?.success == true) {
+                Result.Success(res.body()?.message ?: "Login PIN updated!")
+            } else {
+                Result.Error(extractErrorMessage(res, res.body()?.message, "PIN update failed."))
             }
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")

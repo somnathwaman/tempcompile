@@ -12,6 +12,9 @@ interface PartnerApiService {
     @POST("partner/auth/register")
     suspend fun registerPartner(@Body request: PartnerRegisterRequest): Response<ApiResponse<PartnerRegisterResponse>>
 
+    @POST("partner/auth/change-pin")
+    suspend fun changePin(@Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
     @POST("partner/auth/reviewer-login")
     suspend fun reviewerLogin(@Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerAuthResponse>>
 
