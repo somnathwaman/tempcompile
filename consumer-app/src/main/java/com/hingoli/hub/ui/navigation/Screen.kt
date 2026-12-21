@@ -40,6 +40,7 @@ sealed class Screen(val route: String) {
     object Businesses : Screen("businesses")
     object RealEstate : Screen("real_estate")
     object OldProductsMarket : Screen("sell_old_market")
+    object PrintOrder : Screen("print_order")
     object Listings : Screen("listings/{listingType}/{categoryId}/{categoryName}") {
         fun createRoute(listingType: String, categoryId: Int, categoryName: String): String {
             val encodedName = java.net.URLEncoder.encode(categoryName, "UTF-8")
@@ -123,13 +124,13 @@ val bottomNavItems = listOf(
         accentColor = HomeThemeColor
     ),
     BottomNavItem(
-        title = "Services",
-        titleMr = "सेवा",
-        screen = Screen.Services,
-        selectedIcon = Icons.Filled.Handyman,
-        unselectedIcon = Icons.Outlined.Handyman,
-        colorIconRes = R.drawable.ic_color_mechanic,
-        accentColor = SevaThemeColor
+        title = "Auto",
+        titleMr = "ऑटो",
+        screen = Screen.Transport,
+        selectedIcon = Icons.Filled.DirectionsCar,
+        unselectedIcon = Icons.Outlined.DirectionsCar,
+        colorIconRes = R.drawable.ic_rapido_auto,
+        accentColor = Color(0xFFEAB308)
     ),
     BottomNavItem(
         title = "Market",
@@ -141,13 +142,13 @@ val bottomNavItems = listOf(
         accentColor = BazaarThemeColor
     ),
     BottomNavItem(
-        title = "Auto",
-        titleMr = "ऑटो",
-        screen = Screen.Transport,
-        selectedIcon = Icons.Filled.DirectionsCar,
-        unselectedIcon = Icons.Outlined.DirectionsCar,
-        colorIconRes = R.drawable.ic_rapido_auto,
-        accentColor = Color(0xFFEAB308)
+        title = "Services",
+        titleMr = "सेवा",
+        screen = Screen.Services,
+        selectedIcon = Icons.Filled.Handyman,
+        unselectedIcon = Icons.Outlined.Handyman,
+        colorIconRes = R.drawable.ic_color_mechanic,
+        accentColor = SevaThemeColor
     ),
     BottomNavItem(
         title = "Account",

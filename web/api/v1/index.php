@@ -34,6 +34,7 @@ require_once __DIR__ . '/helpers/remote_config.php';
 require_once __DIR__ . '/helpers/businesses.php';
 require_once __DIR__ . '/helpers/real_estate.php';
 require_once __DIR__ . '/helpers/sell_old.php';
+require_once __DIR__ . '/helpers/print_orders.php';
 
 // Enable gzip compression for JSON APIs (cuts /prefetch ~161KB -> ~20KB on rural 3G/4G without touching shared nginx)
 if (!headers_sent()
@@ -128,6 +129,10 @@ function routeRequest(string $method, array $segments): void {
 
         case 'sell-old':
             handleSellOldEndpoint($method, array_slice($segments, 1));
+            break;
+
+        case 'print-orders':
+            handlePrintOrdersEndpoint($method, array_slice($segments, 1));
             break;
             
         case 'cities':

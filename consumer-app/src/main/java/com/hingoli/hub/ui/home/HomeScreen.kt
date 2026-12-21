@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.LocalPrintshop
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
@@ -641,6 +642,16 @@ fun HomeScreen(
                         isMarathi = isMarathi,
                         onShopClick = onListingClick,
                         onViewAllClick = { onViewAllClick("business") }
+                    )
+                }
+            }
+
+            if (uiState.bottomBanners.isNotEmpty()) {
+                item(key = "home_dynamic_ad_banners") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HomeDynamicAdBanners(
+                        banners = uiState.bottomBanners,
+                        onBannerClick = onBannerClick
                     )
                 }
             }
@@ -1720,20 +1731,22 @@ private fun RealEstatePlotsHomeSection(
                                         targetWidthPx = 360,
                                         targetHeightPx = 240
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = if (isRent) rentBadge else saleBadge,
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(6.dp)
-                                    ) {
-                                        Text(
-                                            text = plot.dealTypeLabel(isMarathi),
-                                            color = Color.White,
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                                    if (isRent) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = rentBadge,
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(6.dp)
+                                        ) {
+                                            Text(
+                                                text = plot.dealTypeLabel(isMarathi),
+                                                color = Color.White,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                     if (plot.priceLabel.isNotBlank()) {
                                         Surface(
@@ -1831,7 +1844,7 @@ private fun PopularHingoliShopsSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isMarathi) "लोकप्रिय हिंगोलीतील दुकाने" else "Popular Hingoli Shops",
+                    text = if (isMarathi) "हिंगोली मध्ये सर्च करा" else "Search in Hingoli",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = TextPrimary,
@@ -2431,7 +2444,7 @@ private fun SuperAppServiceGrid(
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Top 2 Illustrated Hero Split Cards ("बुक" Auto + "बाजार" Local Market)
+        // Top 2 Clean Illustrated Hero Split Cards ("ऑटो बुक करा" + "खरेदी करा")
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2439,31 +2452,89 @@ private fun SuperAppServiceGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             HomeHeroSplitCard(
-                title = if (isMarathi) "बुक" else "Book Ride",
-                subtitle = if (isMarathi) "ऑटो व राइड बुकिंग" else "Auto & Cab Rides",
-                pillLabel = if (isMarathi) "जलद बुक करा" else "Quick Book",
+                title = if (isMarathi) "ऑटो बुक करा" else "Book Auto",
                 imageRes = R.drawable.img_home_hero_auto,
                 bgColors = listOf(Color(0xFFF3FDF8), Color(0xFFDFF7EC)),
                 borderColor = Color(0xFFC5EEDF),
-                pillBg = Color(0xFFD1FAE5),
-                pillBorder = Color(0xFF86EFAC),
-                pillTextColor = Color(0xFF15803D),
                 onClick = onTransportClick,
                 modifier = Modifier.weight(1f)
             )
             HomeHeroSplitCard(
-                title = if (isMarathi) "बाजार" else "Bazaar",
-                subtitle = if (isMarathi) "स्थानिक बाजारपेठ" else "Local Marketplace",
-                pillLabel = if (isMarathi) "स्थानिक दुकाने" else "Local Shops",
+                title = if (isMarathi) "खरेदी करा" else "Shop Now",
                 imageRes = R.drawable.img_home_hero_bazaar,
                 bgColors = listOf(Color(0xFFFFFAF4), Color(0xFFFEEAD6)),
                 borderColor = Color(0xFFFAD3B0),
-                pillBg = Color(0xFFFFEDD5),
-                pillBorder = Color(0xFFFDBA74),
-                pillTextColor = BazaarThemeDark,
                 onClick = onBazaarClick,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Horizontal Xerox & Print Order Card right below the two hero cards
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF0A3A8A), Color(0xFF0B63B8), Color(0xFF0D9488))))
+                .clickable { onSuperAppNavigate(Screen.PrintOrder.route) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocalPrintshop,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isMarathi) "झेरॉक्स प्रिंट ऑर्डर करा" else "Order Xerox & Print",
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (isMarathi) "PDF, फोटो, बुक, व्हिजिटिंग कार्ड व बॅनर घरपोच" else "PDF, Photos, Books, Cards & Banners home delivery",
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.22f),
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = "Open Print Order",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -2624,22 +2695,70 @@ private fun SuperAppServiceGrid(
 }
 
 @Composable
+private fun HomeDynamicAdBanners(
+    banners: List<Banner>,
+    onBannerClick: (Banner) -> Unit
+) {
+    if (banners.isEmpty()) return
+    if (banners.size == 1) {
+        val b = banners.first()
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .aspectRatio(2.56f)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { onBannerClick(b) }
+        ) {
+            AsyncImage(
+                model = b.imageUrl,
+                contentDescription = b.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(banners, key = { "home_ad_${it.bannerId}" }) { b ->
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    modifier = Modifier
+                        .width(308.dp)
+                        .height(120.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onBannerClick(b) }
+                ) {
+                    AsyncImage(
+                        model = b.imageUrl,
+                        contentDescription = b.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HomeHeroSplitCard(
     title: String,
-    subtitle: String,
-    pillLabel: String,
     imageRes: Int,
     bgColors: List<Color>,
     borderColor: Color,
-    pillBg: Color,
-    pillBorder: Color,
-    pillTextColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
-            .height(114.dp)
+            .height(92.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(bgColors))
             .border(1.dp, borderColor, RoundedCornerShape(16.dp))
@@ -2651,49 +2770,24 @@ private fun HomeHeroSplitCard(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 2.dp, bottom = 2.dp)
-                .size(width = 86.dp, height = 84.dp),
+                .size(width = 76.dp, height = 74.dp),
             contentScale = ContentScale.Fit
         )
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(start = 12.dp, top = 12.dp, end = 64.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(start = 12.dp, end = 66.dp),
+            contentAlignment = Alignment.CenterStart
         ) {
-            Column {
-                Text(
-                    text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = pillBg,
-                border = BorderStroke(1.dp, pillBorder)
-            ) {
-                Text(
-                    text = pillLabel,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pillTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = title,
+                fontSize = 15.5.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

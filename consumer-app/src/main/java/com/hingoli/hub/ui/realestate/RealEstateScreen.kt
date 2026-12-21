@@ -458,12 +458,14 @@ fun RealEstateScreen(
                                 SmoothThumbImage(url = propPhotos[idx], contentDescription = "${prop.title} ${idx + 1}", modifier = Modifier.fillMaxSize(), targetWidthPx = 960, targetHeightPx = 640)
                             }
                         }
-                        Surface(
-                            color = if (prop.dealType == "rent") RentTagBg else SaleTagBg,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
-                        ) {
-                            Text(prop.dealTypeLabel(isMr), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        if (prop.dealType == "rent") {
+                            Surface(
+                                color = RentTagBg,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
+                            ) {
+                                Text(prop.dealTypeLabel(isMr), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
                         }
                         if (propPhotos.size > 1) {
                             Surface(
@@ -605,19 +607,21 @@ private fun RealEstatePropertyCard(
                     targetWidthPx = 680,
                     targetHeightPx = 380
                 )
-                // Bold Sale / Rent ribbon tag
-                Surface(
-                    color = if (item.dealType == "rent") RentTagBg else SaleTagBg,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
-                ) {
-                    Text(
-                        text = item.dealTypeLabel(isMr),
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
+                // Show ribbon tag only for Rent (removed "विक्रीसाठी" tag from property images)
+                if (item.dealType == "rent") {
+                    Surface(
+                        color = RentTagBg,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp)
+                    ) {
+                        Text(
+                            text = item.dealTypeLabel(isMr),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
                 }
                 // Property type pill
                 Surface(

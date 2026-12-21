@@ -178,9 +178,9 @@ fun OldProductListScreen(
                                     val deliveryCfg by BazaarDeliveryConfigStore.config.collectAsState()
                                     Text(
                                         text = if (isMarathi) {
-                                            "⚡ ${deliveryCfg.displayLabel(true)} • ${uiState.filteredProducts.size} वस्तू"
+                                            "⚡ ${deliveryCfg.displayLabel(true)}"
                                         } else {
-                                            "⚡ ${deliveryCfg.displayLabel(false)} • ${uiState.filteredProducts.size} items"
+                                            "⚡ ${deliveryCfg.displayLabel(false)}"
                                         },
                                         color = Color.White.copy(alpha = 0.92f),
                                         fontSize = 11.sp,

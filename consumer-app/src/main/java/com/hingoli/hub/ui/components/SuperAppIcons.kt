@@ -314,6 +314,7 @@ fun handleBannerNavigation(
                 "city_hub", "notices" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                 "services" -> navController.navigate(Screen.Services.route)
                 "market", "old" -> navController.navigate(Screen.Old.route)
+                "print_order", "xerox", "print" -> navController.navigate(Screen.PrintOrder.route)
                 else -> banner.linkId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
             }
         }

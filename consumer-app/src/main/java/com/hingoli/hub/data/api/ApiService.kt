@@ -692,4 +692,18 @@ interface ApiService {
         @Query("page") page: Int = 1,
         @Query("per_page") perPage: Int = 20
     ): Response<ApiResponse<SellOldListResponse>>
+
+    @GET("print-orders/rates")
+    suspend fun getPrintOrderRates(): Response<ApiResponse<List<PrintRateRule>>>
+
+    @Multipart
+    @POST("print-orders/upload")
+    suspend fun uploadPrintFile(
+        @Part file: okhttp3.MultipartBody.Part
+    ): Response<ApiResponse<PrintUploadResponse>>
+
+    @POST("print-orders")
+    suspend fun createPrintOrder(
+        @Body request: PrintOrderRequest
+    ): Response<ApiResponse<PrintOrderResponse>>
 }

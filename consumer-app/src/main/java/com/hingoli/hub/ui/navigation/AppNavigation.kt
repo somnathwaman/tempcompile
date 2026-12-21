@@ -108,6 +108,7 @@ fun AppNavigation(
                         "business" -> navController.navigate(Screen.Businesses.route)
                         "real_estate" -> navController.navigate(Screen.RealEstate.route)
                         "sell_old" -> navController.navigate(Screen.OldProductsMarket.route)
+                        "print_order" -> navController.navigate(Screen.PrintOrder.route)
                         "jobs" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                     }
                 },
@@ -274,6 +275,14 @@ fun AppNavigation(
                 onOpenChat = { convId, title ->
                     navController.navigate(Screen.Conversation.createRoute(convId, title))
                 },
+                settingsManager = settingsManager
+            )
+        }
+
+        // Xerox / Print Order Mini-App Screen
+        composable(Screen.PrintOrder.route) {
+            com.hingoli.hub.ui.print.PrintOrderScreen(
+                onBackClick = { navController.popBackStack() },
                 settingsManager = settingsManager
             )
         }
