@@ -315,6 +315,7 @@ fun handleBannerNavigation(
                 "services" -> navController.navigate(Screen.Services.route)
                 "market", "old" -> navController.navigate(Screen.Old.route)
                 "print_order", "xerox", "print" -> navController.navigate(Screen.PrintOrder.route)
+                "city_pulse", "mandi", "rates" -> navController.navigate(Screen.CityPulse.route)
                 else -> banner.linkId?.let { navController.navigate(Screen.ListingDetail.createRoute(it)) }
             }
         }

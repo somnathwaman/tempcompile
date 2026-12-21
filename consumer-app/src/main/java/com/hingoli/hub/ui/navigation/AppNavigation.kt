@@ -109,6 +109,7 @@ fun AppNavigation(
                         "real_estate" -> navController.navigate(Screen.RealEstate.route)
                         "sell_old" -> navController.navigate(Screen.OldProductsMarket.route)
                         "print_order" -> navController.navigate(Screen.PrintOrder.route)
+                        "city_pulse" -> navController.navigate(Screen.CityPulse.route)
                         "jobs" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }
                     }
                 },
@@ -283,6 +284,17 @@ fun AppNavigation(
         composable(Screen.PrintOrder.route) {
             com.hingoli.hub.ui.print.PrintOrderScreen(
                 onBackClick = { navController.popBackStack() },
+                settingsManager = settingsManager
+            )
+        }
+
+        // Hingoli Live Pulse (Mandi Rates, Gold/Silver, Weather, Bus/Train & Bharti/Jobs)
+        composable(Screen.CityPulse.route) {
+            com.hingoli.hub.ui.pulse.CityPulseScreen(
+                onBackClick = { navController.popBackStack() },
+                onJobClick = { listingId ->
+                    navController.navigate(Screen.ListingDetail.createRoute(listingId))
+                },
                 settingsManager = settingsManager
             )
         }

@@ -41,6 +41,7 @@ sealed class Screen(val route: String) {
     object RealEstate : Screen("real_estate")
     object OldProductsMarket : Screen("sell_old_market")
     object PrintOrder : Screen("print_order")
+    object CityPulse : Screen("city_pulse")
     object Listings : Screen("listings/{listingType}/{categoryId}/{categoryName}") {
         fun createRoute(listingType: String, categoryId: Int, categoryName: String): String {
             val encodedName = java.net.URLEncoder.encode(categoryName, "UTF-8")

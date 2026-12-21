@@ -22,7 +22,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -441,9 +443,21 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 80.dp)
         ) {
+            // Slim Deep Navy LIVE Stats Marquee Bar (right above top banners; auto-hides when empty)
+            if (uiState.liveTickerItems.isNotEmpty()) {
+                item(key = "home_live_pulse_bar") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HomeLivePulseBar(
+                        items = uiState.liveTickerItems,
+                        isMarathi = isMarathi,
+                        onClick = { onSuperAppNavigate(Screen.CityPulse.route) }
+                    )
+                }
+            }
+
             // Banner Carousel from API (or illustrated Hingoli Hub promo fallback)
             item(key = "banner") {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 if (uiState.banners.isNotEmpty()) {
                     BannerCarousel(
                         banners = uiState.banners,
@@ -2690,6 +2704,82 @@ private fun SuperAppServiceGrid(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeLivePulseBar(
+    items: List<com.hingoli.hub.data.model.CityLiveRateItem>,
+    isMarathi: Boolean,
+    onClick: () -> Unit
+) {
+    val tickerText = remember(items, isMarathi) {
+        items.joinToString("   •   ") { item ->
+            val lbl = if (isMarathi) item.labelMr else item.labelEn
+            val chg = item.changeText?.takeIf { it.isNotBlank() && it != "स्थिर" }?.let { " ($it)" } ?: ""
+            "$lbl ${item.priceText}$chg"
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF0F172A),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .height(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            // LIVE badge with crisp green dot
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = Color(0xFF1E293B)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF22C55E))
+                    )
+                    Text(
+                        text = "LIVE",
+                        color = Color(0xFF4ADE80),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+            }
+            Text(
+                text = tickerText,
+                color = Color(0xFFFDE68A),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .weight(1f)
+                    .basicMarquee(iterations = Int.MAX_VALUE, velocity = 42.dp)
+            )
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = "View all rates",
+                tint = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

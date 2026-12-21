@@ -7,6 +7,7 @@ import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.model.AppStats
 import com.hingoli.hub.data.model.Banner
 import com.hingoli.hub.data.model.BusinessDirectoryItem
+import com.hingoli.hub.data.model.CityLiveRateItem
 import com.hingoli.hub.data.model.Listing
 import com.hingoli.hub.data.model.RealEstateListingItem
 import com.hingoli.hub.data.model.SellOldItem
@@ -42,6 +43,7 @@ data class HomeUiState(
     val searchQuery: String = "",
     val banners: List<Banner> = emptyList(),
     val bottomBanners: List<Banner> = emptyList(),
+    val liveTickerItems: List<CityLiveRateItem> = emptyList(),
     val currentCity: String? = null,
     val stats: AppStats? = null
 )
@@ -99,6 +101,7 @@ class HomeViewModel @Inject constructor(
             launch { loadPopularBusinesses() }
             launch { loadFeaturedPlots() }
             launch { loadSellOldHome() }
+            launch { loadCityPulseTicker() }
             
             // Check if cache is valid - instant load without loading state
             if (sharedDataRepository.isCacheValid()) {
@@ -187,6 +190,20 @@ class HomeViewModel @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load sell old home items: ${e.message}")
+        }
+    }
+
+    private suspend fun loadCityPulseTicker() {
+        try {
+            val response = apiService.getCityPulse()
+            if (response.isSuccessful && response.body()?.success == true) {
+                val items = response.body()?.data?.tickerItems.orEmpty()
+                if (items.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(liveTickerItems = items)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load city pulse ticker: ${e.message}")
         }
     }
     
