@@ -128,6 +128,9 @@ function handleRealEstateEndpoint(string $method, array $segments): void {
     $cntStmt = $db->prepare("SELECT COUNT(*) FROM real_estate_listings WHERE $whereSql");
     $cntStmt->execute($params);
     $total = (int)$cntStmt->fetchColumn();
+    if ($q !== '') {
+        hc_log_search($db, 'real_estate', $q, $total);
+    }
 
     $stmt = $db->prepare("
         SELECT * FROM real_estate_listings

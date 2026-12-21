@@ -256,6 +256,9 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
     $countStmt = $db->prepare($countSql);
     $countStmt->execute($params);
     $total = (int)$countStmt->fetchColumn();
+    if ($q !== '') {
+        hc_log_search($db, 'businesses', $q, $total);
+    }
 
     $dataSql = "
         SELECT l.listing_id, l.title, l.category_id, l.subcategory_id, l.location, l.city,

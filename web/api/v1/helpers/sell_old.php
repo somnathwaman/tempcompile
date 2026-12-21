@@ -177,6 +177,9 @@ function handleSellOldEndpoint(string $method, array $segments): void {
     ");
     $cntStmt->execute($params);
     $total = (int)$cntStmt->fetchColumn();
+    if ($q !== '') {
+        hc_log_search($db, 'sell_old', $q, $total);
+    }
 
     $stmt = $db->prepare("
         $selectBase

@@ -35,6 +35,7 @@ require_once __DIR__ . '/helpers/businesses.php';
 require_once __DIR__ . '/helpers/real_estate.php';
 require_once __DIR__ . '/helpers/sell_old.php';
 require_once __DIR__ . '/helpers/print_orders.php';
+require_once __DIR__ . '/helpers/search_logs.php';
 
 // Enable gzip compression for JSON APIs (cuts /prefetch ~161KB -> ~20KB on rural 3G/4G without touching shared nginx)
 if (!headers_sent()
@@ -1336,6 +1337,9 @@ function getOldProducts(): void {
     $stmt = $db->prepare($countSql);
     $stmt->execute($countParams);
     $total = (int)$stmt->fetch()['total'];
+    if ($search) {
+        hc_log_search($db, 'products', (string)$search, $total, $city ?: null);
+    }
     
     // Transform products to match OldProduct model expected by app
     $transformedProducts = array_map(function($p) {
@@ -3314,6 +3318,9 @@ function getListings(): void {
     $stmt = $db->prepare($countSql);
     $stmt->execute($params);
     $total = (int)$stmt->fetchColumn();
+    if ($search) {
+        hc_log_search($db, 'listings', (string)$search, $total, $city ?: null);
+    }
     
     // Add pagination
     $offset = ($page - 1) * $perPage;
