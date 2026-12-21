@@ -20,7 +20,7 @@
 | **Oracle API v1 Endpoint** | `https://hingoliconnect.in/api/v1/` (Let's Encrypt HTTPS active on `hingoliconnect.in` & `www.hingoliconnect.in`; backed by `/var/www/hingoliconnect/api/v1/` & `hingoliconnect_v1`) |
 | **App API & Auth Mode** | `app/` using `https://hingoliconnect.in/api/v1/` (SSL pinning disabled; launch login open; ZegoCloud calling & Razorpay/new e-commerce removed; ₹199/mo subscription + ₹99/step competitor position slider + old paid listings active) |
 | **Delivery / Web API Base** | `https://hingoliconnect.in/api/v1/` (`delivery-app/`, `website/js/api.js`, `website/*.html`) |
-| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **67 tables** active (`013`–`023`: `partner_fcm_tokens`, `BIGINT UNSIGNED` deletion requests, strict `uq_pct_strict`, 18 indexes added / 14 dropped, **0 non-`utf8mb4_unicode_ci` tables**, 4 `FULLTEXT`, systemd timers, APCu cache, Nginx rate limits, native `AUTO_INCREMENT`, `partner_profiles.call_mode` default `'inapp'`, `users.ride_pin` fixed 4-digit ride PIN + Partner 4-digit login PIN w/ APCu rate limit & `change-pin`, dummy captains offline & excluded + `ride_fare_rules`/`ride_stop_fares` per-passenger & spot-to-spot customizable fares + `service_bookings.passenger_count`) + **100% Firebase RTDB realtime offload** (ZERO polling loops in either app! `/hc_live/{captains,rides,calls,partner_incoming_calls,user_incoming_calls,chats,partner_threads,user_threads,ride_offers,delivery_offers}` locked with custom-token RS256 rules; legacy wildcards closed except `sms-gateway`'s `otp_requests`/`gateway_devices`) |
+| **Production Database** | `hingoliconnect_v1` on Oracle Cloud Enterprise MySQL (`127.0.0.1:29333` / `130.210.121.23:29333`) • **68 tables** active (`013`–`024`: `listing_google_places` permanent `google_place_id` + backup `original_image_url` + attributions, live `/api/v1/place_photo.php` redirect proxy w/ APCu 12h cache, `partner_fcm_tokens`, `BIGINT UNSIGNED` deletion requests, strict `uq_pct_strict`, 18 indexes added / 14 dropped, **0 non-`utf8mb4_unicode_ci` tables**, 4 `FULLTEXT`, systemd timers, APCu cache, Nginx rate limits, native `AUTO_INCREMENT`, `partner_profiles.call_mode` default `'inapp'`, `users.ride_pin` fixed 4-digit ride PIN + Partner 4-digit login PIN w/ APCu rate limit & `change-pin`, dummy captains offline & excluded + `ride_fare_rules`/`ride_stop_fares` per-passenger & spot-to-spot customizable fares + `service_bookings.passenger_count`) + **100% Firebase RTDB realtime offload** (ZERO polling loops in either app! `/hc_live/{captains,rides,calls,partner_incoming_calls,user_incoming_calls,chats,partner_threads,user_threads,ride_offers,delivery_offers}` locked with custom-token RS256 rules; legacy wildcards closed except `sms-gateway`'s `otp_requests`/`gateway_devices`) |
 | **Locked UI Theme & Font** | `HingoliConnectTheme` (`Color.kt` `#116DB6` Primary Blue, `#FFFFFF` Surface, `#F0F7FC` SurfaceVariant, `#F59E0B` Featured/Bid Amber, `#22C55E` Verified Green + `Type.kt` Roboto `Typography`) — preserve across city updates |
 
 ---
@@ -42,7 +42,7 @@
 
 ---
 
-## 3. Database Snapshot (`hingoliconnect_v1`, 67 Tables — updated 2026-12-21)
+## 3. Database Snapshot (`hingoliconnect_v1`, 68 Tables — updated 2026-12-21)
 
 - **Active Listings (`465` total + `2` pending business):** `business` (`387` active, `2` pending), `services` (`67` active), `jobs` (`11` active) — includes the **`57`** visiting-card batch (`listing_id` `2150736`+, `26` business / `30` services / `1` job, `0` missing phone links, all `57` cropped photos live at `https://hingoliconnect.in/uploads/listings/vc_*.jpg` ready for AI regeneration later).
 - **Prior Catalog & Baseline Tables:** `categories` (`293`), `shop_categories` (`97`), `listing_images` (`92`), `old_categories` (`85`), `old_products` (`40`), `shop_products` (`29`), `listing_price_list` (`20`), `reviews` (`16`), `reels` (`13`), `reel_likes` (`28`), `reel_views` (`10`), `banners` (`3`), `cities` (`5`), `service_pincodes` (`4`), `states` (`1`).
@@ -51,6 +51,12 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 17: Google Places (New) Live Photo Integration (2026-12-21)
+- Stored `google_places_api_key` strictly outside web root in `/var/www/hingoliconnect/secrets.php` (`0640`, `root:www-data`; never in Git).
+- Added migration `db/migrations/024_google_places_integration.sql` (`listing_google_places` storing permanent `google_place_id`, `matched_name`/`address`, distance, confidence score, photo refs, attributions, and backup `original_image_url` for instant `--rollback`).
+- Deployed ToS-compliant redirect proxy `web/api/v1/place_photo.php` -> `/var/www/hingoliconnect/api/v1/place_photo.php` (`302` to Google's signed `lh3.googleusercontent.com` URI, zero copyrighted bytes saved on disk, 12h APCu cache, auto photo-ref refresh, automatic fallback to `original_image_url`, plus `?format=meta` attribution endpoint).
+- Ran `scripts/match_google_places.php --bucket=priority` across the `81` priority listings (`3` missing, `21` duplicates, `57` visiting cards) and applied **`30` verified Hingoli matches** (`1` missing `Saraswati Foundation Academy`, `9` duplicates, `20` visiting cards). Verified live `HTTP 302` -> `200 image/jpeg` (`google-places-live` & `google-places-cache` hits), `GET /api/v1/listings?search=Fit+%26+Bold`, and `health.php` `HTTP 200`.
 
 ### Milestone 16 (Local Pending Push): Bazaar-Style Sticky Search, Tight Filters, Full-Screen Partner Forms, Soft JIT Permissions & Role-Scoped Wallet/UPI (2026-12-20)
 - **Connect App (`BusinessDirectoryScreen`, `RealEstateScreen`, `OldProductsMiniAppScreen`):** Inverted scroll collapse to match `OldCategoryScreen` (Bazaar) — title row AND filter rows collapse on scroll down while the compact white search bar stays pinned at top with inline Back arrow; replaced Material 3 `FilterChip` (hidden `48dp` gap) with compact border-only `32dp`/`30dp` `Surface` pills and `6dp` spacing.
