@@ -109,7 +109,7 @@ fun HealthEmergencyScreen(
 
     val filtered = remember(uiState.healthListings, search, specialty) {
         uiState.healthListings.filter { l ->
-            val qOk = search.isBlank() || l.title.contains(search, true) || (l.description ?: "").contains(search, true)
+            val qOk = search.isBlank() || com.hingoli.core.search.BilingualSearch.matches(search, l.title, l.description, l.location, l.categoryName)
             val sOk = specialty == "All" || l.title.contains(specialty, true) || (l.description ?: "").contains(specialty, true)
             qOk && sOk
         }

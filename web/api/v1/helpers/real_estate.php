@@ -119,9 +119,12 @@ function handleRealEstateEndpoint(string $method, array $segments): void {
         $params[] = $deal;
     }
     if ($q !== '') {
-        $like = '%' . $q . '%';
-        $where[] = "(title LIKE ? OR description LIKE ? OR location LIKE ? OR area_text LIKE ? OR owner_name LIKE ?)";
-        array_push($params, $like, $like, $like, $like, $like);
+        [$sClause, $sParams] = hc_build_bilingual_search_clause(
+            $q,
+            ['title', 'description', 'location', 'area_text', 'owner_name', 'property_type', 'deal_type']
+        );
+        $where[] = $sClause;
+        array_push($params, ...$sParams);
     }
 
     $whereSql = implode(' AND ', $where);

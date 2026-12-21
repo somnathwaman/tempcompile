@@ -239,9 +239,12 @@ function handleBusinessesEndpoint(string $method, array $segments): void {
     }
 
     if ($q !== '') {
-        $like = '%' . $q . '%';
-        $where[] = "(l.title LIKE ? OR l.description LIKE ? OR l.location LIKE ? OR c.name LIKE ? OR c.name_mr LIKE ? OR pc.name LIKE ? OR pc.name_mr LIKE ?)";
-        array_push($params, $like, $like, $like, $like, $like, $like, $like);
+        [$sClause, $sParams] = hc_build_bilingual_search_clause(
+            $q,
+            ['l.title', 'l.description', 'l.location', 'c.name', 'c.name_mr', 'pc.name', 'pc.name_mr']
+        );
+        $where[] = $sClause;
+        array_push($params, ...$sParams);
     }
 
     $whereSql = implode(' AND ', $where);

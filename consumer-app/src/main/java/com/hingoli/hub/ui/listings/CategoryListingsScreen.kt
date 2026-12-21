@@ -123,10 +123,13 @@ fun CategoryListingsScreen(
             if (searchQuery.isBlank()) {
                 uiState.shopProducts
             } else {
-                val queryLower = searchQuery.lowercase()
                 uiState.shopProducts.filter { product ->
-                    product.productName.lowercase().contains(queryLower) ||
-                        (product.description?.lowercase()?.contains(queryLower) == true)
+                    com.hingoli.core.search.BilingualSearch.matches(
+                        searchQuery,
+                        product.productName,
+                        product.description,
+                        product.categoryName
+                    )
                 }
             }
         }

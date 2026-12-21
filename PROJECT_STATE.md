@@ -52,6 +52,11 @@
 
 ## 4. Milestone History
 
+### Milestone 21: App-Wide English ↔ Marathi ↔ Hinglish Synonym Search (2026-12-21)
+- Added shared backend engine `web/api/v1/helpers/search_synonyms.php` (real estate, transport, services, health, education, jobs, food/retail, print/xerox, and Hingoli localities) wired into `listings`, `products`, `businesses`, `real_estate`, and `sell_old` (also fixed `listings` `$countSql` missing `LEFT JOIN categories c`).
+- Added mirrored shared Android `:core` matcher `core/src/main/java/com/hingoli/core/search/BilingualSearch.kt` wired into all 6 local search filters (`HomeViewModel`, `OldProductListViewModel`, `OldCategoryScreen`, `CategoryScreen`, `CategoryListingsScreen`, `VerticalExplorerScreens`).
+- Verified live across EN/MR/Hinglish (`plot` -> `5`, `ghar` -> `2`, `shet` -> `1`, `dukan` -> `2`, `डॉक्टर` -> `20`, `daat` -> `5`, `dudh` -> `1`, `दुचाकी` -> `5`, `health.php` `HTTP 200`).
+
 ### Milestone 20: Live In-App Search Logs (`search_logs`) & Real Hingoli Query Discovery (2026-12-21)
 - Added migration `db/migrations/027_search_logs.sql` (`search_logs`, zero PII) + silent helper `web/api/v1/helpers/search_logs.php` hooked into `listings`, `products`, `businesses`, `real_estate`, and `sell_old` searches (skips `<2` chars and `page > 1`).
 - Added CLI report `scripts/search_insights.php` ranking top queries and 0-result demand gaps; verified live (`dental` avg `4.0`, `zzzz_test_gap` `0.0`, `plot` `0.0`), cleaned test rows, and confirmed `health.php` `HTTP 200`.

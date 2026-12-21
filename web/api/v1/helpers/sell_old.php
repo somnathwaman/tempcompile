@@ -161,9 +161,12 @@ function handleSellOldEndpoint(string $method, array $segments): void {
         $params[] = $catId;
     }
     if ($q !== '') {
-        $like = '%' . $q . '%';
-        $where[] = "(op.product_name LIKE ? OR op.description LIKE ? OR op.brand LIKE ? OR op.city LIKE ? OR u.username LIKE ? OR pp.name LIKE ?)";
-        array_push($params, $like, $like, $like, $like, $like, $like);
+        [$sClause, $sParams] = hc_build_bilingual_search_clause(
+            $q,
+            ['op.product_name', 'op.description', 'op.brand', 'op.city', 'u.username', 'pp.name']
+        );
+        $where[] = $sClause;
+        array_push($params, ...$sParams);
     }
 
     $whereSql = implode(' AND ', $where);

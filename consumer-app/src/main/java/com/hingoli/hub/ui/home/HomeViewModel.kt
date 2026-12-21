@@ -248,18 +248,24 @@ class HomeViewModel @Inject constructor(
                 sharedDataRepository.getListings("jobs")
             ).flatten()
             
-            val queryLower = query.lowercase()
             val filtered = allListings.filter { listing ->
-                listing.title.lowercase().contains(queryLower) ||
-                (listing.description?.lowercase()?.contains(queryLower) == true) ||
-                (listing.location?.lowercase()?.contains(queryLower) == true)
+                com.hingoli.core.search.BilingualSearch.matches(
+                    query,
+                    listing.title,
+                    listing.description,
+                    listing.location,
+                    listing.categoryName
+                )
             }
             val filteredOld = sharedDataRepository.getOldProducts().filter { product ->
-                product.productName.lowercase().contains(queryLower) ||
-                (product.description?.lowercase()?.contains(queryLower) == true) ||
-                (product.categoryName?.lowercase()?.contains(queryLower) == true) ||
-                (product.businessName?.lowercase()?.contains(queryLower) == true) ||
-                (product.city?.lowercase()?.contains(queryLower) == true)
+                com.hingoli.core.search.BilingualSearch.matches(
+                    query,
+                    product.productName,
+                    product.description,
+                    product.categoryName,
+                    product.businessName,
+                    product.city
+                )
             }
             
             // Apply category filter if selected

@@ -214,15 +214,19 @@ class OldProductListViewModel @Inject constructor(
             else -> categoryMatched = catalog
         }
 
-        val query = state.searchQuery.trim().lowercase()
+        val query = state.searchQuery.trim()
         val searchFiltered = if (query.isBlank()) {
             categoryMatched
         } else {
             categoryMatched.filter { p ->
-                p.productName.lowercase().contains(query) ||
-                    p.categoryName.orEmpty().lowercase().contains(query) ||
-                    p.subcategoryName.orEmpty().lowercase().contains(query) ||
-                    p.businessName.orEmpty().lowercase().contains(query)
+                com.hingoli.core.search.BilingualSearch.matches(
+                    query,
+                    p.productName,
+                    p.description,
+                    p.categoryName,
+                    p.subcategoryName,
+                    p.businessName
+                )
             }
         }
 

@@ -649,9 +649,13 @@ fun CategoryScreen(
                                 else -> true
                             }
                             val qOk = sevaQuery.isBlank() ||
-                                item.title.contains(sevaQuery, true) ||
-                                prof.contains(sevaQuery, true) ||
-                                (item.categoryName ?: "").contains(sevaQuery, true)
+                                com.hingoli.core.search.BilingualSearch.matches(
+                                    sevaQuery,
+                                    item.title,
+                                    prof,
+                                    item.categoryName,
+                                    item.location
+                                )
                             catOk && filterOk && qOk
                         }
                         when (selectedExpertFilter) {
@@ -678,17 +682,26 @@ fun CategoryScreen(
                                 "Schools & Edu" -> (b.categoryName ?: "").contains("Edu", true) || b.categoryId == 150090
                                 else -> true
                             }
-                            val qOk = directoryQuery.isBlank() || b.title.contains(directoryQuery, true) || (b.location ?: "").contains(directoryQuery, true)
+                            val qOk = directoryQuery.isBlank() ||
+                                com.hingoli.core.search.BilingualSearch.matches(
+                                    directoryQuery,
+                                    b.title,
+                                    b.location,
+                                    b.categoryName
+                                )
                             tabOk && qOk
                         }.take(10)
                     }
                     val matchingNotices = remember(superState.notices, directoryQuery) {
                         superState.notices.filter {
                             directoryQuery.isBlank() ||
-                                it.title.contains(directoryQuery, true) ||
-                                (it.titleMr ?: "").contains(directoryQuery, true) ||
-                                (it.subtitle ?: "").contains(directoryQuery, true) ||
-                                (it.body ?: "").contains(directoryQuery, true)
+                                com.hingoli.core.search.BilingualSearch.matches(
+                                    directoryQuery,
+                                    it.title,
+                                    it.titleMr,
+                                    it.subtitle,
+                                    it.body
+                                )
                         }
                     }
 

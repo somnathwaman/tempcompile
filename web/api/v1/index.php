@@ -36,6 +36,7 @@ require_once __DIR__ . '/helpers/real_estate.php';
 require_once __DIR__ . '/helpers/sell_old.php';
 require_once __DIR__ . '/helpers/print_orders.php';
 require_once __DIR__ . '/helpers/search_logs.php';
+require_once __DIR__ . '/helpers/search_synonyms.php';
 
 // Enable gzip compression for JSON APIs (cuts /prefetch ~161KB -> ~20KB on rural 3G/4G without touching shared nginx)
 if (!headers_sent()
@@ -1294,17 +1295,14 @@ function getOldProducts(): void {
     }
     
     if ($search) {
-        $sql .= " AND (p.product_name LIKE ? OR p.description LIKE ? OR p.brand LIKE ? OR p.model LIKE ?)";
-        $countSql .= " AND (p.product_name LIKE ? OR p.description LIKE ? OR p.brand LIKE ? OR p.model LIKE ?)";
-        $searchTerm = "%$search%";
-        $params[] = $searchTerm;
-        $params[] = $searchTerm;
-        $params[] = $searchTerm;
-        $params[] = $searchTerm;
-        $countParams[] = $searchTerm;
-        $countParams[] = $searchTerm;
-        $countParams[] = $searchTerm;
-        $countParams[] = $searchTerm;
+        [$sClause, $sParams] = hc_build_bilingual_search_clause(
+            (string)$search,
+            ['p.product_name', 'p.description', 'p.brand', 'p.model']
+        );
+        $sql .= " AND $sClause";
+        $countSql .= " AND $sClause";
+        array_push($params, ...$sParams);
+        array_push($countParams, ...$sParams);
     }
     
     if ($userId) {
@@ -3273,7 +3271,7 @@ function getListings(): void {
             LEFT JOIN job_listings jl ON l.listing_id = jl.listing_id
             WHERE l.status = 'active'";
     
-    $countSql = "SELECT COUNT(*) FROM listings l WHERE l.status = 'active'";
+    $countSql = "SELECT COUNT(*) FROM listings l LEFT JOIN categories c ON l.category_id = c.category_id WHERE l.status = 'active'";
     $params = [];
     $conditions = "";
     
@@ -3304,10 +3302,12 @@ function getListings(): void {
     }
     
     if ($search) {
-        $conditions .= " AND (l.title LIKE ? OR l.description LIKE ?)";
-        $searchTerm = "%$search%";
-        $params[] = $searchTerm;
-        $params[] = $searchTerm;
+        [$sClause, $sParams] = hc_build_bilingual_search_clause(
+            (string)$search,
+            ['l.title', 'l.description', 'l.location', 'c.name', 'c.name_mr']
+        );
+        $conditions .= " AND $sClause";
+        array_push($params, ...$sParams);
     }
     
     // Unified backend order: manual sort_order (1..N) -> Featured -> Bid -> Most Viewed -> Newest

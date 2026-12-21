@@ -182,12 +182,15 @@ fun OldCategoryScreen(
         if (searchQuery.isBlank()) {
             catFiltered
         } else {
-            val q = searchQuery.trim().lowercase()
             catFiltered.filter {
-                it.productName.lowercase().contains(q) ||
-                    it.categoryName.orEmpty().lowercase().contains(q) ||
-                    it.subcategoryName.orEmpty().lowercase().contains(q) ||
-                    it.businessName.orEmpty().lowercase().contains(q)
+                com.hingoli.core.search.BilingualSearch.matches(
+                    searchQuery,
+                    it.productName,
+                    it.description,
+                    it.categoryName,
+                    it.subcategoryName,
+                    it.businessName
+                )
             }
         }
     }
