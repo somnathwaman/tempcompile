@@ -227,13 +227,16 @@ function hc_jd_listing_row(array $it): string {
     $url = "/{$prefix}/" . hc_city_slug((string)$it['title'], $it['city'] ?? 'Hingoli', $prefix) . '-' . (int)$it['listing_id'];
     $img = !empty($it['main_image_url']) ? (string)$it['main_image_url'] : HC_SEO_LOGO;
     $loc = trim((string)($it['location'] ?: $it['city'] ?: 'Hingoli'));
-    $phoneRaw = trim((string)($it['business_phone'] ?? $it['owner_phone'] ?? ''));
+    $phoneRaw = trim((string)($it['business_phone'] ?? $it['gp_phone'] ?? $it['owner_phone'] ?? ''));
     $digits = preg_replace('/\D+/', '', $phoneRaw) ?? '';
     $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
     $rating = (float)($it['avg_rating'] ?? 0);
     $reviews = (int)($it['review_count'] ?? 0);
+    $gpRating = (float)($it['gp_rating'] ?? 0);
+    $gpReviews = (int)($it['gp_reviews'] ?? 0);
+    $gpMapsUri = trim((string)($it['gp_maps_uri'] ?? ''));
     $isVerified = !empty($it['is_verified']);
-    $catLbl = trim((string)($it['subcat_name'] ?? $it['cat_name'] ?? ucfirst($prefix)));
+    $catLbl = trim((string)($it['gp_type'] ?? $it['subcat_name'] ?? $it['cat_name'] ?? ucfirst($prefix)));
     $desc = trim(strip_tags((string)($it['description'] ?? '')));
 
     $priceTag = '';
@@ -244,9 +247,14 @@ function hc_jd_listing_row(array $it): string {
     }
 
     $verifiedHtml = $isVerified ? '<span class="jd-verified">✓ Verified</span>' : '';
-    $ratingHtml = $rating > 0
-        ? '<span class="jd-rating-pill">' . number_format($rating, 1) . ' ★</span><span>' . ($reviews > 0 ? $reviews . ' Ratings' : 'Rated') . '</span>'
-        : '<span class="jd-rating-pill neutral">New</span><span>Listed in Hingoli</span>';
+    if ($rating > 0) {
+        $ratingHtml = '<span class="jd-rating-pill">' . number_format($rating, 1) . ' ★</span><span>' . ($reviews > 0 ? $reviews . ' Ratings' : 'Rated') . '</span>';
+    } elseif ($gpRating > 0) {
+        $gLink = $gpMapsUri !== '' ? ' <a href="' . e($gpMapsUri) . '" target="_blank" rel="nofollow noopener" style="color:#0B63B8;font-weight:600">on Google</a>' : ' on Google';
+        $ratingHtml = '<span class="jd-rating-pill">' . number_format($gpRating, 1) . ' ★</span><span>' . ($gpReviews > 0 ? $gpReviews . ' reviews' : 'Rated') . $gLink . '</span>';
+    } else {
+        $ratingHtml = '<span class="jd-rating-pill neutral">New</span><span>Listed in Hingoli</span>';
+    }
     $dirUrl = (!empty($it['latitude']) && !empty($it['longitude']))
         ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($it['latitude'] . ',' . $it['longitude'])
         : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($it['title'] . ' ' . $loc . ' Hingoli');
@@ -318,7 +326,8 @@ function hc_render_directory(PDO $pdo): void {
                    l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
                    bl.business_phone, u.phone AS owner_phone,
                    c.name AS cat_name, sc.name AS subcat_name,
-                   sl.price_min, jl.salary_min, jl.salary_max
+                   sl.price_min, jl.salary_min, jl.salary_max,
+                   gp.google_rating AS gp_rating, gp.google_review_count AS gp_reviews, gp.google_maps_uri AS gp_maps_uri, gp.phone_national AS gp_phone, gp.primary_type AS gp_type
             FROM listings l
             LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
             LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
@@ -326,9 +335,10 @@ function hc_render_directory(PDO $pdo): void {
             LEFT JOIN users u ON u.user_id = l.user_id
             LEFT JOIN categories c ON c.category_id = l.category_id
             LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
+            LEFT JOIN listing_google_places gp ON gp.listing_id = l.listing_id AND gp.match_status = 'applied'
             WHERE l.status = 'active'
               AND (l.title LIKE ? OR l.description LIKE ? OR l.location LIKE ? OR c.name LIKE ? OR sc.name LIKE ? OR c.name_mr LIKE ? OR sc.name_mr LIKE ?)
-            ORDER BY l.is_verified DESC, l.is_featured DESC, l.avg_rating DESC, l.listing_id DESC
+            ORDER BY l.is_verified DESC, l.is_featured DESC, COALESCE(NULLIF(l.avg_rating,0), gp.google_rating, 0) DESC, l.listing_id DESC
             LIMIT 60
         ");
         $st->execute([$like, $like, $like, $like, $like, $like, $like]);
@@ -392,7 +402,8 @@ function hc_render_directory(PDO $pdo): void {
                    l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
                    bl.business_phone, u.phone AS owner_phone,
                    c.name AS cat_name, sc.name AS subcat_name,
-                   sl.price_min, jl.salary_min, jl.salary_max
+                   sl.price_min, jl.salary_min, jl.salary_max,
+                   gp.google_rating AS gp_rating, gp.google_review_count AS gp_reviews, gp.google_maps_uri AS gp_maps_uri, gp.phone_national AS gp_phone, gp.primary_type AS gp_type
             FROM listings l
             LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
             LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
@@ -400,8 +411,9 @@ function hc_render_directory(PDO $pdo): void {
             LEFT JOIN users u ON u.user_id = l.user_id
             LEFT JOIN categories c ON c.category_id = l.category_id
             LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
+            LEFT JOIN listing_google_places gp ON gp.listing_id = l.listing_id AND gp.match_status = 'applied'
             WHERE l.status = 'active' AND l.main_image_url IS NOT NULL AND l.main_image_url != ''
-            ORDER BY l.is_featured DESC, l.is_verified DESC, l.avg_rating DESC, l.listing_id DESC
+            ORDER BY l.is_featured DESC, l.is_verified DESC, COALESCE(NULLIF(l.avg_rating,0), gp.google_rating, 0) DESC, l.listing_id DESC
             LIMIT 10
         ");
         $topListings = $topStmt->fetchAll();
@@ -493,7 +505,8 @@ function hc_render_category_hub(PDO $pdo, string $rawSlug): void {
                l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
                bl.business_phone, u.phone AS owner_phone,
                c.name AS cat_name, sc.name AS subcat_name,
-               sl.price_min, sl.price_max, jl.salary_min, jl.salary_max
+               sl.price_min, sl.price_max, jl.salary_min, jl.salary_max,
+               gp.google_rating AS gp_rating, gp.google_review_count AS gp_reviews, gp.google_maps_uri AS gp_maps_uri, gp.phone_national AS gp_phone, gp.primary_type AS gp_type
         FROM listings l
         LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
         LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
@@ -501,6 +514,7 @@ function hc_render_category_hub(PDO $pdo, string $rawSlug): void {
         LEFT JOIN users u ON u.user_id = l.user_id
         LEFT JOIN categories c ON c.category_id = l.category_id
         LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
+        LEFT JOIN listing_google_places gp ON gp.listing_id = l.listing_id AND gp.match_status = 'applied'
         WHERE l.status = 'active' AND (l.category_id = ? OR l.subcategory_id = ?)
         ORDER BY {$orderSql}
         LIMIT 80
@@ -591,7 +605,9 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
                sl.experience_years, sl.availability, sl.price_min AS svc_pmin, sl.price_max AS svc_pmax,
                jl.employment_type, jl.salary_min, jl.salary_max, jl.salary_period, jl.education_required, jl.vacancies,
                u.phone AS owner_phone,
-               gp.google_place_id, gp.matched_address AS gp_address, gp.matched_lat AS gp_lat, gp.matched_lng AS gp_lng, gp.match_status AS gp_status
+               gp.google_place_id, gp.matched_address AS gp_address, gp.matched_lat AS gp_lat, gp.matched_lng AS gp_lng, gp.match_status AS gp_status,
+               gp.primary_type AS gp_type, gp.phone_national AS gp_phone, gp.website_url AS gp_website,
+               gp.google_rating AS gp_rating, gp.google_review_count AS gp_reviews, gp.opening_hours_json AS gp_hours_json, gp.google_maps_uri AS gp_maps_uri
         FROM listings l
         LEFT JOIN categories c ON c.category_id = l.category_id
         LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
@@ -627,9 +643,14 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     $rvStmt->execute([$id]);
     $reviews = $rvStmt->fetchAll();
 
-    $phone = trim((string)($row['business_phone'] ?: $row['owner_phone'] ?: ''));
+    $phone = trim((string)($row['business_phone'] ?: $row['gp_phone'] ?: $row['owner_phone'] ?: ''));
     $digits = preg_replace('/\D+/', '', $phone) ?? '';
     $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
+    $websiteFinal = trim((string)($row['website_url'] ?: $row['gp_website'] ?: ''));
+    $gpRating = (float)($row['gp_rating'] ?? 0);
+    $gpReviews = (int)($row['gp_reviews'] ?? 0);
+    $gpMapsUri = trim((string)($row['gp_maps_uri'] ?? ''));
+    $gpHours = !empty($row['gp_hours_json']) ? (json_decode((string)$row['gp_hours_json'], true) ?: []) : [];
     $catName = (string)($row['subcat_name'] ?: $row['cat_name'] ?: 'Local Business');
     $catNameMr = trim((string)($row['subcat_name_mr'] ?: $row['cat_name_mr'] ?: $catName));
     $catSlug = hc_slug((string)($row['subcat_slug'] ?: $row['cat_slug'] ?: $catName), '');
@@ -639,10 +660,10 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     $lat = !empty($row['latitude']) ? $row['latitude'] : ($row['gp_lat'] ?? null);
     $lng = !empty($row['longitude']) ? $row['longitude'] : ($row['gp_lng'] ?? null);
     $cover = !empty($row['main_image_url']) ? (string)$row['main_image_url'] : (!empty($gallery[0]['image_url']) ? (string)$gallery[0]['image_url'] : HC_SEO_LOGO);
-    $mapsUrl = (!empty($lat) && !empty($lng))
+    $mapsUrl = $gpMapsUri !== '' ? $gpMapsUri : ((!empty($lat) && !empty($lng))
         ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($lat . ',' . $lng)
-        : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($row['title'] . ' ' . $fullAddr);
-    if (!empty($row['google_place_id'])) {
+        : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($row['title'] . ' ' . $fullAddr));
+    if ($gpMapsUri === '' && !empty($row['google_place_id'])) {
         $mapsUrl .= '&query_place_id=' . rawurlencode((string)$row['google_place_id']);
     }
 
@@ -666,7 +687,14 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     $html .= '<span class="badge">' . e($catName) . ($row['is_verified'] ? ' • Verified' : '') . '</span>';
     $html .= '<h1>' . e($row['title']) . ' — ' . e($city) . '</h1>';
     $metaBits = [e($locShort)];
-    if ((float)$row['avg_rating'] > 0) $metaBits[] = '★ ' . number_format((float)$row['avg_rating'], 1) . ' (' . (int)$row['review_count'] . ' reviews)';
+    if ((float)$row['avg_rating'] > 0) {
+        $metaBits[] = '★ ' . number_format((float)$row['avg_rating'], 1) . ' (' . (int)$row['review_count'] . ' reviews)';
+    } elseif ($gpRating > 0) {
+        $metaBits[] = '★ ' . number_format($gpRating, 1) . ' (' . $gpReviews . ' Google reviews)';
+    }
+    if (!empty($row['gp_type'])) {
+        $metaBits[] = e((string)$row['gp_type']);
+    }
     if ($row['listing_type'] === 'jobs' && (float)($row['salary_min'] ?? 0) > 0) {
         $metaBits[] = 'Salary: ' . hc_format_inr($row['salary_min']) . ((float)($row['salary_max'] ?? 0) > 0 ? ' – ' . hc_format_inr($row['salary_max']) : '');
     }
@@ -687,8 +715,10 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
         ['City / District', $city . ', Maharashtra'],
     ];
     if ($last10 !== '') $facts[] = ['Phone', '+91 ' . $last10];
+    if (!empty($row['gp_type'])) $facts[] = ['Google Type', (string)$row['gp_type']];
+    if ($gpRating > 0) $facts[] = ['Google Rating', number_format($gpRating, 1) . ' ★ (' . $gpReviews . ' reviews on Google Maps)'];
     if (!empty($row['business_email'])) $facts[] = ['Email', (string)$row['business_email']];
-    if (!empty($row['website_url'])) $facts[] = ['Website', (string)$row['website_url']];
+    if ($websiteFinal !== '') $facts[] = ['Website', $websiteFinal];
     if (!empty($row['availability'])) $facts[] = ['Availability', (string)$row['availability']];
     if (!empty($row['experience_years']) && (int)$row['experience_years'] > 0) $facts[] = ['Experience', (int)$row['experience_years'] . '+ Years'];
     if (!empty($row['education_required'])) $facts[] = ['Education', (string)$row['education_required']];
@@ -713,6 +743,17 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
         }
     }
     $html .= '</tbody></table>';
+
+    if (!empty($gpHours) && is_array($gpHours)) {
+        $html .= '<h2 class="sec">Opening Hours <span style="font-size:12px;color:#64748b;font-weight:600">(via Google Maps)</span></h2><table class="table"><tbody>';
+        foreach ($gpHours as $hline) {
+            $parts = explode(':', (string)$hline, 2);
+            $day = trim($parts[0] ?? '');
+            $hrs = trim($parts[1] ?? '');
+            $html .= '<tr><th style="width:140px">' . e($day) . '</th><td>' . e($hrs) . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+    }
 
     if (count($gallery) > 0) {
         $html .= '<h2 class="sec">Photos of ' . e($row['title']) . '</h2><div class="gallery">';
