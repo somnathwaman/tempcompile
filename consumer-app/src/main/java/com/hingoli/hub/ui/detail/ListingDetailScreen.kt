@@ -135,6 +135,7 @@ fun ListingDetailScreen(
     }
 
     Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     // Bottom Call + Chat Bar — available on ALL non-job listings (Services & Business)
                     val phone = listing.user?.phone
@@ -212,7 +213,15 @@ fun ListingDetailScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Storefront Super App Circular Quick Actions (Call / WhatsApp / Directions / Save / Book)
+                    // Storefront Super App Circular Quick Actions (Share / WhatsApp / Directions / Save / Book)
+                    var isSharingCard by remember { mutableStateOf(false) }
+                    val comingSoonToast: () -> Unit = {
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isMarathi) "लवकरच येत आहे (Coming Soon)" else "Coming Soon",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,26 +235,49 @@ fun ListingDetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                val dialPhone = listing.user?.phone?.filter { it.isDigit() }?.takeLast(10)
-                                StorefrontCircleAction(
-                                    icon = Icons.Default.Call,
-                                    label = "Call",
-                                    tint = Primary,
-                                    onClick = {
-                                        val tel = if (!dialPhone.isNullOrBlank()) dialPhone else "02456221144"
-                                        triggerSmartCall(tel)
-                                    }
-                                )
                                 StorefrontCircleAction(
                                     icon = Icons.Default.Share,
-                                    label = "WhatsApp",
-                                    tint = SuccessGreen,
+                                    label = if (isMarathi) "शेअर" else "Share",
+                                    tint = Primary,
                                     onClick = {
-                                        val msg = Uri.encode("Hi ${listing.title}, found your listing on Hingoli Connect!")
-                                        val url = if (!dialPhone.isNullOrBlank()) "https://wa.me/91$dialPhone?text=$msg" else "https://wa.me/?text=$msg"
-                                        viewModel.logEnquiry("whatsapp")
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        if (isSharingCard) return@StorefrontCircleAction
+                                        isSharingCard = true
+                                        scope.launch {
+                                            try {
+                                                val cat = listing.subcategoryName?.takeIf { it.isNotBlank() }
+                                                    ?: listing.categoryName?.takeIf { it.isNotBlank() }
+                                                    ?: listing.listingType.replaceFirstChar { it.uppercase() }
+                                                val highlights = uiState.priceList.take(3).map { item ->
+                                                    val p = item.discountedPrice ?: item.price
+                                                    "${item.itemName} • ₹${String.format("%,.0f", p)}"
+                                                }
+                                                com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
+                                                    context = context,
+                                                    data = com.hingoli.core.share.BusinessShareData(
+                                                        listingId = listing.listingId,
+                                                        title = listing.title,
+                                                        categoryName = cat,
+                                                        location = listing.location?.ifBlank { listing.city ?: "Hingoli" } ?: (listing.city ?: "Hingoli"),
+                                                        phone = listing.user?.phone,
+                                                        rating = listing.avgRating,
+                                                        reviewCount = listing.reviewCount,
+                                                        isVerified = listing.isVerified,
+                                                        imageUrl = listing.mainImageUrl ?: allImages.firstOrNull()?.imageUrl,
+                                                        description = listing.description,
+                                                        highlights = highlights,
+                                                        isMarathi = isMarathi
+                                                    )
+                                                )
+                                            } finally {
+                                                isSharingCard = false
+                                            }
+                                        }
                                     }
+                                )
+                                StorefrontCircleImageAction(
+                                    imageUrl = "https://hingoliconnect.in/uploads/r2_webp/assets/social/whatsapp.webp",
+                                    label = "WhatsApp",
+                                    onClick = comingSoonToast
                                 )
                                 StorefrontCircleAction(
                                     icon = Icons.Default.Directions,
@@ -260,23 +292,14 @@ fun ListingDetailScreen(
                                     icon = Icons.Default.FavoriteBorder,
                                     label = "Save",
                                     tint = ErrorRed,
-                                    onClick = { superAppViewModel.toggleFavorite(listing.listingId) }
+                                    onClick = comingSoonToast
                                 )
                                 if (listing.listingType != "jobs") {
                                     StorefrontCircleAction(
                                         icon = Icons.Default.EventAvailable,
                                         label = "Book",
                                         tint = PrimaryDark,
-                                        onClick = {
-                                            superAppViewModel.startProviderChat(
-                                                ownerUserId = listing.user?.userId ?: 0L,
-                                                listingId = listing.listingId,
-                                                providerTitle = listing.title,
-                                                listingImage = listing.mainImageUrl
-                                            ) { convId, chatTitle ->
-                                                onBookChatClick(convId, chatTitle, "I want your service")
-                                            }
-                                        }
+                                        onClick = comingSoonToast
                                     )
                                 }
                             }
@@ -458,14 +481,14 @@ private fun MainImageSection(
             }
         }
         
-        // Top action buttons overlay
+        // Top action buttons overlay (Back only — Share moved to Quick Actions Card below)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(16.dp)
                 .align(Alignment.TopStart),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.Start
         ) {
             // Back button
             IconButton(
@@ -480,64 +503,6 @@ private fun MainImageSection(
                     tint = Color.White,
                     modifier = Modifier.size(24.dp)
                 )
-            }
-            
-            // High-CTR Visual Business Card Share button (banner image + deep link)
-            if (listing != null) {
-                IconButton(
-                    enabled = !isSharingCard,
-                    onClick = {
-                        isSharingCard = true
-                        scope.launch {
-                            try {
-                                val cat = listing.subcategoryName?.takeIf { it.isNotBlank() }
-                                    ?: listing.categoryName?.takeIf { it.isNotBlank() }
-                                    ?: listing.listingType.replaceFirstChar { it.uppercase() }
-                                val highlights = priceList.take(3).map { item ->
-                                    val p = item.discountedPrice ?: item.price
-                                    "${item.itemName} • ₹${String.format("%,.0f", p)}"
-                                }
-                                com.hingoli.core.share.BusinessShareCardHelper.shareBusinessCard(
-                                    context = context,
-                                    data = com.hingoli.core.share.BusinessShareData(
-                                        listingId = listing.listingId,
-                                        title = listing.title,
-                                        categoryName = cat,
-                                        location = listing.location?.ifBlank { listing.city ?: "Hingoli" } ?: (listing.city ?: "Hingoli"),
-                                        phone = listing.user?.phone,
-                                        rating = listing.avgRating,
-                                        reviewCount = listing.reviewCount,
-                                        isVerified = listing.isVerified,
-                                        imageUrl = listing.mainImageUrl ?: images.firstOrNull()?.imageUrl,
-                                        description = listing.description,
-                                        highlights = highlights,
-                                        isMarathi = isMarathi
-                                    )
-                                )
-                            } finally {
-                                isSharingCard = false
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                ) {
-                    if (isSharingCard) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Share Business Card",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
             }
         }
         
@@ -905,20 +870,17 @@ private fun BottomActionBar(
     val disabledColor = Color.Gray.copy(alpha = 0.5f)
     val isService = listing.listingType == "services"
     val primaryColor = if (isOwnListing) disabledColor else if (isService) SevaEmerald else PrimaryBlue
-    val navBottomPadding = WindowInsets.navigationBars
-        .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
-        .asPaddingValues()
-        .calculateBottomPadding()
+    val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 10.dp)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
+        shadowElevation = 10.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = maxOf(12.dp, navBottomPadding + 10.dp)),
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = navBottomPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1014,10 +976,11 @@ private fun TabSection(
     val isBusiness = listing.listingType == "business"
     val isService = listing.listingType == "services"
     val hasProductsTab = isBusiness || isService
+    // Reordered: Photos first, then Shop/Services, then Reviews, then About
     val tabs = when {
-        isBusiness -> listOf("Shop", "About", "Photos", "Reviews")
-        isService -> listOf("Services", "About", "Photos", "Reviews")
-        else -> listOf("About", "Photos", "Reviews")
+        isBusiness -> listOf("Photos", "Shop", "Reviews", "About")
+        isService -> listOf("Photos", "Services", "Reviews", "About")
+        else -> listOf("Photos", "Reviews", "About")
     }
     var showAddPriceDialog by remember { mutableStateOf(false) }
     var showEditDescriptionDialog by remember { mutableStateOf(false) }
@@ -1051,55 +1014,63 @@ private fun TabSection(
             }
         }
         
-        // Tab content — NO extra tinted card background on Shop / Services 3-column product catalog grid!
-        if (hasProductsTab && selectedTab == 0) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-            ) {
-                ShopTab(
-                    products = shopProducts,
-                    isLoading = isLoadingShopProducts,
-                    isOwnListing = isOwnListing,
-                    onBuyNowClick = onBuyNowClick,
-                    onAddProductClick = { showAddProductDialog = true },
-                    onDeleteProductClick = onDeleteProduct,
-                    isServiceListing = isService
-                )
-            }
-        } else {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp)
+        // Tab content — NO extra tinted card background on Photos (2-grid) or Shop/Services (3-grid)!
+        when {
+            selectedTab == 0 -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
                 ) {
-                    when {
-                        // About tab (index 1 for business/services, 0 for others)
-                        selectedTab == (if (hasProductsTab) 1 else 0) -> AboutTab(
-                            listing = listing,
-                            isOwnListing = isOwnListing,
-                            onEditClick = { showEditDescriptionDialog = true }
-                        )
-                        // Photos tab (index 2 for business/services, 1 for others)
-                        selectedTab == (if (hasProductsTab) 2 else 1) -> PhotosTab(
-                            listing = listing,
-                            isOwnListing = isOwnListing,
-                            onDeleteImage = onDeleteImage,
-                            onAddImage = onAddImage
-                        )
-                        // Reviews tab (index 3 for business/services, 2 for others)
-                        selectedTab == (if (hasProductsTab) 3 else 2) -> ReviewsTab(
-                            reviews = reviews,
-                            isLoading = isLoadingReviews,
-                            canWriteReview = isLoggedIn && !isOwnListing,
-                            onWriteReviewClick = { showAddReviewDialog = true }
-                        )
+                    PhotosTab(
+                        listing = listing,
+                        isOwnListing = isOwnListing,
+                        onDeleteImage = onDeleteImage,
+                        onAddImage = onAddImage
+                    )
+                }
+            }
+            hasProductsTab && selectedTab == 1 -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
+                ) {
+                    ShopTab(
+                        products = shopProducts,
+                        isLoading = isLoadingShopProducts,
+                        isOwnListing = isOwnListing,
+                        onBuyNowClick = onBuyNowClick,
+                        onAddProductClick = { showAddProductDialog = true },
+                        onDeleteProductClick = onDeleteProduct,
+                        isServiceListing = isService
+                    )
+                }
+            }
+            else -> {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        when {
+                            selectedTab == (if (hasProductsTab) 2 else 1) -> ReviewsTab(
+                                reviews = reviews,
+                                isLoading = isLoadingReviews,
+                                canWriteReview = isLoggedIn && !isOwnListing,
+                                onWriteReviewClick = { showAddReviewDialog = true }
+                            )
+                            selectedTab == (if (hasProductsTab) 3 else 2) -> AboutTab(
+                                listing = listing,
+                                isOwnListing = isOwnListing,
+                                onEditClick = { showEditDescriptionDialog = true }
+                            )
+                        }
                     }
                 }
             }
@@ -1978,51 +1949,55 @@ private fun PhotosTab(
                 }
             }
         } else {
-            Text(
-                text = "${images.size} Photos",
-                style = MaterialTheme.typography.titleMedium,
-                color = OnSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Photo grid
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Maximum view space 2-column photo grid (no extra background box)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(images) { image ->
-                    Box(modifier = Modifier.size(120.dp)) {
-                        Card(
-                            modifier = Modifier.fillMaxSize(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            AsyncImage(
-                                model = image.imageUrl,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        
-                        // Delete button for owner (only for gallery images, not main)
-                        if (isOwnListing && image.imageId > 0) {
-                            IconButton(
-                                onClick = { onDeleteImage(image.imageId) },
+                images.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { image ->
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(28.dp)
-                                    .background(
-                                        color = Color.Black.copy(alpha = 0.5f),
-                                        shape = CircleShape
-                                    )
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Delete",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                AsyncImage(
+                                    model = image.imageUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
                                 )
+
+                                // Delete button for owner (only for gallery images, not main)
+                                if (isOwnListing && image.imageId > 0) {
+                                    IconButton(
+                                        onClick = { onDeleteImage(image.imageId) },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(28.dp)
+                                            .background(
+                                                color = Color.Black.copy(alpha = 0.55f),
+                                                shape = CircleShape
+                                            )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Delete",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -2679,7 +2654,48 @@ private fun StorefrontCircleAction(
             text = label,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
+            color = TextPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun StorefrontCircleImageAction(
+    imageUrl: String,
+    label: String,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE8F9EF)),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = label,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimary,
+            maxLines = 1
         )
     }
 }

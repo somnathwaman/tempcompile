@@ -1429,13 +1429,8 @@ fun TravelAgencyDetailSubScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .windowInsetsPadding(
-                                WindowInsets.navigationBars.union(
-                                    WindowInsets.tappableElement.only(WindowInsetsSides.Bottom)
-                                )
-                            )
                             .imePadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 12.dp)),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

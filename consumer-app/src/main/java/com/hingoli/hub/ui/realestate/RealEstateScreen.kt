@@ -403,27 +403,13 @@ fun RealEstateScreen(
         val propPhotos = remember(prop.propertyId) { prop.allPhotos() }
         val propPager = rememberPagerState(pageCount = { maxOf(1, propPhotos.size) })
         val propScope = rememberCoroutineScope()
-        val navDensity = androidx.compose.ui.platform.LocalDensity.current
-        val composeNavBottom = WindowInsets.navigationBars
-            .union(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
-            .asPaddingValues()
-            .calculateBottomPadding()
-        val activityNavBottom = remember(hostView) {
-            val act = (ctxForShare as? android.app.Activity) ?: (ctxForShare as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
-            val px = act?.window?.decorView?.let { dv ->
-                androidx.core.view.ViewCompat.getRootWindowInsets(dv)
-                    ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
-                    ?.bottom ?: 0
-            } ?: 0
-            with(navDensity) { px.toDp() }
-        }
-        val navBottomPadding = maxOf(composeNavBottom, activityNavBottom)
+        val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 10.dp)
 
         Dialog(
             onDismissRequest = { selectedDetail = null },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = true
+                decorFitsSystemWindows = false
             )
         ) {
             Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
@@ -542,7 +528,7 @@ fun RealEstateScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = maxOf(12.dp, navBottomPadding + 10.dp))
+                                .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = navBottomPadding)
                         ) {
                             Button(
                                 onClick = { triggerCall(prop) },

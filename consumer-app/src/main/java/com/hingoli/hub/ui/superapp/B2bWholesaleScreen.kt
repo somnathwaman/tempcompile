@@ -141,8 +141,7 @@ fun B2bWholesaleScreen(
                     onClick = { showPostDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 10.dp))
                         .height(46.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryDark)
