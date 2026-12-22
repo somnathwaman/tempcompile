@@ -402,10 +402,10 @@ fun CityTransportScreen(
         if (!isEditingSearch) {
             searchSuggestions = emptyList()
         } else if (activeSearchQuery.isBlank()) {
-            searchSuggestions = HINGOLI_LANDMARKS.take(3)
+            searchSuggestions = HINGOLI_LANDMARKS.take(12)
         } else {
             delay(180)
-            searchSuggestions = searchHingoliPlaces(context, activeSearchQuery).take(3)
+            searchSuggestions = searchHingoliPlaces(context, activeSearchQuery).take(12)
         }
     }
 
@@ -632,103 +632,80 @@ fun CityTransportScreen(
     val density = LocalDensity.current
 
     val pickupDropTimelineCard: @Composable () -> Unit = {
-        var cardWidthPx by remember { mutableIntStateOf(0) }
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = Color.White,
             shadowElevation = 8.dp,
             border = BorderStroke(0.5.dp, BorderLight),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { coords -> cardWidthPx = coords.size.width }
+            modifier = Modifier.fillMaxWidth()
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                if (!(isEditingSearch && activeField == "pickup" && searchSuggestions.isNotEmpty())) {
-                    Canvas(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 20.dp)
-                            .width(2.dp)
-                            .height(34.dp)
-                    ) {
-                        drawLine(
-                            color = DisabledButton,
-                            start = Offset(size.width / 2f, 0f),
-                            end = Offset(size.width / 2f, size.height),
-                            strokeWidth = 3f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
-                        )
-                    }
+                Canvas(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 20.dp)
+                        .width(2.dp)
+                        .height(34.dp)
+                ) {
+                    drawLine(
+                        color = DisabledButton,
+                        start = Offset(size.width / 2f, 0f),
+                        end = Offset(size.width / 2f, size.height),
+                        strokeWidth = 3f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+                    )
                 }
 
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    FloatingTimelineInputRow(
-                        value = pickupText,
-                        onValueChange = {
-                            hasAutoSnappedGps = true
-                            isPickupClearedByUser = it.isEmpty()
-                            activeField = "pickup"
-                            isEditingSearch = true
-                            pickupText = it
-                        },
-                        placeholder = if (pickupText.isEmpty() && !isPickupClearedByUser && locationTracker.hasPermission && !hasAutoSnappedGps) {
-                            if (isMarathi) "तुमचे अचूक लोकेशन शोधत आहे..." else "Detecting exact location..."
-                        } else {
-                            if (isMarathi) "पिकअप ठिकाण..." else "Pickup location"
-                        },
-                        leadingContent = {
+                    // Pickup row — tap anywhere or pencil icon opens exclusive full-screen location search
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                activeField = "pickup"
+                                isEditingSearch = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(SuccessGreen.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(18.dp)
+                                    .size(9.dp)
                                     .clip(CircleShape)
-                                    .background(SuccessGreen.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(9.dp)
-                                        .clip(CircleShape)
-                                        .background(SuccessGreen)
-                                )
-                            }
-                        },
-                        trailingIcon = if (isEditingSearch && activeField == "pickup" && pickupText.isNotEmpty()) Icons.Default.Close else Icons.Default.Edit,
-                        onTrailingClick = if (isEditingSearch && activeField == "pickup" && pickupText.isNotEmpty()) {
-                            {
-                                hasAutoSnappedGps = true
-                                isPickupClearedByUser = true
-                                pickupText = ""
-                                activeField = "pickup"
-                                isEditingSearch = true
-                                pickupFocusRequester.requestFocus()
-                            }
-                        } else {
-                            {
-                                activeField = "pickup"
-                                isEditingSearch = true
-                                pickupFocusRequester.requestFocus()
-                            }
-                        },
-                        focusRequester = pickupFocusRequester,
-                        onFocused = { activeField = "pickup" },
-                        suggestions = searchSuggestions,
-                        isExpanded = isEditingSearch && activeField == "pickup",
-                        popupWidthPx = cardWidthPx,
-                        density = density,
-                        onDismiss = { isEditingSearch = false },
-                        onSelectSuggestion = { spot ->
-                            val title = if (isMarathi) spot.labelMr else spot.label
-                            hasAutoSnappedGps = true
-                            isPickupClearedByUser = false
-                            pickupPoint = spot
-                            pickupText = title
-                            validationTip = null
-                            isEditingSearch = false
-                            searchSuggestions = emptyList()
-                            focusManager.clearFocus()
-                        },
-                        isMarathi = isMarathi
-                    )
+                                    .background(SuccessGreen)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = pickupText.ifBlank {
+                                if (!isPickupClearedByUser && locationTracker.hasPermission && !hasAutoSnappedGps) {
+                                    if (isMarathi) "तुमचे अचूक लोकेशन शोधत आहे..." else "Detecting exact location..."
+                                } else {
+                                    if (isMarathi) "पिकअप ठिकाण निवडा..." else "Pickup location..."
+                                }
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = if (pickupText.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (pickupText.isNotBlank()) DarkSlate else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit pickup",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
 
                     HorizontalDivider(
                         color = BorderLight,
@@ -736,67 +713,44 @@ fun CityTransportScreen(
                         modifier = Modifier.padding(start = 42.dp, end = 12.dp)
                     )
 
-                    FloatingTimelineInputRow(
-                        value = dropText,
-                        onValueChange = {
-                            activeField = "drop"
-                            temporaryFocusPickup = false
-                            isEditingSearch = true
-                            dropText = it
-                        },
-                        placeholder = if (isMarathi) "कोठे जायचे आहे?" else "Where to?",
-                        leadingContent = {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = ErrorRed,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = if (isEditingSearch && activeField == "drop" && dropText.isNotEmpty()) Icons.Default.Close else Icons.Default.Edit,
-                        onTrailingClick = if (isEditingSearch && activeField == "drop" && dropText.isNotEmpty()) {
-                            {
-                                dropText = ""
-                                dropPoint = null
-                                routePoints = emptyList()
-                                routeDistanceKm = null
-                                routeDurationMins = null
-                                temporaryFocusPickup = false
-                                activeField = "drop"
-                                isEditingSearch = true
-                                dropFocusRequester.requestFocus()
-                            }
-                        } else {
-                            {
+                    // Drop row — tap anywhere or pencil icon opens exclusive full-screen location search
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
                                 activeField = "drop"
                                 temporaryFocusPickup = false
                                 isEditingSearch = true
-                                dropFocusRequester.requestFocus()
                             }
-                        },
-                        focusRequester = dropFocusRequester,
-                        onFocused = {
-                            activeField = "drop"
-                            temporaryFocusPickup = false
-                            isEditingSearch = true
-                        },
-                        suggestions = searchSuggestions,
-                        isExpanded = isEditingSearch && activeField == "drop",
-                        popupWidthPx = cardWidthPx,
-                        density = density,
-                        onDismiss = { isEditingSearch = false },
-                        onSelectSuggestion = { spot ->
-                            val title = if (isMarathi) spot.labelMr else spot.label
-                            dropPoint = spot
-                            dropText = title
-                            temporaryFocusPickup = false
-                            validationTip = null
-                            isEditingSearch = false
-                            searchSuggestions = emptyList()
-                            focusManager.clearFocus()
-                        },
-                        isMarathi = isMarathi
-                    )
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = ErrorRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = dropText.ifBlank {
+                                if (isMarathi) "कोठे जायचे आहे?" else "Where to?"
+                            },
+                            fontSize = 13.5.sp,
+                            fontWeight = if (dropText.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (dropText.isNotBlank()) DarkSlate else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit drop",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1160,12 +1114,10 @@ fun CityTransportScreen(
                                             if (pickupText.isBlank()) {
                                                 activeField = "pickup"
                                                 isEditingSearch = true
-                                                pickupFocusRequester.requestFocus()
                                                 validationTip = if (isMarathi) "कृपया पिकअप ठिकाण निवडा" else "Enter pickup location"
                                             } else if (dpPt == null) {
                                                 activeField = "drop"
                                                 isEditingSearch = true
-                                                dropFocusRequester.requestFocus()
                                                 validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
                                             } else {
                                                 validationTip = null
@@ -1286,6 +1238,420 @@ fun CityTransportScreen(
 
         item(key = "tempo_bottom_clear") {
             Spacer(modifier = Modifier.height(48.dp))
+        }
+    }
+
+    // EXCLUSIVE FULL-SCREEN LOCATION SEARCH EXPERIENCE (Zoom-in transition + generous auto-suggestions)
+    androidx.compose.animation.AnimatedVisibility(
+        visible = isEditingSearch,
+        enter = fadeIn(tween(180)) + androidx.compose.animation.slideInVertically(
+            animationSpec = tween(220),
+            initialOffsetY = { it / 14 }
+        ),
+        exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutVertically(
+            animationSpec = tween(180),
+            targetOffsetY = { it / 14 }
+        )
+    ) {
+        androidx.activity.compose.BackHandler(enabled = isEditingSearch) {
+            isEditingSearch = false
+            focusManager.clearFocus()
+        }
+
+        LaunchedEffect(isEditingSearch, activeField) {
+            if (isEditingSearch) {
+                delay(120)
+                runCatching {
+                    if (activeField == "pickup") pickupFocusRequester.requestFocus()
+                    else dropFocusRequester.requestFocus()
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clickable {
+                                isEditingSearch = false
+                                focusManager.clearFocus()
+                            },
+                        shape = CircleShape,
+                        color = SurfaceMuted
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Close search",
+                                tint = DarkSlate,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (activeField == "pickup") {
+                            if (isMarathi) "पिकअप ठिकाण निवडा" else "Select Pickup Location"
+                        } else {
+                            if (isMarathi) "कोठे जायचे आहे?" else "Where are you going?"
+                        },
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = DarkSlate
+                    )
+                }
+
+                // Connected Pickup + Drop Editable Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(1.dp, BorderLight),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Pickup input
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (activeField == "pickup") Color(0xFFF0FDF4) else Color.White)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(SuccessGreen.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(SuccessGreen)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            BasicTextField(
+                                value = pickupText,
+                                onValueChange = {
+                                    hasAutoSnappedGps = true
+                                    isPickupClearedByUser = it.isEmpty()
+                                    activeField = "pickup"
+                                    pickupText = it
+                                },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = DarkSlate,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(SuccessGreen),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(pickupFocusRequester)
+                                    .onFocusChanged { if (it.isFocused) activeField = "pickup" },
+                                decorationBox = { inner ->
+                                    if (pickupText.isEmpty()) {
+                                        Text(
+                                            text = if (isMarathi) "पिकअप ठिकाण टाइप करा..." else "Type pickup location...",
+                                            color = TextSecondary,
+                                            fontSize = 14.5.sp
+                                        )
+                                    }
+                                    inner()
+                                }
+                            )
+                            if (pickupText.isNotEmpty() && activeField == "pickup") {
+                                IconButton(
+                                    onClick = {
+                                        hasAutoSnappedGps = true
+                                        isPickupClearedByUser = true
+                                        pickupText = ""
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = BorderLight, thickness = 0.8.dp)
+
+                        // Drop input
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (activeField == "drop") Color(0xFFFEF2F2) else Color.White)
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = ErrorRed,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            BasicTextField(
+                                value = dropText,
+                                onValueChange = {
+                                    activeField = "drop"
+                                    temporaryFocusPickup = false
+                                    dropText = it
+                                },
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = DarkSlate,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(ErrorRed),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(dropFocusRequester)
+                                    .onFocusChanged {
+                                        if (it.isFocused) {
+                                            activeField = "drop"
+                                            temporaryFocusPickup = false
+                                        }
+                                    },
+                                decorationBox = { inner ->
+                                    if (dropText.isEmpty()) {
+                                        Text(
+                                            text = if (isMarathi) "ड्रॉप ठिकाण टाइप करा..." else "Type drop location...",
+                                            color = TextSecondary,
+                                            fontSize = 14.5.sp
+                                        )
+                                    }
+                                    inner()
+                                }
+                            )
+                            if (dropText.isNotEmpty() && activeField == "drop") {
+                                IconButton(
+                                    onClick = {
+                                        dropText = ""
+                                        dropPoint = null
+                                        routePoints = emptyList()
+                                        routeDistanceKm = null
+                                        routeDurationMins = null
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Quick Action Pills: Use Current GPS + Pick on Map
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                triggerPickupGpsDetect()
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(0.8.dp, Color(0xFFBFDBFE))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.MyLocation, contentDescription = null, tint = Color(0xFF1A73E8), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isMarathi) "सध्याचे लोकेशन" else "Current GPS",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1E3A8A),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                isEditingSearch = false
+                                focusManager.clearFocus()
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = SurfaceMuted,
+                        border = BorderStroke(0.8.dp, BorderLight)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Map, contentDescription = null, tint = DarkSlate, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isMarathi) "नकाशावर निवडा" else "Pick on Map",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkSlate,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = if (activeSearchQuery.isBlank()) {
+                        if (isMarathi) "हिंगोलीतील लोकप्रिय ठिकाणे" else "Popular places in Hingoli"
+                    } else {
+                        if (isMarathi) "शोध परिणाम (${searchSuggestions.size})" else "Suggestions (${searchSuggestions.size})"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+
+                // Dedicated Full-Height Suggestions List
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    if (searchSuggestions.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp, horizontal = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isMarathi) "कोणतेही ठिकाण आढळले नाही — दुसरे नाव टाइप करा किंवा नकाशावर निवडा." else "No places found — try another name or pick on the map.",
+                                    color = TextSecondary,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        items(searchSuggestions, key = { "${it.label}_${it.lat}_${it.lng}" }) { spot ->
+                            val primaryTitle = if (isMarathi) spot.labelMr else spot.label
+                            val secondarySub = if (isMarathi) spot.label else "Hingoli, Maharashtra"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (activeField == "pickup") {
+                                            hasAutoSnappedGps = true
+                                            isPickupClearedByUser = false
+                                            pickupPoint = spot
+                                            pickupText = primaryTitle
+                                            validationTip = null
+                                            if (dropPoint == null) {
+                                                // Smoothly advance right to Drop entry without closing overlay!
+                                                activeField = "drop"
+                                                temporaryFocusPickup = false
+                                            } else {
+                                                isEditingSearch = false
+                                                searchSuggestions = emptyList()
+                                                focusManager.clearFocus()
+                                            }
+                                        } else {
+                                            dropPoint = spot
+                                            dropText = primaryTitle
+                                            temporaryFocusPickup = false
+                                            validationTip = null
+                                            isEditingSearch = false
+                                            searchSuggestions = emptyList()
+                                            focusManager.clearFocus()
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(if (activeField == "pickup") Color(0xFFECFDF5) else Color(0xFFFEF2F2)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LocationOn,
+                                        contentDescription = null,
+                                        tint = if (activeField == "pickup") SuccessGreen else ErrorRed,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = primaryTitle,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DarkSlate,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (secondarySub.isNotBlank() && !secondarySub.equals(primaryTitle, ignoreCase = true)) {
+                                        Text(
+                                            text = secondarySub,
+                                            fontSize = 12.sp,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.NorthWest,
+                                    contentDescription = null,
+                                    tint = DisabledButton,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            HorizontalDivider(
+                                color = BorderLight.copy(alpha = 0.7f),
+                                thickness = 0.7.dp,
+                                modifier = Modifier.padding(start = 64.dp, end = 16.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
     }
