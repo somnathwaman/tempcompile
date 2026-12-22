@@ -152,10 +152,10 @@ function handleRemoteConfigBootstrap(string $method): void {
     ];
 
     $defaultSocial = [
-        ['key' => 'instagram', 'title' => 'Instagram', 'url' => 'https://www.instagram.com/hingolihub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png'],
-        ['key' => 'facebook', 'title' => 'Facebook', 'url' => 'https://www.facebook.com/hingolihub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png'],
-        ['key' => 'playstore', 'title' => 'Play Store', 'url' => 'https://play.google.com/store/apps/details?id=com.hingoli.hub', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png'],
-        ['key' => 'whatsapp', 'title' => 'WhatsApp', 'url' => 'https://wa.me/912456796460?text=Hingoli%20Connect', 'icon_url' => 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png'],
+        ['key' => 'instagram', 'title' => 'Instagram', 'url' => 'https://www.instagram.com/hingolihub', 'icon_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/social/instagram.webp'],
+        ['key' => 'facebook', 'title' => 'Facebook', 'url' => 'https://www.facebook.com/hingolihub', 'icon_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/social/facebook.webp'],
+        ['key' => 'playstore', 'title' => 'Play Store', 'url' => 'https://play.google.com/store/apps/details?id=com.hingoli.hub', 'icon_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/social/playstore.webp'],
+        ['key' => 'whatsapp', 'title' => 'WhatsApp', 'url' => 'https://wa.me/912456796460?text=Hingoli%20Connect', 'icon_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/social/whatsapp.webp'],
     ];
 
     $defaultCancelReasons = [
@@ -191,8 +191,11 @@ function handleRemoteConfigBootstrap(string $method): void {
             'wallet_min_withdrawal_inr' => (int)($cfg['wallet_min_withdrawal_inr'] ?? 100),
         ],
         'assets' => [
-            'fallback_bazaar_hero_url' => (string)($cfg['fallback_bazaar_hero_url'] ?? 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/home/hero_bazaar.png'),
-            'bazaar_festival_banner_url' => (string)($cfg['bazaar_festival_banner_url'] ?? 'https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/bazaar/img_bazaar_festival_banner.png'),
+            'fallback_bazaar_hero_url' => (string)($cfg['fallback_bazaar_hero_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/hero_bazaar.webp'),
+            'bazaar_festival_banner_url' => (string)($cfg['bazaar_festival_banner_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bazaar_festival_banner.webp'),
+            'auto_icon_url' => (string)($cfg['auto_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_auto.webp'),
+            'cab_icon_url' => (string)($cfg['cab_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_cab.webp'),
+            'parcel_icon_url' => (string)($cfg['parcel_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_parcel.webp'),
         ],
         'social_links' => hc_decode_json_array((string)($cfg['social_links_json'] ?? ''), $defaultSocial),
         'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),

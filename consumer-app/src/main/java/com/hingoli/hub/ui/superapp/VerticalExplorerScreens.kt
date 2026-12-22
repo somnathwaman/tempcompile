@@ -1050,8 +1050,13 @@ fun CityTransportScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Image(
-                                                    painter = painterResource(id = imgRes),
+                                                val remoteIconUrl = if (key == "Cab") remoteCfgForTempo.assets.cabIconUrl else remoteCfgForTempo.assets.autoIconUrl
+                                                val fallbackPainter = painterResource(id = imgRes)
+                                                coil.compose.AsyncImage(
+                                                    model = remoteIconUrl,
+                                                    placeholder = fallbackPainter,
+                                                    error = fallbackPainter,
+                                                    fallback = fallbackPainter,
                                                     contentDescription = title,
                                                     modifier = Modifier.size(width = 46.dp, height = 34.dp),
                                                     contentScale = ContentScale.Fit
