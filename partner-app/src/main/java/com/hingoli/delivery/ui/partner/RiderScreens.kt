@@ -81,6 +81,7 @@ import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.hingoli.delivery.data.model.PartnerDeliveryOrder
+import com.hingoli.delivery.data.model.PartnerPrintOrder
 import com.hingoli.delivery.data.model.PartnerRequestItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
