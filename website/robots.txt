@@ -7,7 +7,11 @@ Allow: /
 # Sitemap location
 Sitemap: https://hingoliconnect.in/sitemap.xml
 
-# Disallow private/user pages from indexing
+# Disallow private/user/API pages from indexing
+Disallow: /api/
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /cart.html
 Disallow: /dashboard.html
 Disallow: /orders.html
 Disallow: /order-detail.html
@@ -19,6 +23,7 @@ Disallow: /edit-listing.html
 Allow: /css/
 Allow: /js/
 Allow: /images/
+Allow: /uploads/
 
 # Crawl-delay for rate limiting (optional)
 Crawl-delay: 1
