@@ -587,10 +587,11 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     $stmt = $pdo->prepare("
         SELECT l.*, c.name AS cat_name, c.name_mr AS cat_name_mr, c.slug AS cat_slug,
                sc.name AS subcat_name, sc.name_mr AS subcat_name_mr, sc.slug AS subcat_slug,
-               bl.business_phone, bl.business_email, bl.website_url,
+               bl.business_phone, bl.business_email, bl.website_url, bl.business_type,
                sl.experience_years, sl.availability, sl.price_min AS svc_pmin, sl.price_max AS svc_pmax,
                jl.employment_type, jl.salary_min, jl.salary_max, jl.salary_period, jl.education_required, jl.vacancies,
-               u.phone AS owner_phone
+               u.phone AS owner_phone,
+               gp.google_place_id, gp.matched_address AS gp_address, gp.matched_lat AS gp_lat, gp.matched_lng AS gp_lng, gp.match_status AS gp_status
         FROM listings l
         LEFT JOIN categories c ON c.category_id = l.category_id
         LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
@@ -598,6 +599,7 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
         LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
         LEFT JOIN job_listings jl ON jl.listing_id = l.listing_id
         LEFT JOIN users u ON u.user_id = l.user_id
+        LEFT JOIN listing_google_places gp ON gp.listing_id = l.listing_id AND gp.match_status = 'applied'
         WHERE l.listing_id = ? AND l.status = 'active'
         LIMIT 1
     ");
@@ -615,13 +617,43 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     $imgsStmt->execute([$id]);
     $gallery = $imgsStmt->fetchAll();
 
+    // Real price list / services offered
+    $plStmt = $pdo->prepare("SELECT item_name, item_description, price, discounted_price, price_unit FROM listing_price_list WHERE listing_id = ? AND is_active = 1 ORDER BY is_popular DESC, sort_order, item_id LIMIT 20");
+    $plStmt->execute([$id]);
+    $priceList = $plStmt->fetchAll();
+
+    // Real approved customer reviews
+    $rvStmt = $pdo->prepare("SELECT r.rating, r.title, r.content, r.created_at, u.username FROM reviews r LEFT JOIN users u ON u.user_id = r.reviewer_id WHERE r.listing_id = ? AND r.is_approved = 1 ORDER BY r.created_at DESC LIMIT 10");
+    $rvStmt->execute([$id]);
+    $reviews = $rvStmt->fetchAll();
+
     $phone = trim((string)($row['business_phone'] ?: $row['owner_phone'] ?: ''));
     $digits = preg_replace('/\D+/', '', $phone) ?? '';
     $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
     $catName = (string)($row['subcat_name'] ?: $row['cat_name'] ?: 'Local Business');
+    $catNameMr = trim((string)($row['subcat_name_mr'] ?: $row['cat_name_mr'] ?: $catName));
     $catSlug = hc_slug((string)($row['subcat_slug'] ?: $row['cat_slug'] ?: $catName), '');
-    $loc = trim((string)($row['location'] ?: $row['city'] ?: 'Hingoli, Maharashtra'));
+    $city = trim((string)($row['city'] ?: 'Hingoli'));
+    $locShort = trim((string)($row['location'] ?: $city));
+    $fullAddr = trim((string)($row['gp_address'] ?: $locShort . ', ' . $city . ', Maharashtra'));
+    $lat = !empty($row['latitude']) ? $row['latitude'] : ($row['gp_lat'] ?? null);
+    $lng = !empty($row['longitude']) ? $row['longitude'] : ($row['gp_lng'] ?? null);
     $cover = !empty($row['main_image_url']) ? (string)$row['main_image_url'] : (!empty($gallery[0]['image_url']) ? (string)$gallery[0]['image_url'] : HC_SEO_LOGO);
+    $mapsUrl = (!empty($lat) && !empty($lng))
+        ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($lat . ',' . $lng)
+        : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($row['title'] . ' ' . $fullAddr);
+    if (!empty($row['google_place_id'])) {
+        $mapsUrl .= '&query_place_id=' . rawurlencode((string)$row['google_place_id']);
+    }
+
+    // Build rich factual description when DB description is short/empty
+    $rawDesc = trim((string)($row['description'] ?? ''));
+    $autoDescEn = "{$row['title']} is a listed {$catName} in {$locShort}, {$city}, Maharashtra"
+        . ($row['is_verified'] ? ', verified on Hingoli Connect.' : ' on Hingoli Connect.')
+        . " Full address: {$fullAddr}."
+        . ($last10 !== '' ? " Contact phone: +91 {$last10}." : '')
+        . " Get directions, check photos, view details, and connect directly through the Hingoli Connect app.";
+    $autoDescMr = "{$row['title']} हे {$locShort}, {$city} येथील {$catNameMr} आहे. पत्ता, संपर्क क्रमांक, फोटो आणि गुगल मॅप्स दिशा-निर्देश पाहण्यासाठी Hingoli Connect अ‍ॅप वापरा.";
 
     $html = '<div class="crumbs"><a href="/">Home</a> › <a href="/explore">Directory</a>';
     if ($catSlug !== '') $html .= ' › <a href="/hingoli/' . e($catSlug) . '">' . e($catName) . '</a>';
@@ -629,55 +661,132 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
 
     $html .= '<div class="hero">';
     if (!empty($row['main_image_url'])) {
-        $html .= '<img class="hero-cover" src="' . e($cover) . '" alt="' . e($row['title']) . ' — Hingoli">';
+        $html .= '<img class="hero-cover" src="' . e($cover) . '" alt="' . e($row['title']) . ' — ' . e($catName) . ' in ' . e($city) . '">';
     }
     $html .= '<span class="badge">' . e($catName) . ($row['is_verified'] ? ' • Verified' : '') . '</span>';
-    $html .= '<h1>' . e($row['title']) . ' — ' . e($row['city'] ?: 'Hingoli') . '</h1>';
-    $metaBits = [e($loc)];
+    $html .= '<h1>' . e($row['title']) . ' — ' . e($city) . '</h1>';
+    $metaBits = [e($locShort)];
     if ((float)$row['avg_rating'] > 0) $metaBits[] = '★ ' . number_format((float)$row['avg_rating'], 1) . ' (' . (int)$row['review_count'] . ' reviews)';
     if ($row['listing_type'] === 'jobs' && (float)($row['salary_min'] ?? 0) > 0) {
         $metaBits[] = 'Salary: ' . hc_format_inr($row['salary_min']) . ((float)($row['salary_max'] ?? 0) > 0 ? ' – ' . hc_format_inr($row['salary_max']) : '');
     }
     $html .= '<p class="sub">' . implode(' • ', $metaBits) . '</p>';
-    if (!empty($row['description'])) {
-        $html .= '<p style="margin:10px 0 0;color:#1e293b;white-space:pre-line">' . e($row['description']) . '</p>';
-    }
 
     $html .= '<div class="actions">';
     if ($last10 !== '') {
-        $html .= '<a class="btn-green" href="tel:+91' . e($last10) . '">Call Now</a>';
+        $html .= '<a class="btn-green" href="tel:+91' . e($last10) . '">Call Now (+91 ' . e($last10) . ')</a>';
     }
-    if (!empty($row['latitude']) && !empty($row['longitude'])) {
-        $html .= '<a class="btn-outline" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' . e($row['latitude'] . ',' . $row['longitude']) . '">Directions</a>';
-    }
+    $html .= '<a class="btn-outline" target="_blank" rel="noopener" href="' . e($mapsUrl) . '">Google Maps Directions</a>';
     $html .= '<a class="btn-app" href="' . e(HC_SEO_TRACK_URL) . '" rel="nofollow sponsored">Chat / Book in App →</a>';
     $html .= '</div>';
 
+    // Quick Info Fact Sheet Grid (real DB fields only)
+    $facts = [
+        ['Category', $catName . ($catNameMr !== '' && strcasecmp($catNameMr, $catName) !== 0 ? " ({$catNameMr})" : '')],
+        ['Address', $fullAddr],
+        ['City / District', $city . ', Maharashtra'],
+    ];
+    if ($last10 !== '') $facts[] = ['Phone', '+91 ' . $last10];
+    if (!empty($row['business_email'])) $facts[] = ['Email', (string)$row['business_email']];
+    if (!empty($row['website_url'])) $facts[] = ['Website', (string)$row['website_url']];
+    if (!empty($row['availability'])) $facts[] = ['Availability', (string)$row['availability']];
+    if (!empty($row['experience_years']) && (int)$row['experience_years'] > 0) $facts[] = ['Experience', (int)$row['experience_years'] . '+ Years'];
+    if (!empty($row['education_required'])) $facts[] = ['Education', (string)$row['education_required']];
+    if (!empty($row['vacancies']) && (int)$row['vacancies'] > 0) $facts[] = ['Vacancies', (string)(int)$row['vacancies']];
+
+    $html .= '<h2 class="sec">About ' . e($row['title']) . '</h2>';
+    if (mb_strlen($rawDesc) >= 30) {
+        $html .= '<p style="margin:6px 0 12px;color:#1e293b;white-space:pre-line">' . e($rawDesc) . '</p>';
+    } else {
+        $html .= '<p style="margin:6px 0 8px;color:#1e293b">' . e($autoDescEn) . '</p>';
+        $html .= '<p style="margin:0 0 12px;color:#475569;font-size:13.5px">' . e($autoDescMr) . '</p>';
+    }
+
+    $html .= '<table class="table" style="margin-top:10px"><tbody>';
+    foreach ($facts as [$fk, $fv]) {
+        if ($fk === 'Website' && filter_var($fv, FILTER_VALIDATE_URL)) {
+            $html .= '<tr><th style="width:160px">' . e($fk) . '</th><td><a href="' . e($fv) . '" target="_blank" rel="nofollow noopener" style="color:#0B63B8;font-weight:600">' . e($fv) . '</a></td></tr>';
+        } elseif ($fk === 'Phone') {
+            $html .= '<tr><th style="width:160px">' . e($fk) . '</th><td><a href="tel:+91' . e($last10) . '" style="color:#16A34A;font-weight:700">' . e($fv) . '</a></td></tr>';
+        } else {
+            $html .= '<tr><th style="width:160px">' . e($fk) . '</th><td>' . e($fv) . '</td></tr>';
+        }
+    }
+    $html .= '</tbody></table>';
+
     if (count($gallery) > 0) {
-        $html .= '<h2 class="sec">Photos</h2><div class="gallery">';
+        $html .= '<h2 class="sec">Photos of ' . e($row['title']) . '</h2><div class="gallery">';
         foreach ($gallery as $g) {
             if (empty($g['image_url'])) continue;
-            $html .= '<img src="' . e($g['image_url']) . '" alt="' . e($g['alt_text'] ?: $row['title']) . '" loading="lazy">';
+            $html .= '<img src="' . e($g['image_url']) . '" alt="' . e($g['alt_text'] ?: ($row['title'] . ' in ' . $city)) . '" loading="lazy">';
         }
         $html .= '</div>';
     }
+
+    if (!empty($priceList)) {
+        $html .= '<h2 class="sec">Services &amp; Price List</h2><table class="table"><thead><tr><th>Service / Item</th><th>Price</th></tr></thead><tbody>';
+        foreach ($priceList as $pi) {
+            $pr = (float)($pi['discounted_price'] > 0 ? $pi['discounted_price'] : $pi['price']);
+            $unit = trim((string)($pi['price_unit'] ?? ''));
+            $html .= '<tr><td><strong>' . e($pi['item_name']) . '</strong>' . (!empty($pi['item_description']) ? '<br><span style="color:#64748b;font-size:12px">' . e($pi['item_description']) . '</span>' : '') . '</td>'
+                . '<td style="font-weight:800;color:#0B63B8;white-space:nowrap">' . e(hc_format_inr($pr) ?: 'On Call') . ($unit !== '' ? ' / ' . e($unit) : '') . '</td></tr>';
+        }
+        $html .= '</tbody></table>';
+    }
+
+    if (!empty($reviews)) {
+        $html .= '<h2 class="sec">Customer Reviews</h2><div style="display:grid;gap:10px">';
+        foreach ($reviews as $rv) {
+            $html .= '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px">'
+                . '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><strong>' . e($rv['username'] ?: 'Verified User') . '</strong>'
+                . '<span class="jd-rating-pill">' . number_format((float)$rv['rating'], 1) . ' ★</span></div>'
+                . (!empty($rv['title']) ? '<div style="font-weight:700;font-size:13.5px;margin-bottom:2px">' . e($rv['title']) . '</div>' : '')
+                . '<p style="margin:0;color:#334155;font-size:13.5px">' . e($rv['content']) . '</p></div>';
+        }
+        $html .= '</div>';
+    }
+
+    // Helpful real-data FAQs (+ FAQPage JSON-LD)
+    $faqs = [
+        [
+            "Where is {$row['title']} located?",
+            "{$row['title']} is located at {$fullAddr}. You can open turn-by-turn directions directly on Google Maps from this page.",
+        ],
+        [
+            "What category does {$row['title']} belong to?",
+            "{$row['title']} is listed under {$catName} ({$catNameMr}) in {$city} on Hingoli Connect.",
+        ],
+        [
+            "How can I contact {$row['title']}?",
+            $last10 !== ''
+                ? "You can call {$row['title']} directly at +91 {$last10} or connect/chat instantly via the Hingoli Connect app."
+                : "You can connect, chat, and check live updates for {$row['title']} through the Hingoli Connect mobile app.",
+        ],
+    ];
+    $html .= '<h2 class="sec">Frequently Asked Questions</h2><div style="display:grid;gap:8px">';
+    foreach ($faqs as [$fq, $fa]) {
+        $html .= '<details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:11px 14px">'
+            . '<summary style="font-weight:700;cursor:pointer;color:#0F172A">' . e($fq) . '</summary>'
+            . '<p style="margin:8px 0 0;color:#475569;font-size:13.5px">' . e($fa) . '</p></details>';
+    }
+    $html .= '</div>';
     $html .= '</div>';
 
     // Related listings in same category
     $relCat = (int)($row['subcategory_id'] ?: $row['category_id'] ?: 0);
     if ($relCat > 0) {
-        $rs = $pdo->prepare("SELECT listing_id, listing_type, title, location, main_image_url FROM listings WHERE status='active' AND listing_id != ? AND (category_id = ? OR subcategory_id = ?) ORDER BY is_featured DESC, listing_id DESC LIMIT 6");
+        $rs = $pdo->prepare("SELECT listing_id, listing_type, title, location, city, main_image_url FROM listings WHERE status='active' AND listing_id != ? AND (category_id = ? OR subcategory_id = ?) ORDER BY is_featured DESC, listing_id DESC LIMIT 6");
         $rs->execute([$id, $relCat, $relCat]);
         $rels = $rs->fetchAll();
         if (!empty($rels)) {
-            $html .= '<h2 class="sec">More ' . e($catName) . ' in Hingoli</h2><div class="grid">';
+            $html .= '<h2 class="sec">More ' . e($catName) . ' in ' . e($city) . '</h2><div class="grid">';
             foreach ($rels as $rl) {
                 $rp = match ($rl['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-                $rUrl = "/{$rp}/" . hc_city_slug((string)$rl['title'], $row['city'] ?? 'Hingoli', $rp) . '-' . (int)$rl['listing_id'];
+                $rUrl = "/{$rp}/" . hc_city_slug((string)$rl['title'], $rl['city'] ?? $city, $rp) . '-' . (int)$rl['listing_id'];
                 $html .= '<a class="card" href="' . e($rUrl) . '">'
                     . '<img src="' . e($rl['main_image_url'] ?: HC_SEO_LOGO) . '" alt="' . e($rl['title']) . '" loading="lazy">'
                     . '<div class="card-body"><div class="card-title">' . e($rl['title']) . '</div>'
-                    . '<div class="card-meta">' . e($rl['location'] ?: 'Hingoli') . '</div></div></a>';
+                    . '<div class="card-meta">' . e($rl['location'] ?: $city) . '</div></div></a>';
             }
             $html .= '</div>';
         }
@@ -687,18 +796,20 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
         '@context' => 'https://schema.org',
         '@type' => 'JobPosting',
         'title' => (string)$row['title'],
-        'description' => strip_tags((string)($row['description'] ?: $row['title'])),
+        'description' => strip_tags($rawDesc ?: $autoDescEn),
         'datePosted' => substr((string)($row['created_at'] ?: gmdate('Y-m-d')), 0, 10),
         'employmentType' => strtoupper((string)($row['employment_type'] ?: 'FULL_TIME')),
         'hiringOrganization' => ['@type' => 'Organization', 'name' => 'Hingoli Connect Partner', 'sameAs' => HC_SEO_BASE],
-        'jobLocation' => ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => (string)($row['city'] ?: 'Hingoli'), 'addressRegion' => 'MH', 'addressCountry' => 'IN']],
+        'jobLocation' => ['@type' => 'Place', 'address' => ['@type' => 'PostalAddress', 'addressLocality' => $city, 'addressRegion' => 'MH', 'addressCountry' => 'IN']],
     ] : [
         '@context' => 'https://schema.org',
         '@type' => 'LocalBusiness',
         'name' => (string)$row['title'],
+        'description' => strip_tags($rawDesc ?: $autoDescEn),
         'image' => $cover,
         'url' => $canonical,
-        'address' => ['@type' => 'PostalAddress', 'streetAddress' => $loc, 'addressLocality' => (string)($row['city'] ?: 'Hingoli'), 'addressRegion' => 'Maharashtra', 'addressCountry' => 'IN'],
+        'hasMap' => $mapsUrl,
+        'address' => ['@type' => 'PostalAddress', 'streetAddress' => $fullAddr, 'addressLocality' => $city, 'addressRegion' => 'Maharashtra', 'addressCountry' => 'IN'],
     ];
     if ($last10 !== '' && $row['listing_type'] !== 'jobs') {
         $ld['telephone'] = '+91' . $last10;
@@ -707,12 +818,22 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
         $ld['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => round((float)$row['avg_rating'], 1), 'reviewCount' => (int)$row['review_count']];
     }
 
+    $faqLd = [
+        '@context' => 'https://schema.org',
+        '@type' => 'FAQPage',
+        'mainEntity' => array_map(fn($pair) => [
+            '@type' => 'Question',
+            'name' => $pair[0],
+            'acceptedAnswer' => ['@type' => 'Answer', 'text' => $pair[1]],
+        ], $faqs),
+    ];
+
     hc_render_shell([
-        'title' => "{$row['title']} — {$catName} in Hingoli | Hingoli Connect",
-        'description' => mb_substr(trim(strip_tags((string)($row['description'] ?: "{$row['title']} — {$catName} in {$loc}. Call, get directions & book via Hingoli Connect."))), 0, 155),
+        'title' => "{$row['title']} — {$catName} in {$city} | Hingoli Connect",
+        'description' => mb_substr(trim(strip_tags($rawDesc ?: $autoDescEn)), 0, 158),
         'canonical' => $canonical,
         'image' => $cover,
-        'jsonld' => [$ld],
+        'jsonld' => [$ld, $faqLd],
     ], $html);
 }
 
