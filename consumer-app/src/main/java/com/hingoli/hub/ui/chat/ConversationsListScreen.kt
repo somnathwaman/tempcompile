@@ -198,7 +198,7 @@ fun ConversationsListScreen(
             when {
                 uiState.isLoading && superState.customerChatThreads.isEmpty() -> ShimmerListScreen()
                 uiState.error != null && superState.customerChatThreads.isEmpty() -> ErrorView(
-                    message = uiState.error!!,
+                    message = uiState.error.orEmpty(),
                     onRetry = {
                         viewModel.refresh()
                         superAppViewModel.loadCustomerChatThreads()

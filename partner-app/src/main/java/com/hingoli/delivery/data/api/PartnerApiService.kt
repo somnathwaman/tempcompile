@@ -106,6 +106,19 @@ interface PartnerApiService {
     @POST("partner/deliveries/{id}/complete")
     suspend fun completeDelivery(@Path("id") orderId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<Map<String, Any>>>
 
+    // Delivery Boy Xerox & Print Order dispatch endpoints
+    @GET("partner/print-orders")
+    suspend fun getPrintOrders(): Response<ApiResponse<PartnerPrintOrdersData>>
+
+    @POST("partner/print-orders/{id}/accept")
+    suspend fun acceptPrintOrder(@Path("id") orderId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerPrintOrder>>
+
+    @POST("partner/print-orders/{id}/decline")
+    suspend fun declinePrintOrder(@Path("id") orderId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("partner/print-orders/{id}/status")
+    suspend fun updatePrintOrderStatus(@Path("id") orderId: Long, @Body body: Map<String, String>): Response<ApiResponse<Map<String, Any>>>
+
     @GET("partner/pending-edits")
     suspend fun getPendingEdits(): Response<ApiResponse<List<PartnerPendingEditItem>>>
 

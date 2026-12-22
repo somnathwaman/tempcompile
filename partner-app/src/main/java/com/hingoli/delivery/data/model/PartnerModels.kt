@@ -607,3 +607,38 @@ data class PartnerSellOldItem(
     val status: String = "pending",
     @SerializedName("view_count") val viewCount: Int = 0
 )
+
+data class PartnerPrintOrder(
+    @SerializedName("order_id") val orderId: Long = 0L,
+    @SerializedName("user_id") val userId: Long? = null,
+    @SerializedName("print_type") val printType: String = "xerox",
+    @SerializedName("print_title_mr") val printTitleMr: String = "झेरॉक्स कॉपी",
+    @SerializedName("print_title_en") val printTitleEn: String = "Xerox Copy",
+    @SerializedName("color_mode") val colorMode: String = "bw",
+    val sides: String = "single",
+    @SerializedName("paper_type") val paperType: String = "normal",
+    @SerializedName("size_label") val sizeLabel: String = "A4",
+    val pages: Int = 1,
+    val copies: Int = 1,
+    @SerializedName("width_ft") val widthFt: Double? = null,
+    @SerializedName("height_ft") val heightFt: Double? = null,
+    val binding: String = "none",
+    @SerializedName("file_url") val fileUrl: String? = null,
+    @SerializedName("file_name") val fileName: String? = null,
+    @SerializedName("file_size_kb") val fileSizeKb: Int? = null,
+    @SerializedName("estimated_price") val estimatedPrice: Double = 0.0,
+    @SerializedName("delivery_fee") val deliveryFee: Double = 0.0,
+    @SerializedName("total_price") val totalPrice: Double = 0.0,
+    @SerializedName("customer_name") val customerName: String = "Hingoli Customer",
+    val phone: String = "",
+    val address: String = "",
+    val notes: String? = null,
+    val status: String = "pending",
+    @SerializedName("assigned_partner_id") val assignedPartnerId: Long? = null,
+    @SerializedName("created_at") val createdAt: String? = null
+)
+
+data class PartnerPrintOrdersData(
+    @SerializedName("available_orders") val availableOrders: List<PartnerPrintOrder> = emptyList(),
+    @SerializedName("my_orders") val myOrders: List<PartnerPrintOrder> = emptyList()
+)

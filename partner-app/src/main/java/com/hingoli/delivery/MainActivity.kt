@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private val pendingAcceptCallId = mutableStateOf<Long?>(null)
     private val pendingDeepLinkUri = mutableStateOf<String?>(null)
     private val pendingChatThreadId = mutableStateOf<Long?>(null)
+    private val pendingOpenTab = mutableStateOf<String?>(null)
 
     @Suppress("DEPRECATION")
     private fun setLockScreenCallMode(enabled: Boolean) {
@@ -126,6 +127,11 @@ class MainActivity : ComponentActivity() {
             pendingChatThreadId.value = chatTid
             intent?.removeExtra(PartnerRideAlertHelper.EXTRA_CHAT_THREAD_ID)
         }
+        val tabExtra = intent?.getStringExtra(PartnerRideAlertHelper.EXTRA_OPEN_TAB)
+        if (!tabExtra.isNullOrBlank()) {
+            pendingOpenTab.value = tabExtra
+            intent?.removeExtra(PartnerRideAlertHelper.EXTRA_OPEN_TAB)
+        }
         val deepUri = intent?.dataString ?: intent?.getStringExtra("deepLink")
         if (!deepUri.isNullOrBlank()) {
             pendingDeepLinkUri.value = deepUri
@@ -164,6 +170,8 @@ class MainActivity : ComponentActivity() {
                     onConsumePendingAcceptCall = { pendingAcceptCallId.value = null },
                     pendingChatThreadId = pendingChatThreadId.value,
                     onConsumePendingChatThread = { pendingChatThreadId.value = null },
+                    pendingOpenTab = pendingOpenTab.value,
+                    onConsumePendingOpenTab = { pendingOpenTab.value = null },
                     pendingDeepLinkUri = pendingDeepLinkUri.value,
                     onConsumeDeepLink = { pendingDeepLinkUri.value = null },
                     onSetLockScreenCallMode = { enabled -> setLockScreenCallMode(enabled) }
@@ -182,6 +190,7 @@ class MainActivity : ComponentActivity() {
 sealed class PartnerTab(val route: String, val labelEn: String, val labelMr: String, val icon: ImageVector) {
     data object Home : PartnerTab("home", "Home", "होम", Icons.Default.Dashboard)
     data object Requests : PartnerTab("requests", "Orders", "ऑर्डर्स", Icons.Default.Assignment)
+    data object Print : PartnerTab("print", "Print", "प्रिंट", Icons.Default.LocalPrintshop)
     data object Manage : PartnerTab("manage", "Manage", "व्यवस्थापन", Icons.Default.Storefront)
     data object Inbox : PartnerTab("inbox", "Chat", "चॅट", Icons.Default.Chat)
     data object Account : PartnerTab("account", "Account", "खाते", Icons.Default.Person)
@@ -195,6 +204,8 @@ fun HingoliPartnerAppRoot(
     onConsumePendingAcceptCall: () -> Unit = {},
     pendingChatThreadId: Long? = null,
     onConsumePendingChatThread: () -> Unit = {},
+    pendingOpenTab: String? = null,
+    onConsumePendingOpenTab: () -> Unit = {},
     pendingDeepLinkUri: String? = null,
     onConsumeDeepLink: () -> Unit = {},
     onSetLockScreenCallMode: (Boolean) -> Unit = {}
@@ -403,8 +414,11 @@ fun HingoliPartnerAppRoot(
         if (!state.isLoggedIn) return@LaunchedEffect
         // One-shot initial fetch on login/role load (ALL roles including Riders & Delivery Boys receive in-app calls!)
         viewModel.pollIncomingCalls {}
-        if (!role.isRider && !role.isDeliveryBoy) {
+        if (!role.isRider) {
             viewModel.pollChatThreads {}
+        }
+        if (role.isDeliveryBoy) {
+            viewModel.loadPrintOrders()
         }
         PartnerPushBus.events.collect { ev ->
             when (ev.type) {
@@ -419,9 +433,17 @@ fun HingoliPartnerAppRoot(
                         viewModel.setActiveCall(null)
                     }
                 }
-                "new_chat" -> if (!role.isRider && !role.isDeliveryBoy) {
+                "new_chat" -> if (!role.isRider) {
                     viewModel.pollChatThreads {}
                     viewModel.refreshActiveChatMessages()
+                }
+                "new_print_order" -> if (role.isDeliveryBoy) {
+                    viewModel.loadPrintOrders()
+                }
+                "print_order_taken" -> if (role.isDeliveryBoy) {
+                    val oid = ev.data["order_id"]?.toLongOrNull() ?: 0L
+                    if (oid > 0L) PartnerRideAlertHelper.cancelPrintOrderNotification(context, oid)
+                    viewModel.handlePrintOrderTaken(oid)
                 }
                 "new_ride" -> if (role.isRider) viewModel.pollNearbyRides {}
                 "ride_taken" -> if (role.isRider) {
@@ -944,7 +966,7 @@ fun HingoliPartnerAppRoot(
     val tabs = remember(role) {
         when {
             role.isRider -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Account)
-            role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Inbox, PartnerTab.Account)
+            role.isDeliveryBoy -> listOf(PartnerTab.Home, PartnerTab.Requests, PartnerTab.Print, PartnerTab.Inbox, PartnerTab.Account)
             role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE ||
                 role == com.hingoli.delivery.data.model.PartnerRole.SELL_OLD ->
                 listOf(PartnerTab.Home, PartnerTab.Manage, PartnerTab.Inbox, PartnerTab.Account)
@@ -953,9 +975,25 @@ fun HingoliPartnerAppRoot(
             else -> listOf(PartnerTab.Home, PartnerTab.Inbox, PartnerTab.Manage, PartnerTab.Account)
         }
     }
+    LaunchedEffect(pendingOpenTab, state.isLoggedIn) {
+        val target = pendingOpenTab ?: return@LaunchedEffect
+        if (!state.isLoggedIn) return@LaunchedEffect
+        if (tabs.any { it.route == target }) {
+            runCatching {
+                navController.navigate(target) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        }
+        onConsumePendingOpenTab()
+    }
+
     val unreadChatCount = remember(state.chatThreads) {
         state.chatThreads.sumOf { it.unreadPartner }
     }
+    val pendingPrintCount = state.availablePrintOrders.size
 
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
@@ -995,6 +1033,7 @@ fun HingoliPartnerAppRoot(
                             tab == PartnerTab.Requests && role.isDeliveryBoy -> PartnerOrange
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
                             tab == PartnerTab.Requests -> PartnerTeal
+                            tab == PartnerTab.Print -> Color(0xFF0B63B8)
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> PartnerIndigo
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> PartnerOrange
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE -> Color(0xFF065F46)
@@ -1063,6 +1102,13 @@ fun HingoliPartnerAppRoot(
                                 contentAlignment = Alignment.Center
                             ) {
                                 when {
+                                    tab == PartnerTab.Print ->
+                                        Icon(
+                                            imageVector = Icons.Default.LocalPrintshop,
+                                            contentDescription = label,
+                                            tint = if (selected) accent else Color(0xFF64748B),
+                                            modifier = Modifier.size(22.dp)
+                                        )
                                     tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.REAL_ESTATE ->
                                         Icon(
                                             imageVector = Icons.Default.HomeWork,
@@ -1083,6 +1129,25 @@ fun HingoliPartnerAppRoot(
                                             contentDescription = label,
                                             modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
                                         )
+                                }
+                                if (tab == PartnerTab.Print && pendingPrintCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = (-3).dp, y = 1.dp)
+                                            .sizeIn(minWidth = 15.dp, minHeight = 15.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF0B63B8))
+                                            .padding(horizontal = 3.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (pendingPrintCount > 9) "9+" else pendingPrintCount.toString(),
+                                            color = Color.White,
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
                                 }
                                 if (tab == PartnerTab.Inbox && unreadChatCount > 0) {
                                     Box(
@@ -1181,6 +1246,23 @@ fun HingoliPartnerAppRoot(
                     }
                 }
             }
+            if (role.isDeliveryBoy) {
+                composable(PartnerTab.Print.route) {
+                    DeliveryPrintOrdersScreen(
+                        state = state,
+                        onAccept = { oid ->
+                            PartnerRideAlertHelper.cancelPrintOrderNotification(context, oid)
+                            viewModel.acceptPrintOrder(oid)
+                        },
+                        onDecline = { oid ->
+                            PartnerRideAlertHelper.cancelPrintOrderNotification(context, oid)
+                            viewModel.declinePrintOrder(oid)
+                        },
+                        onUpdateStatus = viewModel::updatePrintOrderStatus,
+                        onRefresh = viewModel::loadPrintOrders
+                    )
+                }
+            }
             if (!role.isRider && !role.isDeliveryBoy) {
                 composable(PartnerTab.Manage.route) {
                     when (role) {
@@ -1217,6 +1299,8 @@ fun HingoliPartnerAppRoot(
                         )
                     }
                 }
+            }
+            if (!role.isRider) {
                 composable(PartnerTab.Inbox.route) {
                     PartnerInboxScreen(
                         state = state,

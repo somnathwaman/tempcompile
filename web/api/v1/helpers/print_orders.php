@@ -265,13 +265,63 @@ function handlePrintOrdersEndpoint(string $method, array $segments): void {
             mb_substr(trim((string)($body['notes'] ?? '')), 0, 1000) ?: null,
         ]);
         $orderId = (int)$db->lastInsertId();
+
+        // Notify ALL registered delivery boys so any one of them can accept & claim this print order
+        $printTitle = (string)($rule['title_mr'] ?: $printType);
+        $pages = max(1, (int)($body['pages'] ?? 1));
+        $copies = max(1, (int)($body['copies'] ?? 1));
+        $colorLbl = (($body['color_mode'] ?? 'bw') === 'color') ? 'Color' : 'B&W';
+        $notifTitle = "नवीन प्रिंट ऑर्डर #$orderId • ₹" . (int)round((float)$pricing['total_price']);
+        $notifBody = "$printTitle ($colorLbl, ${pages}p×$copies) → " . mb_substr($address, 0, 80);
+
+        if (function_exists('hc_rtdb_sync_print_offer')) {
+            hc_rtdb_sync_print_offer($orderId, [
+                'order_id' => $orderId,
+                'print_type' => $printType,
+                'print_title' => $printTitle,
+                'total_price' => (float)$pricing['total_price'],
+                'delivery_fee' => (float)$pricing['delivery_fee'],
+                'address' => mb_substr($address, 0, 140),
+                'status' => 'pending',
+            ]);
+        }
+
+        if (function_exists('hc_push_to_partner')) {
+            try {
+                $dBoys = $db->query("
+                    SELECT partner_id FROM partner_profiles
+                    WHERE role = 'delivery_boy' AND kyc_status != 'rejected'
+                    ORDER BY is_online DESC, partner_id ASC
+                    LIMIT 100
+                ")->fetchAll(PDO::FETCH_COLUMN);
+                $pushData = [
+                    'type' => 'new_print_order',
+                    'order_id' => $orderId,
+                    'print_type' => $printType,
+                    'print_title' => $printTitle,
+                    'color_mode' => $colorLbl,
+                    'pages' => $pages,
+                    'copies' => $copies,
+                    'total_price' => (float)$pricing['total_price'],
+                    'delivery_fee' => (float)$pricing['delivery_fee'],
+                    'address' => mb_substr($address, 0, 140),
+                    'channel_id' => 'hc_partner_ride_alerts',
+                ];
+                foreach ($dBoys as $dbPid) {
+                    hc_push_to_partner($db, (int)$dbPid, $notifTitle, $notifBody, $pushData, false);
+                }
+            } catch (Throwable $e) {
+                error_log('print_order delivery notify err: ' . $e->getMessage());
+            }
+        }
+
         successResponse([
             'order_id' => $orderId,
             'status' => 'pending',
             'estimated_price' => $pricing['estimated_price'],
             'delivery_fee' => $pricing['delivery_fee'],
             'total_price' => $pricing['total_price'],
-            'message' => 'तुमची प्रिंट ऑर्डर नोंदवली गेली आहे! लवकरच संपर्क केला जाईल.',
+            'message' => 'तुमची प्रिंट ऑर्डर नोंदवली गेली आहे! डिलिव्हरी पार्टनरला सूचना पाठवली आहे.',
         ], 'Print order placed successfully', 201);
         return;
     }

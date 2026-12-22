@@ -267,6 +267,18 @@ function hc_rtdb_sync_delivery_offer(int $orderId, ?array $payload): void {
     } catch (Throwable $ignore) {}
 }
 
+function hc_rtdb_sync_print_offer(int $orderId, ?array $payload): void {
+    if ($orderId <= 0) return;
+    try {
+        if ($payload === null) {
+            hc_rtdb_request('DELETE', "hc_live/print_offers/$orderId");
+        } else {
+            $payload['updated_at'] = (int)(microtime(true) * 1000);
+            hc_rtdb_request('PUT', "hc_live/print_offers/$orderId", $payload);
+        }
+    } catch (Throwable $ignore) {}
+}
+
 /**
  * POST /api/v1/firebase/custom-token
  * Authenticates Consumer JWT or Partner JWT and returns a 1-hour Firebase Custom Token

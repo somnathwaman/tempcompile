@@ -128,6 +128,27 @@ class PartnerFirebaseMessagingService : FirebaseMessagingService() {
                     deliveryFee = fee
                 )
             }
+            "new_print_order" -> {
+                val orderId = data["order_id"]?.toLongOrNull() ?: 0L
+                val title = data["print_title"] ?: "Xerox / Print"
+                val color = data["color_mode"] ?: "B&W"
+                val pages = data["pages"] ?: "1"
+                val copies = data["copies"] ?: "1"
+                val total = data["total_price"]?.toDoubleOrNull() ?: 0.0
+                val addr = data["address"] ?: data["body"] ?: "Hingoli"
+                PartnerRideAlertHelper.showNewPrintOrderNotification(
+                    context = this,
+                    orderId = orderId,
+                    printTitle = title,
+                    details = "$color, ${pages}p×$copies",
+                    address = addr,
+                    totalPrice = total
+                )
+            }
+            "print_order_taken" -> {
+                val orderId = data["order_id"]?.toLongOrNull() ?: 0L
+                if (orderId > 0L) PartnerRideAlertHelper.cancelPrintOrderNotification(this, orderId)
+            }
             "new_ride" -> {
                 val bid = data["booking_id"]?.toLongOrNull() ?: 0L
                 if (bid > 0L && PartnerPushBus.isRideDismissed(bid)) return

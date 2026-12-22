@@ -2057,11 +2057,16 @@ fun PartnerInboxScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                androidx.compose.foundation.Image(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.hingoli.delivery.R.mipmap.ic_launcher_round),
-                                    contentDescription = supName,
-                                    modifier = Modifier.size(40.dp).clip(CircleShape)
-                                )
+                                // Use Compose vector logo mark instead of adaptive-icon mipmap (painterResource crashes on adaptive-icon XML!)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF0F2942)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    HingoliPartnerLogoMark(size = 26.dp)
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(

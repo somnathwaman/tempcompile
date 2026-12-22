@@ -23,6 +23,7 @@ object PartnerRideAlertHelper {
     private const val CALL_CHANNEL_ID = "hc_partner_incoming_calls"
     private const val CALL_CHANNEL_NAME = "Incoming In-App Calls"
     const val EXTRA_CHAT_THREAD_ID = "chat_thread_id"
+    const val EXTRA_OPEN_TAB = "open_tab"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -71,6 +72,56 @@ object PartnerRideAlertHelper {
     fun cancelRideNotification(context: Context, bookingId: Long) {
         if (bookingId <= 0L) return
         NotificationManagerCompat.from(context).cancel(bookingId.toInt())
+    }
+
+    fun cancelPrintOrderNotification(context: Context, orderId: Long) {
+        if (orderId <= 0L) return
+        NotificationManagerCompat.from(context).cancel((40_000L + orderId).toInt())
+    }
+
+    fun showNewPrintOrderNotification(
+        context: Context,
+        orderId: Long,
+        printTitle: String,
+        details: String,
+        address: String,
+        totalPrice: Double
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        ensureChannel(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_TAB, "print")
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            (40_000L + orderId).toInt(),
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val amt = String.format(Locale.US, "%.0f", totalPrice)
+        val notif = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_save)
+            .setContentTitle("नवीन प्रिंट ऑर्डर #$orderId • ₹$amt")
+            .setContentText("$printTitle • $details → $address")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "$printTitle ($details)\nरक्कम: ₹$amt\nपत्ता: $address\nस्वीकारण्यासाठी येथे टॅप करा."
+                )
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify((40_000L + orderId).toInt(), notif)
+        } catch (_: SecurityException) {}
     }
 
     fun showNearbyRideNotification(context: Context, ride: PartnerRequestItem) {

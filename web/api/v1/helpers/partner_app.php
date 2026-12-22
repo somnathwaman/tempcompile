@@ -232,6 +232,23 @@ function handlePartnerApi(string $method, array $segments): void {
             }
             return;
 
+        // Delivery-Boy-only Xerox & Print Order dispatch endpoints
+        case 'print-orders':
+            $partner = hc_partner_auth();
+            hc_require_roles($partner, ['delivery_boy']);
+            if ($method === 'GET' && $sub === '') {
+                hc_partner_print_orders_list($partner);
+            } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'accept') {
+                hc_partner_print_order_accept($partner, (int)$sub);
+            } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'decline') {
+                hc_partner_print_order_decline($partner, (int)$sub);
+            } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'status') {
+                hc_partner_print_order_status($partner, (int)$sub);
+            } else {
+                errorResponse('Endpoint not found', 404);
+            }
+            return;
+
         case 'dashboard':
             if ($method !== 'GET') errorResponse('Method not allowed', 405);
             hc_partner_dashboard(hc_partner_auth());
@@ -1522,6 +1539,231 @@ function hc_partner_delivery_complete(array $partner, int $orderId): void {
         errorResponse('Could not complete delivery. Please try again.', 500);
     }
     successResponse(['order_id' => $orderId, 'order_status' => 'delivered', 'earned' => $fee], 'Delivered! ₹' . (int)round($fee) . ' added to earnings.');
+}
+
+function hc_format_print_order(array $o): array {
+    return [
+        'order_id' => (int)$o['order_id'],
+        'user_id' => $o['user_id'] !== null ? (int)$o['user_id'] : null,
+        'print_type' => (string)$o['print_type'],
+        'print_title_mr' => (string)($o['title_mr'] ?? $o['print_type']),
+        'print_title_en' => (string)($o['title_en'] ?? $o['print_type']),
+        'color_mode' => (string)$o['color_mode'],
+        'sides' => (string)$o['sides'],
+        'paper_type' => (string)$o['paper_type'],
+        'size_label' => (string)($o['size_label'] ?? 'A4'),
+        'pages' => (int)$o['pages'],
+        'copies' => (int)$o['copies'],
+        'width_ft' => $o['width_ft'] !== null ? (float)$o['width_ft'] : null,
+        'height_ft' => $o['height_ft'] !== null ? (float)$o['height_ft'] : null,
+        'binding' => (string)($o['binding'] ?? 'none'),
+        'file_url' => $o['file_url'] !== null ? (string)$o['file_url'] : null,
+        'file_name' => $o['file_name'] !== null ? (string)$o['file_name'] : null,
+        'file_size_kb' => $o['file_size_kb'] !== null ? (int)$o['file_size_kb'] : null,
+        'estimated_price' => (float)$o['estimated_price'],
+        'delivery_fee' => (float)$o['delivery_fee'],
+        'total_price' => (float)$o['total_price'],
+        'customer_name' => trim((string)($o['customer_name'] ?: 'Hingoli Customer')),
+        'phone' => (string)$o['phone'],
+        'address' => (string)$o['address'],
+        'notes' => $o['notes'] !== null ? (string)$o['notes'] : null,
+        'status' => (string)$o['status'],
+        'assigned_partner_id' => $o['assigned_partner_id'] !== null ? (int)$o['assigned_partner_id'] : null,
+        'created_at' => $o['created_at'] ?? null,
+    ];
+}
+
+function hc_partner_print_orders_list(array $partner): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+
+    $availStmt = $db->prepare("
+        SELECT po.*, r.title_mr, r.title_en
+        FROM print_orders po
+        LEFT JOIN print_rate_rules r ON r.print_type = po.print_type
+        WHERE po.status = 'pending'
+          AND po.assigned_partner_id IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM print_order_dismissals d
+              WHERE d.order_id = po.order_id AND d.partner_id = ?
+          )
+        ORDER BY po.order_id DESC
+        LIMIT 40
+    ");
+    $availStmt->execute([$pid]);
+    $available = $availStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $mineStmt = $db->prepare("
+        SELECT po.*, r.title_mr, r.title_en
+        FROM print_orders po
+        LEFT JOIN print_rate_rules r ON r.print_type = po.print_type
+        WHERE po.assigned_partner_id = ?
+        ORDER BY FIELD(po.status, 'confirmed', 'printing', 'out_for_delivery', 'delivered', 'cancelled'), po.order_id DESC
+        LIMIT 50
+    ");
+    $mineStmt->execute([$pid]);
+    $mine = $mineStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    successResponse([
+        'available_orders' => array_map('hc_format_print_order', $available),
+        'my_orders' => array_map('hc_format_print_order', $mine),
+    ]);
+}
+
+function hc_partner_print_order_accept(array $partner, int $orderId): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+
+    $upd = $db->prepare("
+        UPDATE print_orders
+        SET assigned_partner_id = ?, status = 'confirmed', accepted_at = NOW()
+        WHERE order_id = ? AND assigned_partner_id IS NULL AND status = 'pending'
+    ");
+    $upd->execute([$pid, $orderId]);
+    if ($upd->rowCount() === 0) {
+        errorResponse('ही प्रिंट ऑर्डर आधीच दुसऱ्या डिलिव्हरी पार्टनरने स्वीकारली आहे.', 409);
+    }
+
+    if (function_exists('hc_rtdb_sync_print_offer')) {
+        hc_rtdb_sync_print_offer($orderId, null);
+    }
+
+    // Dismiss notification on all other delivery boys' phones
+    if (function_exists('hc_broadcast_fcm_data')) {
+        try {
+            $tokStmt = $db->prepare("
+                SELECT DISTINCT t.fcm_token
+                FROM partner_fcm_tokens t
+                JOIN partner_profiles p ON p.partner_id = t.partner_id
+                WHERE p.role = 'delivery_boy' AND p.partner_id != ? AND t.fcm_token != ''
+            ");
+            $tokStmt->execute([$pid]);
+            $otherTokens = $tokStmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            if (!empty($otherTokens)) {
+                hc_broadcast_fcm_data($otherTokens, '', '', [
+                    'type' => 'print_order_taken',
+                    'order_id' => $orderId,
+                ]);
+            }
+        } catch (Throwable $ignore) {}
+    }
+
+    $stmt = $db->prepare("
+        SELECT po.*, r.title_mr, r.title_en
+        FROM print_orders po
+        LEFT JOIN print_rate_rules r ON r.print_type = po.print_type
+        WHERE po.order_id = ? LIMIT 1
+    ");
+    $stmt->execute([$orderId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    // Notify customer if logged in
+    if ($row && !empty($row['user_id']) && function_exists('hc_push_to_user')) {
+        $dName = (string)($partner['name'] ?: 'Delivery Partner');
+        hc_push_to_user(
+            $db,
+            (int)$row['user_id'],
+            "प्रिंट ऑर्डर #$orderId स्वीकारली!",
+            "$dName तुमची प्रिंट ऑर्डर पूर्ण करत आहेत.",
+            ['type' => 'print_order_status', 'order_id' => $orderId, 'status' => 'confirmed'],
+            false
+        );
+    }
+
+    successResponse(hc_format_print_order($row), 'प्रिंट ऑर्डर स्वीकारली!');
+}
+
+function hc_partner_print_order_decline(array $partner, int $orderId): void {
+    $body = getJsonBody();
+    $reason = substr(trim((string)($body['reason'] ?? 'declined')), 0, 24) ?: 'declined';
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $db->prepare("
+        INSERT IGNORE INTO print_order_dismissals (order_id, partner_id, reason)
+        VALUES (?, ?, ?)
+    ")->execute([$orderId, $pid, $reason]);
+    successResponse(['order_id' => $orderId, 'reason' => $reason], 'Print order skipped.');
+}
+
+function hc_partner_print_order_status(array $partner, int $orderId): void {
+    $body = getJsonBody();
+    $next = trim((string)($body['status'] ?? ''));
+    $allowed = ['printing', 'out_for_delivery', 'delivered'];
+    if (!in_array($next, $allowed, true)) {
+        errorResponse('Invalid status transition.', 400);
+    }
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+
+    $stmt = $db->prepare("SELECT * FROM print_orders WHERE order_id = ? LIMIT 1");
+    $stmt->execute([$orderId]);
+    $o = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$o) errorResponse('Print order not found.', 404);
+    if ((int)($o['assigned_partner_id'] ?? 0) !== $pid) {
+        errorResponse('This print order is not assigned to you.', 403);
+    }
+
+    $cur = (string)$o['status'];
+    if ($cur === 'delivered' || $cur === 'cancelled') {
+        errorResponse('Order is already finalized.', 409);
+    }
+
+    if ($next === 'delivered') {
+        $fee = (float)($o['delivery_fee'] > 0 ? $o['delivery_fee'] : 20.0);
+        $db->beginTransaction();
+        try {
+            $upd = $db->prepare("
+                UPDATE print_orders
+                SET status = 'delivered', delivered_at = NOW()
+                WHERE order_id = ? AND assigned_partner_id = ? AND status != 'delivered'
+            ");
+            $upd->execute([$orderId, $pid]);
+            if ($upd->rowCount() !== 1) {
+                $db->rollBack();
+                errorResponse('Order already marked delivered.', 409);
+            }
+            $db->prepare("
+                INSERT INTO partner_payouts (partner_id, reference_type, reference_id, title, amount, status)
+                VALUES (?, 'order', ?, ?, ?, 'completed')
+            ")->execute([$pid, $orderId, 'Print Order #' . $orderId, $fee]);
+            $db->prepare("UPDATE partner_profiles SET total_jobs = total_jobs + 1, total_earnings = total_earnings + ? WHERE partner_id = ?")
+                ->execute([$fee, $pid]);
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            errorResponse('Could not complete print order.', 500);
+        }
+        if (!empty($o['user_id']) && function_exists('hc_push_to_user')) {
+            hc_push_to_user(
+                $db,
+                (int)$o['user_id'],
+                "प्रिंट ऑर्डर #$orderId डिलिव्हर झाली!",
+                "तुमची प्रिंट ऑर्डर यशस्वीरित्या पोहोचवली गेली आहे.",
+                ['type' => 'print_order_status', 'order_id' => $orderId, 'status' => 'delivered'],
+                false
+            );
+        }
+        successResponse(['order_id' => $orderId, 'status' => 'delivered', 'earned' => $fee], 'प्रिंट ऑर्डर पूर्ण! ₹' . (int)round($fee) . ' कमाईत जमा.');
+        return;
+    }
+
+    $extraSql = ($next === 'out_for_delivery') ? ', picked_up_at = COALESCE(picked_up_at, NOW())' : '';
+    $db->prepare("UPDATE print_orders SET status = ? $extraSql WHERE order_id = ? AND assigned_partner_id = ?")
+        ->execute([$next, $orderId, $pid]);
+
+    if (!empty($o['user_id']) && function_exists('hc_push_to_user')) {
+        $msg = $next === 'printing' ? "तुमच्या फाईलची प्रिंटिंग सुरू झाली आहे." : "तुमची प्रिंट ऑर्डर डिलिव्हरीसाठी निघाली आहे!";
+        hc_push_to_user(
+            $db,
+            (int)$o['user_id'],
+            "प्रिंट ऑर्डर #$orderId अपडेट",
+            $msg,
+            ['type' => 'print_order_status', 'order_id' => $orderId, 'status' => $next],
+            false
+        );
+    }
+
+    successResponse(['order_id' => $orderId, 'status' => $next], 'Status updated to ' . $next);
 }
 
 // ---------- PROFILE & DUTY ----------

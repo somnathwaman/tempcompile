@@ -1989,3 +1989,367 @@ fun DeliveryHistoryScreen(state: PartnerUiState, onRefresh: () -> Unit) {
         }
     }
 }
+
+@Composable
+fun DeliveryPrintOrdersScreen(
+    state: PartnerUiState,
+    onAccept: (Long) -> Unit,
+    onDecline: (Long) -> Unit,
+    onUpdateStatus: (Long, String) -> Unit,
+    onRefresh: () -> Unit
+) {
+    val isMr = state.isMarathi
+    val context = LocalContext.current
+    var subTab by remember { mutableIntStateOf(0) } // 0 = New Available, 1 = My Accepted
+    val avail = state.availablePrintOrders
+    val mine = state.myPrintOrders
+
+    Column(modifier = Modifier.fillMaxSize().background(PartnerCanvas)) {
+        PartnerDynamicTopBar(
+            title = if (isMr) "झेरॉक्स व प्रिंट ऑर्डर्स" else "Xerox & Print Orders",
+            subtitle = if (isMr) "नवीन: ${avail.size} • माझ्या: ${mine.size}" else "New: ${avail.size} • Mine: ${mine.size}",
+            accent = Color(0xFF0B63B8),
+            isOnline = state.profile?.isOnline == true,
+            onRefresh = onRefresh,
+            bottomContent = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = subTab == 0,
+                        onClick = { subTab = 0 },
+                        label = {
+                            Text(
+                                if (isMr) "नवीन ऑर्डर्स (${avail.size})" else "New (${avail.size})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0B63B8),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color(0xFFF1F5F9),
+                            labelColor = PartnerTextPrimary
+                        ),
+                        border = null
+                    )
+                    FilterChip(
+                        selected = subTab == 1,
+                        onClick = { subTab = 1 },
+                        label = {
+                            Text(
+                                if (isMr) "माझ्या ऑर्डर्स (${mine.size})" else "Accepted (${mine.size})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0D9488),
+                            selectedLabelColor = Color.White,
+                            containerColor = Color(0xFFF1F5F9),
+                            labelColor = PartnerTextPrimary
+                        ),
+                        border = null
+                    )
+                }
+            }
+        )
+
+        val list = if (subTab == 0) avail else mine
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (list.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PartnerBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalPrintshop,
+                                contentDescription = null,
+                                tint = Color(0xFF94A3B8),
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = if (subTab == 0) {
+                                    if (isMr) "सध्या नवीन प्रिंट ऑर्डर नाही." else "No new print orders right now."
+                                } else {
+                                    if (isMr) "तुम्ही अद्याप कोणतीही प्रिंट ऑर्डर स्वीकारलेली नाही." else "No accepted print orders yet."
+                                },
+                                color = PartnerTextSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(list, key = { "po_${subTab}_${it.orderId}" }) { o ->
+                    PrintOrderDispatchCard(
+                        order = o,
+                        isMine = subTab == 1,
+                        isMr = isMr,
+                        onOpenFile = { url ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                )
+                            }
+                        },
+                        onCall = {
+                            if (o.phone.isNotBlank()) {
+                                PartnerCallBus.requestCall(
+                                    phone = o.phone,
+                                    name = o.customerName,
+                                    contextLabel = "Print #${o.orderId}"
+                                )
+                            }
+                        },
+                        onAccept = { onAccept(o.orderId) },
+                        onDecline = { onDecline(o.orderId) },
+                        onUpdateStatus = { next -> onUpdateStatus(o.orderId, next) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrintOrderDispatchCard(
+    order: PartnerPrintOrder,
+    isMine: Boolean,
+    isMr: Boolean,
+    onOpenFile: (String) -> Unit,
+    onCall: () -> Unit,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onUpdateStatus: (String) -> Unit
+) {
+    val colorBadge = if (order.colorMode == "color") "Color" else "B&W"
+    val sideLbl = if (order.sides == "double") (if (isMr) "दुहेरी बाजू" else "Double-side") else (if (isMr) "एक बाजू" else "Single-side")
+    val sizeInfo = if (order.printType == "banner" && order.widthFt != null && order.heightFt != null) {
+        "${order.widthFt}×${order.heightFt} ft"
+    } else {
+        order.sizeLabel
+    }
+    val statusColor = when (order.status) {
+        "confirmed" -> Color(0xFF0B63B8)
+        "printing" -> Color(0xFFD97706)
+        "out_for_delivery" -> Color(0xFF7C3AED)
+        "delivered" -> PartnerGreen
+        else -> PartnerOrange
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, if (isMine) statusColor.copy(alpha = 0.4f) else PartnerBorder),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEFF6FF)) {
+                        Text(
+                            "#${order.orderId}",
+                            color = Color(0xFF0B63B8),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = if (isMr) order.printTitleMr else order.printTitleEn,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        color = PartnerTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = "₹${String.format(Locale.US, "%.0f", order.totalPrice)}",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    color = PartnerGreen
+                )
+            }
+
+            Text(
+                text = listOfNotNull(
+                    colorBadge,
+                    sideLbl,
+                    order.paperType,
+                    sizeInfo,
+                    "${order.pages}p × ${order.copies}",
+                    order.binding.takeIf { it != "none" && it.isNotBlank() }?.let { "Binding: $it" }
+                ).joinToString(" • "),
+                fontSize = 11.5.sp,
+                color = Color(0xFF334155),
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${order.customerName} • ${order.phone}",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PartnerTextPrimary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (order.deliveryFee > 0.0) {
+                    Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFDCFCE7)) {
+                        Text(
+                            text = (if (isMr) "कमाई " else "Fee ") + "₹${String.format(Locale.US, "%.0f", order.deliveryFee)}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF166534),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = order.address,
+                fontSize = 12.sp,
+                color = PartnerTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            order.notes?.takeIf { it.isNotBlank() }?.let { note ->
+                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFFBEB), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = (if (isMr) "टीप: " else "Note: ") + note,
+                        fontSize = 11.sp,
+                        color = Color(0xFF92400E),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            if (!order.fileUrl.isNullOrBlank()) {
+                OutlinedButton(
+                    onClick = { onOpenFile(order.fileUrl) },
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFF0B63B8).copy(alpha = 0.5f)),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                ) {
+                    Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFF0B63B8), modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = (if (isMr) "फाईल पहा: " else "Open File: ") + (order.fileName ?: "Document"),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0B63B8),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (!isMine) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onDecline,
+                        border = BorderStroke(1.dp, PartnerRed.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).height(42.dp)
+                    ) {
+                        Text(if (isMr) "वगळा" else "Skip", color = PartnerRed, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    }
+                    Button(
+                        onClick = onAccept,
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1.8f).height(42.dp)
+                    ) {
+                        Text(if (isMr) "ऑर्डर स्वीकारा" else "Accept Order", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onCall,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.height(42.dp)
+                    ) {
+                        Icon(Icons.Default.Call, contentDescription = "Call", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (isMr) "कॉल" else "Call", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    when (order.status) {
+                        "confirmed" -> Button(
+                            onClick = { onUpdateStatus("printing") },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(42.dp)
+                        ) {
+                            Text(if (isMr) "प्रिंटिंग सुरू करा" else "Start Printing", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                        }
+                        "printing" -> Button(
+                            onClick = { onUpdateStatus("out_for_delivery") },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(42.dp)
+                        ) {
+                            Text(if (isMr) "डिलिव्हरीसाठी निघालो" else "Out for Delivery", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                        }
+                        "out_for_delivery" -> Button(
+                            onClick = { onUpdateStatus("delivered") },
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f).height(42.dp)
+                        ) {
+                            Text(if (isMr) "डिलिव्हरी पूर्ण करा" else "Mark Delivered", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                        }
+                        else -> Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = statusColor.copy(alpha = 0.14f),
+                            modifier = Modifier.weight(1f).height(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    order.status.uppercase(),
+                                    color = statusColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

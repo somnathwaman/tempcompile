@@ -2498,7 +2498,7 @@ private fun SuperAppServiceGrid(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(106.dp)
+                .heightIn(min = 122.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(
                     Brush.horizontalGradient(
@@ -2608,12 +2608,13 @@ private fun SuperAppServiceGrid(
                 }
             }
 
-            // Left content matching the banner hierarchy
+            // Left content matching the banner hierarchy (unclipped on all font scales)
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = 14.dp, end = 114.dp, top = 9.dp, bottom = 9.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 114.dp, top = 11.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
@@ -2622,17 +2623,17 @@ private fun SuperAppServiceGrid(
                     Text(
                         text = if (isMarathi) "HOME DELIVERY" else "HOME DELIVERY",
                         color = Color(0xFF0F172A),
-                        fontSize = 8.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.4.sp,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = if (isMarathi) "झेरॉक्स प्रिंट ऑर्डर करा" else "PRINT & XEROX ONLINE",
                     color = Color.White,
                     fontSize = 14.5.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -2641,21 +2642,25 @@ private fun SuperAppServiceGrid(
                     text = if (isMarathi) "PDF • फोटो • बुक • कार्ड • बॅनर" else "PDF • Photos • Books • Cards • Banners",
                     color = Color(0xFFFDE047),
                     fontSize = 10.sp,
+                    lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = Color.White
+                    color = Color.White,
+                    shadowElevation = 2.dp
                 ) {
                     Text(
                         text = if (isMarathi) "ऑर्डर करा  →" else "ORDER NOW  →",
                         color = Color(0xFF0B63B8),
-                        fontSize = 10.sp,
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
                     )
                 }
             }

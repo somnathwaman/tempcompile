@@ -813,6 +813,37 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun getPrintOrders(): Result<PartnerPrintOrdersData> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.getPrintOrders()
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Failed to load print orders"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun acceptPrintOrder(orderId: Long): Result<PartnerPrintOrder> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.acceptPrintOrder(orderId)
+            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) Result.Success(res.body()!!.data!!)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not accept print order"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun declinePrintOrder(orderId: Long, reason: String = "declined"): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.declinePrintOrder(orderId, mapOf("reason" to reason))
+            Result.Success(res.isSuccessful)
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
+    suspend fun updatePrintOrderStatus(orderId: Long, status: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.updatePrintOrderStatus(orderId, mapOf("status" to status))
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(res.body()?.message ?: "Updated!")
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not update status"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
     suspend fun acceptRide(bookingId: Long): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
         try {
             val res = api.acceptRide(bookingId)

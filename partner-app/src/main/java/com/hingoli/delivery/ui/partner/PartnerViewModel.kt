@@ -65,6 +65,8 @@ data class PartnerUiState(
     val nearbyDeliveries: List<PartnerDeliveryOrder> = emptyList(),
     val pendingDeliveryOffer: PartnerDeliveryOrder? = null,
     val deliveryHistory: List<PartnerDeliveryOrder> = emptyList(),
+    val availablePrintOrders: List<PartnerPrintOrder> = emptyList(),
+    val myPrintOrders: List<PartnerPrintOrder> = emptyList(),
     val pendingEdits: List<PartnerPendingEditItem> = emptyList(),
     val chatThreads: List<RtcChatThread> = emptyList(),
     val activeChatThread: RtcChatThread? = null,
@@ -517,6 +519,17 @@ class PartnerViewModel @Inject constructor(
                     launch {
                         when (val dh = repo.getDeliveryHistory()) {
                             is Result.Success -> _uiState.update { it.copy(deliveryHistory = dh.data) }
+                            is Result.Error -> Unit
+                        }
+                    }
+                    launch {
+                        when (val po = repo.getPrintOrders()) {
+                            is Result.Success -> _uiState.update {
+                                it.copy(
+                                    availablePrintOrders = po.data.availableOrders,
+                                    myPrintOrders = po.data.myOrders
+                                )
+                            }
                             is Result.Error -> Unit
                         }
                     }
@@ -1203,6 +1216,71 @@ class PartnerViewModel @Inject constructor(
                     }
                 }
                 is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun loadPrintOrders() {
+        val s = _uiState.value
+        if (!s.isLoggedIn || s.profile?.roleEnum?.isDeliveryBoy != true) return
+        viewModelScope.launch {
+            when (val r = repo.getPrintOrders()) {
+                is Result.Success -> _uiState.update {
+                    it.copy(
+                        availablePrintOrders = r.data.availableOrders,
+                        myPrintOrders = r.data.myOrders
+                    )
+                }
+                is Result.Error -> Unit
+            }
+        }
+    }
+
+    fun acceptPrintOrder(orderId: Long) {
+        viewModelScope.launch {
+            when (val r = repo.acceptPrintOrder(orderId)) {
+                is Result.Success -> {
+                    _uiState.update { st ->
+                        st.copy(
+                            availablePrintOrders = st.availablePrintOrders.filterNot { it.orderId == orderId },
+                            myPrintOrders = listOf(r.data) + st.myPrintOrders.filterNot { it.orderId == orderId },
+                            message = if (st.isMarathi) "प्रिंट ऑर्डर #$orderId स्वीकारली!" else "Print order #$orderId accepted!"
+                        )
+                    }
+                }
+                is Result.Error -> {
+                    _uiState.update { it.copy(error = r.message) }
+                    loadPrintOrders()
+                }
+            }
+        }
+    }
+
+    fun declinePrintOrder(orderId: Long) {
+        _uiState.update { st ->
+            st.copy(availablePrintOrders = st.availablePrintOrders.filterNot { it.orderId == orderId })
+        }
+        viewModelScope.launch {
+            repo.declinePrintOrder(orderId, "declined")
+        }
+    }
+
+    fun handlePrintOrderTaken(orderId: Long) {
+        if (orderId <= 0L) return
+        _uiState.update { st ->
+            st.copy(availablePrintOrders = st.availablePrintOrders.filterNot { it.orderId == orderId })
+        }
+    }
+
+    fun updatePrintOrderStatus(orderId: Long, nextStatus: String) {
+        viewModelScope.launch {
+            when (val r = repo.updatePrintOrderStatus(orderId, nextStatus)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    loadPrintOrders()
+                    refreshAll()
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
     }
