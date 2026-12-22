@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • **`v1.0.11` (`versionCode = 11`, Play Console `production` committed — `editId=03104595985523306741`, `mr-IN`+`en-US` descriptions updated & committed `editId=15828712194494454957`, `21.67 MB` release APK / `18.64 MB` AAB — `-10.15 MB / -32%` vs `v1.0.15-release`, R8 DTOs `32/32` verified)** |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • **`v2.0.2` (`versionCode = 6`, Play Console `production` committed with `changesNotSentForReview=true` — `editId=11396761792695866910`, `21.93 MB` release APK / `17.80 MB` AAB, R8 DTOs `25/25` verified)** |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • **`v1.0.12` (`versionCode = 12`, Play Console `production` committed `completed` — `commitId=12034862476227159812`, `22.68 MB` signed AAB, Run `#51035276769`, `71a1712`)** |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • **`v2.0.3` (`versionCode = 7`, Play Console `production` committed `completed` — `commitId=03699879531280458413`, `20.88 MB` signed AAB, Run `#51035276769`, `71a1712`)** |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`, `HingoliTelemetry`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
-| **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` |
-| **Latest Green Android CI Run** | `Run #50830377352` (`037616e`, `success`, `5m57s`, `HingoliConnect-v1.0.48-debug.apk` `46 MB` in UserDrop) • `Run #50772843974` (`partner-v2.10.21-debug`, `9d890df`, `success`, `44.15 MB` debug APK) • Prod: `Run #50536717519` (`connect-v1.0.11-prod`, `21.67 MB` APK / `18.64 MB` AAB) • `Run #50536717623` (`partner-v2.0.2-prod`, `21.93 MB` APK / `17.80 MB` AAB) |
+| **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` *(CI mirror: `somnathwaman/tempcompile`, private)* |
+| **Latest Green Android CI Run** | `Run #51035276769` (`71a1712`, `success`, Release APK + AAB for `1.0.12 (12)` & `2.0.3 (7)`) • Previous Debug in UserDrop: `Run #51008856872` (`31ad355`) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
@@ -51,6 +51,16 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 24: Play Console Production Release — Consumer `v1.0.12 (12)` & Partner `v2.0.3 (7)` + Backend/Battery/Role-Leak Optimizations (2026-12-22)
+- **Production Track Releases (`completed`):**
+  - `com.hingoli.hub`: **`v1.0.12` (`versionCode = 12`)**, `22.68 MB` signed AAB, Play commit `12034862476227159812` (`en-US` + `mr-IN`).
+  - `com.hellohingoli.info`: **`v2.0.3` (`versionCode = 7`)**, `20.88 MB` signed AAB, Play commit `03699879531280458413` (`en-US` + `mr-IN`).
+- **Included Fixes & Optimizations:**
+  - `a863e83`: Partner App role isolation (duty subtitles, locked listing type + role-scoped drafts, Tier-1 verification copy, Delivery Boy `/ ऑर्डर` reward copy, dead `isCaptain` UI removed, unified `HingoliConfig.HINGOLI_LAT/LNG`).
+  - `31ad355`: Battery & API call optimizations (one-shot balanced GPS on Consumer non-map screens, `4s/10m` continuous GPS on Auto screen, GPS disabled for `DELIVERY_BOY`, `followGyro`-gated compass, `150m` OSRM reroute, `30s` Home load dedupe, `2m` silent refresh guard, `CompletableDeferred`, lifecycle-aware marquee, release log gating, role-scoped `loadWallet`/`getEarnings`/`getPendingEdits` + targeted mutation refreshes).
+  - `ace7d6d`: Live API v1 & DB optimizations (`handlePrefetch()` APCu 60s cache + 6→1 category + 13→1 banner queries; `getAppStats()` APCu 300s cache + fixed `old_products` count `0 → 28`; `Cache-Control` headers on public GETs; parallel `curl_multi` in `hc_push_to_user()`; grouped `oi_agg` join in partner deliveries; migration `032_drop_redundant_indexes.sql` applied; `scripts/cleanup_old_logs.php`).
+  - `786229d` + `71a1712`: Version bumps, `MAPS_API_KEY` env added to Partner CI builds, legacy `sms-gateway` scoped to explicit dispatch only.
 
 ### Milestone 23: Caching/Silent Refresh, Server WebP Compression, Print Upload Fixes & Home/Hingoli Live Polish (2026-12-22)
 - **Server WebP Compression:** Compressed `64` hosted images under `/var/www/hingoliconnect/uploads/{banners,categories,listings}/` from **`10.24 MB` → `3.93 MB` (`61.7%` smaller)** (e.g. `hc_ad_mega_sale` `752K` → `51K`, `re_plot`/`re_farm`/`re_house`/`re_shop` `~807–942K` → `92–127K`, `ac_repair_service` `37K` → `22K`), updated `106` DB URLs, removed old `.jpg`/`.png`, and updated Kotlin `ac_repair_service.webp` refs.
