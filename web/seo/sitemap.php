@@ -8,7 +8,7 @@ declare(strict_types=1);
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=600, stale-while-revalidate=1800');
 
-$cacheKey = 'hc_seo_sitemap_xml_v1';
+$cacheKey = 'hc_seo_sitemap_xml_v2';
 if (function_exists('apcu_fetch')) {
     $ok = false;
     $cached = apcu_fetch($cacheKey, $ok);
@@ -32,6 +32,16 @@ function hc_seo_slug(string $text, string $fallback = 'item'): string {
     $s = trim($s, '-');
     if ($s === '' || strlen($s) < 2) return $fallback;
     return substr($s, 0, 72);
+}
+
+function hc_seo_city_slug(string $title, ?string $city = 'Hingoli', string $fallback = 'item'): string {
+    $base = hc_seo_slug($title, $fallback);
+    $citySlug = hc_seo_slug((string)($city ?: 'hingoli'), 'hingoli');
+    if ($citySlug === '' || $citySlug === 'item') $citySlug = 'hingoli';
+    if (!preg_match('/(?:^|-)' . preg_quote($citySlug, '/') . '(?:-|$)/', $base)) {
+        $base = rtrim(substr($base, 0, 62), '-') . '-' . $citySlug;
+    }
+    return $base;
 }
 
 function hc_xml_url(string $loc, string $lastmod, string $changefreq, string $priority): string {
@@ -88,7 +98,7 @@ foreach ($catStmt->fetchAll() as $c) {
 
 // Active Business, Service & Job listings
 $lStmt = $pdo->query("
-    SELECT listing_id, listing_type, title, updated_at
+    SELECT listing_id, listing_type, title, city, updated_at
     FROM listings
     WHERE status = 'active' AND listing_type IN ('business', 'services', 'jobs')
     ORDER BY is_featured DESC, listing_id DESC
@@ -100,7 +110,7 @@ foreach ($lStmt->fetchAll() as $l) {
         'jobs' => 'job',
         default => 'business',
     };
-    $slug = hc_seo_slug((string)$l['title'], $prefix);
+    $slug = hc_seo_city_slug((string)$l['title'], $l['city'] ?? 'Hingoli', $prefix);
     $lm = !empty($l['updated_at']) ? substr((string)$l['updated_at'], 0, 10) : $today;
     $xml .= hc_xml_url("{$base}/{$prefix}/{$slug}-{$l['listing_id']}", $lm, 'weekly', '0.7');
 }
@@ -114,35 +124,35 @@ $pStmt = $pdo->query("
     LIMIT 5000
 ");
 foreach ($pStmt->fetchAll() as $p) {
-    $slug = hc_seo_slug((string)$p['product_name'], 'product');
+    $slug = hc_seo_city_slug((string)$p['product_name'], 'Hingoli', 'product');
     $lm = !empty($p['updated_at']) ? substr((string)$p['updated_at'], 0, 10) : $today;
     $xml .= hc_xml_url("{$base}/product/{$slug}-{$p['product_id']}", $lm, 'weekly', '0.6');
 }
 
 // Active Used / Old sell items
 $oStmt = $pdo->query("
-    SELECT product_id, product_name, updated_at
+    SELECT product_id, product_name, city, updated_at
     FROM old_products
     WHERE status = 'active'
     ORDER BY product_id DESC
     LIMIT 5000
 ");
 foreach ($oStmt->fetchAll() as $o) {
-    $slug = hc_seo_slug((string)$o['product_name'], 'used');
+    $slug = hc_seo_city_slug((string)$o['product_name'], $o['city'] ?? 'Hingoli', 'used');
     $lm = !empty($o['updated_at']) ? substr((string)$o['updated_at'], 0, 10) : $today;
     $xml .= hc_xml_url("{$base}/used/{$slug}-{$o['product_id']}", $lm, 'weekly', '0.6');
 }
 
 // Active Real Estate properties
 $rStmt = $pdo->query("
-    SELECT property_id, title, updated_at
+    SELECT property_id, title, city, updated_at
     FROM real_estate_listings
     WHERE status = 'active'
     ORDER BY property_id DESC
     LIMIT 2000
 ");
 foreach ($rStmt->fetchAll() as $r) {
-    $slug = hc_seo_slug((string)$r['title'], 'property');
+    $slug = hc_seo_city_slug((string)$r['title'], $r['city'] ?? 'Hingoli', 'property');
     $lm = !empty($r['updated_at']) ? substr((string)$r['updated_at'], 0, 10) : $today;
     $xml .= hc_xml_url("{$base}/property/{$slug}-{$r['property_id']}", $lm, 'weekly', '0.7');
 }

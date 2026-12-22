@@ -27,6 +27,24 @@ function hc_slug(string $text, string $fallback = 'item'): string {
     return substr($s, 0, 72);
 }
 
+function hc_city_slug(string $title, ?string $city = 'Hingoli', string $fallback = 'item'): string {
+    $base = hc_slug($title, $fallback);
+    $citySlug = hc_slug((string)($city ?: 'hingoli'), 'hingoli');
+    if ($citySlug === '' || $citySlug === 'item') $citySlug = 'hingoli';
+    if (!preg_match('/(?:^|-)' . preg_quote($citySlug, '/') . '(?:-|$)/', $base)) {
+        $base = rtrim(substr($base, 0, 62), '-') . '-' . $citySlug;
+    }
+    return $base;
+}
+
+function hc_ensure_canonical_redirect(string $canonicalPath): void {
+    $reqPath = parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '';
+    if ($reqPath !== '' && rtrim($reqPath, '/') !== rtrim($canonicalPath, '/')) {
+        header('Location: ' . HC_SEO_BASE . $canonicalPath, true, 301);
+        exit;
+    }
+}
+
 function hc_format_inr(float|int|string|null $val): string {
     if ($val === null || $val === '' || !is_numeric($val)) return '';
     $n = (float)$val;
@@ -206,7 +224,7 @@ function hc_jd_svg(string $name): string {
 
 function hc_jd_listing_row(array $it): string {
     $prefix = match ($it['listing_type'] ?? 'business') { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-    $url = "/{$prefix}/" . hc_slug((string)$it['title'], $prefix) . '-' . (int)$it['listing_id'];
+    $url = "/{$prefix}/" . hc_city_slug((string)$it['title'], $it['city'] ?? 'Hingoli', $prefix) . '-' . (int)$it['listing_id'];
     $img = !empty($it['main_image_url']) ? (string)$it['main_image_url'] : HC_SEO_LOGO;
     $loc = trim((string)($it['location'] ?: $it['city'] ?: 'Hingoli'));
     $phoneRaw = trim((string)($it['business_phone'] ?? $it['owner_phone'] ?? ''));
@@ -512,7 +530,7 @@ function hc_render_category_hub(PDO $pdo, string $rawSlug): void {
         $rowsHtml .= hc_jd_listing_row($it);
         if ($i < 20) {
             $prefix = match ($it['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-            $url = "/{$prefix}/" . hc_slug((string)$it['title'], $prefix) . '-' . (int)$it['listing_id'];
+            $url = "/{$prefix}/" . hc_city_slug((string)$it['title'], $it['city'] ?? 'Hingoli', $prefix) . '-' . (int)$it['listing_id'];
             $itemList[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => (string)$it['title'], 'url' => HC_SEO_BASE . $url];
         }
     }
@@ -588,8 +606,10 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
     if (!$row) { hc_404('Listing not found'); return; }
 
     $prefix = match ($row['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-    $slug = hc_slug((string)$row['title'], $prefix);
-    $canonical = HC_SEO_BASE . "/{$prefix}/{$slug}-{$id}";
+    $slug = hc_city_slug((string)$row['title'], $row['city'] ?? 'Hingoli', $prefix);
+    $canonicalPath = "/{$prefix}/{$slug}-{$id}";
+    hc_ensure_canonical_redirect($canonicalPath);
+    $canonical = HC_SEO_BASE . $canonicalPath;
 
     $imgsStmt = $pdo->prepare("SELECT image_url, alt_text FROM listing_images WHERE listing_id = ? ORDER BY sort_order, image_id LIMIT 12");
     $imgsStmt->execute([$id]);
@@ -653,7 +673,7 @@ function hc_render_listing(PDO $pdo, string $expectedPrefix, int $id): void {
             $html .= '<h2 class="sec">More ' . e($catName) . ' in Hingoli</h2><div class="grid">';
             foreach ($rels as $rl) {
                 $rp = match ($rl['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-                $rUrl = "/{$rp}/" . hc_slug((string)$rl['title'], $rp) . '-' . (int)$rl['listing_id'];
+                $rUrl = "/{$rp}/" . hc_city_slug((string)$rl['title'], $row['city'] ?? 'Hingoli', $rp) . '-' . (int)$rl['listing_id'];
                 $html .= '<a class="card" href="' . e($rUrl) . '">'
                     . '<img src="' . e($rl['main_image_url'] ?: HC_SEO_LOGO) . '" alt="' . e($rl['title']) . '" loading="lazy">'
                     . '<div class="card-body"><div class="card-title">' . e($rl['title']) . '</div>'
@@ -701,7 +721,9 @@ function hc_render_product(PDO $pdo, int $id): void {
     $st->execute([$id]);
     $p = $st->fetch();
     if (!$p) { hc_404('Product not found'); return; }
-    $slug = hc_slug((string)$p['product_name'], 'product');
+    $slug = hc_city_slug((string)$p['product_name'], 'Hingoli', 'product');
+    $canonicalPath = "/product/{$slug}-{$id}";
+    hc_ensure_canonical_redirect($canonicalPath);
     $price = (float)($p['discounted_price'] > 0 ? $p['discounted_price'] : $p['price']);
     $img = (string)($p['image_url'] ?: HC_SEO_LOGO);
     $html = '<div class="crumbs"><a href="/">Home</a> › <a href="/explore">Directory</a> › <span>Bazaar Product</span></div>';
@@ -726,7 +748,9 @@ function hc_render_used(PDO $pdo, int $id): void {
     $st->execute([$id]);
     $o = $st->fetch();
     if (!$o) { hc_404('Item not found'); return; }
-    $slug = hc_slug((string)$o['product_name'], 'used');
+    $slug = hc_city_slug((string)$o['product_name'], $o['city'] ?? 'Hingoli', 'used');
+    $canonicalPath = "/used/{$slug}-{$id}";
+    hc_ensure_canonical_redirect($canonicalPath);
     $price = (float)($o['price'] ?? 0);
     $img = (string)($o['image_url'] ?: HC_SEO_LOGO);
     $html = '<div class="crumbs"><a href="/">Home</a> › <a href="/explore">Directory</a> › <span>Used Item</span></div>';
@@ -751,7 +775,9 @@ function hc_render_property(PDO $pdo, int $id): void {
     $st->execute([$id]);
     $r = $st->fetch();
     if (!$r) { hc_404('Property not found'); return; }
-    $slug = hc_slug((string)$r['title'], 'property');
+    $slug = hc_city_slug((string)$r['title'], $r['city'] ?? 'Hingoli', 'property');
+    $canonicalPath = "/property/{$slug}-{$id}";
+    hc_ensure_canonical_redirect($canonicalPath);
     $img = (string)($r['main_image_url'] ?: HC_SEO_LOGO);
     $html = '<div class="crumbs"><a href="/">Home</a> › <a href="/explore">Directory</a> › <span>Real Estate</span></div>';
     $html .= '<div class="hero">';
