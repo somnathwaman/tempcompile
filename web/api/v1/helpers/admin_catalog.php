@@ -560,6 +560,9 @@ function hc_admin_config(string $method, ?string $keySeg): void {
             $stmt->execute([$key, $val]);
             $changed++;
         }
+        if (function_exists('apcu_delete')) {
+            apcu_delete('hc_app_config_map_v1');
+        }
         successResponse(['updated' => $changed], 'Config updated');
         return;
     }

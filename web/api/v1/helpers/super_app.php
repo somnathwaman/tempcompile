@@ -367,6 +367,13 @@ function handleRideFares(string $method, array $subSegments = []): void {
     $db = getDB();
     $action = $subSegments[0] ?? 'fare-config';
 
+    if ($method === 'GET' && $action === 'status') {
+        successResponse(function_exists('hc_get_rides_service_status')
+            ? hc_get_rides_service_status($db)
+            : ['enabled' => true]);
+        return;
+    }
+
     if ($method === 'GET' && $action === 'fare-config') {
         $rules = $db->query("SELECT vehicle_type, base_fare, base_distance_km, per_km_rate, per_min_rate, min_fare, night_multiplier, default_passengers, max_passengers, base_passengers, per_passenger_delta FROM ride_fare_rules WHERE is_active = 1 ORDER BY rule_id")->fetchAll();
         $stops = $db->query("SELECT override_id, vehicle_type, from_label, to_label, from_lat, from_lng, to_lat, to_lng, radius_km, fixed_fare, base_passengers, per_passenger_delta FROM ride_stop_fares WHERE is_active = 1 ORDER BY override_id")->fetchAll();
@@ -592,6 +599,12 @@ function handleBookings(string $method, array $subSegments = []): void {
         }
         $bookingType = in_array(($body['booking_type'] ?? 'service'), ['service', 'doctor', 'transport', 'car_rental', 'tempo_rental', 'quote'], true)
             ? $body['booking_type'] : 'service';
+        if ($bookingType === 'transport' && function_exists('hc_get_rides_service_status')) {
+            $rideStatus = hc_get_rides_service_status($db);
+            if (!$rideStatus['enabled']) {
+                errorResponse($rideStatus['message_mr'] ?: $rideStatus['message_en'], 503);
+            }
+        }
         $selectedItems = trim((string)($body['selected_items'] ?? ''));
         $scheduledDate = trim((string)($body['scheduled_date'] ?? 'Today'));
         $timeSlot = trim((string)($body['time_slot'] ?? '10:00 AM - 12:00 PM'));

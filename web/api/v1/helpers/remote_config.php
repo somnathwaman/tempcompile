@@ -25,6 +25,68 @@ function hc_decode_json_array(string $raw, array $fallback): array {
     return is_array($decoded) ? $decoded : $fallback;
 }
 
+/**
+ * Single backend source of truth for whether live ride services (bike/auto/cab) are open.
+ * Checks BOTH instant manual kill-switch (`rides_enabled`) AND optional daily IST schedule
+ * (`rides_auto_schedule_enabled`, `rides_open_time_ist`, `rides_close_time_ist`).
+ */
+function hc_get_rides_service_status(PDO $db): array {
+    $cfg = hc_load_app_config_map($db);
+    $manualRaw = strtolower(trim((string)($cfg['rides_enabled'] ?? 'true')));
+    $manualEnabled = !in_array($manualRaw, ['0', 'false', 'no', 'off'], true);
+
+    $schedRaw = strtolower(trim((string)($cfg['rides_auto_schedule_enabled'] ?? 'false')));
+    $scheduleEnabled = in_array($schedRaw, ['1', 'true', 'yes', 'on'], true);
+
+    $openTime = trim((string)($cfg['rides_open_time_ist'] ?? '06:00'));
+    $closeTime = trim((string)($cfg['rides_close_time_ist'] ?? '23:00'));
+    if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $openTime, $om)) {
+        $openTime = '06:00';
+        $om = [0, '06', '00'];
+    }
+    if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)$/', $closeTime, $cm)) {
+        $closeTime = '23:00';
+        $cm = [0, '23', '00'];
+    }
+
+    $ist = new DateTimeZone('Asia/Kolkata');
+    $nowIst = new DateTimeImmutable('now', $ist);
+    $nowMins = ((int)$nowIst->format('H')) * 60 + (int)$nowIst->format('i');
+    $openMins = ((int)$om[1]) * 60 + (int)$om[2];
+    $closeMins = ((int)$cm[1]) * 60 + (int)$cm[2];
+
+    if ($openMins === $closeMins) {
+        $withinHours = true;
+    } elseif ($openMins < $closeMins) {
+        $withinHours = ($nowMins >= $openMins && $nowMins < $closeMins);
+    } else {
+        // Overnight window (e.g., 22:00 -> 05:00)
+        $withinHours = ($nowMins >= $openMins || $nowMins < $closeMins);
+    }
+
+    $closedReason = null;
+    if (!$manualEnabled) {
+        $closedReason = 'manual_switch';
+    } elseif ($scheduleEnabled && !$withinHours) {
+        $closedReason = 'outside_hours';
+    }
+
+    $msgMr = trim((string)($cfg['rides_closed_message_mr'] ?? 'सध्या राईड सेवा बंद आहे. सेवा वेळ: सकाळी ६:०० ते रात्री ११:०० वाजेपर्यंत.'));
+    $msgEn = trim((string)($cfg['rides_closed_message_en'] ?? 'Ride service is currently closed. Operating hours: 6:00 AM – 11:00 PM IST.'));
+
+    return [
+        'enabled' => $closedReason === null,
+        'manual_enabled' => $manualEnabled,
+        'schedule_enabled' => $scheduleEnabled,
+        'open_time_ist' => $openTime,
+        'close_time_ist' => $closeTime,
+        'current_time_ist' => $nowIst->format('H:i'),
+        'closed_reason' => $closedReason,
+        'message_mr' => $msgMr,
+        'message_en' => $msgEn,
+    ];
+}
+
 function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
     $cacheKey = 'hc_landmarks_v1_' . ($activeOnly ? '1' : '0');
     if (function_exists('apcu_fetch')) {
@@ -201,6 +263,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'social_links' => hc_decode_json_array((string)($cfg['social_links_json'] ?? ''), $defaultSocial),
         'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),
         'ride_cancel_reasons' => hc_decode_json_array((string)($cfg['ride_cancel_reasons_json'] ?? ''), $defaultCancelReasons),
+        'rides_service' => hc_get_rides_service_status($db),
         'bazaar_delivery' => $deliveryCfg,
         'landmarks' => hc_get_landmarks($db, true),
         'transport_catalog' => hc_get_transport_catalog($db, null, true),

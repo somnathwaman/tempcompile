@@ -750,12 +750,16 @@ function hc_partner_config_data(PDO $db, int $pid): array {
     $passAmount = (float)hc_partner_get_flag($db, 'captain_daily_pass_amount_inr', '20');
     $radiusKm = max(0.5, (float)hc_partner_get_flag($db, 'captain_dispatch_radius_km', '3.0'));
     $hasPass = hc_partner_has_active_pass($db, $pid);
+    $rideStatus = function_exists('hc_get_rides_service_status')
+        ? hc_get_rides_service_status($db)
+        : ['enabled' => true];
     return [
         'daily_pass_enabled' => $passEnabled,
         'daily_pass_amount_inr' => $passAmount,
         'dispatch_radius_km' => $radiusKm,
         'has_active_pass_today' => $hasPass,
-        'can_go_online' => !$passEnabled || $hasPass,
+        'can_go_online' => (!$passEnabled || $hasPass) && !empty($rideStatus['enabled']),
+        'rides_service' => $rideStatus,
     ];
 }
 
@@ -1838,6 +1842,12 @@ function hc_partner_toggle_duty(array $partner): void {
     $lng = isset($body['lng']) ? (float)$body['lng'] : ($partner['last_lng'] !== null ? (float)$partner['last_lng'] : 77.1494);
 
     if ($isOnline === 1 && in_array($partner['role'], HC_RIDER_ROLES, true)) {
+        if (function_exists('hc_get_rides_service_status')) {
+            $rideStatus = hc_get_rides_service_status($db);
+            if (!$rideStatus['enabled']) {
+                errorResponse($rideStatus['message_mr'] ?: $rideStatus['message_en'], 503);
+            }
+        }
         $cfg = hc_partner_config_data($db, $pid);
         if (!$cfg['can_go_online']) {
             errorResponse('Daily ₹' . (int)$cfg['daily_pass_amount_inr'] . ' pass required to go online today.', 402);
@@ -1873,6 +1883,13 @@ function hc_partner_toggle_duty(array $partner): void {
 // Public bridge for Consumer App map markers
 function hc_partner_online_captains(): void {
     $db = getDB();
+    if (function_exists('hc_get_rides_service_status')) {
+        $rideStatus = hc_get_rides_service_status($db);
+        if (!$rideStatus['enabled']) {
+            successResponse([]);
+            return;
+        }
+    }
     $type = getQueryParam('role');
     $aliasMap = [
         'captain_bike' => 'bike_rider',
