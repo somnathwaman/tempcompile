@@ -25,27 +25,50 @@ class PartnerRepository @Inject constructor(
     }
 
     data class PartnerCachedSnapshot(
+        @com.google.gson.annotations.SerializedName("dashboard")
         val dashboard: PartnerDashboardData? = null,
+        @com.google.gson.annotations.SerializedName("earnings")
         val earnings: PartnerEarningsData? = null,
-        val listings: List<PartnerListingItem> = emptyList(),
-        val products: List<PartnerProductItem> = emptyList(),
-        val fleet: List<PartnerFleetVehicle> = emptyList(),
-        val rateCard: List<PartnerRateItem> = emptyList(),
-        val realEstateListings: List<PartnerRealEstateItem> = emptyList(),
-        val oldProducts: List<PartnerSellOldItem> = emptyList(),
-        val oldCategories: List<PartnerOldCategoryDto> = emptyList()
+        @com.google.gson.annotations.SerializedName("listings")
+        val listings: List<PartnerListingItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("products")
+        val products: List<PartnerProductItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("fleet")
+        val fleet: List<PartnerFleetVehicle>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("rateCard")
+        val rateCard: List<PartnerRateItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("realEstateListings")
+        val realEstateListings: List<PartnerRealEstateItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("oldProducts")
+        val oldProducts: List<PartnerSellOldItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("oldCategories")
+        val oldCategories: List<PartnerOldCategoryDto>? = emptyList()
     )
 
     fun loadCachedSnapshot(): PartnerCachedSnapshot? {
         return runCatching {
-            val raw = cachePrefs.getString("snapshot", null) ?: return null
-            cacheGson.fromJson(raw, PartnerCachedSnapshot::class.java)
+            val raw = cachePrefs.getString("snapshot_v2", null) ?: return null
+            val parsed = cacheGson.fromJson(raw, PartnerCachedSnapshot::class.java) ?: return null
+            PartnerCachedSnapshot(
+                dashboard = parsed.dashboard,
+                earnings = parsed.earnings,
+                listings = parsed.listings.orEmpty(),
+                products = parsed.products.orEmpty(),
+                fleet = parsed.fleet.orEmpty(),
+                rateCard = parsed.rateCard.orEmpty(),
+                realEstateListings = parsed.realEstateListings.orEmpty(),
+                oldProducts = parsed.oldProducts.orEmpty(),
+                oldCategories = parsed.oldCategories.orEmpty()
+            )
         }.getOrNull()
     }
 
     fun saveCachedSnapshot(snapshot: PartnerCachedSnapshot) {
         runCatching {
-            cachePrefs.edit().putString("snapshot", cacheGson.toJson(snapshot)).apply()
+            cachePrefs.edit()
+                .remove("snapshot")
+                .putString("snapshot_v2", cacheGson.toJson(snapshot))
+                .apply()
         }
     }
 

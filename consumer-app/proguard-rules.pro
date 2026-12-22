@@ -27,6 +27,12 @@
 -keep class com.hingoli.core.model.** { *; }
 -keep class com.hingoli.core.ads.** { *; }
 -keep class com.hingoli.core.config.** { *; }
+-keep class com.hingoli.hub.data.repository.SharedDataRepository$HomeExtrasCache { *; }
+-keep class com.hingoli.hub.data.repository.SharedDataRepository$CachedBanners { *; }
+-keep class com.hingoli.hub.data.repository.SharedDataRepository$CachedPrefetchData { *; }
+-keep class com.hingoli.hub.data.repository.** {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 
 # ==================== RETROFIT ====================
 -dontwarn retrofit2.**

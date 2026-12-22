@@ -86,13 +86,17 @@ class HomeViewModel @Inject constructor(
         currentCity = city
         viewModelScope.launch {
             // 1. Instant stale-while-revalidate: hydrate ALL disk caches on frame 1 (ZERO spinner if cached!)
-            sharedDataRepository.loadHomeExtrasCache()?.let { cached ->
-                _uiState.value = _uiState.value.copy(
-                    popularBusinesses = cached.popularBusinesses.ifEmpty { _uiState.value.popularBusinesses },
-                    featuredPlots = cached.featuredPlots.ifEmpty { _uiState.value.featuredPlots },
-                    sellOldItems = cached.sellOldItems.ifEmpty { _uiState.value.sellOldItems },
-                    liveTickerItems = cached.liveTickerItems.ifEmpty { _uiState.value.liveTickerItems }
-                )
+            runCatching {
+                sharedDataRepository.loadHomeExtrasCache()?.let { cached ->
+                    _uiState.value = _uiState.value.copy(
+                        popularBusinesses = cached.popularBusinesses.orEmpty().ifEmpty { _uiState.value.popularBusinesses },
+                        featuredPlots = cached.featuredPlots.orEmpty().ifEmpty { _uiState.value.featuredPlots },
+                        sellOldItems = cached.sellOldItems.orEmpty().ifEmpty { _uiState.value.sellOldItems },
+                        liveTickerItems = cached.liveTickerItems.orEmpty().ifEmpty { _uiState.value.liveTickerItems }
+                    )
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "Skipped corrupt home extras cache: ${e.message}")
             }
             if (sharedDataRepository.hydrateCacheFromDisk()) {
                 loadFromCache()

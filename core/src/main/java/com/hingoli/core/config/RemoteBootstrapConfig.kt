@@ -128,7 +128,7 @@ data class RemoteTransportItem(
  */
 object HingoliRemoteConfigStore {
     private const val PREFS_NAME = "hc_remote_config_prefs"
-    private const val KEY_JSON = "bootstrap_json"
+    private const val KEY_JSON = "bootstrap_json_v2"
     private val gson = Gson()
 
     private val _state = MutableStateFlow(RemoteBootstrapData())

@@ -118,21 +118,23 @@ class PartnerViewModel @Inject constructor(
             }
             if (loggedIn) {
                 // Instant stale-while-revalidate: hydrate cached Partner snapshot immediately!
-                repo.loadCachedSnapshot()?.let { snap ->
-                    _uiState.update { s ->
-                        s.copy(
-                            dashboard = snap.dashboard ?: s.dashboard,
-                            profile = snap.dashboard?.profile ?: s.profile,
-                            selectedRole = snap.dashboard?.profile?.roleEnum ?: s.selectedRole,
-                            earnings = snap.earnings ?: s.earnings,
-                            listings = snap.listings.ifEmpty { s.listings },
-                            products = snap.products.ifEmpty { s.products },
-                            fleet = snap.fleet.ifEmpty { s.fleet },
-                            rateCard = snap.rateCard.ifEmpty { s.rateCard },
-                            realEstateListings = snap.realEstateListings.ifEmpty { s.realEstateListings },
-                            oldProducts = snap.oldProducts.ifEmpty { s.oldProducts },
-                            oldCategories = snap.oldCategories.ifEmpty { s.oldCategories }
-                        )
+                runCatching {
+                    repo.loadCachedSnapshot()?.let { snap ->
+                        _uiState.update { s ->
+                            s.copy(
+                                dashboard = snap.dashboard ?: s.dashboard,
+                                profile = snap.dashboard?.profile ?: s.profile,
+                                selectedRole = snap.dashboard?.profile?.roleEnum ?: s.selectedRole,
+                                earnings = snap.earnings ?: s.earnings,
+                                listings = snap.listings.orEmpty().ifEmpty { s.listings },
+                                products = snap.products.orEmpty().ifEmpty { s.products },
+                                fleet = snap.fleet.orEmpty().ifEmpty { s.fleet },
+                                rateCard = snap.rateCard.orEmpty().ifEmpty { s.rateCard },
+                                realEstateListings = snap.realEstateListings.orEmpty().ifEmpty { s.realEstateListings },
+                                oldProducts = snap.oldProducts.orEmpty().ifEmpty { s.oldProducts },
+                                oldCategories = snap.oldCategories.orEmpty().ifEmpty { s.oldCategories }
+                            )
+                        }
                     }
                 }
                 refreshAll()

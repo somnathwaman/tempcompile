@@ -51,12 +51,12 @@ class SharedDataRepository @Inject constructor(
     
     companion object {
         private val LAST_BANNERS_FETCH = longPreferencesKey("last_banners_fetch")
-        private val CACHED_BANNERS_JSON = stringPreferencesKey("cached_banners_json")
+        private val CACHED_BANNERS_JSON = stringPreferencesKey("cached_banners_json_v2")
         private const val BANNER_CACHE_DURATION_MS = 24 * 60 * 60 * 1000L // 24-hour banner cache (stale-while-revalidate)
         
         // Offline / instant cold-start mode: persist full prefetch data
         private val LAST_PREFETCH_TIME = longPreferencesKey("last_prefetch_time")
-        private val PREFETCH_DATA_JSON = stringPreferencesKey("prefetch_data_json")
+        private val PREFETCH_DATA_JSON = stringPreferencesKey("prefetch_data_json_v2")
         private const val OFFLINE_CACHE_DURATION_MS = 7 * 24 * 60 * 60 * 1000L // 7 days stale-while-revalidate disk snapshot
     }
     
@@ -393,7 +393,7 @@ class SharedDataRepository @Inject constructor(
             if (now - lastFetch < BANNER_CACHE_DURATION_MS) {
                 val json = prefs[CACHED_BANNERS_JSON] ?: return null
                 val cached = gson.fromJson(json, CachedBanners::class.java)
-                return cached.banners
+                return cached?.banners?.takeIf { it.isNotEmpty() }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error loading banners from cache: ${e.message}")
@@ -413,17 +413,24 @@ class SharedDataRepository @Inject constructor(
         }
     }
     
-    private data class CachedBanners(val banners: Map<String, List<Banner>>)
+    private data class CachedBanners(
+        @com.google.gson.annotations.SerializedName("banners")
+        val banners: Map<String, List<Banner>>? = null
+    )
     
     // ==================== Offline Mode Cache ====================
     
     // ==================== Stale-While-Revalidate Disk Hydration ====================
 
     data class HomeExtrasCache(
-        val popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem> = emptyList(),
-        val featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem> = emptyList(),
-        val sellOldItems: List<com.hingoli.hub.data.model.SellOldItem> = emptyList(),
-        val liveTickerItems: List<com.hingoli.hub.data.model.CityLiveRateItem> = emptyList()
+        @com.google.gson.annotations.SerializedName("popularBusinesses")
+        val popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("featuredPlots")
+        val featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("sellOldItems")
+        val sellOldItems: List<com.hingoli.hub.data.model.SellOldItem>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("liveTickerItems")
+        val liveTickerItems: List<com.hingoli.hub.data.model.CityLiveRateItem>? = emptyList()
     )
 
     private val homeExtrasPrefs by lazy {
@@ -432,8 +439,14 @@ class SharedDataRepository @Inject constructor(
 
     fun loadHomeExtrasCache(): HomeExtrasCache? {
         return runCatching {
-            val raw = homeExtrasPrefs.getString("json", null) ?: return null
-            gson.fromJson(raw, HomeExtrasCache::class.java)
+            val raw = homeExtrasPrefs.getString("json_v2", null) ?: return null
+            val parsed = gson.fromJson(raw, HomeExtrasCache::class.java) ?: return null
+            HomeExtrasCache(
+                popularBusinesses = parsed.popularBusinesses.orEmpty(),
+                featuredPlots = parsed.featuredPlots.orEmpty(),
+                sellOldItems = parsed.sellOldItems.orEmpty(),
+                liveTickerItems = parsed.liveTickerItems.orEmpty()
+            )
         }.getOrNull()
     }
 
@@ -446,12 +459,15 @@ class SharedDataRepository @Inject constructor(
         runCatching {
             val existing = loadHomeExtrasCache() ?: HomeExtrasCache()
             val merged = existing.copy(
-                popularBusinesses = popularBusinesses ?: existing.popularBusinesses,
-                featuredPlots = featuredPlots ?: existing.featuredPlots,
-                sellOldItems = sellOldItems ?: existing.sellOldItems,
-                liveTickerItems = liveTickerItems ?: existing.liveTickerItems
+                popularBusinesses = popularBusinesses ?: existing.popularBusinesses.orEmpty(),
+                featuredPlots = featuredPlots ?: existing.featuredPlots.orEmpty(),
+                sellOldItems = sellOldItems ?: existing.sellOldItems.orEmpty(),
+                liveTickerItems = liveTickerItems ?: existing.liveTickerItems.orEmpty()
             )
-            homeExtrasPrefs.edit().putString("json", gson.toJson(merged)).apply()
+            homeExtrasPrefs.edit()
+                .remove("json")
+                .putString("json_v2", gson.toJson(merged))
+                .apply()
         }
     }
 
@@ -509,17 +525,29 @@ class SharedDataRepository @Inject constructor(
      * Data class for persisting full prefetch data to DataStore for instant cold start & offline mode
      */
     private data class CachedPrefetchData(
-        val servicesListings: List<Listing> = emptyList(),
-        val businessListings: List<Listing> = emptyList(),
-        val jobsListings: List<Listing> = emptyList(),
-        val shopProducts: List<ShopProduct> = emptyList(),
-        val oldProducts: List<ShopProduct> = emptyList(),
-        val cities: List<City> = emptyList(),
+        @com.google.gson.annotations.SerializedName("servicesListings")
+        val servicesListings: List<Listing>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("businessListings")
+        val businessListings: List<Listing>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("jobsListings")
+        val jobsListings: List<Listing>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("shopProducts")
+        val shopProducts: List<ShopProduct>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("oldProducts")
+        val oldProducts: List<ShopProduct>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("cities")
+        val cities: List<City>? = emptyList(),
+        @com.google.gson.annotations.SerializedName("servicesCategories")
         val servicesCategories: List<Category>? = null,
+        @com.google.gson.annotations.SerializedName("businessCategories")
         val businessCategories: List<Category>? = null,
+        @com.google.gson.annotations.SerializedName("jobsCategories")
         val jobsCategories: List<Category>? = null,
+        @com.google.gson.annotations.SerializedName("oldCategories")
         val oldCategories: List<OldCategory>? = null,
+        @com.google.gson.annotations.SerializedName("subcategoriesByParent")
         val subcategoriesByParent: Map<Int, List<Category>>? = null,
+        @com.google.gson.annotations.SerializedName("oldSubcategoriesByParent")
         val oldSubcategoriesByParent: Map<Int, List<OldCategory>>? = null
     )
     
@@ -536,14 +564,20 @@ class SharedDataRepository @Inject constructor(
             if (now - lastPrefetch < OFFLINE_CACHE_DURATION_MS) {
                 val json = prefs[PREFETCH_DATA_JSON] ?: return false
                 val cached = gson.fromJson(json, CachedPrefetchData::class.java) ?: return false
+                val svcList = cached.servicesListings.orEmpty()
+                val bizList = cached.businessListings.orEmpty()
+                val jobsList = cached.jobsListings.orEmpty()
+                val shopList = cached.shopProducts.orEmpty()
+                val oldList = cached.oldProducts.orEmpty()
+                val cityList = cached.cities.orEmpty()
                 
                 // Restore listings, products, cities & all categories/subcategories
-                if (cached.servicesListings.isNotEmpty()) _servicesListings.value = cached.servicesListings
-                if (cached.businessListings.isNotEmpty()) _businessListings.value = cached.businessListings
-                if (cached.jobsListings.isNotEmpty()) _jobsListings.value = cached.jobsListings
-                if (cached.shopProducts.isNotEmpty()) _shopProducts.value = cached.shopProducts
-                if (cached.oldProducts.isNotEmpty()) _oldProducts.value = cached.oldProducts
-                if (cached.cities.isNotEmpty()) _cities.value = cached.cities
+                if (svcList.isNotEmpty()) _servicesListings.value = svcList
+                if (bizList.isNotEmpty()) _businessListings.value = bizList
+                if (jobsList.isNotEmpty()) _jobsListings.value = jobsList
+                if (shopList.isNotEmpty()) _shopProducts.value = shopList
+                if (oldList.isNotEmpty()) _oldProducts.value = oldList
+                if (cityList.isNotEmpty()) _cities.value = cityList
                 cached.servicesCategories?.takeIf { it.isNotEmpty() }?.let { _servicesCategories.value = it }
                 cached.businessCategories?.takeIf { it.isNotEmpty() }?.let { _businessCategories.value = it }
                 cached.jobsCategories?.takeIf { it.isNotEmpty() }?.let { _jobsCategories.value = it }
@@ -552,8 +586,8 @@ class SharedDataRepository @Inject constructor(
                 cached.oldSubcategoriesByParent?.takeIf { it.isNotEmpty() }?.let { _oldSubcategoriesByParent.value = it }
                 
                 lastFetchTime = lastPrefetch
-                Log.d(TAG, "Hydrated disk cache: ${cached.servicesListings.size} services, ${cached.servicesCategories?.size ?: 0} svc cats, ${cached.shopProducts.size} products")
-                return cached.servicesListings.isNotEmpty() || cached.shopProducts.isNotEmpty() || !cached.servicesCategories.isNullOrEmpty()
+                Log.d(TAG, "Hydrated disk cache: ${svcList.size} services, ${cached.servicesCategories?.size ?: 0} svc cats, ${shopList.size} products")
+                return svcList.isNotEmpty() || shopList.isNotEmpty() || !cached.servicesCategories.isNullOrEmpty()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error loading prefetch from cache: ${e.message}")

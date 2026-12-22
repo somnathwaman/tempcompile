@@ -14,6 +14,10 @@
 -keep class com.hingoli.core.model.** { *; }
 -keep class com.hingoli.core.ads.** { *; }
 -keep class com.hingoli.core.config.** { *; }
+-keep class com.hingoli.delivery.data.repository.PartnerRepository$PartnerCachedSnapshot { *; }
+-keep class com.hingoli.delivery.data.repository.** {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
