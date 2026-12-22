@@ -22,16 +22,56 @@
   position: sticky;
   top: 0;
   z-index: 1000;
+  width: 100%;
+  margin: 0;
+  padding: 0;
   background: linear-gradient(90deg, var(--hcs-brand-dark) 0%, var(--hcs-brand) 100%);
   color: #FFFFFF;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.16);
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.4;
+}
+
+.hcs-header *, .hcs-footer *, .hcs-drawer * {
+  box-sizing: border-box;
+}
+
+/* Homepage slim utility strip below search (keeps top header 100% identical to every page) */
+.hcs-hero-utils,
+.hcs-subtools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hcs-subtool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hcs-subtool-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .hcs-header-inner {
   max-width: 1200px;
   margin: 0 auto;
   padding: 10px 16px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -323,11 +363,129 @@
 }
 
 /* Offset legacy .page-hero spacing on static pages now using sticky header */
-.hcs-upgraded .page-hero {
+.hcs-upgraded .page-hero,
+.hcs-header + .page-hero,
+.hcs-header + .header {
   padding-top: 48px !important;
   padding-bottom: 44px !important;
 }
 
+/* Reset legal-page hero spacing when unified header sits above it */
+.hcs-header + div.header {
+  margin-top: 0 !important;
+}
+
+/* Prevent legacy styles.css rules from altering the unified header or footer */
+header.hcs-header {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 60px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: linear-gradient(90deg, var(--hcs-brand-dark) 0%, var(--hcs-brand) 100%) !important;
+  z-index: 1000 !important;
+}
+
+header.hcs-header * {
+  box-sizing: border-box !important;
+}
+
+footer.hcs-footer {
+  width: 100% !important;
+  text-align: left !important;
+  background: var(--hcs-navy) !important;
+}
+
+/* Compact utility row inside homepage search strip (keeps top header 100% identical) */
+.hcs-subtools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hcs-subtool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.hcs-subtool-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Hard-scope header & footer resets so legacy styles.css/inline rules never leak */
+header.hcs-header,
+header.hcs-header * {
+  box-sizing: border-box;
+}
+header.hcs-header {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  height: auto;
+  min-height: 58px;
+}
+header.hcs-header .hcs-nav a,
+header.hcs-header .hcs-brand,
+header.hcs-header .hcs-btn-app {
+  text-decoration: none !important;
+}
+footer.hcs-footer,
+footer.hcs-footer * {
+  box-sizing: border-box;
+}
+footer.hcs-footer {
+  text-align: left !important;
+}
+footer.hcs-footer ul {
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+footer.hcs-footer a {
+  text-decoration: none !important;
+}
+
+/* Homepage sub-hero utility bar (Location, Cart, Language) */
+.hcs-subtools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hcs-subtools .hcs-tool-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+}
+.auth-page {
+  min-height: calc(100vh - 64px) !important;
+  padding-top: 32px !important;
+  padding-bottom: 32px !important;
+}
 /* Quick link strip shown below homepage hero/search */
 .hcs-quick-strip {
   display: flex;

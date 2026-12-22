@@ -1,12 +1,14 @@
-/* Hingoli Connect — Unified Navigation & Footer Injector
- * Guarantees ONE identical header, mobile drawer, and footer across every page.
+/* Hingoli Connect — Unified Navigation & Footer Runtime Helper
+ * Single canonical menu shared by ALL static, app, legal, and SEO pages.
+ * Highlights the active nav link, wires the shared mobile drawer, and replaces
+ * any stray legacy header/footer if encountered.
  */
 (function () {
   const TRACK_APP_URL = 'https://hingoliconnect.in/r/google-seo';
 
   const NAV_ITEMS = [
     { href: '/', label: 'Home', match: (p) => p === '/' || p === '/index.html' },
-    { href: '/explore', label: 'Directory', match: (p) => p.startsWith('/explore') || p.startsWith('/hingoli/') || p.startsWith('/business/') || p.startsWith('/service/') || p.startsWith('/job/') || p.startsWith('/listings') || p.startsWith('/directory') },
+    { href: '/explore', label: 'Directory', match: (p) => p.startsWith('/explore') || p.startsWith('/hingoli/') || p.startsWith('/business/') || p.startsWith('/service/') || p.startsWith('/job/') || p.startsWith('/listings') || p.startsWith('/directory') || p.startsWith('/listing') },
     { href: '/hingoli-auto-bike-cab-booking', label: 'Auto & Cab', match: (p) => p.startsWith('/hingoli-auto-bike-cab-booking') || p === '/auto' },
     { href: '/hingoli-live-rates', label: 'Live Rates', match: (p) => p.startsWith('/hingoli-live-rates') },
     { href: '/hingoli-xerox-print-delivery', label: 'Xerox & Print', match: (p) => p.startsWith('/hingoli-xerox-print-delivery') },
@@ -16,8 +18,8 @@
 
   function buildNavLinks(path) {
     return NAV_ITEMS.map((item) => {
-      const active = item.match(path) ? ' is-active' : '';
-      return `<a href="${item.href}" class="${active.trim()}">${item.label}</a>`;
+      const cls = item.match(path) ? ' class="is-active"' : '';
+      return `<a href="${item.href}"${cls}>${item.label}</a>`;
     }).join('');
   }
 
@@ -109,10 +111,27 @@
       </div>`;
   }
 
+  function highlightActive(container, path) {
+    if (!container) return;
+    container.querySelectorAll('a').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      const item = NAV_ITEMS.find((n) => n.href === href);
+      if (item && item.match(path)) {
+        a.classList.add('is-active');
+      } else if (item) {
+        a.classList.remove('is-active');
+      }
+    });
+  }
+
   function wireDrawer(backdrop) {
     const open = () => backdrop.classList.add('open');
     const close = () => backdrop.classList.remove('open');
-    document.querySelectorAll('[data-hcs-open]').forEach((b) => b.addEventListener('click', open));
+    document.querySelectorAll('[data-hcs-open]').forEach((b) => {
+      if (b.dataset.hcsBound) return;
+      b.dataset.hcsBound = '1';
+      b.addEventListener('click', open);
+    });
     backdrop.querySelectorAll('[data-hcs-close]').forEach((b) => b.addEventListener('click', close));
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -127,37 +146,41 @@
     const path = window.location.pathname || '/';
     document.body.classList.add('hcs-upgraded');
 
-    // Remove duplicate legacy mobile menu drawers on static pages
-    const legacyMobile = document.getElementById('mobileMenu');
-    if (legacyMobile) legacyMobile.remove();
+    // Remove any legacy duplicate mobile drawers
+    document.querySelectorAll('#mobileMenu, #hcMobileDrawer').forEach((el) => el.remove());
 
-    // Ensure unified header (upgrade existing legacy <header class="header"> or wire existing .hcs-header)
-    let header = document.querySelector('header.hcs-header');
+    // Enforce unified header (never leave a legacy header or mismatched action bar)
+    let header = document.querySelector('header.hcs-header[data-hc-unified="1"]');
     if (!header) {
-      const legacyHeader = document.querySelector('header.header');
-      if (legacyHeader) {
-        header = document.createElement('header');
-        header.className = 'hcs-header';
-        header.innerHTML = buildHeaderHtml(path);
-        legacyHeader.replaceWith(header);
-      }
-    } else if (!header.querySelector('[data-hcs-open]')) {
+      const oldHeader = document.querySelector('header.hcs-header, header.header, header.hc-topbar');
+      header = document.createElement('header');
+      header.className = 'hcs-header';
+      header.setAttribute('data-hc-unified', '1');
       header.innerHTML = buildHeaderHtml(path);
+      if (oldHeader) {
+        oldHeader.replaceWith(header);
+      } else {
+        document.body.insertBefore(header, document.body.firstChild);
+      }
     }
+    highlightActive(header.querySelector('.hcs-nav'), path);
 
-    // Ensure unified footer (upgrade legacy footer or skip if already .hcs-footer)
-    let footer = document.querySelector('footer.hcs-footer');
+    // Enforce unified footer
+    let footer = document.querySelector('footer.hcs-footer[data-hc-unified="1"]');
     if (!footer) {
-      const legacyFooter = document.querySelector('footer');
-      if (legacyFooter) {
-        footer = document.createElement('footer');
-        footer.className = 'hcs-footer';
-        footer.innerHTML = buildFooterHtml();
-        legacyFooter.replaceWith(footer);
+      const oldFooter = document.querySelector('footer');
+      footer = document.createElement('footer');
+      footer.className = 'hcs-footer';
+      footer.setAttribute('data-hc-unified', '1');
+      footer.innerHTML = buildFooterHtml();
+      if (oldFooter) {
+        oldFooter.replaceWith(footer);
+      } else {
+        document.body.appendChild(footer);
       }
     }
 
-    // Ensure unified mobile drawer
+    // Unified slide-in mobile drawer
     let backdrop = document.getElementById('hcsDrawerBackdrop');
     if (!backdrop) {
       backdrop = document.createElement('div');

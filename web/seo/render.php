@@ -65,6 +65,15 @@ function hc_render_shell(array $meta, string $bodyHtml): void {
         http_response_code((int)$meta['status']);
     }
 
+    $headerPartial = @file_get_contents('/var/www/hingoliconnect/partials/header.html');
+    $footerPartial = @file_get_contents('/var/www/hingoliconnect/partials/footer.html');
+    if ($headerPartial === false || trim($headerPartial) === '') {
+        $headerPartial = '<header class="hcs-header" data-hc-unified="1"><div class="hcs-header-inner"><a href="/" class="hcs-brand"><img src="/images/logo.png" alt="Hingoli Connect"><div class="hcs-brand-text"><strong>Hingoli Connect</strong><span>हिंगोली कनेक्ट • Super App</span></div></a><nav class="hcs-nav" aria-label="Main Navigation"><a href="/">Home</a><a href="/explore">Directory</a><a href="/hingoli-auto-bike-cab-booking">Auto &amp; Cab</a><a href="/hingoli-live-rates">Live Rates</a><a href="/hingoli-xerox-print-delivery">Xerox &amp; Print</a><a href="/about.html">About</a><a href="/contact.html">Contact</a></nav><div class="hcs-actions"><a href="' . $track . '" class="hcs-btn-app" rel="nofollow sponsored">Get App</a><button type="button" class="hcs-burger" data-hcs-open aria-label="Open menu">☰</button></div></div></header>';
+    }
+    if ($footerPartial === false || trim($footerPartial) === '') {
+        $footerPartial = '<footer class="hcs-footer" data-hc-unified="1"><div class="hcs-footer-bottom"><span>© 2026 Hingoli Connect (hingoliconnect.in). All rights reserved.</span></div></footer>';
+    }
+
     echo <<<HTML
 <!doctype html>
 <html lang="mr-IN">
@@ -89,7 +98,7 @@ function hc_render_shell(array $meta, string $bodyHtml): void {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/hc-shell.css?v=20261222a">
+<link rel="stylesheet" href="/css/hc-shell.css?v=20261222b">
 {$jsonLdHtml}<style>
 :root{--brand:#0B63B8;--accent:#FACC15;--bg:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#475569;--border:#E2E8F0;--green:#16A34A;--blue:#1D4ED8;}
 *{box-sizing:border-box}
@@ -137,30 +146,7 @@ h2.sec{font-size:18px;margin:22px 0 10px}
 </style>
 </head>
 <body>
-<header class="hcs-header">
-  <div class="hcs-header-inner">
-    <a href="/" class="hcs-brand">
-      <img src="/images/logo.png" alt="Hingoli Connect">
-      <div class="hcs-brand-text">
-        <strong>Hingoli Connect</strong>
-        <span>हिंगोली कनेक्ट • Super App</span>
-      </div>
-    </a>
-    <nav class="hcs-nav" aria-label="Main Navigation">
-      <a href="/">Home</a>
-      <a href="/explore">Directory</a>
-      <a href="/hingoli-auto-bike-cab-booking">Auto &amp; Cab</a>
-      <a href="/hingoli-live-rates">Live Rates</a>
-      <a href="/hingoli-xerox-print-delivery">Xerox &amp; Print</a>
-      <a href="/about.html">About</a>
-      <a href="/contact.html">Contact</a>
-    </nav>
-    <div class="hcs-actions">
-      <a class="hcs-btn-app" href="{$track}" rel="nofollow sponsored">Get App</a>
-      <button type="button" class="hcs-burger" data-hcs-open aria-label="Open menu">☰</button>
-    </div>
-  </div>
-</header>
+{$headerPartial}
 <main class="wrap">
 {$bodyHtml}
 <section class="cta-box">
@@ -171,58 +157,12 @@ h2.sec{font-size:18px;margin:22px 0 10px}
   <a class="btn-app" href="{$track}" rel="nofollow sponsored">Download Free on Play Store →</a>
 </section>
 </main>
-<footer class="hcs-footer">
-  <div class="hcs-footer-inner">
-    <div class="hcs-footer-brand">
-      <a href="/" class="hcs-brand">
-        <img src="/images/logo.png" alt="Hingoli Connect">
-        <div class="hcs-brand-text">
-          <strong>Hingoli Connect</strong>
-          <span>हिंगोली कनेक्ट • Hingoli, MH</span>
-        </div>
-      </a>
-      <p>Hingoli's local super app for verified businesses, home services, bike/auto/cab rides, bazaar shopping, jobs, real estate, xerox delivery &amp; daily mandi rates.</p>
-      <a href="{$track}" class="hcs-btn-app" rel="nofollow sponsored">Download on Play Store →</a>
-    </div>
-    <div>
-      <h4>Explore Hingoli</h4>
-      <ul>
-        <li><a href="/explore">All Categories &amp; Directory</a></li>
-        <li><a href="/hingoli-auto-bike-cab-booking">Auto, Bike &amp; Cab Fares</a></li>
-        <li><a href="/hingoli-live-rates">Today Mandi &amp; Gold Rates</a></li>
-        <li><a href="/hingoli-xerox-print-delivery">Xerox &amp; Print Delivery</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Company</h4>
-      <ul>
-        <li><a href="/">Home</a></li>
-        <li><a href="/about.html">About Us</a></li>
-        <li><a href="/contact.html">Contact Support</a></li>
-        <li><a href="/sitemap.xml">Sitemap</a></li>
-      </ul>
-    </div>
-    <div>
-      <h4>Legal &amp; Help</h4>
-      <ul>
-        <li><a href="/privacy-policy">Privacy Policy</a></li>
-        <li><a href="/terms-of-service">Terms of Service</a></li>
-        <li><a href="/refund-policy">Refund Policy</a></li>
-        <li><a href="/shipping-policy.html">Shipping Policy</a></li>
-        <li><a href="/delete-account">Account Deletion</a></li>
-      </ul>
-    </div>
-  </div>
-  <div class="hcs-footer-bottom">
-    <span>© 2026 Hingoli Connect (hingoliconnect.in). All rights reserved.</span>
-    <span>Hingoli, Maharashtra 431513 • support@hingoliconnect.in</span>
-  </div>
-</footer>
+{$footerPartial}
 <div class="sticky-cta">
   <div><strong>Hingoli Connect App</strong>हिंगोलीतील सर्व सेवा व दुकाने</div>
   <a class="btn-app" href="{$track}" rel="nofollow sponsored">Open in App</a>
 </div>
-<script src="/js/hc-nav.js?v=20261222a" defer></script>
+<script src="/js/hc-nav.js?v=20261222b" defer></script>
 </body>
 </html>
 HTML;
