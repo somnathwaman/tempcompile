@@ -858,6 +858,7 @@ fun CityTransportScreen(
                                 id = "cap_${c.partnerId}",
                                 point = HingoliGeoPoint(c.lat, c.lng, c.name),
                                 isAuto = c.role == "auto_rider" || c.role == "captain_auto",
+                                isBike = c.role == "bike_rider" || c.role == "captain_bike",
                                 headingDeg = 0f,
                                 label = c.businessName?.ifBlank { c.name } ?: c.name,
                                 etaLabel = "Live • ${c.vehicleType ?: c.role.removePrefix("captain_").removeSuffix("_rider").removeSuffix("_driver").uppercase()} ★${c.rating}"

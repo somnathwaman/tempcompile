@@ -1030,6 +1030,9 @@ fun HingoliMapView(
                     // Show ONLY real live captains from Firebase RTDB / DB (zero dummy vehicles!)
                     val vehiclesToShow = liveCaptains
                     if (showNearbyVehicles && isMapLoaded && vehiclesToShow.isNotEmpty()) {
+                        val bikeIcon = remember(density.density) {
+                            runCatching { BitmapDescriptorFactory.fromBitmap(createBikeMarkerBitmap(density.density)) }.getOrNull()
+                        }
                         val autoIcon = remember(density.density) {
                             runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap(density.density)) }.getOrNull()
                         }
@@ -1047,10 +1050,10 @@ fun HingoliMapView(
                                     rotation = v.headingDeg,
                                     flat = true,
                                     anchor = Offset(0.5f, 0.5f),
-                                    icon = if (v.isAuto) {
-                                        autoIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
-                                    } else {
-                                        cabIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
+                                    icon = when {
+                                        v.isBike -> bikeIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
+                                        v.isAuto -> autoIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
+                                        else -> cabIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)
                                     }
                                 )
                             }
@@ -1176,6 +1179,7 @@ fun HingoliMapView(
                         }
                 ) {
                     val fallbackDensity = LocalDensity.current.density
+                    val fallbackBikeBmp = remember(fallbackDensity) { createBikeMarkerBitmap(fallbackDensity) }
                     val fallbackAutoBmp = remember(fallbackDensity) { createAutoMarkerBitmap(fallbackDensity) }
                     val fallbackCabBmp = remember(fallbackDensity) { createCabMarkerBitmap(fallbackDensity) }
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1258,7 +1262,11 @@ fun HingoliMapView(
                         if (showNearbyVehicles && onRoadNearbyFleet.isNotEmpty()) {
                             onRoadNearbyFleet.forEach { v ->
                                 val vOff = project(v.point, w, h)
-                                val bmp = if (v.isAuto) fallbackAutoBmp else fallbackCabBmp
+                                val bmp = when {
+                                    v.isBike -> fallbackBikeBmp
+                                    v.isAuto -> fallbackAutoBmp
+                                    else -> fallbackCabBmp
+                                }
                                 val nc = drawContext.canvas.nativeCanvas
                                 nc.save()
                                 nc.translate(vOff.x, vOff.y)
@@ -1429,7 +1437,8 @@ data class NearbyMapVehicle(
     val point: HingoliGeoPoint,
     val headingDeg: Float,
     val label: String,
-    val etaLabel: String
+    val etaLabel: String,
+    val isBike: Boolean = false
 )
 
 private val nearbyVehiclesCache = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, List<NearbyMapVehicle>>()
@@ -1589,6 +1598,57 @@ private fun createGoogleBlueDotBitmap(density: Float = 3f): android.graphics.Bit
     // Google Maps primary blue dot (#1A73E8)
     paint.color = android.graphics.Color.parseColor("#1A73E8")
     canvas.drawCircle(cx, cy, size * 0.17f, paint)
+    return bmp
+}
+
+private fun createBikeMarkerBitmap(density: Float = 3f): android.graphics.Bitmap {
+    val scale = (density / 3f).coerceIn(0.85f, 1.25f)
+    val w = (52f * scale).roundToInt().coerceAtLeast(40)
+    val h = (78f * scale).roundToInt().coerceAtLeast(58)
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.scale(w / 52f, h / 78f)
+
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(80, 0, 0, 0)
+    }
+    c.drawRoundRect(android.graphics.RectF(17f, 8f, 37f, 72f), 10f, 10f, shadow)
+
+    // Front & rear tires
+    val tire = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
+    }
+    c.drawRoundRect(android.graphics.RectF(21f, 5f, 31f, 23f), 5f, 5f, tire)
+    c.drawRoundRect(android.graphics.RectF(21f, 53f, 31f, 71f), 5f, 5f, tire)
+
+    // Handlebar
+    val bar = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(30, 41, 59)
+        strokeWidth = 5f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    c.drawLine(8f, 20f, 44f, 20f, bar)
+
+    // Sleek bike body / tank (brand orange-amber)
+    val body = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(249, 115, 22)
+    }
+    c.drawRoundRect(android.graphics.RectF(18f, 20f, 34f, 59f), 8f, 8f, body)
+
+    val rim = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 2f
+        color = android.graphics.Color.argb(235, 255, 255, 255)
+    }
+    c.drawRoundRect(android.graphics.RectF(18f, 20f, 34f, 59f), 8f, 8f, rim)
+
+    // Rider helmet top-down circle
+    val helmet = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(30, 64, 175)
+    }
+    c.drawCircle(26f, 37f, 8.5f, helmet)
+    c.drawCircle(26f, 37f, 8.5f, rim)
+
     return bmp
 }
 
