@@ -8,12 +8,12 @@
 
 | Field | Current Verified Value |
 | :--- | :--- |
-| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • **`v1.0.12` (`versionCode = 12`, Play Console `production` committed `completed` — `commitId=12034862476227159812`, `22.68 MB` signed AAB, Run `#51035276769`, `71a1712`)** |
-| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • **`v2.0.3` (`versionCode = 7`, Play Console `production` committed `completed` — `commitId=03699879531280458413`, `20.88 MB` signed AAB, Run `#51035276769`, `71a1712`)** |
+| **Main App (`:consumer-app`)** | **Hingoli Connect - Super app** (`हिंगोली कनेक्ट` / `com.hingoli.hub`) • **`v1.0.13` (`versionCode = 13`, Play Console `production` committed `completed` — `commitId=10002216677528161793`, `22.72 MB` signed AAB, Run `#51055324803`, `3c49200`)** |
+| **Partner App (`:partner-app`)** | **Hingoli Connect Partner** (`हिंगोली कनेक्ट पार्टनर` / `com.hellohingoli.info`) • **`v2.0.4` (`versionCode = 8`, Play Console `production` committed `completed` — `commitId=02719395655932976616`, `20.93 MB` signed AAB, Run `#51055324803`, `3c49200`)** |
 | **Shared Module (`:core`)** | `com.hingoli.core` (`HingoliConfig`, `HingoliRemoteConfigStore`, `RemoteBootstrapData`, `CoreApiResponse`, `CorePagination`, `HingoliBrandPalette`, `HingoliDeepLink`, `PopupAdModels` / `PopupAdPreferenceStore`, `HingoliTelemetry`) |
 | **SMS Gateway (`sms-gateway/`)** | SMS Gateway (`com.hellohingoli.smsgateway`) • `v1.0` (`versionCode = 1`) |
 | **GitHub Repository & Branch** | [`omwaman1/HINGOLIHUBAPP`](https://github.com/omwaman1/HINGOLIHUBAPP) • `main` *(CI mirror: `somnathwaman/tempcompile`, private)* |
-| **Latest Green Android CI Run** | `Run #51035276769` (`71a1712`, `success`, Release APK + AAB for `1.0.12 (12)` & `2.0.3 (7)`) • Previous Debug in UserDrop: `Run #51008856872` (`31ad355`) |
+| **Latest Green Android CI Run** | `Run #51055324803` (`3c49200`, `success`, Release APK + AAB for `1.0.13 (13)` & `2.0.4 (8)`) • Previous Prod: `Run #51035276769` (`71a1712`) |
 | **Build Mode Preference** | **FAST Debug APK only by default** (`--build-cache --parallel`, `-Xmx4g -XX:+UseParallelGC`, ~4–5 min) on all test tags; run signed Release APK + `.aab` ONLY on `*-release` / `*-prod` tags when user explicitly requests production release |
 | **UserDrop Auto-Sync** | Active (`hc-userdrop-sync.timer`, every 2 min, ETag `304` zero-cost idle polling) running `scripts/sync_userdrop_apks.py` — atomically replaces latest `HingoliConnect-v*.apk` & `HingoliConnectPartner-v*.apk` in `/var/www/userdrop/uploads/` and deletes older APKs per app |
 | **Oracle Workspace Path** | `/home/ubuntu/projects/hingolihubapp` |
@@ -51,6 +51,16 @@
 ---
 
 ## 4. Milestone History
+
+### Milestone 25: Play Console Production Release — Bike Rides, Original 3D Icons & Backend-Driven Assets — Consumer `v1.0.13 (13)` & Partner `v2.0.4 (8)` (2026-12-22)
+- **Production Track Releases (`completed`, Run `#51055324803`):**
+  - `com.hingoli.hub`: **`v1.0.13` (`versionCode = 13`)**, `22.72 MB` signed AAB, Play commit `10002216677528161793` (`en-US` + `mr-IN`).
+  - `com.hellohingoli.info`: **`v2.0.4` (`versionCode = 8`)**, `20.93 MB` signed AAB, Play commit `02719395655932976616` (`en-US` + `mr-IN`).
+- **Included Changes:**
+  - `92fc84a`: Replaced all `ic_rapido_*` assets with original Hingoli Connect 3D isometric WebPs (`ic_hc_auto.webp`, `ic_hc_cab.webp`, `ic_hc_parcel.webp`).
+  - `6267734`: Moved ride/parcel icons to backend-driven `app_config` (`assets.{auto,cab,parcel}_icon_url` in `/config/bootstrap`) and cleaned remaining R2 PNG defaults from `remote_config.php` & `transport_catalog`.
+  - `3c49200` + Migration `033_add_bike_ride_support.sql`: Added full `bike` / `bike_rider` ride support across DB (`partner_profiles.role`, `service_bookings.vehicle_category`, `ride_fare_rules`: ₹15 / 2 km + ₹6/km, 1 pax), live PHP API, `:core`, Consumer App (Bike Ride card + `bikeIconUrl`), and Partner App (Bike Driver onboarding + RTDB `"bike"` channel). Updated `auto` fare rule to **₹20 up to 3 km + ₹10/km** and disabled the 2 example stop overrides.
+  - Upgraded `https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_bike.webp` (`HTTP 200`, `27 KB`) and both local `ic_hc_bike.webp` fallback drawables to the AI-rendered 3D royal-blue/pearl-white commuter bike cutout.
 
 ### Milestone 24: Play Console Production Release — Consumer `v1.0.12 (12)` & Partner `v2.0.3 (7)` + Backend/Battery/Role-Leak Optimizations (2026-12-22)
 - **Production Track Releases (`completed`):**
