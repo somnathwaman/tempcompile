@@ -1127,12 +1127,37 @@ fun HingoliPartnerAppRoot(
                                             tint = if (selected) accent else Color(0xFF64748B),
                                             modifier = Modifier.size(22.dp)
                                         )
-                                    else ->
-                                        Image(
-                                            painter = painterResource(id = drawableRes),
-                                            contentDescription = label,
-                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_hc_bike || drawableRes == R.drawable.ic_hc_auto || drawableRes == R.drawable.ic_hc_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
-                                        )
+                                    else -> {
+                                        val remoteAssets = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets
+                                        val remoteIconUrl = when (drawableRes) {
+                                            R.drawable.ic_hc_bike -> remoteAssets.bikeIconUrl
+                                            R.drawable.ic_hc_auto -> remoteAssets.autoIconUrl
+                                            R.drawable.ic_hc_cab -> remoteAssets.cabIconUrl
+                                            R.drawable.ic_hc_parcel -> remoteAssets.parcelIconUrl
+                                            R.drawable.ic_partner_delivery_boy -> remoteAssets.partnerDeliveryIconUrl
+                                            R.drawable.ic_partner_electrician -> remoteAssets.partnerServiceIconUrl
+                                            R.drawable.ic_partner_shop -> remoteAssets.partnerShopIconUrl
+                                            else -> null
+                                        }
+                                        val fallbackPainter = painterResource(id = drawableRes)
+                                        val iconSize = if (drawableRes == R.drawable.ic_hc_bike || drawableRes == R.drawable.ic_hc_auto || drawableRes == R.drawable.ic_hc_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp
+                                        if (!remoteIconUrl.isNullOrBlank()) {
+                                            coil.compose.AsyncImage(
+                                                model = remoteIconUrl,
+                                                placeholder = fallbackPainter,
+                                                error = fallbackPainter,
+                                                fallback = fallbackPainter,
+                                                contentDescription = label,
+                                                modifier = Modifier.size(iconSize)
+                                            )
+                                        } else {
+                                            Image(
+                                                painter = fallbackPainter,
+                                                contentDescription = label,
+                                                modifier = Modifier.size(iconSize)
+                                            )
+                                        }
+                                    }
                                 }
                                 if (tab == PartnerTab.Print && pendingPrintCount > 0) {
                                     Box(

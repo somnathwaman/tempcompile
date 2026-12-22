@@ -638,12 +638,36 @@ fun PartnerJoinAsLandingScreen(
                                                 ) {
                                                     Box(contentAlignment = Alignment.Center) {
                                                         if (card.drawableRes != null) {
-                                                            Image(
-                                                                painter = painterResource(id = card.drawableRes),
-                                                                contentDescription = card.titleEn,
-                                                                contentScale = ContentScale.Fit,
-                                                                modifier = Modifier.size(46.dp)
-                                                            )
+                                                            val remoteAssets = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets
+                                                            val remoteIconUrl = when (card.drawableRes) {
+                                                                R.drawable.ic_hc_bike -> remoteAssets.bikeIconUrl
+                                                                R.drawable.ic_hc_auto -> remoteAssets.autoIconUrl
+                                                                R.drawable.ic_hc_cab -> remoteAssets.cabIconUrl
+                                                                R.drawable.ic_hc_parcel -> remoteAssets.parcelIconUrl
+                                                                R.drawable.ic_partner_delivery_boy -> remoteAssets.partnerDeliveryIconUrl
+                                                                R.drawable.ic_partner_electrician -> remoteAssets.partnerServiceIconUrl
+                                                                R.drawable.ic_partner_shop -> remoteAssets.partnerShopIconUrl
+                                                                else -> null
+                                                            }
+                                                            val fallbackPainter = painterResource(id = card.drawableRes)
+                                                            if (!remoteIconUrl.isNullOrBlank()) {
+                                                                coil.compose.AsyncImage(
+                                                                    model = remoteIconUrl,
+                                                                    placeholder = fallbackPainter,
+                                                                    error = fallbackPainter,
+                                                                    fallback = fallbackPainter,
+                                                                    contentDescription = card.titleEn,
+                                                                    contentScale = ContentScale.Fit,
+                                                                    modifier = Modifier.size(46.dp)
+                                                                )
+                                                            } else {
+                                                                Image(
+                                                                    painter = fallbackPainter,
+                                                                    contentDescription = card.titleEn,
+                                                                    contentScale = ContentScale.Fit,
+                                                                    modifier = Modifier.size(46.dp)
+                                                                )
+                                                            }
                                                         } else if (card.fallbackIcon != null) {
                                                             Icon(
                                                                 imageVector = card.fallbackIcon,

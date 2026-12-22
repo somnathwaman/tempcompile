@@ -76,7 +76,10 @@ data class RemoteAssetsConfig(
     @SerializedName("bike_icon_url") val bikeIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_bike.webp",
     @SerializedName("auto_icon_url") val autoIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_auto.webp",
     @SerializedName("cab_icon_url") val cabIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_cab.webp",
-    @SerializedName("parcel_icon_url") val parcelIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_parcel.webp"
+    @SerializedName("parcel_icon_url") val parcelIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_parcel.webp",
+    @SerializedName("partner_delivery_icon_url") val partnerDeliveryIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/delivery_boy.webp",
+    @SerializedName("partner_service_icon_url") val partnerServiceIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/electrician.webp",
+    @SerializedName("partner_shop_icon_url") val partnerShopIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/shop.webp"
 )
 
 data class RemoteSocialLink(
