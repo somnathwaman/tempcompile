@@ -21,64 +21,42 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="/css/styles.css?v=20261218c">
+    <link rel="stylesheet" href="/css/hc-shell.css?v=20261222a">
 </head>
 
 <body class="superapp-body">
-    <!-- Ideal Single-Row Desktop Website Header (Text-only nav, zero menu icons) -->
-    <header class="hc-topbar" id="hcTopbar">
-        <div class="hc-topbar-inner">
-            <a href="/" onclick="return app.navigateRoute('/', event)" class="hc-brand">
-                <img src="/images/logo.png" alt="Hingoli Connect - Super app" style="background:#fff;border-radius:10px;padding:2px;">
-                <div>
-                    <div class="hc-brand-title" id="hcHeaderTitle">Hingoli Connect</div>
-                    <div class="hc-brand-sub" id="hcHeaderSub">Super app • Hingoli, MH</div>
+    <!-- Unified Canonical Header (Matches ALL static & SEO pages) -->
+    <header class="hcs-header" id="hcTopbar">
+        <div class="hcs-header-inner">
+            <a href="/" class="hcs-brand">
+                <img src="/images/logo.png" alt="Hingoli Connect">
+                <div class="hcs-brand-text">
+                    <strong id="hcHeaderTitle">Hingoli Connect</strong>
+                    <span id="hcHeaderSub">हिंगोली कनेक्ट • Super App</span>
                 </div>
             </a>
 
-            <!-- Desktop Clean Text-Only Menu (No Icons) -->
-            <nav class="hc-desktop-nav" aria-label="Main Navigation">
-                <a href="/" class="hc-nav-link active" data-route="/" data-tab="home" onclick="return app.navigateRoute('/', event)" data-mr="होम" data-en="Home">Home</a>
-                <a href="/service" class="hc-nav-link" data-route="/service" data-tab="seva" onclick="return app.navigateRoute('/service', event)" data-mr="सेवा" data-en="Services">Services</a>
-                <a href="/shopping" class="hc-nav-link" data-route="/shopping" data-tab="bazaar" onclick="return app.navigateRoute('/shopping', event)" data-mr="शॉपिंग" data-en="Shopping">Shopping</a>
-                <a href="/auto" class="hc-nav-link" data-route="/auto" data-tab="auto" onclick="return app.navigateRoute('/auto', event)" data-mr="ऑटो व कॅब" data-en="Auto &amp; Cab">Auto &amp; Cab</a>
-                <a href="/directory" class="hc-nav-link" data-route="/directory" data-mr="व्यवसाय" data-en="Directory">Directory</a>
-                <a href="/jobs" class="hc-nav-link" data-route="/jobs" data-mr="नोकरी" data-en="Jobs">Jobs</a>
-                <a href="/account" class="hc-nav-link" data-route="/account" data-tab="account" onclick="return app.navigateRoute('/account', event)" data-mr="खाते" data-en="Account">Account</a>
+            <nav class="hcs-nav" aria-label="Main Navigation">
+                <a href="/" class="is-active">Home</a>
+                <a href="/explore">Directory</a>
+                <a href="/hingoli-auto-bike-cab-booking">Auto &amp; Cab</a>
+                <a href="/hingoli-live-rates">Live Rates</a>
+                <a href="/hingoli-xerox-print-delivery">Xerox &amp; Print</a>
+                <a href="/about.html">About</a>
+                <a href="/contact.html">Contact</a>
             </nav>
 
-            <div class="hc-top-actions">
-                <button type="button" class="hc-loc-pill hide-mobile" onclick="app.openLocationModal()" title="Select Hingoli Location">
-                    <span id="headerLocationLabel">Hingoli, MH</span>
-                    <span>▾</span>
+            <div class="hcs-actions">
+                <button type="button" class="hcs-tool-btn hcs-hide-tablet" onclick="app.openLocationModal()" title="Select Hingoli Location">
+                    <span id="headerLocationLabel">Hingoli, MH</span> ▾
                 </button>
-                <a href="/cart" class="hc-pill-btn" title="Shopping Cart">Cart <span id="topCartCount" class="hc-count-badge" style="display:none;">0</span></a>
-                <button type="button" class="hc-pill-btn" id="langToggleBtn" onclick="app.toggleWebsiteLanguage()">मराठी / EN</button>
-                <button type="button" class="hc-hamburger show-mobile" onclick="app.toggleMobileDrawer()" aria-label="Open Menu">☰</button>
+                <a href="/cart.html" class="hcs-tool-btn hcs-hide-tablet" title="Shopping Cart">Cart <span id="topCartCount" class="hc-count-badge" style="display:none;">0</span></a>
+                <button type="button" class="hcs-tool-btn hcs-hide-tablet" id="langToggleBtn" onclick="app.toggleWebsiteLanguage()">मराठी / EN</button>
+                <a href="https://hingoliconnect.in/r/google-seo" class="hcs-btn-app" rel="nofollow sponsored">Get App</a>
+                <button type="button" class="hcs-burger" data-hcs-open aria-label="Open Menu">☰</button>
             </div>
         </div>
     </header>
-
-    <!-- Mobile Slide Drawer -->
-    <div id="hcMobileDrawer" class="mobile-menu" onclick="if(event.target===this)app.toggleMobileDrawer(false)">
-        <div class="mobile-menu-content">
-            <div class="mobile-menu-header">
-                <span style="font-weight: 800; font-size: 15px;">Hingoli Connect - Super app</span>
-                <button type="button" class="mobile-menu-close" onclick="app.toggleMobileDrawer(false)">✕</button>
-            </div>
-            <div class="mobile-menu-links">
-                <a href="/" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/', event)">Home</a>
-                <a href="/service" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/service', event)">Services</a>
-                <a href="/shopping" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/shopping', event)">Shopping (Hingoli Bazaar)</a>
-                <a href="/auto" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/auto', event)">Auto, Cab &amp; Tempo</a>
-                <a href="/directory">Business Directory</a>
-                <a href="/jobs">Jobs in Hingoli</a>
-                <a href="/account" onclick="app.toggleMobileDrawer(false); return app.navigateRoute('/account', event)">Account &amp; City Info</a>
-                <a href="/cart">Shopping Cart</a>
-                <a href="/about">About Us</a>
-                <a href="/contact">Contact Support</a>
-            </div>
-        </div>
-    </div>
 
     <!-- Curved Color Search Strip (Always accessible, color shifts with screen like App) -->
     <section class="hc-hero hc-hero-curved hc-compact-hero" id="hcHero">
@@ -505,19 +483,19 @@
         </div>
     </footer>
 
-    <!-- Mobile Persistent 5-Tab Bottom Bar matching Android App -->
+    <!-- Mobile Persistent 5-Tab Bottom Bar matching Android App Order (Home, Auto, Bazaar, Services, Account) -->
     <nav class="hc-mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
         <button type="button" class="hc-mnav-btn active" data-tab="home" onclick="app.switchMiniApp('home')">
             <span>🏠</span><small data-mr="होम" data-en="Home">होम</small>
         </button>
-        <button type="button" class="hc-mnav-btn" data-tab="seva" onclick="app.switchMiniApp('seva')">
-            <span>🛠️</span><small data-mr="सेवा" data-en="Services">सेवा</small>
+        <button type="button" class="hc-mnav-btn" data-tab="auto" onclick="app.switchMiniApp('auto')">
+            <span>🛺</span><small data-mr="ऑटो" data-en="Auto">ऑटो</small>
         </button>
         <button type="button" class="hc-mnav-btn" data-tab="bazaar" onclick="app.switchMiniApp('bazaar')">
             <span>🛍️</span><small data-mr="बाजार" data-en="Bazaar">बाजार</small>
         </button>
-        <button type="button" class="hc-mnav-btn" data-tab="auto" onclick="app.switchMiniApp('auto')">
-            <span>🛺</span><small data-mr="ऑटो" data-en="Auto">ऑटो</small>
+        <button type="button" class="hc-mnav-btn" data-tab="seva" onclick="app.switchMiniApp('seva')">
+            <span>🛠️</span><small data-mr="सेवा" data-en="Services">सेवा</small>
         </button>
         <button type="button" class="hc-mnav-btn" data-tab="account" onclick="app.switchMiniApp('account')">
             <span>👤</span><small data-mr="खाते" data-en="Account">खाते</small>
@@ -544,6 +522,7 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/js/hc-nav.js?v=20261222a" defer></script>
     <script src="/js/api.js?v=20261218c"></script>
     <script src="/js/components.js?v=20261218c"></script>
     <script src="/js/app.js?v=20261218c"></script>

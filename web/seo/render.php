@@ -85,25 +85,27 @@ function hc_render_shell(array $meta, string $bodyHtml): void {
 <meta name="twitter:title" content="{$title}">
 <meta name="twitter:description" content="{$desc}">
 <meta name="twitter:image" content="{$ogImg}">
+<link rel="icon" type="image/png" href="/images/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/hc-shell.css?v=20261222a">
 {$jsonLdHtml}<style>
-:root{--brand:#1e1b4b;--accent:#f59e0b;--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#475569;--border:#e2e8f0;--green:#16a34a;--blue:#1d4ed8;}
+:root{--brand:#0B63B8;--accent:#FACC15;--bg:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#475569;--border:#E2E8F0;--green:#16A34A;--blue:#1D4ED8;}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;padding-bottom:82px}
+body{margin:0;font-family:'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;padding-bottom:76px}
 a{color:inherit;text-decoration:none}
-.top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px rgba(15,23,42,.15)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
-.brand-dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
 .btn-app{background:var(--accent);color:#0f172a;font-weight:800;font-size:13px;padding:9px 14px;border-radius:999px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .btn-primary{background:var(--brand);color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;display:inline-flex;align-items:center;gap:8px;font-size:14px}
 .btn-green{background:var(--green);color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;display:inline-flex;align-items:center;gap:8px;font-size:14px}
 .btn-outline{background:#fff;border:1px solid var(--border);color:var(--ink);font-weight:700;padding:10px 14px;border-radius:12px;display:inline-flex;align-items:center;gap:6px;font-size:14px}
-.wrap{max-width:1040px;margin:0 auto;padding:16px}
+.wrap{max-width:1100px;margin:0 auto;padding:18px 16px}
 .crumbs{font-size:12.5px;color:var(--muted);margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .crumbs a{color:var(--blue)}
 .hero{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.04);margin-bottom:18px}
 .hero h1{margin:0 0 8px;font-size:clamp(22px,4vw,30px);line-height:1.25}
 .sub{color:var(--muted);font-size:14.5px;margin:0 0 14px}
-.badge{display:inline-block;background:#eef2ff;color:var(--brand);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;margin-bottom:10px}
+.badge{display:inline-block;background:#eff6ff;color:var(--brand);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;margin-bottom:10px}
 .badge-green{background:#dcfce7;color:#166534}
 .badge-amber{background:#fef3c7;color:#92400e}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
@@ -119,30 +121,45 @@ a{color:inherit;text-decoration:none}
 .gallery img{width:100%;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--border);background:#e2e8f0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{background:#fff;border:1px solid var(--border);padding:8px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink)}
-.chip:hover{border-color:var(--brand);background:#eef2ff}
+.chip:hover{border-color:var(--brand);background:#eff6ff}
 .table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--border)}
 .table th,.table td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left;font-size:14px}
 .table th{background:#f1f5f9;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
-.cta-box{margin-top:22px;background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border-radius:18px;padding:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.cta-box{margin-top:22px;background:linear-gradient(135deg,#074A8C,#0B63B8);color:#fff;border-radius:18px;padding:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
 .cta-box h2{margin:0 0 4px;font-size:19px}
-.cta-box p{margin:0;color:#e0e7ff;font-size:13.5px}
-.footer{margin-top:28px;border-top:1px solid var(--border);padding:18px 16px;text-align:center;color:var(--muted);font-size:13px}
-.footer a{margin:0 8px;color:var(--blue)}
-.sticky-cta{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 -4px 16px rgba(15,23,42,.08)}
+.cta-box p{margin:0;color:#dbeafe;font-size:13.5px}
+.sticky-cta{position:fixed;left:0;right:0;bottom:0;z-index:900;background:#fff;border-top:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 -4px 16px rgba(15,23,42,.08)}
 .sticky-cta div{font-size:12.5px;color:var(--muted)}
 .sticky-cta strong{display:block;color:var(--ink);font-size:14px}
-.hero-cover{width:100%;max-height:300px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#e2e8f0}
+.hero-cover{width:100%;max-height:320px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#e2e8f0}
 h2.sec{font-size:18px;margin:22px 0 10px}
+@media(min-width:981px){body{padding-bottom:0}.sticky-cta{display:none}}
 </style>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="/"><span class="brand-dot"></span>Hingoli Connect</a>
-  <nav style="display:flex;align-items:center;gap:10px">
-    <a href="/explore" style="font-size:13px;font-weight:600;color:#e0e7ff">Directory</a>
-    <a href="/hingoli-live-rates" style="font-size:13px;font-weight:600;color:#e0e7ff">Live Rates</a>
-    <a class="btn-app" href="{$track}" rel="nofollow sponsored">Get App</a>
-  </nav>
+<header class="hcs-header">
+  <div class="hcs-header-inner">
+    <a href="/" class="hcs-brand">
+      <img src="/images/logo.png" alt="Hingoli Connect">
+      <div class="hcs-brand-text">
+        <strong>Hingoli Connect</strong>
+        <span>हिंगोली कनेक्ट • Super App</span>
+      </div>
+    </a>
+    <nav class="hcs-nav" aria-label="Main Navigation">
+      <a href="/">Home</a>
+      <a href="/explore">Directory</a>
+      <a href="/hingoli-auto-bike-cab-booking">Auto &amp; Cab</a>
+      <a href="/hingoli-live-rates">Live Rates</a>
+      <a href="/hingoli-xerox-print-delivery">Xerox &amp; Print</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+    </nav>
+    <div class="hcs-actions">
+      <a class="hcs-btn-app" href="{$track}" rel="nofollow sponsored">Get App</a>
+      <button type="button" class="hcs-burger" data-hcs-open aria-label="Open menu">☰</button>
+    </div>
+  </div>
 </header>
 <main class="wrap">
 {$bodyHtml}
@@ -154,21 +171,58 @@ h2.sec{font-size:18px;margin:22px 0 10px}
   <a class="btn-app" href="{$track}" rel="nofollow sponsored">Download Free on Play Store →</a>
 </section>
 </main>
-<footer class="footer">
-  <div>© 2026 Hingoli Connect (हिंगोली कनेक्ट) • Hingoli, Maharashtra</div>
-  <div style="margin-top:6px">
-    <a href="/explore">All Categories</a>
-    <a href="/hingoli-live-rates">Live Mandi &amp; Gold Rates</a>
-    <a href="/hingoli-auto-bike-cab-booking">Auto/Bike/Cab Fares</a>
-    <a href="/hingoli-xerox-print-delivery">Xerox &amp; Print</a>
-    <a href="/privacy-policy">Privacy</a>
-    <a href="/terms-of-service">Terms</a>
+<footer class="hcs-footer">
+  <div class="hcs-footer-inner">
+    <div class="hcs-footer-brand">
+      <a href="/" class="hcs-brand">
+        <img src="/images/logo.png" alt="Hingoli Connect">
+        <div class="hcs-brand-text">
+          <strong>Hingoli Connect</strong>
+          <span>हिंगोली कनेक्ट • Hingoli, MH</span>
+        </div>
+      </a>
+      <p>Hingoli's local super app for verified businesses, home services, bike/auto/cab rides, bazaar shopping, jobs, real estate, xerox delivery &amp; daily mandi rates.</p>
+      <a href="{$track}" class="hcs-btn-app" rel="nofollow sponsored">Download on Play Store →</a>
+    </div>
+    <div>
+      <h4>Explore Hingoli</h4>
+      <ul>
+        <li><a href="/explore">All Categories &amp; Directory</a></li>
+        <li><a href="/hingoli-auto-bike-cab-booking">Auto, Bike &amp; Cab Fares</a></li>
+        <li><a href="/hingoli-live-rates">Today Mandi &amp; Gold Rates</a></li>
+        <li><a href="/hingoli-xerox-print-delivery">Xerox &amp; Print Delivery</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Company</h4>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/about.html">About Us</a></li>
+        <li><a href="/contact.html">Contact Support</a></li>
+        <li><a href="/sitemap.xml">Sitemap</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Legal &amp; Help</h4>
+      <ul>
+        <li><a href="/privacy-policy">Privacy Policy</a></li>
+        <li><a href="/terms-of-service">Terms of Service</a></li>
+        <li><a href="/refund-policy">Refund Policy</a></li>
+        <li><a href="/shipping-policy.html">Shipping Policy</a></li>
+        <li><a href="/delete-account">Account Deletion</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="hcs-footer-bottom">
+    <span>© 2026 Hingoli Connect (hingoliconnect.in). All rights reserved.</span>
+    <span>Hingoli, Maharashtra 431513 • support@hingoliconnect.in</span>
   </div>
 </footer>
 <div class="sticky-cta">
   <div><strong>Hingoli Connect App</strong>हिंगोलीतील सर्व सेवा व दुकाने</div>
   <a class="btn-app" href="{$track}" rel="nofollow sponsored">Open in App</a>
 </div>
+<script src="/js/hc-nav.js?v=20261222a" defer></script>
 </body>
 </html>
 HTML;
