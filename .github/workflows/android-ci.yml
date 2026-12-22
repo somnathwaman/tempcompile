@@ -94,6 +94,8 @@ jobs:
 
       - name: Compile Partner App Debug APK
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.app_target == 'partner-app' || inputs.app_target == 'all' }}
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           ./gradlew :partner-app:compileDebugKotlin :partner-app:assembleDebug \
             --no-daemon --stacktrace --console=plain \
@@ -242,6 +244,8 @@ jobs:
 
       - name: Build Partner App Release APK & AAB
         if: ${{ inputs.app_target == 'partner-app' || inputs.app_target == 'all' }}
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           ./gradlew :partner-app:assembleDebug :partner-app:assembleRelease :partner-app:bundleRelease \
             --no-daemon --stacktrace --console=plain \
