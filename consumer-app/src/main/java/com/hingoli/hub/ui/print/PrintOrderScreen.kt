@@ -61,6 +61,12 @@ fun PrintOrderScreen(
         viewModel.onFileSelected(context, uri)
     }
 
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        viewModel.onFileSelected(context, uri)
+    }
+
     val rule = state.activeRule
     val showColorChoice = rule.printType != "photo" && rule.printType != "banner"
     val showSidesChoice = rule.printType != "photo" && rule.printType != "banner"
@@ -138,57 +144,115 @@ fun PrintOrderScreen(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // File upload chip / status row at the bottom
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (state.selectedFileName != null) Color(0xFFECFDF5) else PrintSoftBg,
-                        border = BorderStroke(
-                            1.dp,
-                            if (state.selectedFileName != null) Color(0xFF86EFAC) else Color(0xFFBFDBFE)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { filePicker.launch(arrayOf("*/*")) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Dual File Upload Row: Photo (Gallery) + PDF/DOC/All Files (up to 50 MB)
+                    if (state.selectedFileName != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFECFDF5),
+                            border = BorderStroke(1.dp, Color(0xFF86EFAC)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { filePicker.launch(arrayOf("*/*")) }
                         ) {
-                            Icon(
-                                imageVector = if (state.selectedFileName != null) Icons.Default.Description else Icons.Default.UploadFile,
-                                contentDescription = null,
-                                tint = if (state.selectedFileName != null) Color(0xFF15803D) else PrintPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = state.selectedFileName ?: if (isMr) "फाइल अपलोड करा (PDF, फोटो, DOC, सर्व फाइल्स)" else "Upload File (PDF, Image, DOC, All Files)",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (state.selectedFileName != null) Color(0xFF14532D) else PrintPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color(0xFF15803D),
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                if (state.selectedFileSizeKb != null) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${state.selectedFileSizeKb} KB • " + (if (isMr) "बदलण्यासाठी टॅप करा" else "Tap to change"),
+                                        text = state.selectedFileName.orEmpty(),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF14532D),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = (state.selectedFileSizeKb?.let { "${it} KB • " } ?: "") +
+                                            (if (isMr) "बदलण्यासाठी टॅप करा" else "Tap to change"),
                                         fontSize = 10.5.sp,
                                         color = Color(0xFF166534)
                                     )
                                 }
-                            }
-                            if (state.selectedFileName != null) {
                                 IconButton(onClick = { viewModel.clearFile() }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Default.Close, contentDescription = "Remove file", tint = Color(0xFF166534), modifier = Modifier.size(16.dp))
                                 }
-                            } else {
-                                Text(
-                                    text = if (isMr) "निवडा" else "Browse",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = PrintPrimary
-                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFDF2F8),
+                                border = BorderStroke(1.dp, Color(0xFFFBCFE8)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { imagePicker.launch("image/*") }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, tint = Color(0xFFDB2777), modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isMr) "फोटो निवडा" else "Pick Photo",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF9D174D),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = PrintSoftBg,
+                                border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .clickable {
+                                        filePicker.launch(
+                                            arrayOf(
+                                                "application/pdf",
+                                                "image/*",
+                                                "application/msword",
+                                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                                "application/vnd.ms-excel",
+                                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                                "application/vnd.ms-powerpoint",
+                                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                                "text/plain",
+                                                "*/*"
+                                            )
+                                        )
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(Icons.Default.UploadFile, contentDescription = null, tint = PrintPrimary, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isMr) "PDF / DOC / फाइल" else "PDF / DOC / File",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = PrintPrimary,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -310,13 +374,18 @@ fun PrintOrderScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowItems.forEach { item ->
                             val selected = item.printType == state.selectedType
+                            val (gradStart, gradEnd, softBg) = printTypePalette(item.printType)
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) PrintSoftBg else Color(0xFFF8FAFC),
-                                border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) PrintPrimary else BorderLight),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) softBg else Color(0xFFF8FAFC),
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) gradStart else BorderLight
+                                ),
+                                shadowElevation = if (selected) 4.dp else 0.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(92.dp)
+                                    .height(98.dp)
                                     .clickable { viewModel.selectPrintType(item.printType) }
                             ) {
                                 Column(
@@ -326,25 +395,25 @@ fun PrintOrderScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(if (selected) PrintPrimary else Color(0xFFE2E8F0)),
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Brush.linearGradient(listOf(gradStart, gradEnd))),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = printTypeIcon(item.printType),
                                             contentDescription = null,
-                                            tint = if (selected) Color.White else TextPrimary,
-                                            modifier = Modifier.size(18.dp)
+                                            tint = Color.White,
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
                                         text = if (isMr) item.titleMr else item.titleEn,
                                         fontSize = 11.sp,
                                         lineHeight = 13.sp,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (selected) PrintDeep else TextPrimary,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                        color = if (selected) gradStart else TextPrimary,
                                         textAlign = TextAlign.Center,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
@@ -660,6 +729,16 @@ private fun printTypeIcon(type: String): ImageVector = when (type) {
     "visiting_card" -> Icons.Default.Badge
     "banner" -> Icons.Default.Campaign
     else -> Icons.Default.LocalPrintshop
+}
+
+private fun printTypePalette(type: String): Triple<Color, Color, Color> = when (type) {
+    "xerox" -> Triple(Color(0xFF0B63B8), Color(0xFF2563EB), Color(0xFFEFF6FF))
+    "document" -> Triple(Color(0xFF0D9488), Color(0xFF06B6D4), Color(0xFFF0FDFA))
+    "photo" -> Triple(Color(0xFFDB2777), Color(0xFFF97316), Color(0xFFFDF2F8))
+    "book" -> Triple(Color(0xFF059669), Color(0xFF10B981), Color(0xFFECFDF5))
+    "visiting_card" -> Triple(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFFFBEB))
+    "banner" -> Triple(Color(0xFF7C3AED), Color(0xFFC026D3), Color(0xFFF5F3FF))
+    else -> Triple(Color(0xFF0B63B8), Color(0xFF0D9488), Color(0xFFEFF6FF))
 }
 
 private fun paperDisplayLabel(key: String, isMr: Boolean): String = when (key) {

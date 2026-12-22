@@ -62,6 +62,8 @@ class SharedDataRepository @Inject constructor(
     
     private val dataStore = context.prefetchDataStore
     
+    private val isRefreshingBg = AtomicBoolean(false)
+
     // ==================== Synchronization ====================
     private val prefetchStarted = AtomicBoolean(false)
     private val prefetchCompleted = AtomicBoolean(false)
@@ -166,6 +168,81 @@ class SharedDataRepository @Inject constructor(
     }
     
     /**
+     * Silent stale-while-revalidate background refresh.
+     * NEVER clears existing in-memory data and NEVER blocks UI — updates StateFlows & disk cache seamlessly.
+     */
+    suspend fun refreshSilentlyInBackground(city: String? = null): Boolean {
+        if (!isRefreshingBg.compareAndSet(false, true)) {
+            return false
+        }
+        return try {
+            val response = apiService.prefetch(city)
+            if (response.isSuccessful && response.body()?.success == true) {
+                val data = response.body()?.data
+                if (data != null) {
+                    val newSubcats = mutableMapOf<Int, List<Category>>()
+                    fun processSilent(cats: List<com.hingoli.hub.data.model.CategoryWithSubcategories>): List<Category> {
+                        val flat = mutableListOf<Category>()
+                        cats.forEach { cw ->
+                            flat.add(cw.toCategory())
+                            cw.subcategories?.let { subs ->
+                                flat.addAll(subs)
+                                newSubcats[cw.categoryId] = subs
+                            }
+                        }
+                        return flat
+                    }
+                    _servicesCategories.value = processSilent(data.categories.services)
+                    _businessCategories.value = processSilent(data.categories.business)
+                    _jobsCategories.value = processSilent(data.categories.jobs)
+                    _subcategoriesByParent.value = newSubcats
+
+                    val oldCats = data.categories.old ?: emptyList()
+                    _oldCategories.value = oldCats.filter { it.parentId == null }
+                    _oldSubcategoriesByParent.value = oldCats.filter { it.parentId != null }.groupBy { it.parentId!! }
+
+                    _servicesListings.value = data.listings.services
+                    _businessListings.value = data.listings.business
+                    _jobsListings.value = data.listings.jobs
+
+                    val bannersMap = mapOf(
+                        "home_top" to data.banners.homeTop,
+                        "home_bottom" to data.banners.homeBottom,
+                        "services_top" to data.banners.servicesTop,
+                        "services_bottom" to data.banners.servicesBottom,
+                        "business_top" to data.banners.businessTop,
+                        "business_bottom" to data.banners.businessBottom,
+                        "selling_top" to data.banners.sellingTop,
+                        "selling_bottom" to data.banners.sellingBottom,
+                        "jobs_top" to data.banners.jobsTop,
+                        "jobs_bottom" to data.banners.jobsBottom,
+                        "listing_detail_bottom" to data.banners.listingDetailBottom,
+                        "category_bottom" to data.banners.categoryBottom,
+                        "search_bottom" to data.banners.searchBottom
+                    )
+                    _bannersByPlacement.value = bannersMap
+                    _banners.value = data.banners.homeTop
+                    saveBannersToCache(bannersMap)
+
+                    _shopProducts.value = data.shopProducts ?: emptyList()
+                    _oldProducts.value = data.oldProducts ?: emptyList()
+                    _cities.value = data.cities
+                    lastFetchTime = System.currentTimeMillis()
+                    prefetchCompleted.set(true)
+                    savePrefetchToCache()
+                    Log.d(TAG, "✅ Silent background refresh completed")
+                    true
+                } else false
+            } else false
+        } catch (e: Exception) {
+            Log.w(TAG, "Silent background refresh skipped: ${e.message}")
+            false
+        } finally {
+            isRefreshingBg.set(false)
+        }
+    }
+
+    /**
      * Prefetch ALL data with a single API call.
      * Uses AtomicBoolean to ensure only one prefetch runs.
      */
@@ -183,10 +260,7 @@ class SharedDataRepository @Inject constructor(
         Log.d(TAG, "🚀 Prefetching ALL data with single API call...")
         
         try {
-            // Check if banners are cached (24-hour cache)
-            val bannersFromCache = loadBannersFromCache()
-            
-            // Make single API call to get everything
+            // Make single API call to get everything — ALWAYS refresh banners from server on prefetch
             val response = apiService.prefetch(city)
             
             if (response.isSuccessful && response.body()?.success == true) {
@@ -210,32 +284,25 @@ class SharedDataRepository @Inject constructor(
                     _businessListings.value = data.listings.business
                     _jobsListings.value = data.listings.jobs
                     
-                    // Store banners (use cached if within 24 hours)
-                    if (bannersFromCache != null) {
-                        Log.d(TAG, "📦 Using 24-hour cached banners")
-                        _bannersByPlacement.value = bannersFromCache
-                        _banners.value = bannersFromCache["home_top"] ?: emptyList()
-                    } else {
-                        Log.d(TAG, "🌐 Caching new banners for 24 hours")
-                        val bannersMap = mapOf(
-                            "home_top" to data.banners.homeTop,
-                            "home_bottom" to data.banners.homeBottom,
-                            "services_top" to data.banners.servicesTop,
-                            "services_bottom" to data.banners.servicesBottom,
-                            "business_top" to data.banners.businessTop,
-                            "business_bottom" to data.banners.businessBottom,
-                            "selling_top" to data.banners.sellingTop,
-                            "selling_bottom" to data.banners.sellingBottom,
-                            "jobs_top" to data.banners.jobsTop,
-                            "jobs_bottom" to data.banners.jobsBottom,
-                            "listing_detail_bottom" to data.banners.listingDetailBottom,
-                            "category_bottom" to data.banners.categoryBottom,
-                            "search_bottom" to data.banners.searchBottom
-                        )
-                        _bannersByPlacement.value = bannersMap
-                        _banners.value = data.banners.homeTop
-                        saveBannersToCache(bannersMap)
-                    }
+                    // Store fresh banners & persist for instant cold-start hydration
+                    val bannersMap = mapOf(
+                        "home_top" to data.banners.homeTop,
+                        "home_bottom" to data.banners.homeBottom,
+                        "services_top" to data.banners.servicesTop,
+                        "services_bottom" to data.banners.servicesBottom,
+                        "business_top" to data.banners.businessTop,
+                        "business_bottom" to data.banners.businessBottom,
+                        "selling_top" to data.banners.sellingTop,
+                        "selling_bottom" to data.banners.sellingBottom,
+                        "jobs_top" to data.banners.jobsTop,
+                        "jobs_bottom" to data.banners.jobsBottom,
+                        "listing_detail_bottom" to data.banners.listingDetailBottom,
+                        "category_bottom" to data.banners.categoryBottom,
+                        "search_bottom" to data.banners.searchBottom
+                    )
+                    _bannersByPlacement.value = bannersMap
+                    _banners.value = data.banners.homeTop
+                    saveBannersToCache(bannersMap)
                     
                     // Store shop products (handle null from API)
                     _shopProducts.value = data.shopProducts ?: emptyList()
@@ -253,7 +320,7 @@ class SharedDataRepository @Inject constructor(
                             "${_servicesCategories.value.size} service cats, " +
                             "${_subcategoriesByParent.value.size} parents with subcats")
                     
-                    // Save to offline cache for 24-hour offline access
+                    // Save to offline cache for instant cold-start & offline access
                     savePrefetchToCache()
                 }
             } else {
@@ -342,7 +409,8 @@ class SharedDataRepository @Inject constructor(
     data class HomeExtrasCache(
         val popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem> = emptyList(),
         val featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem> = emptyList(),
-        val sellOldItems: List<com.hingoli.hub.data.model.SellOldItem> = emptyList()
+        val sellOldItems: List<com.hingoli.hub.data.model.SellOldItem> = emptyList(),
+        val liveTickerItems: List<com.hingoli.hub.data.model.CityLiveRateItem> = emptyList()
     )
 
     private val homeExtrasPrefs by lazy {
@@ -359,16 +427,50 @@ class SharedDataRepository @Inject constructor(
     fun saveHomeExtrasCache(
         popularBusinesses: List<com.hingoli.hub.data.model.BusinessDirectoryItem>? = null,
         featuredPlots: List<com.hingoli.hub.data.model.RealEstateListingItem>? = null,
-        sellOldItems: List<com.hingoli.hub.data.model.SellOldItem>? = null
+        sellOldItems: List<com.hingoli.hub.data.model.SellOldItem>? = null,
+        liveTickerItems: List<com.hingoli.hub.data.model.CityLiveRateItem>? = null
     ) {
         runCatching {
             val existing = loadHomeExtrasCache() ?: HomeExtrasCache()
             val merged = existing.copy(
                 popularBusinesses = popularBusinesses ?: existing.popularBusinesses,
                 featuredPlots = featuredPlots ?: existing.featuredPlots,
-                sellOldItems = sellOldItems ?: existing.sellOldItems
+                sellOldItems = sellOldItems ?: existing.sellOldItems,
+                liveTickerItems = liveTickerItems ?: existing.liveTickerItems
             )
             homeExtrasPrefs.edit().putString("json", gson.toJson(merged)).apply()
+        }
+    }
+
+    // ==================== CityPulse & PrintRates Disk Cache (instant load + silent refresh) ====================
+
+    fun loadCityPulseCache(): com.hingoli.hub.data.model.CityPulseResponse? {
+        return runCatching {
+            val raw = homeExtrasPrefs.getString("city_pulse_json", null) ?: return null
+            gson.fromJson(raw, com.hingoli.hub.data.model.CityPulseResponse::class.java)
+        }.getOrNull()
+    }
+
+    fun saveCityPulseCache(data: com.hingoli.hub.data.model.CityPulseResponse) {
+        runCatching {
+            homeExtrasPrefs.edit().putString("city_pulse_json", gson.toJson(data)).apply()
+            if (data.tickerItems.isNotEmpty()) {
+                saveHomeExtrasCache(liveTickerItems = data.tickerItems)
+            }
+        }
+    }
+
+    fun loadPrintRatesCache(): List<com.hingoli.hub.data.model.PrintRateRule> {
+        return runCatching {
+            val raw = homeExtrasPrefs.getString("print_rates_json", null) ?: return emptyList()
+            val arr = gson.fromJson(raw, Array<com.hingoli.hub.data.model.PrintRateRule>::class.java)
+            arr?.toList().orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    fun savePrintRatesCache(rates: List<com.hingoli.hub.data.model.PrintRateRule>) {
+        runCatching {
+            homeExtrasPrefs.edit().putString("print_rates_json", gson.toJson(rates)).apply()
         }
     }
 

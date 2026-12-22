@@ -34,10 +34,9 @@ import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.theme.*
 
-private val PulseNavy = Color(0xFF0F172A)
-private val PulseNavyLight = Color(0xFF1E293B)
-private val PulseGreen = Color(0xFF22C55E)
-private val PulseAmber = Color(0xFFF59E0B)
+private val PulseBrandTop = Color(0xFF0B63B8)
+private val PulseBrandMid = Color(0xFF0284C7)
+private val PulseBrandEnd = Color(0xFF0D9488)
 
 @Composable
 fun CityPulseScreen(
@@ -66,12 +65,12 @@ fun CityPulseScreen(
             .background(CanvasLight)
             .navigationBarsPadding()
     ) {
-        // Deep Navy Header
+        // Vibrant Hingoli Connect Brand Header ("हिंगोली लाईव्ह")
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                .background(Brush.verticalGradient(listOf(PulseNavy, PulseNavyLight)))
+                .background(Brush.horizontalGradient(listOf(PulseBrandTop, PulseBrandMid, PulseBrandEnd)))
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
@@ -85,18 +84,15 @@ fun CityPulseScreen(
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(PulseGreen))
-                            Text(
-                                text = if (isMr) "हिंगोली आजचे भाव" else "Hingoli Live Pulse",
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
+                        Text(
+                            text = if (isMr) "हिंगोली लाईव्ह" else "Hingoli Live",
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                         Text(
                             text = if (isMr) "बाजार भाव, सोने-चांदी, हवामान, बस/ट्रेन व भरती" else "Mandi, Gold/Silver, Weather, Bus/Train & Jobs",
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = Color.White.copy(alpha = 0.88f),
                             fontSize = 11.5.sp
                         )
                     }
@@ -105,12 +101,12 @@ fun CityPulseScreen(
                     }
                 }
 
-                // Segmented tab row inside dark header
+                // Segmented tab row with crisp white active pill
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
+                        .background(Color.White.copy(alpha = 0.18f))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -118,7 +114,7 @@ fun CityPulseScreen(
                         val active = selectedTab == idx
                         Surface(
                             shape = RoundedCornerShape(9.dp),
-                            color = if (active) PulseAmber else Color.Transparent,
+                            color = if (active) Color.White else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(34.dp)
@@ -129,7 +125,7 @@ fun CityPulseScreen(
                                     text = label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (active) PulseNavy else Color.White.copy(alpha = 0.85f),
+                                    color = if (active) PulseBrandTop else Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -140,18 +136,26 @@ fun CityPulseScreen(
             }
         }
 
+        if (state.isRefreshing) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = PulseBrandMid,
+                trackColor = Color.Transparent
+            )
+        }
+
         val data = state.data
         when {
             state.isLoading && data == null -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = PulseNavy)
+                    CircularProgressIndicator(color = PulseBrandTop)
                 }
             }
             data == null -> {
                 Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(state.error ?: if (isMr) "माहिती उपलब्ध नाही" else "Data unavailable", color = TextSecondary)
-                        Button(onClick = { viewModel.refresh() }, colors = ButtonDefaults.buttonColors(containerColor = PulseNavy)) {
+                        Button(onClick = { viewModel.refresh() }, colors = ButtonDefaults.buttonColors(containerColor = PulseBrandTop)) {
                             Text(if (isMr) "पुन्हा प्रयत्न करा" else "Retry")
                         }
                     }
@@ -272,8 +276,8 @@ fun CityPulseScreen(
                                 val active = timetableFilter == code
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (active) PulseNavy else Color.White,
-                                    border = BorderStroke(1.dp, if (active) PulseNavy else BorderLight),
+                                    color = if (active) PulseBrandTop else Color.White,
+                                    border = BorderStroke(1.dp, if (active) PulseBrandTop else BorderLight),
                                     modifier = Modifier.height(32.dp).clickable { timetableFilter = code }
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {

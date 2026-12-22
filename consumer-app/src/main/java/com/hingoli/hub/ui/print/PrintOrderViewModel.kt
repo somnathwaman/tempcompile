@@ -1,8 +1,12 @@
 package com.hingoli.hub.ui.print
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
@@ -10,6 +14,7 @@ import com.hingoli.hub.data.api.TokenManager
 import com.hingoli.hub.data.model.PrintOrderRequest
 import com.hingoli.hub.data.model.PrintOrderResponse
 import com.hingoli.hub.data.model.PrintRateRule
+import com.hingoli.hub.data.repository.SharedDataRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +26,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 
 data class PrintOrderUiState(
@@ -37,6 +44,7 @@ data class PrintOrderUiState(
     val binding: String = "none",         // none | spiral | softcover | hardcover
     val selectedFileUri: Uri? = null,
     val selectedFileName: String? = null,
+    val selectedFileMime: String? = null,
     val selectedFileSizeKb: Int? = null,
     val customerName: String = "",
     val phone: String = "",
@@ -166,13 +174,26 @@ fun defaultPrintRates(): List<PrintRateRule> = listOf(
 @HiltViewModel
 class PrintOrderViewModel @Inject constructor(
     private val apiService: ApiService,
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val sharedDataRepository: SharedDataRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrintOrderUiState())
     val uiState: StateFlow<PrintOrderUiState> = _uiState.asStateFlow()
 
     init {
+        val cached = sharedDataRepository.loadPrintRatesCache()
+        if (cached.isNotEmpty()) {
+            val curRule = cached.first()
+            _uiState.update {
+                it.copy(
+                    rates = cached,
+                    selectedType = curRule.printType,
+                    paperType = curRule.paperMultipliers.keys.firstOrNull() ?: "normal",
+                    sizeLabel = curRule.sizes.firstOrNull() ?: "A4"
+                )
+            }
+        }
         loadRates()
         prefillUser()
     }
@@ -185,13 +206,14 @@ class PrintOrderViewModel @Inject constructor(
                 if (res.isSuccessful && res.body()?.success == true) {
                     val list = res.body()?.data.orEmpty()
                     if (list.isNotEmpty()) {
+                        sharedDataRepository.savePrintRatesCache(list)
                         _uiState.update { st ->
                             val curRule = list.firstOrNull { it.printType == st.selectedType } ?: list.first()
                             st.copy(
                                 rates = list,
                                 selectedType = curRule.printType,
-                                paperType = curRule.paperMultipliers.keys.firstOrNull() ?: "normal",
-                                sizeLabel = curRule.sizes.firstOrNull() ?: "A4"
+                                paperType = if (curRule.paperMultipliers.containsKey(st.paperType)) st.paperType else (curRule.paperMultipliers.keys.firstOrNull() ?: "normal"),
+                                sizeLabel = if (curRule.sizes.contains(st.sizeLabel)) st.sizeLabel else (curRule.sizes.firstOrNull() ?: "A4")
                             )
                         }
                     }
@@ -267,22 +289,46 @@ class PrintOrderViewModel @Inject constructor(
 
     fun onFileSelected(context: Context, uri: Uri?) {
         if (uri == null) return
+        val cr = context.contentResolver
+        val mime = runCatching { cr.getType(uri) }.getOrNull() ?: "application/octet-stream"
         var name = "print_file"
         var sizeKb = 0
         runCatching {
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            cr.query(uri, null, null, null, null)?.use { cursor ->
                 val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
                 if (cursor.moveToFirst()) {
-                    if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
-                    if (sizeIdx >= 0) sizeKb = maxOf(1, (cursor.getLong(sizeIdx) / 1024L).toInt())
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() } ?: name
+                    if (sizeIdx >= 0 && cursor.getLong(sizeIdx) > 0) {
+                        sizeKb = maxOf(1, (cursor.getLong(sizeIdx) / 1024L).toInt())
+                    }
                 }
             }
         }
+        // Guarantee file extension from MIME type when Android picker drops extension
+        if (!name.contains(".")) {
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+                ?: when {
+                    mime.contains("pdf") -> "pdf"
+                    mime.contains("jpeg") || mime.contains("jpg") -> "jpg"
+                    mime.contains("png") -> "png"
+                    mime.contains("webp") -> "webp"
+                    mime.contains("wordprocessingml") -> "docx"
+                    mime.contains("msword") -> "doc"
+                    mime.contains("spreadsheetml") -> "xlsx"
+                    mime.contains("ms-excel") -> "xls"
+                    mime.contains("presentationml") -> "pptx"
+                    mime.contains("ms-powerpoint") -> "ppt"
+                    else -> ""
+                }
+            if (ext.isNotEmpty()) name = "$name.$ext"
+        }
+
         _uiState.update {
             it.copy(
                 selectedFileUri = uri,
                 selectedFileName = name,
+                selectedFileMime = mime,
                 selectedFileSizeKb = sizeKb,
                 errorMessage = null
             )
@@ -290,7 +336,54 @@ class PrintOrderViewModel @Inject constructor(
     }
 
     fun clearFile() = _uiState.update {
-        it.copy(selectedFileUri = null, selectedFileName = null, selectedFileSizeKb = null)
+        it.copy(selectedFileUri = null, selectedFileName = null, selectedFileMime = null, selectedFileSizeKb = null)
+    }
+
+    private fun parseApiError(errorBody: String?, fallback: String): String {
+        if (errorBody.isNullOrBlank()) return fallback
+        return runCatching {
+            val obj = JSONObject(errorBody)
+            obj.optString("message").takeIf { it.isNotBlank() }
+                ?: obj.optString("error").takeIf { it.isNotBlank() }
+                ?: fallback
+        }.getOrDefault(fallback)
+    }
+
+    private fun compressImageToWebpIfNeeded(rawBytes: ByteArray, mime: String, fileName: String): Triple<ByteArray, String, String> {
+        val isCompressibleImage = mime.startsWith("image/") &&
+            !mime.contains("gif") &&
+            rawBytes.size > 1_200_000 // > 1.2 MB
+        if (!isCompressibleImage) {
+            return Triple(rawBytes, mime, fileName)
+        }
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+            var sample = 1
+            val maxDim = 2200
+            while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
+                ?: return Triple(rawBytes, mime, fileName)
+            val out = ByteArrayOutputStream()
+            val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
+            bmp.compress(fmt, 84, out)
+            bmp.recycle()
+            val compressed = out.toByteArray()
+            if (compressed.size < rawBytes.size) {
+                val base = fileName.substringBeforeLast(".")
+                Triple(compressed, "image/webp", "$base.webp")
+            } else {
+                Triple(rawBytes, mime, fileName)
+            }
+        }.getOrDefault(Triple(rawBytes, mime, fileName))
     }
 
     fun submitOrder(context: Context, isMarathi: Boolean) {
@@ -314,11 +407,18 @@ class PrintOrderViewModel @Inject constructor(
                 if (st.selectedFileUri != null) {
                     val filePart = withContext(Dispatchers.IO) {
                         val cr = context.contentResolver
-                        val mime = cr.getType(st.selectedFileUri) ?: "application/octet-stream"
-                        val bytes = cr.openInputStream(st.selectedFileUri)?.use { it.readBytes() }
-                            ?: throw IllegalStateException("File read failed")
-                        val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
-                        MultipartBody.Part.createFormData("file", st.selectedFileName ?: "upload.bin", body)
+                        val mime = st.selectedFileMime ?: cr.getType(st.selectedFileUri) ?: "application/octet-stream"
+                        val rawBytes = cr.openInputStream(st.selectedFileUri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException(if (isMarathi) "फाइल वाचता आली नाही. कृपया पुन्हा निवडा." else "Could not read file. Please pick again.")
+                        val origName = st.selectedFileName ?: "print_file.pdf"
+                        val (finalBytes, finalMime, finalName) = compressImageToWebpIfNeeded(rawBytes, mime, origName)
+                        if (finalBytes.size > 50 * 1024 * 1024) {
+                            throw IllegalStateException(if (isMarathi) "फाइल 50 MB पेक्षा मोठी आहे. कृपया छोटी फाइल निवडा." else "File exceeds 50 MB limit.")
+                        }
+                        uploadedName = finalName
+                        uploadedKb = maxOf(1, finalBytes.size / 1024)
+                        val body = finalBytes.toRequestBody(finalMime.toMediaTypeOrNull())
+                        MultipartBody.Part.createFormData("file", finalName, body)
                     }
                     val upRes = apiService.uploadPrintFile(filePart)
                     if (upRes.isSuccessful && upRes.body()?.success == true) {
@@ -327,7 +427,12 @@ class PrintOrderViewModel @Inject constructor(
                         uploadedName = up?.fileName ?: uploadedName
                         uploadedKb = up?.fileSizeKb ?: uploadedKb
                     } else {
-                        val msg = upRes.body()?.message ?: if (isMarathi) "फाइल अपलोड करता आली नाही (PDF, JPG, PNG, DOC वापरा)." else "File upload failed."
+                        val rawErr = runCatching { upRes.errorBody()?.string() }.getOrNull()
+                        val defaultMsg = when (upRes.code()) {
+                            413 -> if (isMarathi) "फाइल खूप मोठी आहे (कमाल 50 MB). कृपया छोटी फाइल किंवा कंप्रेस PDF वापरा." else "File too large (max 50 MB)."
+                            else -> if (isMarathi) "फाइल अपलोड करता आली नाही. PDF, JPG, PNG, DOC, DOCX फाइल वापरा." else "File upload failed."
+                        }
+                        val msg = upRes.body()?.message ?: parseApiError(rawErr, defaultMsg)
                         _uiState.update { it.copy(isSubmitting = false, errorMessage = msg) }
                         return@launch
                     }
@@ -361,19 +466,25 @@ class PrintOrderViewModel @Inject constructor(
                             submittedOrder = res.body()!!.data,
                             selectedFileUri = null,
                             selectedFileName = null,
+                            selectedFileMime = null,
                             selectedFileSizeKb = null,
                             notes = ""
                         )
                     }
                 } else {
-                    val msg = res.body()?.message ?: if (isMarathi) "ऑर्डर सबमिट करता आली नाही. पुन्हा प्रयत्न करा." else "Could not submit order. Please try again."
+                    val rawErr = runCatching { res.errorBody()?.string() }.getOrNull()
+                    val msg = res.body()?.message ?: parseApiError(
+                        rawErr,
+                        if (isMarathi) "ऑर्डर सबमिट करता आली नाही. पुन्हा प्रयत्न करा." else "Could not submit order. Please try again."
+                    )
                     _uiState.update { it.copy(isSubmitting = false, errorMessage = msg) }
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        errorMessage = if (isMarathi) "नेटवर्क त्रुटी: कृपया पुन्हा प्रयत्न करा." else (e.message ?: "Network error")
+                        errorMessage = e.message?.takeIf { m -> m.isNotBlank() }
+                            ?: if (isMarathi) "नेटवर्क त्रुटी: कृपया पुन्हा प्रयत्न करा." else "Network error"
                     )
                 }
             }

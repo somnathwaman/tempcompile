@@ -82,9 +82,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -443,10 +446,9 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 80.dp)
         ) {
-            // Slim Deep Navy LIVE Stats Marquee Bar (right above top banners; auto-hides when empty)
+            // Edge-to-edge Multi-Color Stats Marquee Bar (right above top banners; NO LIVE tag; auto-hides when empty)
             if (uiState.liveTickerItems.isNotEmpty()) {
                 item(key = "home_live_pulse_bar") {
-                    Spacer(modifier = Modifier.height(8.dp))
                     HomeLivePulseBar(
                         items = uiState.liveTickerItems,
                         isMarathi = isMarathi,
@@ -759,51 +761,58 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                     }
                 }
 
-                // Crisp 2-column role chips showcasing ALL expanded Partner services
+                // Clean 2-column dot + heading layout (no rounded-corner pill buttons)
                 val promoRoles = if (isMarathi) {
                     listOf(
-                        "🛺 ऑटो / कॅब चालक",
-                        "🚚 टेम्पो / ट्रॅव्हल्स",
-                        "🔧 प्लंबर / AC / सेवा",
-                        "🏪 दुकान व व्यवसाय",
-                        "🏠 प्लॉट / घर / शेत",
-                        "♻️ जुन्या वस्तू विका",
-                        "🛵 डिलिव्हरी पार्टनर",
-                        "💼 नोकरी जाहिरात"
+                        Color(0xFFFDE047) to "ऑटो व कॅब चालक",
+                        Color(0xFF4ADE80) to "टेम्पो व ट्रॅव्हल्स",
+                        Color(0xFF7DD3FC) to "प्लंबर / AC / सेवा",
+                        Color(0xFFFDBA74) to "दुकान व व्यवसाय",
+                        Color(0xFFF9A8D4) to "प्लॉट / घर / शेत",
+                        Color(0xFFA7F3D0) to "जुन्या वस्तू विका",
+                        Color(0xFFC4B5FD) to "डिलिव्हरी पार्टनर",
+                        Color(0xFFFCA5A5) to "नोकरी जाहिरात"
                     )
                 } else {
                     listOf(
-                        "🛺 Auto / Cab Driver",
-                        "🚚 Tempo / Travels",
-                        "🔧 Services & Repairs",
-                        "🏪 Shop & Business",
-                        "🏠 Plots / Homes / Farms",
-                        "♻️ Sell Old Items",
-                        "🛵 Delivery Partner",
-                        "💼 Post Local Jobs"
+                        Color(0xFFFDE047) to "Auto & Cab Driver",
+                        Color(0xFF4ADE80) to "Tempo & Travels",
+                        Color(0xFF7DD3FC) to "Services & Repairs",
+                        Color(0xFFFDBA74) to "Shop & Business",
+                        Color(0xFFF9A8D4) to "Plots / Homes / Farms",
+                        Color(0xFFA7F3D0) to "Sell Old Items",
+                        Color(0xFFC4B5FD) to "Delivery Partner",
+                        Color(0xFFFCA5A5) to "Post Local Jobs"
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     promoRoles.chunked(2).forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            pair.forEach { label ->
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color.White.copy(alpha = 0.14f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-                                    modifier = Modifier.weight(1f)
+                            pair.forEach { (dotColor, label) ->
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                    )
                                     Text(
                                         text = label,
                                         color = Color.White,
-                                        fontSize = 11.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -1762,28 +1771,21 @@ private fun RealEstatePlotsHomeSection(
                                             )
                                         }
                                     }
-                                    if (plot.priceLabel.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xCC064E3B),
-                                            modifier = Modifier
-                                                .align(Alignment.BottomStart)
-                                                .padding(6.dp)
-                                        ) {
-                                            Text(
-                                                text = plot.priceLabel,
-                                                color = Color.White,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
                                 }
                                 Column(
                                     modifier = Modifier.padding(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
+                                    if (plot.priceLabel.isNotBlank()) {
+                                        Text(
+                                            text = plot.priceLabel,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = realtyForest,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Text(
                                         text = plot.title,
                                         fontSize = 12.sp,
@@ -2424,7 +2426,7 @@ private fun SuperAppServiceGrid(
 
     val homeServiceCards = remember {
         listOf(
-            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://hingoliconnect.in/uploads/categories/ac_repair_service.jpg"),
+            HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://hingoliconnect.in/uploads/categories/ac_repair_service.webp"),
             HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/painter.jpg"),
             HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_bf6691d48e9878.jpg"),
             HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/plumber.jpg")
@@ -2485,68 +2487,170 @@ private fun SuperAppServiceGrid(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Horizontal Xerox & Print Order Card right below the two hero cards
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color.Transparent,
+        // Horizontal Xerox & Print Order Card — designed to match the Print & Xerox Ad Banner
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFF0A3A8A), Color(0xFF0B63B8), Color(0xFF0D9488))))
+                .height(106.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF0B3A8A), Color(0xFF0C689F), Color(0xFF0D9488))
+                    )
+                )
                 .clickable { onSuperAppNavigate(Screen.PrintOrder.route) }
         ) {
-            Row(
+            // Decorative translucent circles on the right (matching banner)
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 24.dp, y = (-26).dp)
+                    .size(116.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF14A598).copy(alpha = 0.40f))
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 10.dp, y = 30.dp)
+                    .size(92.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF2DD4BF).copy(alpha = 0.25f))
+            )
+
+            // Right side: stacked white printed sheet + CMYK color dots mini badge
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 14.dp)
+                    .width(92.dp)
+                    .height(80.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.LocalPrintshop,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isMarathi) "झेरॉक्स प्रिंट ऑर्डर करा" else "Order Xerox & Print",
-                        color = Color.White,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isMarathi) "PDF, फोटो, बुक, व्हिजिटिंग कार्ड व बॅनर घरपोच" else "PDF, Photos, Books, Cards & Banners home delivery",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                // Back sheet
                 Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.22f),
-                    modifier = Modifier.size(30.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.White.copy(alpha = 0.90f),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(width = 58.dp, height = 68.dp)
+                ) {}
+                // Front printed sheet with blue header, lines & amber pill
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .size(width = 58.dp, height = 70.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open Print Order",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                    Column(
+                        modifier = Modifier.padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color(0xFF0B63B8))
+                        )
+                        repeat(4) { i ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(if (i % 2 == 0) 0.9f else 0.65f)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color(0xFFCBD5E1))
+                            )
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .width(28.dp)
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color(0xFFF59E0B))
                         )
                     }
+                }
+                // Mini CMYK color-dots card overlapping bottom-right
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = Color.White,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(width = 36.dp, height = 38.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(5.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF22C55E)))
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF0B63B8)))
+                        }
+                    }
+                }
+            }
+
+            // Left content matching the banner hierarchy
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 14.dp, end = 114.dp, top = 9.dp, bottom = 9.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFF59E0B)
+                ) {
+                    Text(
+                        text = if (isMarathi) "HOME DELIVERY" else "HOME DELIVERY",
+                        color = Color(0xFF0F172A),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.4.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = if (isMarathi) "झेरॉक्स प्रिंट ऑर्डर करा" else "PRINT & XEROX ONLINE",
+                    color = Color.White,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isMarathi) "PDF • फोटो • बुक • कार्ड • बॅनर" else "PDF • Photos • Books • Cards • Banners",
+                    color = Color(0xFFFDE047),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(5.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White
+                ) {
+                    Text(
+                        text = if (isMarathi) "ऑर्डर करा  →" else "ORDER NOW  →",
+                        color = Color(0xFF0B63B8),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
                 }
             }
         }
@@ -2715,72 +2819,71 @@ private fun HomeLivePulseBar(
     isMarathi: Boolean,
     onClick: () -> Unit
 ) {
-    val tickerText = remember(items, isMarathi) {
-        items.joinToString("   •   ") { item ->
-            val lbl = if (isMarathi) item.labelMr else item.labelEn
-            val chg = item.changeText?.takeIf { it.isNotBlank() && it != "स्थिर" }?.let { " ($it)" } ?: ""
-            "$lbl ${item.priceText}$chg"
-        }
-    }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = Color(0xFF0F172A),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .height(32.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            // LIVE badge with crisp green dot
-            Surface(
-                shape = RoundedCornerShape(6.dp),
-                color = Color(0xFF1E293B)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF22C55E))
-                    )
-                    Text(
-                        text = "LIVE",
-                        color = Color(0xFF4ADE80),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp
-                    )
+    val labelPalette = listOf(
+        Color(0xFFFCD34D), // Turmeric Amber
+        Color(0xFF86EFAC), // Soyabean Green
+        Color(0xFF7DD3FC), // Cotton Sky
+        Color(0xFFFDE047), // Gold
+        Color(0xFFE2E8F0), // Silver
+        Color(0xFF67E8F9), // Weather Cyan
+        Color(0xFFF9A8D4)  // Custom Pink
+    )
+    val tickerAnnotated = remember(items, isMarathi) {
+        buildAnnotatedString {
+            items.forEachIndexed { idx, item ->
+                if (idx > 0) {
+                    withStyle(SpanStyle(color = Color(0xFF64748B), fontWeight = FontWeight.Normal)) {
+                        append("    ◆    ")
+                    }
+                }
+                val factColor = when (item.code.lowercase()) {
+                    "halad" -> Color(0xFFFBBF24)
+                    "soyabean" -> Color(0xFFA3E635)
+                    "kapus" -> Color(0xFF7DD3FC)
+                    "chana" -> Color(0xFFFDBA74)
+                    "toor" -> Color(0xFFFCA5A5)
+                    "gold_24k", "gold_22k" -> Color(0xFFFDE047)
+                    "silver_1kg" -> Color(0xFFE2E8F0)
+                    "hingoli_weather" -> Color(0xFF67E8F9)
+                    else -> labelPalette[idx % labelPalette.size]
+                }
+                val lbl = if (isMarathi) item.labelMr else item.labelEn
+                withStyle(SpanStyle(color = factColor, fontWeight = FontWeight.ExtraBold)) {
+                    append("$lbl ")
+                }
+                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                    append(item.priceText)
+                }
+                val chg = item.changeText?.takeIf { it.isNotBlank() && it != "स्थिर" }
+                if (chg != null) {
+                    val chgColor = when (item.changeDir) {
+                        "up" -> Color(0xFF4ADE80)
+                        "down" -> Color(0xFFF87171)
+                        else -> Color(0xFF38BDF8)
+                    }
+                    withStyle(SpanStyle(color = chgColor, fontWeight = FontWeight.Bold)) {
+                        append(" ($chg)")
+                    }
                 }
             }
-            Text(
-                text = tickerText,
-                color = Color(0xFFFDE68A),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                modifier = Modifier
-                    .weight(1f)
-                    .basicMarquee(iterations = Int.MAX_VALUE, velocity = 42.dp)
-            )
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "View all rates",
-                tint = Color.White.copy(alpha = 0.72f),
-                modifier = Modifier.size(16.dp)
-            )
         }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .background(Color(0xFF0F172A))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = tickerAnnotated,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .basicMarquee(iterations = Int.MAX_VALUE, velocity = 26.dp)
+        )
     }
 }
 

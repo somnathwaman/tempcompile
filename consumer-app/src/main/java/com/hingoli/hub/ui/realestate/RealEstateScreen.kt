@@ -637,28 +637,23 @@ private fun RealEstatePropertyCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                // Price pill pinned over bottom-left
-                Surface(
-                    color = RealtyForest.copy(alpha = 0.92f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
-                ) {
-                    Text(
-                        text = item.priceLabel,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(item.title, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (item.priceLabel.isNotBlank()) {
+                        Text(
+                            text = item.priceLabel,
+                            color = RealtyForest,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+                    Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (item.areaText.isNotBlank()) {
                             Text("📐 ${item.areaText}", fontSize = 11.5.sp, color = RealtyEmerald, fontWeight = FontWeight.Bold)

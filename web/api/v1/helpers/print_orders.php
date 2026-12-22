@@ -104,20 +104,67 @@ function handlePrintOrdersEndpoint(string $method, array $segments): void {
     }
 
     if ($method === 'POST' && $sub === 'upload') {
-        if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
-            errorResponse('Please select a file to upload', 400);
+        if (empty($_FILES['file'])) {
+            errorResponse('No file received. Please select a PDF, image, or document file.', 400);
         }
         $file = $_FILES['file'];
-        $maxBytes = 20 * 1024 * 1024; // 20 MB
-        if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) {
-            errorResponse('File must be between 1 byte and 20 MB', 400);
+        $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errCode !== UPLOAD_ERR_OK) {
+            $errMsg = match ($errCode) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'File is too large. Maximum allowed size is 50 MB.',
+                UPLOAD_ERR_PARTIAL => 'File upload was interrupted. Please try again.',
+                UPLOAD_ERR_NO_FILE => 'Please select a file to upload.',
+                default => 'File upload failed (error ' . $errCode . '). Please try again.',
+            };
+            errorResponse($errMsg, 400);
         }
-        $origName = basename((string)$file['name']);
+        $maxBytes = 50 * 1024 * 1024; // 50 MB
+        if ((int)$file['size'] <= 0 || (int)$file['size'] > $maxBytes) {
+            errorResponse('File must be between 1 byte and 50 MB.', 400);
+        }
+
+        $origName = basename((string)($file['name'] ?? 'upload'));
         $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
-        // Block executable/script extensions while supporting PDF, images, Office, design, and archive files
-        $blocked = ['php', 'phtml', 'phar', 'sh', 'bash', 'exe', 'bat', 'cmd', 'js', 'html', 'htm', 'svg', 'htaccess', 'pl', 'py', 'cgi'];
+        // Infer extension from MIME type if Android picker returned a filename without extension
+        if ($ext === '') {
+            $finfo = function_exists('finfo_open') ? finfo_open(FILEINFO_MIME_TYPE) : false;
+            $detectedMime = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
+            if ($finfo) finfo_close($finfo);
+            $clientMime = strtolower((string)($file['type'] ?? ''));
+            $mime = $detectedMime ?: $clientMime;
+            $mimeToExt = [
+                'application/pdf' => 'pdf',
+                'image/jpeg' => 'jpg',
+                'image/jpg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                'image/gif' => 'gif',
+                'image/heic' => 'heic',
+                'image/heif' => 'heif',
+                'image/bmp' => 'bmp',
+                'image/tiff' => 'tiff',
+                'application/msword' => 'doc',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+                'application/vnd.ms-excel' => 'xls',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+                'application/vnd.ms-powerpoint' => 'ppt',
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+                'application/rtf' => 'rtf',
+                'text/plain' => 'txt',
+                'text/csv' => 'csv',
+                'application/zip' => 'zip',
+            ];
+            $ext = $mimeToExt[$mime] ?? ($mimeToExt[$clientMime] ?? '');
+            if ($ext !== '') {
+                $origName .= '.' . $ext;
+            }
+        }
+        $ext = preg_replace('/[^a-z0-9]/', '', $ext) ?? '';
+
+        // Block executable/script extensions while supporting ALL image, PDF, Office, design, and archive formats
+        $blocked = ['php', 'phtml', 'phar', 'sh', 'bash', 'exe', 'bat', 'cmd', 'js', 'mjs', 'html', 'htm', 'svg', 'htaccess', 'pl', 'py', 'cgi', 'apk', 'dex', 'jar', 'so', 'dll'];
         if ($ext === '' || in_array($ext, $blocked, true)) {
-            errorResponse('Unsupported or unsafe file type. Upload PDF, JPG, PNG, DOC, DOCX, PPT, XLS, ZIP, etc.', 400);
+            errorResponse('Unsupported file format. Please upload PDF, JPG, PNG, WEBP, DOC, DOCX, PPT, XLS, TXT, or ZIP.', 400);
         }
 
         $uploadDir = '/var/www/hingoliconnect/uploads/prints';
@@ -127,7 +174,7 @@ function handlePrintOrdersEndpoint(string $method, array $segments): void {
         $safeBase = 'print_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
         $dest = $uploadDir . '/' . $safeBase;
         if (!move_uploaded_file((string)$file['tmp_name'], $dest)) {
-            errorResponse('Failed to save uploaded file', 500);
+            errorResponse('Failed to save uploaded file on server.', 500);
         }
         @chmod($dest, 0644);
         $url = 'https://hingoliconnect.in/uploads/prints/' . $safeBase;
@@ -171,7 +218,7 @@ function handlePrintOrdersEndpoint(string $method, array $segments): void {
         }
 
         $auth = function_exists('getAuthUser') ? getAuthUser() : null;
-        $userId = ($auth && !empty($auth['user_id'])) ? (int)$auth['user_id'] : null;
+        $userId = ($auth && !empty($auth['user_id']) && is_numeric($auth['user_id'])) ? (string)$auth['user_id'] : null;
         $pricing = hc_po_calculate_price($rule, $body);
 
         $fileUrl = trim((string)($body['file_url'] ?? ''));

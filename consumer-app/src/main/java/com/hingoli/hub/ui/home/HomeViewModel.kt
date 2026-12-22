@@ -73,58 +73,44 @@ class HomeViewModel @Inject constructor(
     
     fun loadHomeData(city: String? = null) {
         Log.d(TAG, "🏠 HomeViewModel.loadHomeData() called, city=$city")
-        
-        // Skip if already initialized with same city AND cache is still valid
-        if (isInitialized && city == currentCity && 
-            _uiState.value.servicesListings.isNotEmpty() && 
-            sharedDataRepository.isCacheValid()) {
-            Log.d(TAG, "⏭️ Skipping load - already initialized with valid cache")
-            return
-        }
-        
         currentCity = city
         viewModelScope.launch {
-            // Instant stale-while-revalidate: hydrate disk cache on frame 1!
+            // 1. Instant stale-while-revalidate: hydrate ALL disk caches on frame 1 (ZERO spinner if cached!)
             sharedDataRepository.loadHomeExtrasCache()?.let { cached ->
                 _uiState.value = _uiState.value.copy(
                     popularBusinesses = cached.popularBusinesses.ifEmpty { _uiState.value.popularBusinesses },
                     featuredPlots = cached.featuredPlots.ifEmpty { _uiState.value.featuredPlots },
-                    sellOldItems = cached.sellOldItems.ifEmpty { _uiState.value.sellOldItems }
+                    sellOldItems = cached.sellOldItems.ifEmpty { _uiState.value.sellOldItems },
+                    liveTickerItems = cached.liveTickerItems.ifEmpty { _uiState.value.liveTickerItems }
                 )
             }
             if (sharedDataRepository.hydrateCacheFromDisk()) {
                 loadFromCache()
             }
 
-            // Load stats, balanced popular shops, featured plots & old items in parallel
+            // 2. ALWAYS refresh extras + live ticker silently in background (never blocks UI!)
             launch { loadStats() }
             launch { loadPopularBusinesses() }
             launch { loadFeaturedPlots() }
             launch { loadSellOldHome() }
             launch { loadCityPulseTicker() }
-            
-            // Check if cache is valid - instant load without loading state
-            if (sharedDataRepository.isCacheValid()) {
-                Log.d(TAG, "📦 Cache valid - loading from cache (no loading indicator)")
-                loadFromCache()
-                _uiState.value = _uiState.value.copy(isLoading = false, currentCity = city)
-                isInitialized = true
-            } else {
-                Log.d(TAG, "⚠️ Cache stale/empty - refreshing silently in background...")
-                // Only show spinner if we genuinely have zero cached data
-                val showSpinner = _uiState.value.servicesListings.isEmpty() && _uiState.value.shopProducts.isEmpty()
-                _uiState.value = _uiState.value.copy(isLoading = showSpinner, currentCity = city)
-                
-                // Refresh from API
+
+            // 3. Hydrate main prefetch silently (shows spinner ONLY on true first-ever empty launch)
+            val hasAnyCached = _uiState.value.servicesListings.isNotEmpty() || _uiState.value.shopProducts.isNotEmpty()
+            if (!hasAnyCached) {
+                _uiState.value = _uiState.value.copy(isLoading = true, currentCity = city)
                 sharedDataRepository.ensureDataFresh(city)
-                
-                // Now load from refreshed cache
                 loadFromCache()
-                Log.d(TAG, "✅ Data loaded after refresh")
-                
                 _uiState.value = _uiState.value.copy(isLoading = false)
-                isInitialized = true
+            } else {
+                // Always refresh silently in background so new banners, prices & listings show up seamlessly!
+                _uiState.value = _uiState.value.copy(isLoading = false, currentCity = city)
+                val refreshed = sharedDataRepository.refreshSilentlyInBackground(city)
+                if (refreshed) {
+                    loadFromCache()
+                }
             }
+            isInitialized = true
         }
     }
     
@@ -197,10 +183,9 @@ class HomeViewModel @Inject constructor(
         try {
             val response = apiService.getCityPulse()
             if (response.isSuccessful && response.body()?.success == true) {
-                val items = response.body()?.data?.tickerItems.orEmpty()
-                if (items.isNotEmpty()) {
-                    _uiState.value = _uiState.value.copy(liveTickerItems = items)
-                }
+                val payload = response.body()?.data ?: return
+                sharedDataRepository.saveCityPulseCache(payload)
+                _uiState.value = _uiState.value.copy(liveTickerItems = payload.tickerItems)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load city pulse ticker: ${e.message}")
