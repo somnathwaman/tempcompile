@@ -23,6 +23,9 @@ function hc_format_business_row(array $r): array {
     } elseif (($r['owner_call_mode'] ?? 'direct') === 'inapp') {
         $callMode = 'inapp';
     }
+    if (function_exists('hc_apply_global_call_mode')) {
+        $callMode = hc_apply_global_call_mode(getDB(), $callMode);
+    }
 
     $phone = trim((string)($r['business_phone'] ?? ''));
     if ($phone === '') $phone = trim((string)($r['partner_phone'] ?? ''));

@@ -49,7 +49,9 @@ function hc_format_real_estate_row(array $r): array {
         'additional_images' => $extra,
         'owner_name' => (string)($r['owner_name'] ?? 'Hingoli Owner'),
         'phone' => !empty($r['phone']) ? (string)$r['phone'] : null,
-        'call_mode' => ($r['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct',
+        'call_mode' => function_exists('hc_apply_global_call_mode')
+            ? hc_apply_global_call_mode(getDB(), ($r['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct')
+            : (($r['call_mode'] ?? 'direct') === 'inapp' ? 'inapp' : 'direct'),
         'status' => (string)($r['status'] ?? 'pending'),
         'is_featured' => (int)($r['is_featured'] ?? 0) === 1,
         'sort_order' => (int)($r['sort_order'] ?? 999999),

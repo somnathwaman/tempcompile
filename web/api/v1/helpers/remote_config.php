@@ -87,6 +87,26 @@ function hc_get_rides_service_status(PDO $db): array {
     ];
 }
 
+/**
+ * Global call-mode override (`app_config.global_call_mode`):
+ * - 'auto'   : respect each individual user/partner `call_mode` column (default)
+ * - 'direct' : force DIRECT SIM phone calls for ALL customers, drivers, and businesses
+ * - 'inapp'  : force IN-APP WebRTC calls for ALL customers, drivers, and businesses
+ */
+function hc_get_global_call_mode(PDO $db): string {
+    $cfg = hc_load_app_config_map($db);
+    $mode = strtolower(trim((string)($cfg['global_call_mode'] ?? 'auto')));
+    return in_array($mode, ['direct', 'inapp', 'auto'], true) ? $mode : 'auto';
+}
+
+function hc_apply_global_call_mode(PDO $db, string $individualMode): string {
+    $global = hc_get_global_call_mode($db);
+    if ($global === 'direct' || $global === 'inapp') {
+        return $global;
+    }
+    return $individualMode === 'inapp' ? 'inapp' : 'direct';
+}
+
 function hc_get_landmarks(PDO $db, bool $activeOnly = true): array {
     $cacheKey = 'hc_landmarks_v1_' . ($activeOnly ? '1' : '0');
     if (function_exists('apcu_fetch')) {
@@ -264,6 +284,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),
         'ride_cancel_reasons' => hc_decode_json_array((string)($cfg['ride_cancel_reasons_json'] ?? ''), $defaultCancelReasons),
         'rides_service' => hc_get_rides_service_status($db),
+        'global_call_mode' => hc_get_global_call_mode($db),
         'bazaar_delivery' => $deliveryCfg,
         'landmarks' => hc_get_landmarks($db, true),
         'transport_catalog' => hc_get_transport_catalog($db, null, true),

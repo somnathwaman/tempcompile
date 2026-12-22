@@ -22,6 +22,9 @@ function hc_format_sell_old_row(array $r, ?float $viewerLat = null, ?float $view
     } elseif (($r['owner_call_mode'] ?? 'direct') === 'inapp') {
         $callMode = 'inapp';
     }
+    if (function_exists('hc_apply_global_call_mode')) {
+        $callMode = hc_apply_global_call_mode(getDB(), $callMode);
+    }
     $ownerName = trim((string)($r['partner_name'] ?: $r['owner_name'] ?: 'Hingoli Seller'));
     $phone = trim((string)($r['partner_phone'] ?: $r['owner_phone'] ?: ''));
     $catName = trim((string)($r['old_cat_name'] ?: $r['cat_name'] ?: 'Used Item'));

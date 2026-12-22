@@ -64,8 +64,13 @@ function hc_resolve_call_mode(string $method): void {
         }
     }
 
+    if (function_exists('hc_apply_global_call_mode')) {
+        $callMode = hc_apply_global_call_mode($db, $callMode);
+    }
+
     successResponse([
         'call_mode' => $callMode, // 'inapp' or 'direct'
+        'global_call_mode' => function_exists('hc_get_global_call_mode') ? hc_get_global_call_mode($db) : 'auto',
         'partner_id' => $resolvedPartnerId,
         'owner_name' => $ownerName,
     ]);
@@ -464,8 +469,11 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
                 errorResponse('Customer is not reachable on in-app call. Use direct phone call.', 404);
                 return;
             }
-            if (($calleeUser['call_mode'] ?? 'inapp') === 'direct') {
-                errorResponse('Customer prefers direct phone call.', 409);
+            $effectiveCustomerCallMode = function_exists('hc_apply_global_call_mode')
+                ? hc_apply_global_call_mode($db, (string)($calleeUser['call_mode'] ?? 'inapp'))
+                : (string)($calleeUser['call_mode'] ?? 'inapp');
+            if ($effectiveCustomerCallMode === 'direct') {
+                errorResponse('Direct phone call mode is active.', 409);
                 return;
             }
 
@@ -549,6 +557,10 @@ function handleWebRtcCallsApi(string $method, array $segments): void {
         }
         if (!$calleePartner) {
             errorResponse('Owner is not registered for in-app calls yet. Use direct phone call.', 404);
+            return;
+        }
+        if (function_exists('hc_get_global_call_mode') && hc_get_global_call_mode($db) === 'direct') {
+            errorResponse('Direct phone call mode is active.', 409);
             return;
         }
         $calleeId = (int)$calleePartner['partner_id'];
