@@ -926,9 +926,11 @@ class PartnerViewModel @Inject constructor(
             android.location.Location.distanceBetween(prevLat, prevLng, lat, lng, results)
             results[0]
         } else 999f
-        val rtdbMovedMeters = if (lastRtdbLat != null && lastRtdbLng != null) {
+        val prevRtdbLat = lastRtdbLat
+        val prevRtdbLng = lastRtdbLng
+        val rtdbMovedMeters = if (prevRtdbLat != null && prevRtdbLng != null) {
             val res = FloatArray(1)
-            android.location.Location.distanceBetween(lastRtdbLat!!, lastRtdbLng!!, lat, lng, res)
+            android.location.Location.distanceBetween(prevRtdbLat, prevRtdbLng, lat, lng, res)
             res[0]
         } else 999f
         val rtdbThresholdMeters = if (forceIntervalMs <= 10_000L) 15f else 40f

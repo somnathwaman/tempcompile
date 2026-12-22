@@ -119,8 +119,8 @@ class ProductDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoadingReviews = true)
             try {
                 val response = apiService.getProductReviews(productId)
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val reviews = response.body()!!.data!!
+                val reviews = response.body()?.data
+                if (response.isSuccessful && reviews != null) {
                     val avgRating = if (reviews.isNotEmpty()) {
                         reviews.map { it.rating }.average()
                     } else 0.0

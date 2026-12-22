@@ -140,8 +140,9 @@ class SuperAppViewModel @Inject constructor(
                 ownerUserId = ownerUserId.takeIf { it > 0L },
                 partnerId = partnerId?.takeIf { it > 0L }
             )
-            if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
-                res.body()!!.data!!
+            val callMode = res.body()?.data
+            if (res.isSuccessful && res.body()?.success == true && callMode != null) {
+                callMode
             } else CallModeResponse(callMode = "direct")
         } catch (_: Exception) {
             CallModeResponse(callMode = "direct")
@@ -420,8 +421,8 @@ class SuperAppViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val res = apiService.getBookingDetail(bookingId)
-                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
-                    val fresh = res.body()!!.data!!
+                val fresh = res.body()?.data
+                if (res.isSuccessful && res.body()?.success == true && fresh != null) {
                     _uiState.value = _uiState.value.copy(
                         activeRideBooking = fresh,
                         bookings = _uiState.value.bookings.map { if (it.bookingId == bookingId) fresh else it },
@@ -440,8 +441,9 @@ class SuperAppViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val res = apiService.getRideFareConfig()
-                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
-                    _uiState.value = _uiState.value.copy(rideFareConfig = res.body()!!.data)
+                val cfg = res.body()?.data
+                if (res.isSuccessful && res.body()?.success == true && cfg != null) {
+                    _uiState.value = _uiState.value.copy(rideFareConfig = cfg)
                 }
             }
         }

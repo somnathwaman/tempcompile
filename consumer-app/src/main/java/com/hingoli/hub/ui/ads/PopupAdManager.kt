@@ -142,8 +142,9 @@ class PopupAdManager @Inject constructor(
         val normalized = route.substringBefore("/").substringBefore("?").lowercase()
         if (normalized == "login") return
 
-        if (lastScreenKey != null && lastScreenKey != normalized) {
-            prefs.clearScreenVisitLock(lastScreenKey!!)
+        val prevScreenKey = lastScreenKey
+        if (prevScreenKey != null && prevScreenKey != normalized) {
+            prefs.clearScreenVisitLock(prevScreenKey)
         }
         lastScreenKey = normalized
         pendingScreenKey = normalized

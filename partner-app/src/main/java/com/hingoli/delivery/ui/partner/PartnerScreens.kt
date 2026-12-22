@@ -1523,8 +1523,9 @@ fun PartnerManageScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFFF1F5F9))
                     ) {
-                        if (photoBmp != null) {
-                            Image(bitmap = photoBmp!!.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        val bmp = photoBmp
+                        if (bmp != null) {
+                            Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         } else {
                             Icon(Icons.Default.Inventory2, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(26.dp))
                         }
@@ -1646,8 +1647,9 @@ fun PartnerManageScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F9))
                     ) {
-                        if (vehBmp != null) {
-                            Image(bitmap = vehBmp!!.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        val bmp = vehBmp
+                        if (bmp != null) {
+                            Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         } else {
                             Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(26.dp))
                         }

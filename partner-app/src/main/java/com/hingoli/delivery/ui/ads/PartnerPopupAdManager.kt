@@ -137,8 +137,9 @@ class PartnerPopupAdManager @Inject constructor(
     fun onScreenVisited(route: String?, isAppOpen: Boolean = false) {
         if (route.isNullOrBlank()) return
         val normalized = route.substringBefore("/").substringBefore("?").lowercase()
-        if (lastScreenKey != null && lastScreenKey != normalized) {
-            prefs.clearScreenVisitLock(lastScreenKey!!)
+        val prevScreenKey = lastScreenKey
+        if (prevScreenKey != null && prevScreenKey != normalized) {
+            prefs.clearScreenVisitLock(prevScreenKey)
         }
         lastScreenKey = normalized
         pendingScreenKey = normalized

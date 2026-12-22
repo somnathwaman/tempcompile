@@ -118,10 +118,11 @@ class EditProfileViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isSaving = true, error = null)
             try {
                 val response = apiService.updateProfile(UpdateProfileRequest(avatarBase64 = avatarBase64))
-                if (response.isSuccessful && response.body()?.data != null) {
+                val updatedProfile = response.body()?.data
+                if (response.isSuccessful && updatedProfile != null) {
                     _uiState.value = _uiState.value.copy(
                         isSaving = false,
-                        profile = response.body()!!.data
+                        profile = updatedProfile
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(

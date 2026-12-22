@@ -198,16 +198,17 @@ fun ProductDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(uiState.error!!, color = Color.Red)
+                        Text(uiState.error.orEmpty(), color = Color.Red)
                     }
                 }
                 uiState.product != null -> {
+                    val product = uiState.product ?: return@Box
                     ProductContent(
-                        product = uiState.product!!,
+                        product = product,
                         quantity = uiState.quantity,
                         onIncrement = viewModel::incrementQuantity,
                         onDecrement = viewModel::decrementQuantity,
-                        isOldProduct = uiState.product!!.isOldProduct,
+                        isOldProduct = product.isOldProduct,
                         reviews = uiState.reviews,
                         isLoadingReviews = uiState.isLoadingReviews,
                         reviewCount = uiState.reviewCount,

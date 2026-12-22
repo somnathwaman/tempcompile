@@ -604,7 +604,10 @@ fun OldCategoryScreen(
                         Text(
                             text = when {
                                 searchQuery.isNotBlank() -> if (isMarathi) "शोध परिणाम (${filteredProducts.size})" else "Results (${filteredProducts.size})"
-                                selectedQuickCategory != null -> if (isMarathi) selectedQuickCategory!!.titleMr else selectedQuickCategory!!.titleEn
+                                selectedQuickCategory != null -> {
+                                    val qc = selectedQuickCategory
+                                    if (qc == null) "New on Hingoli Bazaar" else if (isMarathi) qc.titleMr else qc.titleEn
+                                }
                                 else -> "New on Hingoli Bazaar"
                             },
                             fontSize = 15.sp,

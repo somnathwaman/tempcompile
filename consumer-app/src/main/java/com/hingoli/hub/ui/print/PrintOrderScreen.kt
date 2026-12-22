@@ -74,8 +74,9 @@ fun PrintOrderScreen(
     val isVisitingCard = rule.printType == "visiting_card"
     val isBook = rule.printType == "book"
 
-    if (state.submittedOrder != null) {
-        val ord = state.submittedOrder!!
+    val submittedOrder = state.submittedOrder
+    if (submittedOrder != null) {
+        val ord = submittedOrder
         AlertDialog(
             onDismissRequest = { viewModel.clearSuccess() },
             containerColor = Color.White,

@@ -133,7 +133,7 @@ fun EditProfileScreen(
             Toast.makeText(context, Strings.profileUpdatedSuccess(uiState.isMarathi), Toast.LENGTH_SHORT).show()
             viewModel.clearSaveSuccess()
             if (isPendingAction && onProfileCompleted != null) {
-                onProfileCompleted(pendingAction!!, listingId!!)
+                onProfileCompleted(pendingAction.orEmpty(), listingId ?: 0L)
             } else {
                 onBackClick()
             }
@@ -166,7 +166,7 @@ fun EditProfileScreen(
             when {
                 uiState.isLoading -> LoadingView()
                 uiState.error != null && uiState.profile == null -> ErrorView(
-                    message = uiState.error!!,
+                    message = uiState.error.orEmpty(),
                     onRetry = { viewModel.loadProfile() }
                 )
                 uiState.profile != null -> {
@@ -441,7 +441,7 @@ fun EditProfileScreen(
                         // Error message
                         if (uiState.error != null) {
                             Text(
-                                text = uiState.error!!,
+                                text = uiState.error.orEmpty(),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(bottom = 16.dp)

@@ -90,8 +90,8 @@ class ListingDetailViewModel @Inject constructor(
     private suspend fun checkProfileComplete(): Boolean {
         return try {
             val response = apiService.getProfile()
-            if (response.isSuccessful && response.body()?.data != null) {
-                val profile = response.body()!!.data!!
+            val profile = response.body()?.data
+            if (response.isSuccessful && profile != null) {
                 val usernameOk = !profile.username.startsWith("User") || !profile.username.contains("_")
                 val genderOk = !profile.gender.isNullOrBlank()
                 val dobOk = !profile.dateOfBirth.isNullOrBlank()
@@ -189,8 +189,8 @@ class ListingDetailViewModel @Inject constructor(
                 // Get products for this listing (API filters by listing_id, bypasses sell_online filter)
                 val response = apiService.getShopProducts(listingId = listingId, page = 1, perPage = 50)
                 android.util.Log.d("DebugProduct", "loadShopProducts - HTTP: ${response.code()}, success: ${response.body()?.success}")
-                if (response.isSuccessful && response.body()?.data != null) {
-                    val listingProducts = response.body()!!.data!!.products
+                val listingProducts = response.body()?.data?.products
+                if (response.isSuccessful && listingProducts != null) {
                     android.util.Log.d("DebugProduct", "loadShopProducts - loaded ${listingProducts.size} products")
                     listingProducts.forEachIndexed { i, p ->
                         android.util.Log.d("DebugProduct", "Product[$i]: ${p.productName}, condition=${p.condition}, sellOnline=${p.sellOnline}")
@@ -228,10 +228,11 @@ class ListingDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val res = apiService.getListingCompetitors(listingId)
-                if (res.isSuccessful && res.body()?.data != null) {
+                val compData = res.body()?.data
+                if (res.isSuccessful && compData != null) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingCompetitors = false,
-                        competitorsData = res.body()!!.data
+                        competitorsData = compData
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(
@@ -288,8 +289,8 @@ class ListingDetailViewModel @Inject constructor(
                     listingId,
                     com.hingoli.hub.data.model.BidPositionRequest(positionsUp)
                 )
-                if (res.isSuccessful && res.body()?.data != null) {
-                    val data = res.body()!!.data!!
+                val data = res.body()?.data
+                if (res.isSuccessful && data != null) {
                     val refreshed = apiService.getListingCompetitors(listingId)
                     _uiState.value = _uiState.value.copy(
                         isSubmittingBoost = false,

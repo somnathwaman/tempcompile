@@ -394,10 +394,11 @@ class CategoryListingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val res = apiService.getListingCompetitors(listingId)
-                if (res.isSuccessful && res.body()?.data != null) {
+                val compData = res.body()?.data
+                if (res.isSuccessful && compData != null) {
                     _uiState.value = _uiState.value.copy(
                         isLoadingCompetitors = false,
-                        competitorsData = res.body()!!.data
+                        competitorsData = compData
                     )
                 } else {
                     _uiState.value = _uiState.value.copy(
@@ -459,8 +460,8 @@ class CategoryListingsViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isSubmittingBoost = true, boostMessage = null)
             try {
                 val res = apiService.bidListingPosition(listingId, BidPositionRequest(positionsUp))
-                if (res.isSuccessful && res.body()?.data != null) {
-                    val data = res.body()!!.data!!
+                val data = res.body()?.data
+                if (res.isSuccessful && data != null) {
                     val refreshed = apiService.getListingCompetitors(listingId)
                     _uiState.value = _uiState.value.copy(
                         isSubmittingBoost = false,

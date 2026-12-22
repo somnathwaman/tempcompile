@@ -68,7 +68,7 @@ fun DeliveryAppTheme(
     
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
             // Dark status bar matching the theme
             window.statusBarColor = CharcoalDarkest.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false

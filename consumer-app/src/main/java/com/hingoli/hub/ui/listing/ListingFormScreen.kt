@@ -527,7 +527,7 @@ fun ListingFormScreen(
                                                     color = StatusError
                                                 )
                                                 Text(
-                                                    uiState.locationError!!,
+                                                    uiState.locationError.orEmpty(),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = Color(0xFFB91C1C)
                                                 )
@@ -863,7 +863,7 @@ fun ListingFormScreen(
                                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2))
                                 ) {
                                     Text(
-                                        text = uiState.error!!,
+                                        text = uiState.error.orEmpty(),
                                         color = StatusError,
                                         modifier = Modifier.padding(12.dp)
                                     )

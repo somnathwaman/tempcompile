@@ -866,7 +866,7 @@ fun CityTransportScreen(
                     }
                     HingoliMapView(
                         modifier = Modifier.fillMaxSize(),
-                        centerPoint = if (temporaryFocusPickup) pickupPoint else if (activeField == "drop" && dropPoint != null) dropPoint!! else pickupPoint,
+                        centerPoint = if (temporaryFocusPickup) pickupPoint else if (activeField == "drop") (dropPoint ?: pickupPoint) else pickupPoint,
                         pickupPoint = pickupPoint,
                         dropPoint = dropPoint,
                         routePoints = routePoints,

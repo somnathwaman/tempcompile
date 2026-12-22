@@ -377,7 +377,7 @@ fun OldProductListScreen(
                 }
                 uiState.error != null -> {
                     ErrorView(
-                        message = uiState.error!!,
+                        message = uiState.error.orEmpty(),
                         onRetry = { viewModel.loadProducts(categoryId, categoryName) }
                     )
                 }

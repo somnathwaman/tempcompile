@@ -50,8 +50,8 @@ class CityPulseViewModel @Inject constructor(
             }
             try {
                 val res = apiService.getCityPulse()
-                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
-                    val payload = res.body()!!.data!!
+                val payload = res.body()?.data
+                if (res.isSuccessful && res.body()?.success == true && payload != null) {
                     sharedDataRepository.saveCityPulseCache(payload)
                     _uiState.update {
                         it.copy(data = payload, isLoading = false, isRefreshing = false, error = null)

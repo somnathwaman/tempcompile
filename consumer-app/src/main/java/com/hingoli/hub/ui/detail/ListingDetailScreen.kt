@@ -101,12 +101,12 @@ fun ListingDetailScreen(
         }
         uiState.error != null && uiState.listing == null -> {
             ErrorView(
-                message = uiState.error!!,
+                message = uiState.error.orEmpty(),
                 onRetry = { viewModel.retry() }
             )
         }
         uiState.listing != null -> {
-            val listing = uiState.listing!!
+            val listing = uiState.listing ?: return
             
     val scope = rememberCoroutineScope()
     var inAppCallTarget by remember { mutableStateOf<com.hingoli.hub.data.model.CallModeResponse?>(null) }

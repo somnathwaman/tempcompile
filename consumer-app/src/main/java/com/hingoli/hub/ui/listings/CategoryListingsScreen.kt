@@ -148,8 +148,9 @@ fun CategoryListingsScreen(
         )
     }
 
-    if (bookingTargetListing != null) {
-        val target = bookingTargetListing!!
+    val targetListing = bookingTargetListing
+    if (targetListing != null) {
+        val target = targetListing
         QuickServiceBookingSheet(
             listing = target,
             isMarathi = uiState.isMarathi,
@@ -504,7 +505,7 @@ fun CategoryListingsScreen(
                 when {
                     uiState.isLoading -> ShimmerListScreen()
                     uiState.error != null && filteredListings.isEmpty() && filteredShopProducts.isEmpty() -> {
-                        ErrorView(message = uiState.error!!, onRetry = { viewModel.retry() })
+                        ErrorView(message = uiState.error.orEmpty(), onRetry = { viewModel.retry() })
                     }
                     uiState.isSellingType -> {
                         if (filteredShopProducts.isEmpty()) {

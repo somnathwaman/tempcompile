@@ -80,8 +80,9 @@ fun BazaarCartScreen(
     }
 
     LaunchedEffect(sharedGps) {
-        if (!addressEditedManually && sharedGps != null && addressLine.isBlank()) {
-            addressLine = if (isMarathi) sharedGps!!.labelMr else sharedGps!!.label
+        val gps = sharedGps
+        if (!addressEditedManually && gps != null && addressLine.isBlank()) {
+            addressLine = if (isMarathi) gps.labelMr else gps.label
         }
     }
 

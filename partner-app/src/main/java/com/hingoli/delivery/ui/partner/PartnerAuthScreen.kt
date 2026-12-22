@@ -1386,7 +1386,7 @@ fun PartnerRegisterKycScreen(
                                 )
                             }
                         } else if (!simHintError.isNullOrBlank()) {
-                            Text(simHintError!!, color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(simHintError.orEmpty(), color = PartnerRed, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedTextField(
                             value = address,

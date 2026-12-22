@@ -161,7 +161,7 @@ class ListingFormViewModel @Inject constructor(
                             description = listing.description ?: "",
                             location = listing.location ?: "",
                             price = listing.price?.toLong()?.toString() ?: "",
-                            status = listing.status,
+                            status = listing.status.orEmpty().ifBlank { "active" },
                             existingImageUrl = listing.mainImageUrl,
                             // Store pending category IDs for auto-selection
                             pendingCategoryId = listing.categoryId,

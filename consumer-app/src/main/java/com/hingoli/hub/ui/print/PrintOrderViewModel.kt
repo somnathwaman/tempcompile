@@ -59,7 +59,9 @@ data class PrintOrderUiState(
     val isLoadingMyOrders: Boolean = false
 ) {
     val activeRule: PrintRateRule
-        get() = rates.firstOrNull { it.printType == selectedType } ?: rates.first()
+        get() = rates.firstOrNull { it.printType == selectedType }
+            ?: rates.firstOrNull()
+            ?: defaultPrintRates().first()
 
     val estimatedSubtotal: Double
         get() {
@@ -485,11 +487,12 @@ class PrintOrderViewModel @Inject constructor(
                 )
 
                 val res = apiService.createPrintOrder(req)
-                if (res.isSuccessful && res.body()?.success == true && res.body()?.data != null) {
+                val orderData = res.body()?.data
+                if (res.isSuccessful && res.body()?.success == true && orderData != null) {
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            submittedOrder = res.body()!!.data,
+                            submittedOrder = orderData,
                             selectedFileUri = null,
                             selectedFileName = null,
                             selectedFileMime = null,

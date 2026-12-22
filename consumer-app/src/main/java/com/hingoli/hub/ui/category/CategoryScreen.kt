@@ -624,7 +624,7 @@ fun CategoryScreen(
             when {
                 !isServices && uiState.isLoading && uiState.categorySections.isEmpty() -> ShimmerListScreen()
                 !isServices && uiState.error != null && uiState.categorySections.isEmpty() -> ErrorView(
-                    message = uiState.error!!,
+                    message = uiState.error.orEmpty(),
                     onRetry = { viewModel.loadCategories(listingType) }
                 )
                 else -> {

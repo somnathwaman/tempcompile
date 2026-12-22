@@ -640,7 +640,7 @@ fun ActiveRideMapScreen(
     val pickup = LatLng(ride.pickupLat ?: HINGOLI_CENTER.latitude, ride.pickupLng ?: HINGOLI_CENTER.longitude)
     val drop = LatLng(ride.dropLat ?: (pickup.latitude + 0.012), ride.dropLng ?: (pickup.longitude + 0.010))
     val hasDriverGps = riderLat != null && riderLng != null && riderLat != 0.0 && riderLng != 0.0
-    val me = if (hasDriverGps) LatLng(riderLat!!, riderLng!!) else HINGOLI_CENTER
+    val me = if (riderLat != null && riderLng != null && riderLat != 0.0 && riderLng != 0.0) LatLng(riderLat, riderLng) else HINGOLI_CENTER
     val isInProgress = ride.status == "in_progress"
     val target = if (isInProgress) drop else pickup
     val routeColor = if (isInProgress) Color(0xFF0F9D58) else Color(0xFF1A73E8)
@@ -661,7 +661,7 @@ fun ActiveRideMapScreen(
     // Prefer true GPS driving bearing while moving (>= 1.0 m/s), fall back to device compass only when stationary in gyro-follow mode
     val isMoving = (riderSpeedMps ?: 0f) >= 1.0f && riderBearing != null
     val compassHeadingDeg = rememberDeviceHeadingDegrees(enabled = followGyro && !isMoving)
-    val headingDeg = if (isMoving) riderBearing!! else compassHeadingDeg
+    val headingDeg = if (isMoving && riderBearing != null) riderBearing else compassHeadingDeg
 
     // Fetch real road-following OSRM route (retries cleanly if driver moves >= 150m or stage switches)
     var routeInfo by remember(ride.bookingId, isInProgress) { mutableStateOf<OsrmRouteInfo?>(null) }
@@ -1205,7 +1205,7 @@ fun ActiveRideMapScreen(
                 }
                 Triple(r.en, r.mr.ifBlank { r.en }, icon)
             }
-            var selectedReason by remember { mutableStateOf(reasons.first().first) }
+            var selectedReason by remember { mutableStateOf(reasons.firstOrNull()?.first ?: "Other") }
 
             androidx.compose.ui.window.Dialog(
                 onDismissRequest = { showCancelDialog = false },
