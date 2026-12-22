@@ -661,28 +661,30 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Continuous streaming GPS tracking (1s HIGH_ACCURACY during active ride/delivery; 20s balanced when idle online)
-    val onActiveTrip = state.activeRides.isNotEmpty() || state.activeDeliveries.isNotEmpty()
+    // Continuous streaming GPS tracking (Riders ONLY — delivery boy screens don't upload or render live GPS)
+    // 4s HIGH_ACCURACY / 10m during active ride (matches RTDB 5s/15m push throttle); 20s balanced when idle online
+    val onActiveRide = state.activeRides.isNotEmpty()
+    val onActiveTrip = onActiveRide || state.activeDeliveries.isNotEmpty()
     val shouldTrackGps = state.isLoggedIn &&
-        (state.profile?.roleEnum?.let { it.isRider || it.isDeliveryBoy } == true) &&
-        (state.profile?.isOnline == true || onActiveTrip)
+        (state.profile?.roleEnum?.isRider == true) &&
+        (state.profile?.isOnline == true || onActiveRide)
 
     @SuppressLint("MissingPermission")
-    DisposableEffect(shouldTrackGps, onActiveTrip) {
+    DisposableEffect(shouldTrackGps, onActiveRide) {
         if (!shouldTrackGps) {
             onDispose {}
         } else {
             val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!hasLoc) {
-                if (onActiveTrip) requestCaptainPermissions()
+                if (onActiveRide) requestCaptainPermissions()
                 onDispose {}
             } else {
                 val fused = LocationServices.getFusedLocationProviderClient(context)
-                val req = if (onActiveTrip) {
-                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L)
-                        .setMinUpdateIntervalMillis(500L)
-                        .setMinUpdateDistanceMeters(1f)
+                val req = if (onActiveRide) {
+                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4_000L)
+                        .setMinUpdateIntervalMillis(2_000L)
+                        .setMinUpdateDistanceMeters(10f)
                         .setWaitForAccurateLocation(false)
                         .build()
                 } else {
@@ -699,7 +701,7 @@ fun HingoliPartnerAppRoot(
                         viewModel.pushLiveLocation(
                             lat = loc.latitude,
                             lng = loc.longitude,
-                            forceIntervalMs = if (onActiveTrip) 5_000L else 30_000L,
+                            forceIntervalMs = if (onActiveRide) 5_000L else 30_000L,
                             bearing = bearing,
                             speedMps = speed
                         )
@@ -711,7 +713,7 @@ fun HingoliPartnerAppRoot(
                         viewModel.pushLiveLocation(
                             lat = loc.latitude,
                             lng = loc.longitude,
-                            forceIntervalMs = if (onActiveTrip) 5_000L else 30_000L,
+                            forceIntervalMs = if (onActiveRide) 5_000L else 30_000L,
                             bearing = if (loc.hasBearing()) loc.bearing else null,
                             speedMps = if (loc.hasSpeed()) loc.speed else null
                         )

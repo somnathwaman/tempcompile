@@ -438,7 +438,6 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun refreshAll() {
-        loadWallet()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             var currentRole = _uiState.value.profile?.roleEnum ?: _uiState.value.selectedRole
@@ -456,17 +455,21 @@ class PartnerViewModel @Inject constructor(
                 }
                 is Result.Error -> _uiState.update { it.copy(error = d.message) }
             }
-            // Shared across all roles
-            launch {
-                when (val e = repo.getEarnings()) {
-                    is Result.Success -> _uiState.update { it.copy(earnings = e.data) }
-                    is Result.Error -> Unit
+            // Shared across all roles (wallet/earnings only for transport roles; pending edits only for listing roles)
+            if (currentRole.isRider || currentRole.isDeliveryBoy) {
+                loadWallet()
+                launch {
+                    when (val e = repo.getEarnings()) {
+                        is Result.Success -> _uiState.update { it.copy(earnings = e.data) }
+                        is Result.Error -> Unit
+                    }
                 }
-            }
-            launch {
-                when (val pe = repo.getPendingEdits()) {
-                    is Result.Success -> _uiState.update { it.copy(pendingEdits = pe.data) }
-                    is Result.Error -> Unit
+            } else {
+                launch {
+                    when (val pe = repo.getPendingEdits()) {
+                        is Result.Success -> _uiState.update { it.copy(pendingEdits = pe.data) }
+                        is Result.Error -> Unit
+                    }
                 }
             }
             launch {
@@ -644,7 +647,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.updateRequestStatus(bookingId, status)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = "Updated to ${status.replace('_', ' ')}") }
-                    refreshAll()
+                    when (val reqs = repo.getRequests()) {
+                        is Result.Success -> _uiState.update { it.copy(requests = reqs.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -656,7 +662,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.updateOrderStatus(orderId, status)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
-                    refreshAll()
+                    when (val os = repo.getOrders()) {
+                        is Result.Success -> _uiState.update { it.copy(orders = os.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -693,7 +702,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.addProduct(name, price, discounted, stockQty, description, imageBase64, shopCategoryId, sellOnline)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
-                    refreshAll()
+                    when (val ps = repo.getProducts()) {
+                        is Result.Success -> _uiState.update { it.copy(products = ps.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -720,8 +732,14 @@ class PartnerViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = repo.updateFleetVehicle(vehicleId, acRate = acRate, nonAcRate = nonAcRate)) {
                 is Result.Success -> {
-                    _uiState.update { it.copy(message = "Rate updated") }
-                    refreshAll()
+                    _uiState.update { s ->
+                        s.copy(
+                            fleet = s.fleet.map {
+                                if (it.vehicleId == vehicleId) it.copy(acRatePerKm = acRate, nonAcRatePerKm = nonAcRate) else it
+                            },
+                            message = "Rate updated"
+                        )
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -742,7 +760,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.addFleetVehicle(name, seats, isTempo, acRate, nonAcRate, minKmPerDay, flatPriceLabel, imageBase64)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
-                    refreshAll()
+                    when (val f = repo.getFleet()) {
+                        is Result.Success -> _uiState.update { it.copy(fleet = f.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -762,7 +783,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.addRateItem(name, price, priceUnit, discountedPrice, description, itemCategory, durationMinutes)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
-                    refreshAll()
+                    when (val rc = repo.getRateCard()) {
+                        is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -781,7 +805,10 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.updateRateItem(id, name, price, priceUnit, discountedPrice, description)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(message = r.data) }
-                    refreshAll()
+                    when (val rc = repo.getRateCard()) {
+                        is Result.Success -> _uiState.update { it.copy(rateCard = rc.data) }
+                        is Result.Error -> Unit
+                    }
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -828,7 +855,6 @@ class PartnerViewModel @Inject constructor(
             when (val r = repo.updateProfile(name, role, businessName, address, vehicleType, vehicleNumber, upiId)) {
                 is Result.Success -> {
                     _uiState.update { it.copy(profile = r.data, selectedRole = role, message = "Partner profile saved") }
-                    refreshAll()
                 }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
@@ -1505,7 +1531,13 @@ class PartnerViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             when (val r = repo.createListing(title, type, description, location, phone, categoryId, parentCategoryId)) {
-                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    when (val ls = repo.getListings()) {
+                        is Result.Success -> _uiState.update { it.copy(listings = ls.data) }
+                        is Result.Error -> Unit
+                    }
+                }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
@@ -1540,7 +1572,13 @@ class PartnerViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             when (val r = repo.postJob(title, location, salMin, salMax, vacancies, description, employmentType, salaryPeriod, remoteOption, experienceRequired, educationRequired)) {
-                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    when (val jb = repo.getJobs()) {
+                        is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }
+                        is Result.Error -> Unit
+                    }
+                }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
@@ -1549,7 +1587,13 @@ class PartnerViewModel @Inject constructor(
     fun closeJob(listingId: Long) {
         viewModelScope.launch {
             when (val r = repo.closeJob(listingId)) {
-                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    when (val jb = repo.getJobs()) {
+                        is Result.Success -> _uiState.update { it.copy(jobs = jb.data) }
+                        is Result.Error -> Unit
+                    }
+                }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
@@ -1558,7 +1602,13 @@ class PartnerViewModel @Inject constructor(
     fun replyReview(reviewId: Long, reply: String) {
         viewModelScope.launch {
             when (val r = repo.replyReview(reviewId, reply)) {
-                is Result.Success -> { _uiState.update { it.copy(message = r.data) }; refreshAll() }
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = r.data) }
+                    when (val rv = repo.getReviews()) {
+                        is Result.Success -> _uiState.update { it.copy(reviews = rv.data) }
+                        is Result.Error -> Unit
+                    }
+                }
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }

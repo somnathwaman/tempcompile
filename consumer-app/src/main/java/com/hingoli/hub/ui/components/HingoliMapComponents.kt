@@ -591,6 +591,7 @@ object HingoliLiveLocationStore {
 fun rememberHingoliLocationTracker(
     autoStartIfGranted: Boolean = true,
     isMarathi: Boolean = true,
+    continuousTracking: Boolean = false,
     onLocationUpdated: (HingoliGeoPoint) -> Unit = {}
 ): HingoliLocationTrackerState {
     val context = LocalContext.current
@@ -619,13 +620,13 @@ fun rememberHingoliLocationTracker(
 
     val latestCallback by rememberUpdatedState(onLocationUpdated)
 
-    DisposableEffect(hasPermission, autoStartIfGranted, isMarathi) {
+    DisposableEffect(hasPermission, autoStartIfGranted, isMarathi, continuousTracking) {
         if (!hasPermission || !autoStartIfGranted) {
             isTracking = false
             return@DisposableEffect onDispose { }
         }
         val client = LocationServices.getFusedLocationProviderClient(context)
-        isTracking = true
+        isTracking = continuousTracking
         var bestAccuracy = Float.MAX_VALUE
         var lastSnappedLat = 0.0
         var lastSnappedLng = 0.0
@@ -677,24 +678,31 @@ fun rememberHingoliLocationTracker(
             }
         }
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1500L)
-            .setMinUpdateIntervalMillis(800L)
-            .setMinUpdateDistanceMeters(3f)
-            .setWaitForAccurateLocation(false)
-            .build()
-
-        val callback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                val loc = result.lastLocation ?: return
-                acceptLocationFix(loc, maxAccuracyMeters = if (currentLocation == null) 2500f else 85f)
+        // Non-map screens only need one-shot balanced fix (avoids locking GPS hardware every 1.5s indoors)
+        if (!continuousTracking) {
+            onDispose {
+                isTracking = false
             }
-        }
+        } else {
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4_000L)
+                .setMinUpdateIntervalMillis(2_500L)
+                .setMinUpdateDistanceMeters(10f)
+                .setWaitForAccurateLocation(false)
+                .build()
 
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+            val callback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    val loc = result.lastLocation ?: return
+                    acceptLocationFix(loc, maxAccuracyMeters = if (currentLocation == null) 2500f else 85f)
+                }
+            }
 
-        onDispose {
-            client.removeLocationUpdates(callback)
-            isTracking = false
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+
+            onDispose {
+                client.removeLocationUpdates(callback)
+                isTracking = false
+            }
         }
     }
 

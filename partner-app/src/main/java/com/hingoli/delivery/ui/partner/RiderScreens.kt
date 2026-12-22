@@ -526,10 +526,13 @@ private fun maneuverIcon(modifier: String): ImageVector = when {
 }
 
 @Composable
-private fun rememberDeviceHeadingDegrees(): Float {
+private fun rememberDeviceHeadingDegrees(enabled: Boolean): Float {
     val context = LocalContext.current
     var heading by remember { mutableFloatStateOf(0f) }
-    DisposableEffect(context) {
+    DisposableEffect(context, enabled) {
+        if (!enabled) {
+            return@DisposableEffect onDispose { }
+        }
         val mgr = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val rotSensor = mgr?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         if (mgr == null || rotSensor == null) {
@@ -655,15 +658,12 @@ fun ActiveRideMapScreen(
         }
     }
 
-    // Prefer true GPS driving bearing while moving (>= 1.0 m/s), fall back to device compass when stationary
-    val compassHeadingDeg = rememberDeviceHeadingDegrees()
-    val headingDeg = if ((riderSpeedMps ?: 0f) >= 1.0f && riderBearing != null) {
-        riderBearing
-    } else {
-        compassHeadingDeg
-    }
+    // Prefer true GPS driving bearing while moving (>= 1.0 m/s), fall back to device compass only when stationary in gyro-follow mode
+    val isMoving = (riderSpeedMps ?: 0f) >= 1.0f && riderBearing != null
+    val compassHeadingDeg = rememberDeviceHeadingDegrees(enabled = followGyro && !isMoving)
+    val headingDeg = if (isMoving) riderBearing!! else compassHeadingDeg
 
-    // Fetch real road-following OSRM route (retries cleanly if driver moves >= 25m or stage switches)
+    // Fetch real road-following OSRM route (retries cleanly if driver moves >= 150m or stage switches)
     var routeInfo by remember(ride.bookingId, isInProgress) { mutableStateOf<OsrmRouteInfo?>(null) }
     var lastRouteOrigin by remember(ride.bookingId, isInProgress) { mutableStateOf<LatLng?>(null) }
     var routeRetryTick by remember(ride.bookingId, isInProgress) { mutableIntStateOf(0) }
@@ -674,7 +674,7 @@ fun ActiveRideMapScreen(
             Location.distanceBetween(prev.latitude, prev.longitude, me.latitude, me.longitude, out)
             out[0]
         } else Float.MAX_VALUE
-        if (prev == null || movedMeters >= 25f || (routeInfo == null && routeRetryTick > 0)) {
+        if (prev == null || movedMeters >= 150f || (routeInfo == null && routeRetryTick > 0)) {
             lastRouteOrigin = me
             val fetched = fetchOsrmDrivingRoute(me, target, isToDrop = isInProgress)
             if (fetched != null) {

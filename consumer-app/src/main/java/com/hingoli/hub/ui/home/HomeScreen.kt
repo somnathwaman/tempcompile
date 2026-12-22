@@ -217,13 +217,9 @@ fun HomeScreen(
         )
     }
     
-    // Load data when city changes
+    // Load data when city changes (deduped in HomeViewModel to avoid double startup calls)
     LaunchedEffect(cityUiState.selectedCity?.cityId) {
         viewModel.loadHomeData(cityUiState.selectedCity?.name)
-    }
-
-    LaunchedEffect(Unit) {
-        superAppViewModel.loadTravelCatalog()
     }
     
     val context = LocalContext.current
@@ -2879,6 +2875,17 @@ private fun HomeLivePulseBar(
             }
         }
     }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isLifecycleResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            isLifecycleResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2893,13 +2900,17 @@ private fun HomeLivePulseBar(
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .basicMarquee(
-                    iterations = Int.MAX_VALUE,
-                    animationMode = MarqueeAnimationMode.Immediately,
-                    initialDelayMillis = 0,
-                    repeatDelayMillis = 0,
-                    spacing = MarqueeSpacing(36.dp),
-                    velocity = 26.dp
+                .then(
+                    if (isLifecycleResumed) {
+                        Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            animationMode = MarqueeAnimationMode.Immediately,
+                            initialDelayMillis = 0,
+                            repeatDelayMillis = 0,
+                            spacing = MarqueeSpacing(36.dp),
+                            velocity = 26.dp
+                        )
+                    } else Modifier
                 )
         )
     }

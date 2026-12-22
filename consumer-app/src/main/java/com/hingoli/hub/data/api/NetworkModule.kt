@@ -44,17 +44,21 @@ object NetworkModule {
     fun provideAuthInterceptor(tokenManager: TokenManager): Interceptor {
         return Interceptor { chain ->
             val token = tokenManager.getAccessToken()
-            android.util.Log.d("AuthInterceptor", "🔑 Token status: ${if (token != null) "Present (${token.length} chars)" else "NULL"}")
-            android.util.Log.d("AuthInterceptor", "📍 Request URL: ${chain.request().url}")
+            if (com.hingoli.hub.BuildConfig.DEBUG) {
+                android.util.Log.d("AuthInterceptor", "🔑 Token status: ${if (token != null) "Present (${token.length} chars)" else "NULL"}")
+                android.util.Log.d("AuthInterceptor", "📍 Request URL: ${chain.request().url}")
+            }
             
             val originalRequest = chain.request()
             val requestBuilder = originalRequest.newBuilder()
             
             // Add Authorization header if token exists
             if (token != null) {
-                android.util.Log.d("AuthInterceptor", "✅ Adding Authorization header")
+                if (com.hingoli.hub.BuildConfig.DEBUG) {
+                    android.util.Log.d("AuthInterceptor", "✅ Adding Authorization header")
+                }
                 requestBuilder.addHeader("Authorization", "Bearer $token")
-            } else {
+            } else if (com.hingoli.hub.BuildConfig.DEBUG) {
                 android.util.Log.w("AuthInterceptor", "⚠️ NO TOKEN - Request will be unauthenticated!")
             }
             

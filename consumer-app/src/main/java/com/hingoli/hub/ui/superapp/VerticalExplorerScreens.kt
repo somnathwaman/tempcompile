@@ -333,7 +333,8 @@ fun CityTransportScreen(
 
     val locationTracker = rememberHingoliLocationTracker(
         autoStartIfGranted = true,
-        isMarathi = isMarathi
+        isMarathi = isMarathi,
+        continuousTracking = true
     ) { gpsPt ->
         liveGpsPoint = gpsPt
         // Strictly fill PICKUP only (never touch Drop), and skip if user cleared Pickup with X

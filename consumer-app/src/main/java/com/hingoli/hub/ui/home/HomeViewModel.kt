@@ -63,6 +63,9 @@ class HomeViewModel @Inject constructor(
     
     private var currentCity: String? = null
     private var isInitialized = false
+    private var lastHomeLoadAtMs = 0L
+    private var lastHomeLoadCity: String? = null
+    private val HOME_RELOAD_DEDUPE_MS = 30_000L
     
     // Debug tag for cache logging - filter with "tag:CacheDebug" in Logcat
     private val TAG = "CacheDebug"
@@ -71,8 +74,15 @@ class HomeViewModel @Inject constructor(
         loadHomeData()
     }
     
-    fun loadHomeData(city: String? = null) {
-        Log.d(TAG, "🏠 HomeViewModel.loadHomeData() called, city=$city")
+    fun loadHomeData(city: String? = null, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && lastHomeLoadAtMs > 0L && lastHomeLoadCity == city && (now - lastHomeLoadAtMs) < HOME_RELOAD_DEDUPE_MS) {
+            Log.d(TAG, "⏭️ Skipping duplicate loadHomeData(city=$city) within ${HOME_RELOAD_DEDUPE_MS / 1000}s")
+            return
+        }
+        lastHomeLoadAtMs = now
+        lastHomeLoadCity = city
+        Log.d(TAG, "🏠 HomeViewModel.loadHomeData() called, city=$city, force=$force")
         currentCity = city
         viewModelScope.launch {
             // 1. Instant stale-while-revalidate: hydrate ALL disk caches on frame 1 (ZERO spinner if cached!)
@@ -293,6 +303,6 @@ class HomeViewModel @Inject constructor(
     
     fun retry() {
         isInitialized = false
-        loadHomeData(currentCity)
+        loadHomeData(currentCity, force = true)
     }
 }

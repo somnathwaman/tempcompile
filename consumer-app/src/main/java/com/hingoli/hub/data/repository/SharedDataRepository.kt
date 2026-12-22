@@ -67,6 +67,14 @@ class SharedDataRepository @Inject constructor(
     // ==================== Synchronization ====================
     private val prefetchStarted = AtomicBoolean(false)
     private val prefetchCompleted = AtomicBoolean(false)
+    @Volatile
+    private var prefetchDeferred: kotlinx.coroutines.CompletableDeferred<Unit> = kotlinx.coroutines.CompletableDeferred()
+
+    private suspend fun awaitPrefetchCompletion() {
+        if (!prefetchCompleted.get()) {
+            prefetchDeferred.await()
+        }
+    }
     
     // ==================== Cache Storage ====================
     
@@ -128,6 +136,7 @@ class SharedDataRepository @Inject constructor(
     
     private var lastFetchTime = 0L
     private val CACHE_VALIDITY_MS = 30 * 60 * 1000L // 30 minutes for in-memory cache
+    private val SILENT_REFRESH_MIN_AGE_MS = 2 * 60 * 1000L // Skip redundant background refresh within 2 min
     
     // Dedicated tag for cache debugging - filter with "tag:CacheDebug" in Logcat
     private val CACHE_TAG = "CacheDebug"
@@ -158,6 +167,7 @@ class SharedDataRepository @Inject constructor(
             Log.d(CACHE_TAG, "🔄 Cache STALE or EMPTY - triggering API refresh...")
             Log.d(TAG, "🔄 Cache stale or empty, refreshing data...")
             // Reset atomic flags to allow re-fetch
+            prefetchDeferred = kotlinx.coroutines.CompletableDeferred()
             prefetchStarted.set(false)
             prefetchCompleted.set(false)
             prefetchAllData(city)
@@ -171,7 +181,10 @@ class SharedDataRepository @Inject constructor(
      * Silent stale-while-revalidate background refresh.
      * NEVER clears existing in-memory data and NEVER blocks UI — updates StateFlows & disk cache seamlessly.
      */
-    suspend fun refreshSilentlyInBackground(city: String? = null): Boolean {
+    suspend fun refreshSilentlyInBackground(city: String? = null, force: Boolean = false): Boolean {
+        if (!force && lastFetchTime > 0L && (System.currentTimeMillis() - lastFetchTime) < SILENT_REFRESH_MIN_AGE_MS) {
+            return false
+        }
         if (!isRefreshingBg.compareAndSet(false, true)) {
             return false
         }
@@ -229,6 +242,7 @@ class SharedDataRepository @Inject constructor(
                     _cities.value = data.cities
                     lastFetchTime = System.currentTimeMillis()
                     prefetchCompleted.set(true)
+                    prefetchDeferred.complete(Unit)
                     savePrefetchToCache()
                     Log.d(TAG, "✅ Silent background refresh completed")
                     true
@@ -247,12 +261,10 @@ class SharedDataRepository @Inject constructor(
      * Uses AtomicBoolean to ensure only one prefetch runs.
      */
     suspend fun prefetchAllData(city: String? = null) {
-        // Quick check - if already started by another caller, just wait
+        // Quick check - if already started by another caller, just await completion
         if (!prefetchStarted.compareAndSet(false, true)) {
-            Log.d(TAG, "⏳ Prefetch already started, waiting for completion...")
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
+            Log.d(TAG, "⏳ Prefetch already started, awaiting completion...")
+            awaitPrefetchCompletion()
             return
         }
         
@@ -339,6 +351,7 @@ class SharedDataRepository @Inject constructor(
         } finally {
             _isLoading.value = false
             prefetchCompleted.set(true)
+            prefetchDeferred.complete(Unit)
         }
     }
     
@@ -582,6 +595,7 @@ class SharedDataRepository @Inject constructor(
     
     suspend fun refreshAll(city: String? = null) {
         // Reset flags
+        prefetchDeferred = kotlinx.coroutines.CompletableDeferred()
         prefetchStarted.set(false)
         prefetchCompleted.set(false)
         lastFetchTime = 0L
@@ -602,9 +616,7 @@ class SharedDataRepository @Inject constructor(
     suspend fun getListings(type: String, city: String? = null, forceRefresh: Boolean = false): List<Listing> {
         if (!prefetchCompleted.get()) {
             Log.d(TAG, "⏳ Waiting for prefetch to complete...")
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
+            awaitPrefetchCompletion()
         }
         
         return when (type) {
@@ -621,9 +633,7 @@ class SharedDataRepository @Inject constructor(
     suspend fun getCategories(type: String): List<Category> {
         if (!prefetchCompleted.get()) {
             Log.d(TAG, "⏳ Waiting for prefetch to complete...")
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
+            awaitPrefetchCompletion()
         }
         
         return when (type) {
@@ -645,11 +655,7 @@ class SharedDataRepository @Inject constructor(
      * Get cached banners (home_top placement)
      */
     suspend fun getBanners(): List<Banner> {
-        if (!prefetchCompleted.get()) {
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
-        }
+        awaitPrefetchCompletion()
         return _banners.value
     }
     
@@ -657,11 +663,7 @@ class SharedDataRepository @Inject constructor(
      * Get banners for a specific placement
      */
     suspend fun getBannersForPlacement(placement: String): List<Banner> {
-        if (!prefetchCompleted.get()) {
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
-        }
+        awaitPrefetchCompletion()
         return _bannersByPlacement.value[placement] ?: emptyList()
     }
     
@@ -669,11 +671,7 @@ class SharedDataRepository @Inject constructor(
      * Get cached cities
      */
     suspend fun getCities(): List<City> {
-        if (!prefetchCompleted.get()) {
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
-        }
+        awaitPrefetchCompletion()
         return _cities.value
     }
     
@@ -681,11 +679,7 @@ class SharedDataRepository @Inject constructor(
      * Get cached shop products (for selling feed)
      */
     suspend fun getShopProducts(): List<ShopProduct> {
-        if (!prefetchCompleted.get()) {
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
-        }
+        awaitPrefetchCompletion()
         return _shopProducts.value
     }
     
@@ -693,11 +687,7 @@ class SharedDataRepository @Inject constructor(
      * Get cached old products (for Buy/Sell Old section)
      */
     suspend fun getOldProducts(): List<ShopProduct> {
-        if (!prefetchCompleted.get()) {
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
-        }
+        awaitPrefetchCompletion()
         return _oldProducts.value
     }
     
@@ -748,9 +738,7 @@ class SharedDataRepository @Inject constructor(
         // Wait for prefetch to complete
         if (!prefetchCompleted.get()) {
             Log.d(TAG, "⏳ Waiting for prefetch to complete for old categories...")
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
+            awaitPrefetchCompletion()
         }
         
         // Return cached categories if available
@@ -785,9 +773,7 @@ class SharedDataRepository @Inject constructor(
         // Wait for prefetch to complete
         if (!prefetchCompleted.get()) {
             Log.d(TAG, "⏳ Waiting for prefetch to complete for old subcategories...")
-            while (!prefetchCompleted.get()) {
-                kotlinx.coroutines.delay(50)
-            }
+            awaitPrefetchCompletion()
         }
         
         // Return cached subcategories if available
