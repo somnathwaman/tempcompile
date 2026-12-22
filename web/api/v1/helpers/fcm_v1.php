@@ -155,11 +155,9 @@ function hc_push_to_user(PDO $db, int $userId, string $title, string $body, arra
     try {
         $stmt = $db->prepare("SELECT fcm_token FROM user_fcm_tokens WHERE user_id = ? AND fcm_token IS NOT NULL AND fcm_token != '' ORDER BY updated_at DESC LIMIT 3");
         $stmt->execute([$userId]);
-        $sent = 0;
-        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $tok) {
-            if (sendFcmNotification((string)$tok, $title, $body, $data, $dataOnly)) $sent++;
-        }
-        return $sent;
+        $tokens = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        if (empty($tokens)) return 0;
+        return hc_broadcast_fcm_data($tokens, $title, $body, $data, $dataOnly);
     } catch (Throwable $e) {
         error_log('hc_push_to_user err: ' . $e->getMessage());
         return 0;
@@ -167,10 +165,10 @@ function hc_push_to_user(PDO $db, int $userId, string $title, string $body, arra
 }
 
 /**
- * Send a high-priority data-only FCM HTTP v1 message to multiple tokens in parallel (curl_multi).
- * Used for instant ride_taken / dismissal broadcasts without blocking the accepting driver.
+ * Send a high-priority FCM HTTP v1 message to multiple tokens in parallel (curl_multi).
+ * Used for instant ride_taken / dismissal broadcasts and multi-device user pushes without blocking PHP-FPM.
  */
-function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array $data = []): int {
+function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array $data = [], bool $dataOnly = true): int {
     $cleanTokens = [];
     foreach ($tokens as $t) {
         $t = trim((string)$t);
@@ -201,16 +199,20 @@ function hc_broadcast_fcm_data(array $tokens, string $title, string $body, array
     $handles = [];
     foreach ($uniqueTokens as $tok) {
         $ch = curl_init($url);
-        $payload = json_encode([
-            'message' => [
-                'token' => $tok,
-                'data' => $strData,
-                'android' => [
-                    'priority' => 'HIGH',
-                    'ttl' => '30s',
-                ],
+        $msg = [
+            'token' => $tok,
+            'data' => $strData,
+            'android' => [
+                'priority' => 'HIGH',
+                'ttl' => $dataOnly ? '30s' : '60s',
             ],
-        ]);
+        ];
+        if (!$dataOnly) {
+            $msg['notification'] = ['title' => $title, 'body' => $body];
+            $chId = (string)($data['channel_id'] ?? 'chat_notifications');
+            $msg['android']['notification'] = ['sound' => 'default', 'channel_id' => $chId];
+        }
+        $payload = json_encode(['message' => $msg]);
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_RETURNTRANSFER => true,

@@ -1369,17 +1369,23 @@ function hc_partner_deliveries_nearby(array $partner): void {
     $db = getDB();
     $pid = (int)$partner['partner_id'];
 
-    // 1. Active deliveries assigned to this delivery boy
+    // 1. Active deliveries assigned to this delivery boy (grouped join instead of 3 correlated subqueries/row)
     $mineStmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
                a.address_line1, a.city, a.pincode AS postal_code,
-               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
-               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
-               COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count,
+               l.title AS shop_name,
+               l.location AS shop_address,
+               COALESCE(oi_agg.item_count, 1) AS item_count,
                0 AS seconds_remaining
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
         LEFT JOIN user_addresses a ON o.address_id = a.address_id
+        LEFT JOIN (
+            SELECT order_id, MIN(listing_id) AS first_listing_id, COUNT(*) AS item_count
+            FROM order_items
+            GROUP BY order_id
+        ) oi_agg ON oi_agg.order_id = o.order_id
+        LEFT JOIN listings l ON l.listing_id = oi_agg.first_listing_id
         WHERE o.delivery_partner_id = ? AND o.order_status IN ('packed', 'accepted', 'out_for_delivery')
         ORDER BY o.order_id DESC
     ");
@@ -1390,13 +1396,19 @@ function hc_partner_deliveries_nearby(array $partner): void {
     $openStmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
                a.address_line1, a.city, a.pincode AS postal_code,
-               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
-               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
-               COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count,
+               l.title AS shop_name,
+               l.location AS shop_address,
+               COALESCE(oi_agg.item_count, 1) AS item_count,
                LEAST(30, GREATEST(0, COALESCE(TIMESTAMPDIFF(SECOND, NOW(), o.delivery_offer_expires_at), 30))) AS seconds_remaining
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
         LEFT JOIN user_addresses a ON o.address_id = a.address_id
+        LEFT JOIN (
+            SELECT order_id, MIN(listing_id) AS first_listing_id, COUNT(*) AS item_count
+            FROM order_items
+            GROUP BY order_id
+        ) oi_agg ON oi_agg.order_id = o.order_id
+        LEFT JOIN listings l ON l.listing_id = oi_agg.first_listing_id
         WHERE o.order_status = 'packed'
           AND o.delivery_partner_id IS NULL
           AND (o.delivery_offer_expires_at IS NULL OR o.delivery_offer_expires_at >= NOW())
@@ -1422,12 +1434,18 @@ function hc_partner_deliveries_history(array $partner): void {
     $stmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
                a.address_line1, a.city, a.pincode AS postal_code,
-               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
-               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
-               COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count
+               l.title AS shop_name,
+               l.location AS shop_address,
+               COALESCE(oi_agg.item_count, 1) AS item_count
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
         LEFT JOIN user_addresses a ON o.address_id = a.address_id
+        LEFT JOIN (
+            SELECT order_id, MIN(listing_id) AS first_listing_id, COUNT(*) AS item_count
+            FROM order_items
+            GROUP BY order_id
+        ) oi_agg ON oi_agg.order_id = o.order_id
+        LEFT JOIN listings l ON l.listing_id = oi_agg.first_listing_id
         WHERE o.delivery_partner_id = ?
         ORDER BY o.order_id DESC
         LIMIT 50
@@ -1461,15 +1479,22 @@ function hc_partner_delivery_accept(array $partner, int $orderId): void {
     $stmt = $db->prepare("
         SELECT o.*, u.username AS customer_name, u.phone AS customer_phone,
                a.address_line1, a.city, a.pincode AS postal_code,
-               (SELECT l.title FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_name,
-               (SELECT l.location FROM order_items oi JOIN listings l ON l.listing_id = oi.listing_id WHERE oi.order_id = o.order_id LIMIT 1) AS shop_address,
-               COALESCE((SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id), 1) AS item_count
+               l.title AS shop_name,
+               l.location AS shop_address,
+               COALESCE(oi_agg.item_count, 1) AS item_count
         FROM orders o
         LEFT JOIN users u ON o.user_id = u.user_id
         LEFT JOIN user_addresses a ON o.address_id = a.address_id
+        LEFT JOIN (
+            SELECT order_id, MIN(listing_id) AS first_listing_id, COUNT(*) AS item_count
+            FROM order_items
+            WHERE order_id = ?
+            GROUP BY order_id
+        ) oi_agg ON oi_agg.order_id = o.order_id
+        LEFT JOIN listings l ON l.listing_id = oi_agg.first_listing_id
         WHERE o.order_id = ? LIMIT 1
     ");
-    $stmt->execute([$orderId]);
+    $stmt->execute([$orderId, $orderId]);
     if (function_exists('hc_rtdb_sync_delivery_offer')) {
         hc_rtdb_sync_delivery_offer($orderId, null);
     }

@@ -57,9 +57,9 @@ header('Access-Control-Allow-Headers: Content-Type, Authorization');
 // Smart Cache-Control headers for public read APIs (lets OkHttp 10MB cache & CDNs absorb traffic spikes)
 $reqPathOnly = strtolower(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    if (preg_match('#/(banners|bazaar/delivery-config|popup-ads|rides/fare-config|app-config|config/bootstrap|landmarks|transport/catalog|calls/ice-servers)(/|$)#', $reqPathOnly)) {
+    if (preg_match('#/(banners|bazaar/delivery-config|popup-ads|rides/fare-config|app-config|config/bootstrap|landmarks|transport/catalog|calls/ice-servers|stats|print-orders/rates)(/|$)#', $reqPathOnly)) {
         header('Cache-Control: public, max-age=60, stale-while-revalidate=300');
-    } elseif (preg_match('#/(prefetch|products|categories|shop-categories|old-categories|travel/agencies)(/|$)#', $reqPathOnly)) {
+    } elseif (preg_match('#/(prefetch|products|categories|shop-categories|old-categories|travel/agencies|city-pulse|businesses/popular|real-estate/featured|sell-old/home)(/|$)#', $reqPathOnly)) {
         header('Cache-Control: public, max-age=30, stale-while-revalidate=120');
     } else {
         header('Cache-Control: no-store');
@@ -4555,7 +4555,16 @@ function handlePrefetch(string $method): void {
     }
     
     $db = getDB();
-    $city = $_GET['city'] ?? null;
+    $city = isset($_GET['city']) && trim((string)$_GET['city']) !== '' ? trim((string)$_GET['city']) : null;
+    $cacheKey = 'hc_prefetch_v1_' . md5(strtolower($city ?? '_all_'));
+    if (function_exists('apcu_fetch')) {
+        $hit = false;
+        $cached = apcu_fetch($cacheKey, $hit);
+        if ($hit && is_array($cached)) {
+            successResponse($cached);
+            return;
+        }
+    }
     
     try {
         $result = [
@@ -4566,57 +4575,42 @@ function handlePrefetch(string $method): void {
             'cities' => []
         ];
         
-        // ==================== CATEGORIES WITH SUBCATEGORIES ====================
+        // ==================== CATEGORIES WITH SUBCATEGORIES (1 query instead of 6!) ====================
         $listingTypes = ['services', 'business', 'jobs'];
-        
-        foreach ($listingTypes as $type) {
-            // Get parent categories
-            $stmt = $db->prepare("
-                SELECT category_id, parent_id, name, name_mr, slug, listing_type, depth,
-                       icon_url, image_url, description, listing_count
-                FROM categories 
-                WHERE listing_type = ? AND parent_id IS NULL AND is_active = 1
-                ORDER BY sort_order, name
-            ");
-            $stmt->execute([$type]);
-            $parents = $stmt->fetchAll();
-            
-            // Get all subcategories for this type in one query
-            $stmt = $db->prepare("
-                SELECT category_id, parent_id, name, name_mr, slug, listing_type, depth,
-                       icon_url, image_url, description, listing_count
-                FROM categories 
-                WHERE listing_type = ? AND parent_id IS NOT NULL AND is_active = 1
-                ORDER BY sort_order, name
-            ");
-            $stmt->execute([$type]);
-            $allSubcats = $stmt->fetchAll();
-            
-            // Group subcategories by parent_id
-            $subcatsByParent = [];
-            foreach ($allSubcats as $sub) {
-                $parentId = (int)$sub['parent_id'];
-                if (!isset($subcatsByParent[$parentId])) {
-                    $subcatsByParent[$parentId] = [];
-                }
-                $subcatsByParent[$parentId][] = [
-                    'category_id' => (int)$sub['category_id'],
-                    'parent_id' => $parentId,
-                    'name' => $sub['name'],
-                    'name_mr' => $sub['name_mr'],
-                    'slug' => $sub['slug'],
-                    'listing_type' => $sub['listing_type'],
-                    'depth' => (int)$sub['depth'],
-                    'icon_url' => $sub['icon_url'],
-                    'image_url' => $sub['image_url'],
-                    'description' => $sub['description'],
-                    'listing_count' => (int)$sub['listing_count']
+        $catStmt = $db->query("
+            SELECT category_id, parent_id, name, name_mr, slug, listing_type, depth,
+                   icon_url, image_url, description, listing_count
+            FROM categories
+            WHERE listing_type IN ('services', 'business', 'jobs') AND is_active = 1
+            ORDER BY listing_type, sort_order, name
+        ");
+        $parentsByType = ['services' => [], 'business' => [], 'jobs' => []];
+        $subcatsByTypeParent = ['services' => [], 'business' => [], 'jobs' => []];
+        foreach ($catStmt->fetchAll() as $row) {
+            $lt = $row['listing_type'];
+            if (!isset($parentsByType[$lt])) continue;
+            if ($row['parent_id'] === null) {
+                $parentsByType[$lt][] = $row;
+            } else {
+                $pid = (int)$row['parent_id'];
+                $subcatsByTypeParent[$lt][$pid][] = [
+                    'category_id' => (int)$row['category_id'],
+                    'parent_id' => $pid,
+                    'name' => $row['name'],
+                    'name_mr' => $row['name_mr'],
+                    'slug' => $row['slug'],
+                    'listing_type' => $lt,
+                    'depth' => (int)$row['depth'],
+                    'icon_url' => $row['icon_url'],
+                    'image_url' => $row['image_url'],
+                    'description' => $row['description'],
+                    'listing_count' => (int)$row['listing_count']
                 ];
             }
-            
-            // Build categories with embedded subcategories
+        }
+        foreach ($listingTypes as $type) {
             $categoriesWithSubs = [];
-            foreach ($parents as $parent) {
+            foreach ($parentsByType[$type] as $parent) {
                 $parentId = (int)$parent['category_id'];
                 $categoriesWithSubs[] = [
                     'category_id' => $parentId,
@@ -4630,10 +4624,9 @@ function handlePrefetch(string $method): void {
                     'image_url' => $parent['image_url'],
                     'description' => $parent['description'],
                     'listing_count' => (int)$parent['listing_count'],
-                    'subcategories' => $subcatsByParent[$parentId] ?? []
+                    'subcategories' => $subcatsByTypeParent[$type][$parentId] ?? []
                 ];
             }
-            
             $result['categories'][$type] = $categoriesWithSubs;
         }
         
@@ -4811,38 +4804,37 @@ function handlePrefetch(string $method): void {
             'search_bottom'
         ];
         
+        // Initialize all placement buckets (1 query instead of 13!)
         foreach ($placements as $placement) {
-            $sql = "SELECT banner_id, title, image_url, link_url, link_type, link_id, placement, sort_order
-                    FROM banners 
-                    WHERE is_active = 1 
-                    AND placement = ?
-                    AND (start_date IS NULL OR start_date <= NOW())
-                    AND (end_date IS NULL OR end_date >= NOW())";
-            $params = [$placement];
-            
-            if ($city) {
-                $sql .= " AND (target_city IS NULL OR target_city = ?)";
-                $params[] = $city;
-            }
-            
-            $sql .= " ORDER BY sort_order ASC, banner_id DESC";
-            
-            $stmt = $db->prepare($sql);
-            $stmt->execute($params);
-            $banners = $stmt->fetchAll();
-            
-            $result['banners'][$placement] = array_map(function($b) {
-                return [
-                    'banner_id' => (int)$b['banner_id'],
-                    'title' => $b['title'],
-                    'image_url' => $b['image_url'],
-                    'link_url' => $b['link_url'],
-                    'link_type' => $b['link_type'],
-                    'link_id' => $b['link_id'] ? (int)$b['link_id'] : null,
-                    'placement' => $b['placement'],
-                    'sort_order' => (int)$b['sort_order']
-                ];
-            }, $banners);
+            $result['banners'][$placement] = [];
+        }
+        $pHolders = implode(',', array_fill(0, count($placements), '?'));
+        $bSql = "SELECT banner_id, title, image_url, link_url, link_type, link_id, placement, sort_order
+                 FROM banners
+                 WHERE is_active = 1
+                 AND placement IN ($pHolders)
+                 AND (start_date IS NULL OR start_date <= NOW())
+                 AND (end_date IS NULL OR end_date >= NOW())";
+        $bParams = $placements;
+        if ($city) {
+            $bSql .= " AND (target_city IS NULL OR target_city = ?)";
+            $bParams[] = $city;
+        }
+        $bSql .= " ORDER BY sort_order ASC, banner_id DESC";
+        $bStmt = $db->prepare($bSql);
+        $bStmt->execute($bParams);
+        foreach ($bStmt->fetchAll() as $b) {
+            $pl = $b['placement'];
+            $result['banners'][$pl][] = [
+                'banner_id' => (int)$b['banner_id'],
+                'title' => $b['title'],
+                'image_url' => $b['image_url'],
+                'link_url' => $b['link_url'],
+                'link_type' => $b['link_type'],
+                'link_id' => $b['link_id'] ? (int)$b['link_id'] : null,
+                'placement' => $pl,
+                'sort_order' => (int)$b['sort_order']
+            ];
         }
         
         // ==================== CITIES ====================
@@ -4867,6 +4859,9 @@ function handlePrefetch(string $method): void {
             ];
         }, $cities);
         
+        if (function_exists('apcu_store')) {
+            apcu_store($cacheKey, $result, 60);
+        }
         successResponse($result);
         
     } catch (Exception $e) {
@@ -8768,34 +8763,37 @@ function serveReelLandingPage(array $segments): void {
  * GET /stats
  */
 function getAppStats(): void {
+    $cacheKey = 'hc_app_stats_v1';
+    if (function_exists('apcu_fetch')) {
+        $hit = false;
+        $cached = apcu_fetch($cacheKey, $hit);
+        if ($hit && is_array($cached)) {
+            successResponse($cached);
+            return;
+        }
+    }
+
     $db = getDB();
-    
-    // Count active users (uses is_active column)
     $users = (int)$db->query("SELECT COUNT(*) FROM users WHERE is_active = 1")->fetchColumn();
-    
-    // Count businesses (listing_type = 'business')
     $businesses = (int)$db->query("SELECT COUNT(*) FROM listings WHERE listing_type = 'business' AND status = 'active'")->fetchColumn();
-    
-    // Count services
     $services = (int)$db->query("SELECT COUNT(*) FROM listings WHERE listing_type = 'services' AND status = 'active'")->fetchColumn();
-    
-    // Count jobs
     $jobs = (int)$db->query("SELECT COUNT(*) FROM listings WHERE listing_type = 'jobs' AND status = 'active'")->fetchColumn();
-    
-    // Count old products (uses `condition` column, is_active for status)
-    $oldProducts = (int)$db->query("SELECT COUNT(*) FROM shop_products WHERE `condition` = 'old' AND is_active = 1")->fetchColumn();
-    
-    // Count new products
+    // Fixed: count active listings from old_products table (not legacy shop_products condition='old')
+    $oldProducts = (int)$db->query("SELECT COUNT(*) FROM old_products WHERE status = 'active'")->fetchColumn();
     $newProducts = (int)$db->query("SELECT COUNT(*) FROM shop_products WHERE `condition` = 'new' AND is_active = 1")->fetchColumn();
-    
-    successResponse([
+
+    $payload = [
         'users' => $users,
         'businesses' => $businesses,
         'services' => $services,
         'jobs' => $jobs,
         'old_products' => $oldProducts,
         'new_products' => $newProducts
-    ]);
+    ];
+    if (function_exists('apcu_store')) {
+        apcu_store($cacheKey, $payload, 300);
+    }
+    successResponse($payload);
 }
 
 /**
