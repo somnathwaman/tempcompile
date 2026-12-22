@@ -1,6 +1,8 @@
 package com.hingoli.delivery.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.hingoli.core.config.HingoliConfig
+import com.hingoli.core.config.HingoliRemoteConfigStore
 
 enum class PartnerRole(
     val code: String,
@@ -210,8 +212,8 @@ data class PartnerProfile(
     @SerializedName("upi_id") val upiId: String = "",
     @SerializedName("linked_listing_id") val linkedListingId: Long? = null,
     @SerializedName("is_online") val isOnline: Boolean = true,
-    @SerializedName("last_lat") val lastLat: Double = 19.7157,
-    @SerializedName("last_lng") val lastLng: Double = 77.1494,
+    @SerializedName("last_lat") val lastLat: Double = HingoliConfig.HINGOLI_LAT,
+    @SerializedName("last_lng") val lastLng: Double = HingoliConfig.HINGOLI_LNG,
     @SerializedName("kyc_status") val kycStatus: String = "pending",
     @SerializedName("kyc_doc_ref") val kycDocRef: String = "",
     val rating: Double = 4.8,
@@ -244,8 +246,8 @@ data class PartnerWithdrawalItem(
 
 data class PartnerWalletData(
     val balance: Double = 0.0,
-    @SerializedName("reward_per_ride") val rewardPerRide: Double = 5.0,
-    @SerializedName("min_withdrawal") val minWithdrawal: Double = 100.0,
+    @SerializedName("reward_per_ride") val rewardPerRide: Double = HingoliRemoteConfigStore.current.monetization.riderRewardPerRideInr.toDouble(),
+    @SerializedName("min_withdrawal") val minWithdrawal: Double = HingoliRemoteConfigStore.current.monetization.walletMinWithdrawalInr.toDouble(),
     @SerializedName("upi_id") val upiId: String = "",
     @SerializedName("can_withdraw") val canWithdraw: Boolean = false,
     val transactions: List<PartnerWalletTransaction> = emptyList(),

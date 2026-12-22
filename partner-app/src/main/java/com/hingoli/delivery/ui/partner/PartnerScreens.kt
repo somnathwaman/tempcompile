@@ -64,6 +64,7 @@ fun PartnerHomeScreen(
     val isMr = state.isMarathi
     val profile = state.profile
     val role = profile?.roleEnum ?: state.selectedRole
+    val isTier1ListingRole = role == PartnerRole.REAL_ESTATE || role == PartnerRole.SELL_OLD
     val accent = roleColor(role)
     val dash = state.dashboard
     val context = LocalContext.current
@@ -231,9 +232,27 @@ fun PartnerHomeScreen(
                                 }
                                 Text(
                                     text = if (isOnline) {
-                                        if (isMr) "ग्राहकांच्या राईड्स व ऑर्डर्स मिळत आहेत" else "Receiving live customer requests"
+                                        when (role) {
+                                            PartnerRole.SHOP_SELLER -> if (isMr) "ग्राहकांच्या ऑर्डर्स व चौकशी सुरू आहे" else "Receiving live shop orders & enquiries"
+                                            PartnerRole.SERVICE_PROVIDER -> if (isMr) "ग्राहकांच्या सेवा बुकिंग व कॉल सुरू आहेत" else "Receiving service bookings & calls"
+                                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "प्रवाशांच्या गाडी चौकशी व बुकिंग सुरू आहेत" else "Receiving vehicle enquiries & bookings"
+                                            PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "ग्राहकांचे कॉल व चौकशी सुरू आहेत" else "Receiving customer calls & enquiries"
+                                            PartnerRole.REAL_ESTATE -> if (isMr) "खरेदीदारांचे कॉल व चॅट सुरू आहेत" else "Receiving property calls & chats"
+                                            PartnerRole.SELL_OLD -> if (isMr) "खरेदीदारांचे कॉल व चॅट सुरू आहेत" else "Receiving buyer calls & chats"
+                                            PartnerRole.DELIVERY_BOY -> if (isMr) "नवीन डिलिव्हरी व प्रिंट ऑर्डर्स मिळत आहेत" else "Receiving delivery & print orders"
+                                            else -> if (isMr) "ग्राहकांच्या राईड्स व ऑर्डर्स मिळत आहेत" else "Receiving live ride requests"
+                                        }
                                     } else {
-                                        if (isMr) "नवीन ऑर्डर्स मिळवण्यासाठी चालू करा" else "Turn ON to accept rides & orders"
+                                        when (role) {
+                                            PartnerRole.SHOP_SELLER -> if (isMr) "नवीन ऑर्डर्स मिळवण्यासाठी चालू करा" else "Turn ON to receive shop orders"
+                                            PartnerRole.SERVICE_PROVIDER -> if (isMr) "सेवा बुकिंग मिळवण्यासाठी चालू करा" else "Turn ON to receive service bookings"
+                                            PartnerRole.TRAVEL_AGENCY -> if (isMr) "ट्रॅव्हल चौकशी मिळवण्यासाठी चालू करा" else "Turn ON to receive travel enquiries"
+                                            PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "ग्राहक चौकशी मिळवण्यासाठी चालू करा" else "Turn ON to receive customer enquiries"
+                                            PartnerRole.REAL_ESTATE -> if (isMr) "प्रॉपर्टी चौकशी मिळवण्यासाठी चालू करा" else "Turn ON to receive property enquiries"
+                                            PartnerRole.SELL_OLD -> if (isMr) "खरेदीदारांचे कॉल मिळवण्यासाठी चालू करा" else "Turn ON to receive buyer enquiries"
+                                            PartnerRole.DELIVERY_BOY -> if (isMr) "डिलिव्हरी व प्रिंट ऑर्डर्ससाठी चालू करा" else "Turn ON to accept delivery & print orders"
+                                            else -> if (isMr) "नवीन राईड्स मिळवण्यासाठी चालू करा" else "Turn ON to accept rides"
+                                        }
                                     },
                                     fontSize = 11.sp,
                                     color = Color.White.copy(alpha = 0.85f),
@@ -257,216 +276,7 @@ fun PartnerHomeScreen(
             }
         }
 
-        // ₹20/day Captain Pass Banner (controlled by backend app_config; FREE during launch)
-        if (role.isCaptain) {
-            item {
-                val cfg = state.config
-                val passAmount = cfg.dailyPassAmountInr.toInt()
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Color(0xFFECFDF5) else Color(0xFFFFF7ED),
-                    border = BorderStroke(
-                        1.dp,
-                        if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Color(0xFF86EFAC) else Color(0xFFFDBA74)
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) Icons.Default.Verified else Icons.Default.ConfirmationNumber,
-                            contentDescription = null,
-                            tint = if (!cfg.dailyPassEnabled || cfg.hasActivePassToday) PartnerGreen else PartnerOrange
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = when {
-                                    !cfg.dailyPassEnabled -> if (isMr) "नववर्ष मोफत लाँच ऑफर (₹0/दिवस)" else "Free Launch Offer (₹0/day)"
-                                    cfg.hasActivePassToday -> if (isMr) "आजचा ₹$passAmount कॅप्टन पास सक्रिय" else "Today's ₹$passAmount Pass Active"
-                                    else -> if (isMr) "आजसाठी ₹$passAmount कॅप्टन पास घ्या" else "Activate Today's ₹$passAmount Pass"
-                                },
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = PartnerTextPrimary
-                            )
-                            Text(
-                                text = when {
-                                    !cfg.dailyPassEnabled -> if (isMr) "दररोजचा पास सध्या बंद आहे • सर्व राईड्स मोफत" else "Daily pass disabled by admin • Rides are free"
-                                    cfg.hasActivePassToday -> if (isMr) "1 km मधील सर्व राईड अलर्ट्स सुरू" else "Eligible for all 1 km nearby rides today"
-                                    else -> if (isMr) "ड्युटी सुरू करण्यासाठी आजचा पास सक्रिय करा" else "Required to go online & accept rides today"
-                                },
-                                fontSize = 11.sp,
-                                color = PartnerTextSecondary
-                            )
-                        }
-                        if (cfg.dailyPassEnabled && !cfg.hasActivePassToday) {
-                            Button(
-                                onClick = onActivatePass,
-                                colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text("Pay ₹$passAmount", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Live GPS Sharing + Today's Rides Summary
-            item {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (state.isGpsSharing) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, if (state.isGpsSharing) PartnerBlue.copy(0.4f) else PartnerBorder),
-                        modifier = Modifier.fillMaxWidth().clickable { onRequestPermissions() }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.MyLocation, contentDescription = null, tint = if (state.isGpsSharing) PartnerBlue else PartnerTextSecondary, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (state.isGpsSharing && state.lastLat != null) {
-                                        if (isMr) "लाइव्ह GPS शेअरिंग सुरू (${String.format(Locale.US, "%.4f, %.4f", state.lastLat, state.lastLng ?: 0.0)})"
-                                        else "Live GPS Sharing Active (${String.format(Locale.US, "%.4f, %.4f", state.lastLat, state.lastLng ?: 0.0)})"
-                                    } else {
-                                        if (isMr) "GPS व अलर्ट परवानगी देण्यासाठी टॅप करा" else "Tap to enable Live GPS & Ride Alerts"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PartnerTextPrimary
-                                )
-                            }
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KpiCard(
-                            title = if (isMr) "आजच्या राईड्स" else "Today's Rides",
-                            value = "${state.todayRides.completedRides}/${state.todayRides.totalRides}",
-                            color = PartnerBlue,
-                            modifier = Modifier.weight(1f)
-                        )
-                        KpiCard(
-                            title = if (isMr) "आजचे भाडे" else "Today's Ride Fare",
-                            value = "₹${String.format(Locale.US, "%.0f", state.todayRides.todayFareTotal)}",
-                            color = PartnerGreen,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // Active Ride Cards (Enter 4-digit PIN to Start -> Mark Completed)
-            if (state.activeRides.isNotEmpty()) {
-                items(state.activeRides, key = { "active_ride_${it.bookingId}" }) { ride ->
-                    var pinInput by remember(ride.bookingId) { mutableStateOf("") }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFFEFF6FF),
-                        border = BorderStroke(1.5.dp, PartnerBlue),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = if (ride.status == "in_progress") {
-                                        if (isMr) "चालू राईड #${ride.bookingId}" else "Ride In Progress #${ride.bookingId}"
-                                    } else {
-                                        if (isMr) "स्वीकारलेली राईड #${ride.bookingId}" else "Accepted Ride #${ride.bookingId}"
-                                    },
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
-                                    color = PartnerNavy
-                                )
-                                Text("₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PartnerGreen)
-                            }
-                            Text("Pickup: ${ride.pickupLocation ?: "Hingoli"}", fontSize = 12.sp, color = PartnerTextPrimary)
-                            Text("Drop: ${ride.dropLocation ?: "Destination"}", fontSize = 12.sp, color = PartnerTextPrimary)
-                            ride.distanceKm?.let {
-                                Text("Distance: ${String.format(Locale.US, "%.1f km", it)}", fontSize = 11.5.sp, color = PartnerTextSecondary)
-                            }
-                            if (ride.status == "accepted") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(
-                                        value = pinInput,
-                                        onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) pinInput = it },
-                                        label = { Text(if (isMr) "4-अंकी PIN" else "4-digit PIN") },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Button(
-                                        onClick = { onStartRide(ride.bookingId, pinInput) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue)
-                                    ) {
-                                        Text(if (isMr) "सुरू करा" else "Start Ride")
-                                    }
-                                }
-                            } else {
-                                Button(
-                                    onClick = { onCompleteRide(ride.bookingId, ride.estimatedAmount) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(if (isMr) "राईड पूर्ण झाल्याची नोंद करा" else "Mark Ride Completed")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Nearby Rides within 1 km
-            if (state.nearbyRides.isNotEmpty()) {
-                item {
-                    Text(
-                        text = if (isMr) "1 km मधील नवीन राईड्स (${state.nearbyRides.size})" else "Nearby Rides within 1 km (${state.nearbyRides.size})",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.5.sp,
-                        color = PartnerTextPrimary,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-                items(state.nearbyRides, key = { "near_ride_${it.bookingId}" }) { ride ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, PartnerOrange.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("₹${String.format(Locale.US, "%.0f", ride.estimatedAmount)} • ${ride.distanceKm?.let { String.format(Locale.US, "%.1f km", it) } ?: "Local"}", fontWeight = FontWeight.ExtraBold, color = PartnerGreen, fontSize = 14.5.sp)
-                                ride.pickupDistanceKm?.let {
-                                    Text("${String.format(Locale.US, "%.1f km away", it)}", fontSize = 11.sp, color = PartnerOrange, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Text("Pickup: ${ride.pickupLocation ?: "Hingoli"}", fontSize = 12.sp, color = PartnerTextPrimary)
-                            Text("Drop: ${ride.dropLocation ?: "Destination"}", fontSize = 12.sp, color = PartnerTextSecondary)
-                            Button(
-                                onClick = { onAcceptRide(ride.bookingId) },
-                                colors = ButtonDefaults.buttonColors(containerColor = PartnerOrange),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (isMr) "राईड स्वीकारा" else "Accept Ride")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // KPI Metric Grid
+        // KPI Metric Grid (Riders are routed to RiderHomeScreen in MainActivity)
         item {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -523,9 +333,12 @@ fun PartnerHomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (profile?.kycStatus == "unverified") {
-                                    "Verified ✓ बॅज मिळवा (ऐच्छिक)"
-                                } else if (isMr) "KYC पडताळणी प्रलंबित आहे" else "KYC Verification Pending",
+                                text = when {
+                                    profile?.kycStatus == "unverified" -> if (isMr) "Verified ✓ बॅज मिळवा (ऐच्छिक)" else "Get Verified ✓ Badge (Optional)"
+                                    isTier1ListingRole -> if (isMr) "ऐच्छिक पडताळणी सुरू आहे" else "Optional Verification in Review"
+                                    isMr -> "KYC पडताळणी प्रलंबित आहे"
+                                    else -> "KYC Verification Pending"
+                                },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = Color(0xFF92400E)
@@ -556,11 +369,10 @@ fun PartnerHomeScreen(
                     fontSize = 15.sp,
                     color = PartnerTextPrimary
                 )
-                if (role == PartnerRole.SHOP_SELLER || role.isCaptain) {
+                if (role == PartnerRole.SHOP_SELLER) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickActionTile(
-                            title = if (role.isCaptain) (if (isMr) "राईड्स व डिलिव्हरी" else "Rides & Orders")
-                            else (if (isMr) "ऑर्डर्स" else "Orders"),
+                            title = if (isMr) "ऑर्डर्स" else "Orders",
                             subtitle = "${state.orders.size + state.requests.size} active",
                             icon = Icons.Default.Assignment,
                             color = PartnerBlue,
@@ -625,11 +437,11 @@ fun PartnerHomeScreen(
                         )
                     }
                     QuickActionTile(
-                        title = "खाते व KYC",
+                        title = if (isMr) "माझे खाते व प्रोफाइल" else "Account & Profile",
                         subtitle = when (profile?.kycStatus) {
-                            "verified" -> "पडताळणी पूर्ण ✓"
-                            "unverified" -> "खाते सुरू • ऐच्छिक पडताळणी"
-                            else -> "पडताळणी प्रलंबित"
+                            "verified" -> if (isMr) "पडताळणी पूर्ण ✓" else "Verified ✓"
+                            "unverified" -> if (isMr) "खाते सुरू • ऐच्छिक Verified बॅज" else "Active • Optional Verified badge"
+                            else -> if (isMr) "प्रोफाइल व सेटिंग्ज" else "Profile & Settings"
                         },
                         icon = Icons.Default.AccountCircle,
                         color = PartnerGreen,
@@ -679,7 +491,7 @@ fun PartnerHomeScreen(
 
                 // High-CTR WhatsApp / Business Card Share CTA for listing owners
                 val shareListing = state.listings.firstOrNull()
-                if (shareListing != null && !role.isCaptain) {
+                if (shareListing != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Button(
                         enabled = !isSharingHomeCard,
@@ -1207,8 +1019,19 @@ fun PartnerManageScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Switch(checked = v.isAvailable, onCheckedChange = { onToggleFleet(v.vehicleId, it) })
-                                    TextButton(onClick = { onUpdateFleetRate(v.vehicleId, v.acRatePerKm + 1, v.nonAcRatePerKm) }) {
-                                        Text("+₹1/km", fontSize = 10.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            onClick = { onUpdateFleetRate(v.vehicleId, (v.acRatePerKm - 1).coerceAtLeast(1), v.nonAcRatePerKm) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("-₹1", fontSize = 10.sp)
+                                        }
+                                        TextButton(
+                                            onClick = { onUpdateFleetRate(v.vehicleId, v.acRatePerKm + 1, v.nonAcRatePerKm) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("+₹1", fontSize = 10.sp)
+                                        }
                                     }
                                 }
                             }
@@ -1219,8 +1042,11 @@ fun PartnerManageScreen(
                     if (state.rateCard.isEmpty()) {
                         item {
                             EmptyPartnerCard(
-                                if (isMr) "तुमचे सेवा दर जोडण्यासाठी + Add दाबा (उदा. बोअर नळ फिटिंग ₹200 / प्रति सेवा)."
-                                else "Tap + Add to build your price catalog (e.g. Bor Nal Fitting ₹200 / per service)."
+                                when (role) {
+                                    PartnerRole.SERVICE_PROVIDER -> if (isMr) "तुमच्या सेवांचे दर जोडण्यासाठी + Add दाबा." else "Tap + Add to add your service prices."
+                                    PartnerRole.BUSINESS_DIRECTORY -> if (isMr) "तुमच्या व्यवसाय सेवा / पॅकेजचे दर जोडण्यासाठी + Add दाबा." else "Tap + Add to build your price catalog."
+                                    else -> if (isMr) "दर जोडण्यासाठी + Add दाबा." else "Tap + Add to add rate items."
+                                }
                             )
                         }
                     } else {
@@ -1315,9 +1141,10 @@ fun PartnerManageScreen(
 
     if (showAddListing) {
         val dlgCtx = LocalContext.current
-        val draftKey = "partner_add_listing"
+        val draftKey = "partner_add_listing_${role.code}_${state.profile?.partnerId ?: 0L}"
+        val lockedType = if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business"
         var title by remember { mutableStateOf("") }
-        var type by remember { mutableStateOf(if (role == PartnerRole.SERVICE_PROVIDER) "services" else "business") }
+        val type = lockedType
         var desc by remember { mutableStateOf("") }
         var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
         var draftReady by remember { mutableStateOf(false) }
@@ -1331,15 +1158,14 @@ fun PartnerManageScreen(
         LaunchedEffect(Unit) {
             if (!draftReady) {
                 FormDraftStore.loadField(dlgCtx, draftKey, "title").takeIf { it.isNotBlank() }?.let { title = it }
-                FormDraftStore.loadField(dlgCtx, draftKey, "type").takeIf { it == "services" || it == "business" }?.let { type = it }
                 FormDraftStore.loadField(dlgCtx, draftKey, "loc").takeIf { it.isNotBlank() }?.let { loc = it }
                 FormDraftStore.loadField(dlgCtx, draftKey, "desc").takeIf { it.isNotBlank() }?.let { desc = it }
                 draftReady = true
             }
         }
-        LaunchedEffect(draftReady, title, type, loc, desc) {
+        LaunchedEffect(draftReady, title, loc, desc) {
             if (!draftReady) return@LaunchedEffect
-            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("title" to title, "type" to type, "loc" to loc, "desc" to desc))
+            FormDraftStore.saveFields(dlgCtx, draftKey, mapOf("title" to title, "loc" to loc, "desc" to desc))
         }
 
         LaunchedEffect(type) {
@@ -1361,7 +1187,12 @@ fun PartnerManageScreen(
 
         val categoryReady = pickedCat != null && (subCats.isEmpty() || pickedSub != null)
         PartnerFullScreenFormScaffold(
-            title = if (isMr) "नवीन व्यवसाय / सेवा जोडा" else "Add Business / Service Listing",
+            title = when (role) {
+                PartnerRole.SERVICE_PROVIDER -> if (isMr) "नवीन सेवा जोडा" else "Add Service Listing"
+                PartnerRole.TRAVEL_AGENCY -> if (isMr) "नवीन ट्रॅव्हल्स एजन्सी जोडा" else "Add Travel Agency"
+                PartnerRole.SHOP_SELLER -> if (isMr) "नवीन दुकान जोडा" else "Add Shop Listing"
+                else -> if (isMr) "नवीन व्यवसाय जोडा" else "Add Business Listing"
+            },
             subtitle = if (isMr) "अ‍ॅडमिन मंजुरीनंतर हिंगोली कनेक्टवर दिसेल" else "Published after admin verification",
             accent = roleColor(role),
             submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
@@ -1381,14 +1212,10 @@ fun PartnerManageScreen(
                 showAddListing = false
             }
         ) {
-            PartnerFormSectionCard(title = "1. लिस्टिंग प्रकार व श्रेणी", accent = roleColor(role)) {
-                Text("प्रकार निवडा", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
-                PartnerFormPillRow(
-                    items = listOf("services" to "सेवा (Service)", "business" to "व्यवसाय (Business)"),
-                    selectedKey = type,
-                    accent = roleColor(role),
-                    onSelect = { type = it }
-                )
+            PartnerFormSectionCard(
+                title = if (isMr) "1. श्रेणी निवडा" else "1. Category",
+                accent = roleColor(role)
+            ) {
                 PartnerCategoryPickerField(
                     label = if (isMr) "मुख्य श्रेणी *" else "Category *",
                     placeholder = if (isMr) "श्रेणी निवडा" else "Select category",
@@ -1447,7 +1274,7 @@ fun PartnerManageScreen(
 
     if (showAddJob) {
         val dlgCtx = LocalContext.current
-        val draftKey = "partner_add_job"
+        val draftKey = "partner_add_job_${role.code}_${state.profile?.partnerId ?: 0L}"
         var title by remember { mutableStateOf("") }
         var loc by remember { mutableStateOf(state.profile?.address?.ifBlank { "Hingoli" } ?: "Hingoli") }
         var salMin by remember { mutableStateOf("10000") }
@@ -1574,11 +1401,11 @@ fun PartnerManageScreen(
     if (showAddProduct) {
         val dlgCtx = LocalContext.current
         val dlgScope = rememberCoroutineScope()
-        val draftKey = "partner_add_product"
+        val draftKey = "partner_add_product_${role.code}_${state.profile?.partnerId ?: 0L}"
         var name by remember { mutableStateOf("") }
         var price by remember { mutableStateOf("") }
         var disc by remember { mutableStateOf("") }
-        var stock by remember { mutableStateOf("20") }
+        var stock by remember { mutableStateOf("") }
         var desc by remember { mutableStateOf("") }
         var sellOnline by remember { mutableStateOf(false) }
         var photoBmp by remember { mutableStateOf<Bitmap?>(null) }
@@ -1627,25 +1454,25 @@ fun PartnerManageScreen(
 
         val pValCheck = price.toDoubleOrNull() ?: 0.0
         PartnerFullScreenFormScaffold(
-            title = if (isMr) "नवीन उत्पादन जोडा" else "Add Bazaar Product",
-            subtitle = if (isMr) "तुमच्या दुकानातील वस्तू ऑनलाईन विक्रीसाठी" else "List product for online bazaar orders",
+            title = if (isMr) "नवीन उत्पादन जोडा" else "Add Product",
+            subtitle = if (isMr) "कॅटलॉगसाठी जोडा • बाजारात विक्रीसाठी खालील बटण चालू करा" else "Catalog only by default • turn ON to sell in Bazaar",
             accent = roleColor(role),
             submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
             submitEnabled = name.isNotBlank() && pValCheck > 0.0,
             onDismiss = { showAddProduct = false },
             onSubmit = {
-                onAddProduct(name.trim(), pValCheck, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 20).coerceAtLeast(1), desc.trim(), photoB64, sellOnline)
+                onAddProduct(name.trim(), pValCheck, disc.toDoubleOrNull()?.takeIf { it > 0 }, (stock.toIntOrNull() ?: 1).coerceAtLeast(1), desc.trim(), photoB64, sellOnline)
                 FormDraftStore.clearAll(dlgCtx, draftKey, listOf("main"))
                 showAddProduct = false
             }
         ) {
-            PartnerFormSectionCard(title = "1. उत्पादन माहिती व किंमत", accent = roleColor(role)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("उत्पादनाचे नाव *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            PartnerFormSectionCard(title = if (isMr) "1. उत्पादन माहिती व किंमत" else "1. Product Details & Price", accent = roleColor(role)) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(if (isMr) "उत्पादनाचे नाव *" else "Product Name *") }, shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = price, onValueChange = { price = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("MRP (₹) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = disc, onValueChange = { disc = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text("ऑफर दर (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = disc, onValueChange = { disc = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { Text(if (isMr) "ऑफर दर (₹)" else "Offer Price (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("स्टॉक संख्या (Stock Qty)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = stock, onValueChange = { stock = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text(if (isMr) "स्टॉक संख्या (Stock Qty)" else "Stock Qty") }, placeholder = { Text(if (isMr) "उदा. 10" else "e.g. 10") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(12.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("तपशील (ऐच्छिक)") }, shape = RoundedCornerShape(12.dp), minLines = 3, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -1725,7 +1552,7 @@ fun PartnerManageScreen(
     if (showAddVehicle) {
         val dlgCtx = LocalContext.current
         val dlgScope = rememberCoroutineScope()
-        val draftKey = "partner_add_vehicle"
+        val draftKey = "partner_add_vehicle_${role.code}_${state.profile?.partnerId ?: 0L}"
         var name by remember { mutableStateOf("") }
         var seats by remember { mutableStateOf("7 Seater") }
         var rate by remember { mutableStateOf("14") }
@@ -1769,7 +1596,7 @@ fun PartnerManageScreen(
         val vehCamPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vehCamera.launch(null) }
 
         PartnerFullScreenFormScaffold(
-            title = if (isMr) "नवीन गाडी / टेम्पो जोडा" else "Add Fleet Vehicle",
+            title = if (isMr) "नवीन गाडी जोडा" else "Add Fleet Vehicle",
             subtitle = if (isMr) "गाडीचे दर व तपशील ग्राहकांना दाखवा" else "Show vehicle rates & seating to travelers",
             accent = roleColor(role),
             submitLabel = if (isMr) "पडताळणीसाठी पाठवा" else "Submit for Approval",
@@ -1847,7 +1674,7 @@ fun PartnerManageScreen(
 
     if (showAddRate || editingRate != null) {
         val dlgCtx = LocalContext.current
-        val draftKey = "partner_add_rate"
+        val draftKey = "partner_add_rate_${role.code}_${state.profile?.partnerId ?: 0L}"
         val target = editingRate
         var name by remember(target?.id) { mutableStateOf(target?.name ?: "") }
         var price by remember(target?.id) { mutableStateOf(target?.price?.toInt()?.toString() ?: "") }
@@ -1904,7 +1731,7 @@ fun PartnerManageScreen(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(if (isMr) "सेवेचे नाव (उदा. बोअर नळ फिटिंग) *" else "Service Name *") },
+                    label = { Text(if (isMr) "सेवेचे / पॅकेजचे नाव *" else "Service / Package Name *") },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -2298,8 +2125,11 @@ fun PartnerAccountScreen(
     val profile = state.profile
     val earnings = state.earnings
     val wallet = state.wallet
+    val isMr = state.isMarathi
     val role = profile?.roleEnum ?: PartnerRole.SERVICE_PROVIDER
+    val isTier1ListingRole = role == PartnerRole.REAL_ESTATE || role == PartnerRole.SELL_OLD
     val parsedKyc = remember(profile?.kycDocRef) { parseKycDocRef(profile?.kycDocRef) }
+    val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
     val showVehicleFields = role.isRider || role.isDeliveryBoy
     val isTransportPartner = showVehicleFields
 
@@ -2307,8 +2137,8 @@ fun PartnerAccountScreen(
     var showWithdrawDialog by remember { mutableStateOf(false) }
 
     val walletBalance = wallet?.balance ?: profile?.walletBalance ?: 0.0
-    val rewardPerRide = wallet?.rewardPerRide ?: 5.0
-    val minWithdraw = wallet?.minWithdrawal ?: 100.0
+    val rewardPerRide = wallet?.rewardPerRide?.takeIf { it > 0 } ?: remoteCfg.monetization.riderRewardPerRideInr.toDouble()
+    val minWithdraw = wallet?.minWithdrawal?.takeIf { it > 0 } ?: remoteCfg.monetization.walletMinWithdrawalInr.toDouble()
     val canWithdraw = walletBalance >= minWithdraw
 
     LaunchedEffect(isTransportPartner) { if (isTransportPartner) onRefreshWallet() }
@@ -2422,7 +2252,11 @@ fun PartnerAccountScreen(
                                 }
                                 Surface(shape = RoundedCornerShape(50), color = Color.White.copy(0.20f)) {
                                     Text(
-                                        "+₹${rewardPerRide.toInt()} / Ride रिवॉर्ड",
+                                        text = if (role.isDeliveryBoy) {
+                                            if (isMr) "+₹${rewardPerRide.toInt()} / ऑर्डर रिवॉर्ड" else "+₹${rewardPerRide.toInt()} / Order Reward"
+                                        } else {
+                                            if (isMr) "+₹${rewardPerRide.toInt()} / राईड रिवॉर्ड" else "+₹${rewardPerRide.toInt()} / Ride Reward"
+                                        },
                                         color = Color(0xFFFEF08A),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -2521,8 +2355,9 @@ fun PartnerAccountScreen(
             }
             } // end isTransportPartner (Wallet + Transactions + Earnings)
 
-            // 3. Punchy KYC Verification Card (Clean parsed fields — ZERO raw JSON!)
+            // 3. Punchy KYC / Optional Verified Badge Card (Role-aware — ZERO raw JSON!)
             item {
+                val hasSubmittedDoc = !profile?.kycDocRef.isNullOrBlank()
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = Color.White,
@@ -2537,51 +2372,74 @@ fun PartnerAccountScreen(
                                     contentDescription = null,
                                     tint = if (profile?.kycStatus == "verified") PartnerGreen else PartnerAmber
                                 )
-                                Text("KYC पडताळणी", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                                Text(
+                                    text = if (isTier1ListingRole) {
+                                        if (isMr) "ऐच्छिक पडताळणी (Verified ✓ बॅज)" else "Optional Verification"
+                                    } else {
+                                        if (isMr) "KYC पडताळणी" else "KYC Verification"
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.5.sp
+                                )
                             }
                             StatusPill(profile?.kycStatus ?: "pending")
                         }
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                KycInfoRow("ओळखपत्र प्रकार", parsedKyc.idType.ifBlank { "सबमिट केलेले" })
-                                KycInfoRow("कागदपत्र नंबर", parsedKyc.maskedNumber.ifBlank { "पडताळणी सुरू" })
-                                if (parsedKyc.submittedAt.isNotBlank()) {
-                                    KycInfoRow("दिनांक", parsedKyc.submittedAt)
+                        if (hasSubmittedDoc || !isTier1ListingRole) {
+                            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF8FAFC), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    KycInfoRow(if (isMr) "ओळखपत्र प्रकार" else "ID Type", parsedKyc.idType.ifBlank { if (isMr) "सबमिट केलेले" else "Submitted" })
+                                    KycInfoRow(if (isMr) "कागदपत्र नंबर" else "Document No.", parsedKyc.maskedNumber.ifBlank { if (isMr) "पडताळणी सुरू" else "In review" })
+                                    if (parsedKyc.submittedAt.isNotBlank()) {
+                                        KycInfoRow(if (isMr) "दिनांक" else "Date", parsedKyc.submittedAt)
+                                    }
                                 }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (parsedKyc.hasSelfie) {
                                 Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
-                                    Text("✓ लाईव्ह सेल्फी", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text(if (isMr) "✓ लाईव्ह सेल्फी" else "✓ Live Selfie", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                 }
                             }
                             if (parsedKyc.hasIdPhoto) {
                                 Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
-                                    Text("✓ ओळखपत्र फोटो", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text(if (isMr) "✓ ओळखपत्र फोटो" else "✓ ID Photo", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                 }
                             }
                             if (parsedKyc.hasVehiclePhoto) {
                                 Surface(shape = RoundedCornerShape(50), color = Color(0xFFDCFCE7)) {
-                                    Text("✓ वाहन फोटो", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Text(if (isMr) "✓ वाहन फोटो" else "✓ Vehicle Photo", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF166534), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                                 }
                             }
                         }
                         Text(
                             text = when (profile?.kycStatus?.lowercase()) {
-                                "verified" -> "तुमचे खाते पडताळले गेले आहे. सुरक्षा कारणास्तव नाव, पत्ता व वाहन तपशील बदलता येत नाहीत."
-                                "unverified" -> "तुमचे खाते सुरू आहे! 'Verified ✓' बॅज आणि अमर्याद लिस्टिंग हवे असल्यास खाली ऐच्छिक पडताळणीसाठी कागदपत्र नंबर सबमिट करा."
-                                else -> "आम्ही तुमच्या KYC माहितीची पडताळणी करत आहोत. गरज पडल्यास टीम कॉल करेल."
+                                "verified" -> if (isMr) "तुमचे खाते पडताळले गेले आहे. सुरक्षा कारणास्तव नाव, पत्ता व इतर तपशील बदलता येत नाहीत." else "Your account is verified. Name and address are locked for security."
+                                "unverified" -> if (isTier1ListingRole) {
+                                    if (isMr) "तुमचे खाते सुरू आहे! 'Verified ✓' बॅज हवा असल्यास खाली ऐच्छिक कागदपत्र नंबर सबमिट करा."
+                                    else "Your account is active! Optionally submit a document number to earn a Verified ✓ badge."
+                                } else {
+                                    if (isMr) "तुमचे खाते सुरू आहे! 'Verified ✓' बॅज आणि अमर्याद लिस्टिंग हवे असल्यास खाली ऐच्छिक पडताळणीसाठी कागदपत्र नंबर सबमिट करा."
+                                    else "Your account is active! Submit an optional document number for a Verified ✓ badge."
+                                }
+                                else -> if (isMr) "आम्ही तुमच्या पडताळणी माहितीची तपासणी करत आहोत. गरज पडल्यास टीम कॉल करेल." else "Our team is reviewing your verification details."
                             },
                             fontSize = 11.5.sp,
                             color = PartnerTextSecondary
                         )
                         if (profile?.kycStatus?.lowercase() == "unverified") {
                             var optDocRef by remember { mutableStateOf("") }
+                            val optDocLabel = when (role) {
+                                PartnerRole.REAL_ESTATE -> if (isMr) "ऐच्छिक: RERA / ओळखपत्र नंबर" else "Optional: RERA / ID Number"
+                                PartnerRole.SELL_OLD -> if (isMr) "ऐच्छिक: ओळखपत्र नंबर (Verified बॅजसाठी)" else "Optional: ID Number (for Verified badge)"
+                                PartnerRole.SHOP_SELLER, PartnerRole.BUSINESS_DIRECTORY, PartnerRole.SERVICE_PROVIDER, PartnerRole.TRAVEL_AGENCY ->
+                                    if (isMr) "ऐच्छिक: Shop Act / GST नंबर" else "Optional: Shop Act / GST Number"
+                                else -> if (isMr) "ऐच्छिक: DL / ओळखपत्र नंबर" else "Optional: DL / ID Number"
+                            }
                             OutlinedTextField(
                                 value = optDocRef,
                                 onValueChange = { optDocRef = it.take(40) },
-                                label = { Text("ऐच्छिक: Shop Act / GST / DL नंबर") },
+                                label = { Text(optDocLabel) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -2597,7 +2455,7 @@ fun PartnerAccountScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Verified ✓ बॅजसाठी पाठवा", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(if (isMr) "Verified ✓ बॅजसाठी पाठवा" else "Submit for Verified ✓ Badge", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
                     }
@@ -2609,26 +2467,26 @@ fun PartnerAccountScreen(
                 Surface(shape = RoundedCornerShape(18.dp), color = Color.White, border = BorderStroke(1.dp, PartnerBorder), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("पार्टनर प्रोफाइल", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            Text(if (isMr) "पार्टनर प्रोफाइल" else "Partner Profile", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             Surface(shape = RoundedCornerShape(50), color = Color(0xFFF1F5F9)) {
                                 Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(Icons.Default.Lock, contentDescription = null, tint = PartnerTextSecondary, modifier = Modifier.size(12.dp))
-                                    Text("सुरक्षित / लॉक", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
+                                    Text(if (isMr) "सुरक्षित / लॉक" else "Locked", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PartnerTextSecondary)
                                 }
                             }
                         }
-                        KycInfoRow("नाव", profile?.name ?: "-")
-                        KycInfoRow("मोबाईल", "+91 ${profile?.phone ?: "-"}")
-                        KycInfoRow("भूमिका", role.titleMr)
+                        KycInfoRow(if (isMr) "नाव" else "Name", profile?.name ?: "-")
+                        KycInfoRow(if (isMr) "मोबाईल" else "Phone", "+91 ${profile?.phone ?: "-"}")
+                        KycInfoRow(if (isMr) "भूमिका" else "Role", if (isMr) role.titleMr else role.titleEn)
                         if (!role.isRider && !role.isDeliveryBoy && !profile?.businessName.isNullOrBlank()) {
-                            KycInfoRow("व्यवसाय / दुकान", profile?.businessName ?: "-")
+                            KycInfoRow(if (isMr) "व्यवसाय / दुकान" else "Business / Shop", profile?.businessName ?: "-")
                         }
                         if (!profile?.address.isNullOrBlank()) {
-                            KycInfoRow("पत्ता", profile?.address ?: "-")
+                            KycInfoRow(if (isMr) "पत्ता" else "Address", profile?.address ?: "-")
                         }
                         if (showVehicleFields) {
-                            KycInfoRow("वाहन प्रकार", profile?.vehicleType?.ifBlank { "-" } ?: "-")
-                            KycInfoRow("वाहन नंबर", profile?.vehicleNumber?.ifBlank { "-" } ?: "-")
+                            KycInfoRow(if (isMr) "वाहन प्रकार" else "Vehicle Type", profile?.vehicleType?.ifBlank { "-" } ?: "-")
+                            KycInfoRow(if (isMr) "वाहन नंबर" else "Vehicle No.", profile?.vehicleNumber?.ifBlank { "-" } ?: "-")
                         }
 
                         if (isTransportPartner) {
@@ -2670,7 +2528,7 @@ fun PartnerAccountScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Pin, contentDescription = null, tint = PartnerBlue)
-                            Text("लॉगिन PIN बदला (4 अंकी)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PartnerTextPrimary)
+                            Text(if (isMr) "लॉगिन PIN बदला (4 अंकी)" else "Change Login PIN (4-digit)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PartnerTextPrimary)
                         }
                         OutlinedTextField(
                             value = currentPin,
@@ -2735,7 +2593,6 @@ fun PartnerAccountScreen(
 
             // 4b. Polished Support & Legal Card (Backend-driven from HingoliRemoteConfigStore)
             item {
-                val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
                 val supportCfg = remoteCfg.support
                 val legalCtx = androidx.compose.ui.platform.LocalContext.current
                 val openExternalUrl: (String) -> Unit = { url ->

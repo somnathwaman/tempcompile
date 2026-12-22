@@ -1,6 +1,7 @@
 package com.hingoli.delivery.ui.partner
 
 import android.content.Context
+import com.hingoli.core.config.HingoliConfig
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -93,7 +94,7 @@ import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val HINGOLI_CENTER = LatLng(19.7173, 77.1489)
+private val HINGOLI_CENTER = LatLng(HingoliConfig.HINGOLI_LAT, HingoliConfig.HINGOLI_LNG)
 
 /**
  * Dedicated Rider Home Screen (auto_rider / cab_rider / tempo_driver ONLY).

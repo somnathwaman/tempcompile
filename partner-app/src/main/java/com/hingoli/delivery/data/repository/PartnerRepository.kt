@@ -2,6 +2,7 @@ package com.hingoli.delivery.data.repository
 
 import android.content.Context
 import com.hingoli.delivery.data.api.PartnerApiService
+import com.hingoli.core.config.HingoliConfig
 import com.hingoli.delivery.data.model.*
 import com.hingoli.delivery.di.TokenManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -231,7 +232,7 @@ class PartnerRepository @Inject constructor(
         }
     }
 
-    suspend fun updateDuty(isOnline: Boolean, lat: Double = 19.7157, lng: Double = 77.1494): Result<Boolean> =
+    suspend fun updateDuty(isOnline: Boolean, lat: Double = HingoliConfig.HINGOLI_LAT, lng: Double = HingoliConfig.HINGOLI_LNG): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
                 val res = api.updateDuty(PartnerDutyRequest(isOnline = isOnline, lat = lat, lng = lng))

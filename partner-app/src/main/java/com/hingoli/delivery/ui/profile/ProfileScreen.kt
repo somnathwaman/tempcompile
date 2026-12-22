@@ -109,26 +109,6 @@ fun ProfileScreen(
                                         tint = DeliveryOrange
                                     )
                                 }
-                                
-                                // Pencil edit icon overlay
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(DeliveryOrangeDark)
-                                        .clickable { 
-                                            // TODO: Open image picker
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Edit,
-                                        contentDescription = "Edit Photo",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = Color.White
-                                    )
-                                }
                             }
                             
                             Spacer(modifier = Modifier.height(16.dp))
