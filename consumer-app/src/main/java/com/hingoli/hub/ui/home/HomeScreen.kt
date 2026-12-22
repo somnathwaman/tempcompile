@@ -25,6 +25,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.MarqueeAnimationMode
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -260,18 +262,23 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(HomeThemeDark, HomeThemeColor, Color(0xFF1E78D6))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val hasTicker = uiState.liveTickerItems.isNotEmpty()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (hasTicker) Modifier
+                            else Modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
                         )
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(HomeThemeDark, HomeThemeColor, Color(0xFF1E78D6))
+                            )
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
                 AnimatedVisibility(
                     visible = !isScrolledDown,
                     enter = expandVertically(animationSpec = tween(160)) + fadeIn(animationSpec = tween(140)),
@@ -435,6 +442,16 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
+
+                // Pinned Edge-to-edge Multi-Color Stats Marquee Bar (flush beneath header; NEVER stops while scrolling!)
+                if (hasTicker) {
+                    HomeLivePulseBar(
+                        items = uiState.liveTickerItems,
+                        isMarathi = isMarathi,
+                        onClick = { onSuperAppNavigate(Screen.CityPulse.route) }
+                    )
+                }
             }
         },
         containerColor = CanvasLight
@@ -446,17 +463,6 @@ fun HomeScreen(
                 .padding(paddingValues),
             contentPadding = PaddingValues(bottom = 80.dp)
         ) {
-            // Edge-to-edge Multi-Color Stats Marquee Bar (right above top banners; NO LIVE tag; auto-hides when empty)
-            if (uiState.liveTickerItems.isNotEmpty()) {
-                item(key = "home_live_pulse_bar") {
-                    HomeLivePulseBar(
-                        items = uiState.liveTickerItems,
-                        isMarathi = isMarathi,
-                        onClick = { onSuperAppNavigate(Screen.CityPulse.route) }
-                    )
-                }
-            }
-
             // Banner Carousel from API (or illustrated Hingoli Hub promo fallback)
             item(key = "banner") {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -2882,7 +2888,14 @@ private fun HomeLivePulseBar(
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .basicMarquee(iterations = Int.MAX_VALUE, velocity = 26.dp)
+                .basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    animationMode = MarqueeAnimationMode.Immediately,
+                    initialDelayMillis = 0,
+                    repeatDelayMillis = 0,
+                    spacing = MarqueeSpacing(36.dp),
+                    velocity = 26.dp
+                )
         )
     }
 }

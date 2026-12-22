@@ -1,18 +1,17 @@
 package com.hingoli.hub.ui.pulse
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Grain
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,16 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.hingoli.hub.data.model.CityBhartiAlertItem
+import com.hingoli.hub.R
 import com.hingoli.hub.data.model.CityLiveRateItem
-import com.hingoli.hub.data.model.CityPulseJobItem
-import com.hingoli.hub.data.model.CityTimetableItem
 import com.hingoli.hub.data.settings.AppLanguage
 import com.hingoli.hub.data.settings.SettingsManager
 import com.hingoli.hub.ui.theme.*
@@ -41,23 +39,14 @@ private val PulseBrandEnd = Color(0xFF0D9488)
 @Composable
 fun CityPulseScreen(
     onBackClick: () -> Unit,
-    onJobClick: (Long) -> Unit,
+    onJobClick: (Long) -> Unit = {},
     settingsManager: SettingsManager? = null,
     viewModel: CityPulseViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
     val lang by (settingsManager?.languageFlow?.collectAsState(initial = AppLanguage.MARATHI)
         ?: remember { mutableStateOf(AppLanguage.MARATHI) })
     val isMr = lang == AppLanguage.MARATHI
-
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Rates & Weather, 1=Bus & Train, 2=Bharti & Jobs
-    var timetableFilter by remember { mutableStateOf("all") } // all | bus | train
-
-    val tabs = remember(isMr) {
-        if (isMr) listOf("भाव व हवामान", "बस व ट्रेन", "भरती व नोकऱ्या")
-        else listOf("Rates & Weather", "Bus & Train", "Bharti & Jobs")
-    }
 
     Column(
         modifier = Modifier
@@ -65,7 +54,7 @@ fun CityPulseScreen(
             .background(CanvasLight)
             .navigationBarsPadding()
     ) {
-        // Vibrant Hingoli Connect Brand Header ("हिंगोली लाईव्ह")
+        // Clean compact Hingoli Connect Brand Header ("हिंगोली लाईव्ह")
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -74,71 +63,38 @@ fun CityPulseScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isMr) "हिंगोली लाईव्ह" else "Hingoli Live",
-                            color = Color.White,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (isMr) "बाजार भाव, सोने-चांदी, हवामान, बस/ट्रेन व भरती" else "Mandi, Gold/Silver, Weather, Bus/Train & Jobs",
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 11.5.sp
-                        )
-                    }
-                    IconButton(onClick = { viewModel.refresh() }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBackClick, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
                 }
-
-                // Segmented tab row with crisp white active pill
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    tabs.forEachIndexed { idx, label ->
-                        val active = selectedTab == idx
-                        Surface(
-                            shape = RoundedCornerShape(9.dp),
-                            color = if (active) Color.White else Color.Transparent,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(34.dp)
-                                .clickable { selectedTab = idx }
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (active) PulseBrandTop else Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                Spacer(modifier = Modifier.width(4.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isMr) "हिंगोली लाईव्ह" else "Hingoli Live",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = if (isMr) "बाजार भाव, सोने-चांदी व हवामान" else "Mandi Rates, Gold/Silver & Weather",
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 11.5.sp
+                    )
+                }
+                IconButton(onClick = { viewModel.refresh() }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
                 }
             }
         }
 
         if (state.isRefreshing) {
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().height(2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
                 color = PulseBrandMid,
                 trackColor = Color.Transparent
             )
@@ -152,18 +108,35 @@ fun CityPulseScreen(
                 }
             }
             data == null -> {
-                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(state.error ?: if (isMr) "माहिती उपलब्ध नाही" else "Data unavailable", color = TextSecondary)
-                        Button(onClick = { viewModel.refresh() }, colors = ButtonDefaults.buttonColors(containerColor = PulseBrandTop)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            state.error ?: if (isMr) "माहिती उपलब्ध नाही" else "Data unavailable",
+                            color = TextSecondary
+                        )
+                        Button(
+                            onClick = { viewModel.refresh() },
+                            colors = ButtonDefaults.buttonColors(containerColor = PulseBrandTop)
+                        ) {
                             Text(if (isMr) "पुन्हा प्रयत्न करा" else "Retry")
                         }
                     }
                 }
             }
-            selectedTab == 0 -> {
+            else -> {
+                val mandiRows = remember(data.mandi) { data.mandi.chunked(3) }
+                val metalRows = remember(data.metals) { data.metals.chunked(3) }
+
                 LazyColumn(
-                    contentPadding = PaddingValues(14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -179,37 +152,52 @@ fun CityPulseScreen(
                                     .background(Brush.horizontalGradient(listOf(Color(0xFF0B63B8), Color(0xFF0D9488))))
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text(
                                             text = if (isMr) "हिंगोली थेट हवामान" else "Hingoli Live Weather",
                                             color = Color.White.copy(alpha = 0.9f),
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
                                             text = w.extraNote ?: w.changeText.orEmpty(),
                                             color = Color.White,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         if (!w.updatedAt.isNullOrBlank()) {
                                             Text(
                                                 text = (if (isMr) "अपडेट: " else "Updated: ") + w.updatedAt.take(16),
                                                 color = Color.White.copy(alpha = 0.72f),
-                                                fontSize = 10.5.sp
+                                                fontSize = 10.sp
                                             )
                                         }
                                     }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Icon(Icons.Default.WbSunny, contentDescription = null, tint = Color(0xFFFDE047), modifier = Modifier.size(30.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.WbSunny,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFDE047),
+                                            modifier = Modifier.size(26.dp)
+                                        )
                                         Text(
                                             text = w.priceText,
                                             color = Color.White,
-                                            fontSize = 28.sp,
+                                            fontSize = 24.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -218,122 +206,51 @@ fun CityPulseScreen(
                         }
                     }
 
-                    // Mandi Rates Section
+                    // Mandi Rates 3-column small image cards
                     if (data.mandi.isNotEmpty()) {
                         item(key = "mandi_hdr") {
-                            Text(
-                                text = if (isMr) "कृषी उत्पन्न बाजार समिती भाव (हिंगोली)" else "Hingoli APMC Mandi Rates",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
+                            PulseSectionHeading(
+                                dotColor = Color(0xFF16A34A),
+                                title = if (isMr) "कृषी बाजार भाव" else "Mandi Rates"
                             )
                         }
-                        items(data.mandi, key = { "m_${it.id}" }) { r ->
-                            PulseRateRowCard(item = r, isMr = isMr, accentColor = Color(0xFF15803D))
+                        items(mandiRows.size, key = { "mandi_row_$it" }) { rowIdx ->
+                            PulseRateCardRow(
+                                rowItems = mandiRows[rowIdx],
+                                isMr = isMr,
+                                priceColor = Color(0xFF15803D)
+                            )
                         }
                     }
 
-                    // Gold & Silver Section
+                    // Gold & Silver 3-column small image cards
                     if (data.metals.isNotEmpty()) {
                         item(key = "metals_hdr") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isMr) "सोने व चांदी दर (हिंगोली सराफा)" else "Gold & Silver Rates (Hingoli)",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
+                            PulseSectionHeading(
+                                dotColor = Color(0xFFD97706),
+                                title = if (isMr) "सोने व चांदी दर" else "Gold & Silver Rates"
                             )
                         }
-                        items(data.metals, key = { "g_${it.id}" }) { r ->
-                            PulseRateRowCard(item = r, isMr = isMr, accentColor = Color(0xFFB45309))
+                        items(metalRows.size, key = { "metal_row_$it" }) { rowIdx ->
+                            PulseRateCardRow(
+                                rowItems = metalRows[rowIdx],
+                                isMr = isMr,
+                                priceColor = Color(0xFFB45309)
+                            )
                         }
                     }
 
                     item(key = "disclaimer") {
                         Text(
-                            text = if (isMr) "टीप: बाजार व सराफा भाव अंदाजित/संदर्भासाठी आहेत. खरेदी-विक्रीपूर्वी स्थानिक बाजार समिती किंवा दुकानात खात्री करा." else "Note: Mandi and bullion rates are indicative reference prices.",
-                            fontSize = 11.sp,
+                            text = if (isMr) {
+                                "टीप: बाजार व सराफा भाव अंदाजित/संदर्भासाठी आहेत. खरेदी-विक्रीपूर्वी स्थानिक बाजार समिती किंवा दुकानात खात्री करा."
+                            } else {
+                                "Note: Mandi and bullion rates are indicative reference prices."
+                            },
+                            fontSize = 10.5.sp,
                             color = TextSecondary,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                            modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
                         )
-                    }
-                }
-            }
-            selectedTab == 1 -> {
-                val filtered = data.timetables.filter { timetableFilter == "all" || it.mode == timetableFilter }
-                LazyColumn(
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    item(key = "tt_filter") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                "all" to (if (isMr) "सर्व" else "All"),
-                                "bus" to (if (isMr) "🚌 MSRTC बस" else "🚌 MSRTC Bus"),
-                                "train" to (if (isMr) "🚆 ट्रेन (HNL)" else "🚆 Train (HNL)")
-                            ).forEach { (code, label) ->
-                                val active = timetableFilter == code
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (active) PulseBrandTop else Color.White,
-                                    border = BorderStroke(1.dp, if (active) PulseBrandTop else BorderLight),
-                                    modifier = Modifier.height(32.dp).clickable { timetableFilter = code }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (active) Color.White else TextPrimary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    items(filtered, key = { "tt_${it.id}" }) { row ->
-                        PulseTimetableCard(row = row, isMr = isMr)
-                    }
-                }
-            }
-            else -> {
-                LazyColumn(
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    if (data.bhartiAlerts.isNotEmpty()) {
-                        item(key = "bharti_hdr") {
-                            Text(
-                                text = if (isMr) "सरकारी भरती व सूचना" else "Govt Bharti & Recruitment Alerts",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
-                            )
-                        }
-                        items(data.bhartiAlerts, key = { "b_${it.id}" }) { alert ->
-                            PulseBhartiCard(alert = alert, isMr = isMr) {
-                                val u = alert.applyUrl
-                                if (!u.isNullOrBlank() && u.startsWith("http")) {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
-                                }
-                            }
-                        }
-                    }
-                    if (data.jobs.isNotEmpty()) {
-                        item(key = "jobs_hdr") {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isMr) "हिंगोलीतील ताज्या नोकऱ्या (${data.jobs.size})" else "Latest Local Jobs (${data.jobs.size})",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary
-                            )
-                        }
-                        items(data.jobs, key = { "j_${it.listingId}" }) { job ->
-                            PulseJobCard(job = job, onClick = { onJobClick(job.listingId) })
-                        }
                     }
                 }
             }
@@ -342,58 +259,149 @@ fun CityPulseScreen(
 }
 
 @Composable
-private fun PulseRateRowCard(item: CityLiveRateItem, isMr: Boolean, accentColor: Color) {
-    val badgeBg = when (item.changeDir) {
-        "up" -> Color(0xFFDCFCE7)
-        "down" -> Color(0xFFFEE2E2)
-        else -> Color(0xFFF1F5F9)
+private fun PulseSectionHeading(dotColor: Color, title: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.padding(start = 2.dp, top = 2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = TextPrimary
+        )
     }
-    val badgeColor = when (item.changeDir) {
+}
+
+@Composable
+private fun PulseRateCardRow(
+    rowItems: List<CityLiveRateItem>,
+    isMr: Boolean,
+    priceColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        rowItems.forEach { item ->
+            PulseRateImageCard(
+                item = item,
+                isMr = isMr,
+                priceColor = priceColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        repeat((3 - rowItems.size).coerceAtLeast(0)) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PulseRateImageCard(
+    item: CityLiveRateItem,
+    isMr: Boolean,
+    priceColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val imageRes = rateDrawableFor(item.code)
+    val label = if (isMr) item.labelMr else item.labelEn
+    val unit = (if (isMr) item.unitMr else item.unitEn).orEmpty()
+    val chg = item.changeText?.takeIf { it.isNotBlank() && it != "स्थिर" }
+    val chgColor = when (item.changeDir) {
         "up" -> Color(0xFF15803D)
         "down" -> Color(0xFFB91C1C)
-        else -> Color(0xFF475569)
+        else -> TextSecondary
     }
+
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = Color.White,
         border = BorderStroke(1.dp, BorderLight),
-        modifier = Modifier.fillMaxWidth()
+        shadowElevation = 1.dp,
+        modifier = modifier
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = if (isMr) item.labelMr else item.labelEn,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Pure clean square commodity photo
+            if (imageRes != null) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.08f)
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 )
-                val sub = listOfNotNull(
-                    if (isMr) item.unitMr else item.unitEn,
-                    item.extraNote?.takeIf { it.isNotBlank() }
-                ).joinToString(" • ")
-                if (sub.isNotBlank()) {
-                    Text(sub, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.08f)
+                        .background(Color(0xFFF1F5F9)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Grain,
+                        contentDescription = label,
+                        tint = priceColor,
+                        modifier = Modifier.size(30.dp)
+                    )
                 }
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+
+            // Compact name + price at bottom
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 7.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text = item.priceText,
-                    fontSize = 16.5.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = accentColor
+                    color = priceColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (!item.changeText.isNullOrBlank()) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = badgeBg) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = compactUnitLabel(unit, isMr),
+                        fontSize = 9.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (chg != null) {
                         Text(
-                            text = item.changeText,
-                            fontSize = 10.sp,
+                            text = chg,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            color = chgColor,
+                            maxLines = 1
                         )
                     }
                 }
@@ -402,118 +410,26 @@ private fun PulseRateRowCard(item: CityLiveRateItem, isMr: Boolean, accentColor:
     }
 }
 
-@Composable
-private fun PulseTimetableCard(row: CityTimetableItem, isMr: Boolean) {
-    val isBus = row.mode == "bus"
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BorderLight),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (isBus) Color(0xFFFEF3C7) else Color(0xFFDBEAFE)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isBus) Icons.Default.DirectionsBus else Icons.Default.Train,
-                    contentDescription = null,
-                    tint = if (isBus) Color(0xFFB45309) else Color(0xFF1D4ED8),
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = if (isMr) row.routeTitleMr else row.routeTitleEn,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary
-                )
-                Text(
-                    text = listOfNotNull(row.departTime, row.frequencyText?.takeIf { it.isNotBlank() }).joinToString(" • "),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isBus) Color(0xFFB45309) else Color(0xFF1D4ED8)
-                )
-                val meta = listOfNotNull(row.serviceName, row.platformOrBay, row.noteMr).joinToString(" • ")
-                if (meta.isNotBlank()) {
-                    Text(meta, fontSize = 11.sp, color = TextSecondary)
-                }
-            }
-        }
-    }
+private fun rateDrawableFor(code: String): Int? = when (code.lowercase()) {
+    "halad", "turmeric" -> R.drawable.rate_halad
+    "soyabean", "soybean" -> R.drawable.rate_soyabean
+    "kapus", "cotton" -> R.drawable.rate_kapus
+    "chana", "gram", "harbhara" -> R.drawable.rate_chana
+    "toor", "tur", "arhar" -> R.drawable.rate_toor
+    "gold_24k" -> R.drawable.rate_gold_24k
+    "gold_22k" -> R.drawable.rate_gold_22k
+    "silver_1kg", "silver" -> R.drawable.rate_silver_1kg
+    else -> null
 }
 
-@Composable
-private fun PulseBhartiCard(alert: CityBhartiAlertItem, isMr: Boolean, onOpen: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEFF6FF)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Campaign, contentDescription = null, tint = Color(0xFF0B63B8), modifier = Modifier.size(22.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = if (isMr) alert.titleMr else alert.titleEn,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary
-                )
-                val meta = listOfNotNull(alert.department, alert.vacanciesText, alert.lastDate).joinToString(" • ")
-                if (meta.isNotBlank()) {
-                    Text(meta, fontSize = 11.sp, color = TextSecondary)
-                }
-            }
-            Icon(Icons.Default.OpenInNew, contentDescription = "Open", tint = Color(0xFF0B63B8), modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun PulseJobCard(job: CityPulseJobItem, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BorderLight),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDE9FE)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.WorkOutline, contentDescription = null, tint = Color(0xFF6D28D9), modifier = Modifier.size(20.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(job.title, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!job.location.isNullOrBlank()) {
-                    Text(job.location, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-        }
+private fun compactUnitLabel(unit: String, isMr: Boolean): String {
+    if (unit.isBlank()) return ""
+    return when {
+        unit.contains("क्विंटल") -> "प्रति क्विं."
+        unit.contains("quintal", ignoreCase = true) -> "/qtl"
+        unit.contains("10 ग्रॅम") -> "/10g"
+        unit.contains("10g", ignoreCase = true) -> "/10g"
+        unit.contains("1 किलो") || unit.contains("1kg", ignoreCase = true) -> if (isMr) "/किलो" else "/kg"
+        else -> unit
     }
 }
