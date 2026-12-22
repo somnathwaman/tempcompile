@@ -741,6 +741,7 @@ fun HingoliPartnerAppRoot(
             if (viewModel.ensureRtdbSignedIn()) {
                 detach = if (role.isRider) {
                     val vehCat = when (role) {
+                        com.hingoli.delivery.data.model.PartnerRole.BIKE_RIDER -> "bike"
                         com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> "cab"
                         com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER -> "tempo"
                         else -> "auto"
@@ -1046,6 +1047,7 @@ fun HingoliPartnerAppRoot(
                         }
                         val drawableRes = when {
                             tab == PartnerTab.Home -> R.drawable.ic_color_home
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.BIKE_RIDER -> R.drawable.ic_hc_bike
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.AUTO_RIDER -> R.drawable.ic_hc_auto
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> R.drawable.ic_hc_cab
                             tab == PartnerTab.Requests && role.isDeliveryBoy -> R.drawable.ic_partner_delivery_boy
@@ -1129,7 +1131,7 @@ fun HingoliPartnerAppRoot(
                                         Image(
                                             painter = painterResource(id = drawableRes),
                                             contentDescription = label,
-                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_hc_auto || drawableRes == R.drawable.ic_hc_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
+                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_hc_bike || drawableRes == R.drawable.ic_hc_auto || drawableRes == R.drawable.ic_hc_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
                                         )
                                 }
                                 if (tab == PartnerTab.Print && pendingPrintCount > 0) {

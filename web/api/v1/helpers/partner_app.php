@@ -13,11 +13,11 @@ declare(strict_types=1);
  */
 
 const HC_PARTNER_ROLES = [
-    'auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy',
+    'bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy',
     'travel_agency', 'service_provider', 'shop_seller', 'business_directory',
     'real_estate', 'sell_old',
 ];
-const HC_RIDER_ROLES = ['auto_rider', 'cab_rider', 'tempo_driver'];
+const HC_RIDER_ROLES = ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'];
 const HC_PRICE_UNITS = [
     'per_service', 'per_day', 'per_hour', 'per_visit',
     'per_sqft', 'per_point', 'starting_from',
@@ -56,6 +56,7 @@ function hc_require_roles(array $partner, array $allowed): void {
 
 function hc_rider_vehicle_category(string $role): string {
     return match ($role) {
+        'bike_rider' => 'bike',
         'cab_rider' => 'cab',
         'tempo_driver' => 'tempo',
         default => 'auto',
@@ -456,6 +457,7 @@ function hc_partner_register(): void {
     $name = trim((string)($body['name'] ?? ''));
     $roleRaw = strtolower(trim((string)($body['role'] ?? '')));
     $role = match ($roleRaw) {
+        'bike', 'bike_driver', 'bike_rider', 'captain_bike' => 'bike_rider',
         'auto', 'auto_driver', 'auto_rider' => 'auto_rider',
         'cab', 'cab_driver', 'cab_rider' => 'cab_rider',
         'tempo', 'tempo_driver' => 'tempo_driver',
@@ -482,7 +484,7 @@ function hc_partner_register(): void {
 
     $tier1Roles = ['real_estate', 'sell_old'];
     $tier2Roles = ['service_provider', 'business_directory', 'shop_seller', 'travel_agency'];
-    $tier3Roles = ['auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy'];
+    $tier3Roles = ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver', 'delivery_boy'];
     $isTier1 = in_array($role, $tier1Roles, true);
     $isTier2 = in_array($role, $tier2Roles, true);
     $isTier3 = in_array($role, $tier3Roles, true);
@@ -514,7 +516,7 @@ function hc_partner_register(): void {
         if ($identityType === 'aadhaar' && !preg_match('/^\d{12}$/', $identityNumber)) {
             errorResponse('Aadhaar number must be exactly 12 digits.', 400);
         }
-        if (in_array($role, ['auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
+        if (in_array($role, ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'], true) && strlen($vehicleNumber) < 6) {
             errorResponse('Please enter a valid vehicle number (e.g. MH-38-AB-1234).', 400);
         }
     } else {
@@ -663,6 +665,9 @@ function hc_partner_reviewer_login(): void {
     $body = getJsonBody();
     $roleRaw = strtolower(trim((string)($body['role'] ?? 'auto_rider')));
     $rolePhoneMap = [
+        'bike' => '9000000011',
+        'bike_driver' => '9000000011',
+        'bike_rider' => '9000000011',
         'auto' => '9999999999',
         'auto_driver' => '9999999999',
         'auto_rider' => '9999999999',
@@ -846,7 +851,7 @@ function hc_partner_update_location(array $partner): void {
     if ($movedDeg >= 0.00014 || (time() - $prevAt) >= 20) {
         $db->prepare("UPDATE partner_profiles SET last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?")
             ->execute([$lat, $lng, $pid]);
-        if (!empty($partner['is_online']) && in_array((string)($partner['role'] ?? ''), ['auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
+        if (!empty($partner['is_online']) && in_array((string)($partner['role'] ?? ''), ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
             hc_rtdb_sync_captain($pid, [
                 'partner_id' => $pid,
                 'role' => (string)$partner['role'],
@@ -1842,7 +1847,7 @@ function hc_partner_toggle_duty(array $partner): void {
     $stmt = $db->prepare("UPDATE partner_profiles SET is_online = ?, last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?");
     $stmt->execute([$isOnline, $lat, $lng, $pid]);
 
-    if (in_array((string)($partner['role'] ?? ''), ['auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
+    if (in_array((string)($partner['role'] ?? ''), ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
         if ($isOnline) {
             hc_rtdb_sync_captain($pid, [
                 'partner_id' => $pid,
@@ -1870,9 +1875,11 @@ function hc_partner_online_captains(): void {
     $db = getDB();
     $type = getQueryParam('role');
     $aliasMap = [
+        'captain_bike' => 'bike_rider',
         'captain_auto' => 'auto_rider',
         'captain_cab' => 'cab_rider',
         'captain_tempo' => 'tempo_driver',
+        'bike_rider' => 'bike_rider',
         'auto_rider' => 'auto_rider',
         'cab_rider' => 'cab_rider',
         'tempo_driver' => 'tempo_driver',
@@ -1880,8 +1887,8 @@ function hc_partner_online_captains(): void {
     $sql = "SELECT partner_id, name, role, business_name, vehicle_type, vehicle_number, last_lat, last_lng, rating
             FROM partner_profiles
             WHERE is_online = 1
-              AND role IN ('auto_rider', 'cab_rider', 'tempo_driver')
-              AND phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9999999999','9595340264','9595340265')
+              AND role IN ('bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver')
+              AND phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9000000011','9999999999','9595340264','9595340265')
               AND (last_loc_at IS NOT NULL AND last_loc_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE))";
     $params = [];
     if ($type && isset($aliasMap[$type])) {

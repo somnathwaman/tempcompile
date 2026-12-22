@@ -97,7 +97,7 @@ import kotlin.math.roundToInt
 private val HINGOLI_CENTER = LatLng(HingoliConfig.HINGOLI_LAT, HingoliConfig.HINGOLI_LNG)
 
 /**
- * Dedicated Rider Home Screen (auto_rider / cab_rider / tempo_driver ONLY).
+ * Dedicated Rider Home Screen (bike_rider / auto_rider / cab_rider / tempo_driver ONLY).
  * Clean Uber/Rapido-style layout: Duty switch, live Hingoli Google Map, Today's earnings strip.
  * Zero products, rate card, fleet, jobs, or business links.
  */

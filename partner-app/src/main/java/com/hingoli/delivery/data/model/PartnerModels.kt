@@ -11,6 +11,13 @@ enum class PartnerRole(
     val subtitleEn: String,
     val subtitleMr: String
 ) {
+    BIKE_RIDER(
+        code = "bike_rider",
+        titleEn = "Bike Rider",
+        titleMr = "बाईक चालक",
+        subtitleEn = "Fast city bike rides",
+        subtitleMr = "शहरातील बाईक राईड"
+    ),
     AUTO_RIDER(
         code = "auto_rider",
         titleEn = "Auto Rider",
@@ -83,7 +90,7 @@ enum class PartnerRole(
     );
 
     val isRider: Boolean
-        get() = this == AUTO_RIDER || this == CAB_RIDER || this == TEMPO_DRIVER
+        get() = this == BIKE_RIDER || this == AUTO_RIDER || this == CAB_RIDER || this == TEMPO_DRIVER
 
     val isDeliveryBoy: Boolean
         get() = this == DELIVERY_BOY
@@ -94,6 +101,7 @@ enum class PartnerRole(
     companion object {
         fun fromCode(code: String?): PartnerRole {
             return when (code?.lowercase()) {
+                "bike_rider", "captain_bike", "bike" -> BIKE_RIDER
                 "auto_rider", "captain_auto" -> AUTO_RIDER
                 "cab_rider", "captain_cab" -> CAB_RIDER
                 "tempo_driver", "captain_tempo" -> TEMPO_DRIVER

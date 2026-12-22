@@ -147,9 +147,14 @@ fun calculateDistanceKm(from: HingoliGeoPoint, to: HingoliGeoPoint): Double {
     return (straight * 1.28).coerceAtLeast(0.8)
 }
 
+fun calculateBikeFare(distanceKm: Double): Double {
+    val extraKm = (distanceKm - 2.0).coerceAtLeast(0.0)
+    return ((15.0 + extraKm * 6.0) / 5.0).roundToInt() * 5.0
+}
+
 fun calculateAutoFare(distanceKm: Double): Double {
-    val extraKm = (distanceKm - 1.5).coerceAtLeast(0.0)
-    return ((30.0 + extraKm * 15.0) / 5.0).roundToInt() * 5.0
+    val extraKm = (distanceKm - 3.0).coerceAtLeast(0.0)
+    return (20.0 + extraKm * 10.0).roundToInt().toDouble()
 }
 
 fun calculateCabFare(distanceKm: Double): Double {

@@ -481,7 +481,7 @@ class PartnerViewModel @Inject constructor(
 
             // Strictly role-scoped fetches (zero wasted 403 calls!)
             when (currentRole) {
-                PartnerRole.AUTO_RIDER, PartnerRole.CAB_RIDER, PartnerRole.TEMPO_DRIVER -> {
+                PartnerRole.BIKE_RIDER, PartnerRole.AUTO_RIDER, PartnerRole.CAB_RIDER, PartnerRole.TEMPO_DRIVER -> {
                     launch {
                         when (val cfg = repo.getConfig()) {
                             is Result.Success -> _uiState.update { it.copy(config = cfg.data) }

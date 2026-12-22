@@ -73,6 +73,7 @@ data class RemoteMonetizationConfig(
 data class RemoteAssetsConfig(
     @SerializedName("fallback_bazaar_hero_url") val fallbackBazaarHeroUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/home/hero_bazaar.webp",
     @SerializedName("bazaar_festival_banner_url") val bazaarFestivalBannerUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/bazaar/img_bazaar_festival_banner.webp",
+    @SerializedName("bike_icon_url") val bikeIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_bike.webp",
     @SerializedName("auto_icon_url") val autoIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_auto.webp",
     @SerializedName("cab_icon_url") val cabIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_cab.webp",
     @SerializedName("parcel_icon_url") val parcelIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_parcel.webp"

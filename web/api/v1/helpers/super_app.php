@@ -292,15 +292,18 @@ function hc_calculate_dynamic_fare(
     ?int $passengerCount = null
 ): array {
     $vt = strtolower(trim($vehicleType));
-    if (!in_array($vt, ['auto', 'cab', 'tempo'], true)) {
-        $vt = str_contains($vt, 'cab') || str_contains($vt, 'car') ? 'cab' : (str_contains($vt, 'tempo') ? 'tempo' : 'auto');
+    if (!in_array($vt, ['bike', 'auto', 'cab', 'tempo'], true)) {
+        $vt = str_contains($vt, 'bike') || str_contains($vt, 'moto') ? 'bike'
+            : (str_contains($vt, 'cab') || str_contains($vt, 'car') ? 'cab'
+            : (str_contains($vt, 'tempo') ? 'tempo' : 'auto'));
     }
 
     // Load DB rule up front so default/max passenger caps always come from backend DB
     $rStmt = $db->prepare("SELECT * FROM ride_fare_rules WHERE vehicle_type = ? AND is_active = 1 LIMIT 1");
     $rStmt->execute([$vt]);
     $rule = $rStmt->fetch();
-    $defaultPax = $rule ? max(1, (int)($rule['default_passengers'] ?? ($vt === 'cab' ? 4 : ($vt === 'tempo' ? 2 : 3)))) : ($vt === 'cab' ? 4 : ($vt === 'tempo' ? 2 : 3));
+    $fallbackPax = match ($vt) { 'bike' => 1, 'cab' => 4, 'tempo' => 2, default => 3 };
+    $defaultPax = $rule ? max(1, (int)($rule['default_passengers'] ?? $fallbackPax)) : $fallbackPax;
     $maxPax = $rule ? max(1, (int)($rule['max_passengers'] ?? $defaultPax)) : $defaultPax;
     $ruleBasePax = $rule ? max(1, (int)($rule['base_passengers'] ?? $defaultPax)) : $defaultPax;
     $rulePaxDelta = $rule ? (float)($rule['per_passenger_delta'] ?? 0.0) : 0.0;
@@ -332,9 +335,9 @@ function hc_calculate_dynamic_fare(
     }
 
     // 2. Fallback to dynamic DB distance rule (base + per-km + per-passenger adjustment)
-    $baseFare = $rule ? (float)$rule['base_fare'] : ($vt === 'cab' ? 60.0 : ($vt === 'tempo' ? 150.0 : 25.0));
-    $baseDist = $rule ? (float)$rule['base_distance_km'] : ($vt === 'auto' ? 1.5 : 2.0);
-    $perKm = $rule ? (float)$rule['per_km_rate'] : ($vt === 'cab' ? 18.0 : ($vt === 'tempo' ? 30.0 : 12.0));
+    $baseFare = $rule ? (float)$rule['base_fare'] : ($vt === 'bike' ? 15.0 : ($vt === 'cab' ? 60.0 : ($vt === 'tempo' ? 150.0 : 20.0)));
+    $baseDist = $rule ? (float)$rule['base_distance_km'] : ($vt === 'auto' ? 3.0 : 2.0);
+    $perKm = $rule ? (float)$rule['per_km_rate'] : ($vt === 'bike' ? 6.0 : ($vt === 'cab' ? 18.0 : ($vt === 'tempo' ? 30.0 : 10.0)));
     $minFare = $rule ? (float)$rule['min_fare'] : $baseFare;
     $nightMult = $rule ? (float)$rule['night_multiplier'] : 1.0;
 
@@ -488,6 +491,7 @@ function handleBookings(string $method, array $subSegments = []): void {
             try {
                 $vc = (string)($row['vehicle_category'] ?? 'auto');
                 $targetRole = match ($vc) {
+                    'bike' => 'bike_rider',
                     'cab' => 'cab_rider',
                     'tempo' => 'tempo_driver',
                     default => 'auto_rider',
@@ -604,12 +608,14 @@ function handleBookings(string $method, array $subSegments = []): void {
         $dropLng = isset($body['drop_lng']) && $body['drop_lng'] !== null ? (float)$body['drop_lng'] : null;
         $distanceKm = isset($body['distance_km']) && $body['distance_km'] !== null ? (float)$body['distance_km'] : null;
 
-        // Classify vehicle_category for exact single-role dispatch (auto_rider / cab_rider / tempo_driver)
+        // Classify vehicle_category for exact single-role dispatch (bike_rider / auto_rider / cab_rider / tempo_driver)
         $isLiveRide = ($bookingType === 'transport');
         $vehicleCategory = null;
         if (in_array($bookingType, ['transport', 'car_rental', 'tempo_rental'], true)) {
             $needle = strtolower($vehicle . ' ' . $title . ' ' . $bookingType);
-            if (str_contains($needle, 'tempo') || str_contains($needle, 'ace') || str_contains($needle, 'eicher') || str_contains($needle, 'pickup') || str_contains($needle, 'shift')) {
+            if (str_contains($needle, 'bike') || str_contains($needle, 'moto') || str_contains($needle, 'scooter') || str_contains($needle, 'बाईक')) {
+                $vehicleCategory = 'bike';
+            } elseif (str_contains($needle, 'tempo') || str_contains($needle, 'ace') || str_contains($needle, 'eicher') || str_contains($needle, 'pickup') || str_contains($needle, 'shift')) {
                 $vehicleCategory = 'tempo';
             } elseif (str_contains($needle, 'cab') || str_contains($needle, 'car') || str_contains($needle, 'dzire') || str_contains($needle, 'ertiga') || str_contains($needle, 'innova') || str_contains($needle, 'suv') || str_contains($needle, 'carens') || str_contains($needle, 'traveller') || str_contains($needle, 'urbania')) {
                 $vehicleCategory = 'cab';
@@ -618,6 +624,7 @@ function handleBookings(string $method, array $subSegments = []): void {
             }
         }
         $targetRiderRole = match ($vehicleCategory) {
+            'bike' => 'bike_rider',
             'tempo' => 'tempo_driver',
             'cab' => 'cab_rider',
             default => 'auto_rider',
@@ -626,7 +633,7 @@ function handleBookings(string $method, array $subSegments = []): void {
         // Server-authoritative dynamic fare calculation (stop-to-stop override OR distance rule + passenger count)
         $passengerCount = null;
         if ($isLiveRide) {
-            $maxPaxCap = ($vehicleCategory === 'cab') ? 4 : (($vehicleCategory === 'tempo') ? 2 : 3);
+            $maxPaxCap = ($vehicleCategory === 'bike') ? 1 : (($vehicleCategory === 'cab') ? 4 : (($vehicleCategory === 'tempo') ? 2 : 3));
             $rawPax = isset($body['passenger_count']) && $body['passenger_count'] !== null ? (int)$body['passenger_count'] : $maxPaxCap;
             $passengerCount = max(1, min($maxPaxCap, $rawPax));
         }

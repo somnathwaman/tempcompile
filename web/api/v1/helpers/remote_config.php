@@ -193,6 +193,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'assets' => [
             'fallback_bazaar_hero_url' => (string)($cfg['fallback_bazaar_hero_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/hero_bazaar.webp'),
             'bazaar_festival_banner_url' => (string)($cfg['bazaar_festival_banner_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bazaar_festival_banner.webp'),
+            'bike_icon_url' => (string)($cfg['bike_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_bike.webp'),
             'auto_icon_url' => (string)($cfg['auto_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_auto.webp'),
             'cab_icon_url' => (string)($cfg['cab_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_cab.webp'),
             'parcel_icon_url' => (string)($cfg['parcel_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_parcel.webp'),

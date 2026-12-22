@@ -460,8 +460,8 @@ class SuperAppViewModel @Inject constructor(
         val cfg = _uiState.value.rideFareConfig ?: return fallback
         val vt = vehicleType.lowercase()
         val rule = cfg.rules.firstOrNull { it.vehicleType.lowercase() == vt }
-        val defaultPax = rule?.defaultPassengers?.coerceAtLeast(1) ?: if (vt == "cab") 4 else 3
-        val maxPax = rule?.maxPassengers?.coerceAtLeast(1) ?: if (vt == "cab") 4 else 3
+        val defaultPax = rule?.defaultPassengers?.coerceAtLeast(1) ?: when (vt) { "bike" -> 1; "cab" -> 4; "tempo" -> 2; else -> 3 }
+        val maxPax = rule?.maxPassengers?.coerceAtLeast(1) ?: when (vt) { "bike" -> 1; "cab" -> 4; "tempo" -> 2; else -> 3 }
         val ruleBasePax = rule?.basePassengers?.coerceAtLeast(1) ?: defaultPax
         val rulePaxDelta = rule?.perPassengerDelta ?: 0.0
         val effPax = (passengerCount ?: defaultPax).coerceIn(1, maxPax)

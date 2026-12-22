@@ -116,6 +116,7 @@ fun HingoliPartnerLogoMark(modifier: Modifier = Modifier, size: Dp = 44.dp) {
 }
 
 fun roleIcon(role: PartnerRole): ImageVector = when (role) {
+    PartnerRole.BIKE_RIDER -> Icons.Default.TwoWheeler
     PartnerRole.AUTO_RIDER -> Icons.Default.ElectricRickshaw
     PartnerRole.CAB_RIDER -> Icons.Default.LocalTaxi
     PartnerRole.TEMPO_DRIVER -> Icons.Default.LocalShipping
@@ -129,6 +130,7 @@ fun roleIcon(role: PartnerRole): ImageVector = when (role) {
 }
 
 fun roleColor(role: PartnerRole): Color = when (role) {
+    PartnerRole.BIKE_RIDER -> PartnerBlue
     PartnerRole.AUTO_RIDER -> PartnerGreen
     PartnerRole.CAB_RIDER -> PartnerBlue
     PartnerRole.TEMPO_DRIVER -> PartnerAmber
@@ -354,6 +356,16 @@ fun PartnerJoinAsLandingScreen(
     var holdingRoleProgress by remember { mutableFloatStateOf(0f) }
     val cards = remember {
         listOf(
+            JoinRoleCardSpec(
+                role = PartnerRole.BIKE_RIDER,
+                titleEn = "Bike Driver",
+                titleMr = "बाईक चालक",
+                subtitleEn = "Fast city bike rides",
+                subtitleMr = "शहरातील बाईक राईड्स",
+                drawableRes = R.drawable.ic_hc_bike,
+                accent = PartnerBlue,
+                bgTint = Color(0xFFEFF6FF)
+            ),
             JoinRoleCardSpec(
                 role = PartnerRole.AUTO_RIDER,
                 titleEn = "Auto Driver",
@@ -975,6 +987,7 @@ fun PartnerRegisterKycScreen(
     var vehicleType by rememberSaveable(role.code) {
         mutableStateOf(
             when (role) {
+                PartnerRole.BIKE_RIDER -> "Bike / Two-Wheeler"
                 PartnerRole.AUTO_RIDER -> "Auto Rickshaw"
                 PartnerRole.CAB_RIDER -> "Cab / Sedan"
                 PartnerRole.TEMPO_DRIVER -> "Cargo Tempo"

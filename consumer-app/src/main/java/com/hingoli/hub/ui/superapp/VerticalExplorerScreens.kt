@@ -303,6 +303,7 @@ fun CityTransportScreen(
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
+    val bikeMaxPax = 1
     var autoPassengers by remember { mutableIntStateOf(3) }
     var cabPassengers by remember { mutableIntStateOf(4) }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
@@ -420,8 +421,12 @@ fun CityTransportScreen(
     val cabMaxPax = remember(uiState.rideFareConfig) {
         uiState.rideFareConfig?.rules?.firstOrNull { it.vehicleType == "cab" }?.maxPassengers?.coerceIn(1, 8) ?: 4
     }
+    val bikeFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
+        val baseFallback = if (distanceKm <= 0.0) 15.0 else calculateBikeFare(distanceKm)
+        viewModel.calculateDynamicFare("bike", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, 1)
+    }
     val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, autoPassengers) {
-        val baseFallback = if (distanceKm <= 0.0) 25.0 else calculateAutoFare(distanceKm)
+        val baseFallback = if (distanceKm <= 0.0) 20.0 else calculateAutoFare(distanceKm)
         viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, autoPassengers)
     }
     val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, cabPassengers) {
@@ -431,14 +436,19 @@ fun CityTransportScreen(
 
     val showRates = pickupText.isNotBlank() && dropPoint != null
 
-    val selectedFare = if (selectedVehicleKey == "Cab") cabFare else autoFare
-    val selectedVehicleLabel = if (selectedVehicleKey == "Cab") {
-        if (isMarathi) "कॅब" else "Cab"
-    } else {
-        if (isMarathi) "ऑटो" else "Auto"
+    val selectedFare = when (selectedVehicleKey) {
+        "Bike" -> bikeFare
+        "Cab" -> cabFare
+        else -> autoFare
+    }
+    val selectedVehicleLabel = when (selectedVehicleKey) {
+        "Bike" -> if (isMarathi) "बाईक" else "Bike"
+        "Cab" -> if (isMarathi) "कॅब" else "Cab"
+        else -> if (isMarathi) "ऑटो" else "Auto"
     }
 
     val vehicles = listOf(
+        Triple("Bike", if (isMarathi) "बाईक" else "Bike", R.drawable.ic_hc_bike) to Pair(bikeFare, if (etaMins > 0) "${(etaMins - 1).coerceAtLeast(1)} min" else "2 min"),
         Triple("Auto", if (isMarathi) "ऑटो" else "Auto", R.drawable.ic_hc_auto) to Pair(autoFare, if (etaMins > 0) "$etaMins min" else "2 min"),
         Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_hc_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
     )
@@ -1050,7 +1060,11 @@ fun CityTransportScreen(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                val remoteIconUrl = if (key == "Cab") remoteCfgForTempo.assets.cabIconUrl else remoteCfgForTempo.assets.autoIconUrl
+                                                val remoteIconUrl = when (key) {
+                                                    "Bike" -> remoteCfgForTempo.assets.bikeIconUrl
+                                                    "Cab" -> remoteCfgForTempo.assets.cabIconUrl
+                                                    else -> remoteCfgForTempo.assets.autoIconUrl
+                                                }
                                                 val fallbackPainter = painterResource(id = imgRes)
                                                 coil.compose.AsyncImage(
                                                     model = remoteIconUrl,
@@ -1090,9 +1104,18 @@ fun CityTransportScreen(
                                                     }
                                                 }
 
+                                                val isBikeRow = key == "Bike"
                                                 val isCabRow = key == "Cab"
-                                                val maxPersons = if (isCabRow) cabMaxPax else autoMaxPax
-                                                val currentPersons = (if (isCabRow) cabPassengers else autoPassengers).coerceIn(1, maxPersons)
+                                                val maxPersons = when {
+                                                    isBikeRow -> bikeMaxPax
+                                                    isCabRow -> cabMaxPax
+                                                    else -> autoMaxPax
+                                                }
+                                                val currentPersons = when {
+                                                    isBikeRow -> 1
+                                                    isCabRow -> cabPassengers.coerceIn(1, maxPersons)
+                                                    else -> autoPassengers.coerceIn(1, maxPersons)
+                                                }
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
                                                     color = if (active) StatusIndigoBg else SurfaceMuted,
@@ -1184,7 +1207,11 @@ fun CityTransportScreen(
                                                 validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
                                             } else {
                                                 validationTip = null
-                                                val passengerCount = if (selectedVehicleKey == "Cab") cabPassengers.coerceIn(1, cabMaxPax) else autoPassengers.coerceIn(1, autoMaxPax)
+                                                val passengerCount = when (selectedVehicleKey) {
+                                                    "Bike" -> 1
+                                                    "Cab" -> cabPassengers.coerceIn(1, cabMaxPax)
+                                                    else -> autoPassengers.coerceIn(1, autoMaxPax)
+                                                }
                                                 viewModel.createBooking(
                                                     listingTitle = selectedVehicleLabel,
                                                     bookingType = "transport",
@@ -1612,7 +1639,11 @@ private fun InlineRideBookingStatusView(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (ride.vehicleType.equals("Cab", ignoreCase = true)) Icons.Default.DirectionsCar else Icons.Default.LocalTaxi,
+                                    imageVector = when {
+                                        ride.vehicleType.equals("Bike", ignoreCase = true) -> Icons.Default.TwoWheeler
+                                        ride.vehicleType.equals("Cab", ignoreCase = true) -> Icons.Default.DirectionsCar
+                                        else -> Icons.Default.LocalTaxi
+                                    },
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(24.dp)
