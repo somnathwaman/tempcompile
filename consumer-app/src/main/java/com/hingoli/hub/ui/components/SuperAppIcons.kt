@@ -214,7 +214,7 @@ fun jobCategorySvgRes(title: String, categoryName: String = ""): Pair<Int, Color
             n.contains("photo") || n.contains("camera") || n.contains("wedding") || n.contains("event") -> R.drawable.ic_svc_camera to Color(0xFFFCE7F3)
             n.contains("agro") || n.contains("farm") || n.contains("tractor") -> R.drawable.ic_svc_tractor to Color(0xFFDCFCE7)
             n.contains("hardware") || n.contains("steel") || n.contains("cement") || n.contains("mason") || n.contains("depot") -> R.drawable.ic_svc_mason to Color(0xFFFEE2E2)
-            n.contains("auto") || n.contains("rickshaw") -> R.drawable.ic_rapido_auto to Color(0xFFFEF9C3)
+            n.contains("auto") || n.contains("rickshaw") -> R.drawable.ic_hc_auto to Color(0xFFFEF9C3)
             n.contains("wholesale") || n.contains("grain") || n.contains("spice") || n.contains("b2b") -> R.drawable.ic_bz_wholesale to Color(0xFFFEF3C7)
             n.contains("kirana") || n.contains("general store") || n.contains("shop") || n.contains("retail") -> R.drawable.ic_color_bag to Color(0xFFFFEDD5)
             n.contains("mechan") || n.contains("repair") -> R.drawable.ic_color_mechanic to Color(0xFFCCFBF1)

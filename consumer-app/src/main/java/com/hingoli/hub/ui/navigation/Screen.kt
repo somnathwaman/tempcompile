@@ -130,7 +130,7 @@ val bottomNavItems = listOf(
         screen = Screen.Transport,
         selectedIcon = Icons.Filled.DirectionsCar,
         unselectedIcon = Icons.Outlined.DirectionsCar,
-        colorIconRes = R.drawable.ic_rapido_auto,
+        colorIconRes = R.drawable.ic_hc_auto,
         accentColor = Color(0xFFEAB308)
     ),
     BottomNavItem(

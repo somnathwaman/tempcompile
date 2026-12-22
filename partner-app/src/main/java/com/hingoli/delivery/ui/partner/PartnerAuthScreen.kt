@@ -360,7 +360,7 @@ fun PartnerJoinAsLandingScreen(
                 titleMr = "ऑटो चालक",
                 subtitleEn = "Accept city rides",
                 subtitleMr = "शहरातील राईड्स स्वीकारा",
-                drawableRes = R.drawable.ic_rapido_auto,
+                drawableRes = R.drawable.ic_hc_auto,
                 accent = PartnerGreen,
                 bgTint = Color(0xFFECFDF5)
             ),
@@ -370,7 +370,7 @@ fun PartnerJoinAsLandingScreen(
                 titleMr = "कॅब चालक",
                 subtitleEn = "Local & tour trips",
                 subtitleMr = "लोकल व टूर राईड्स",
-                drawableRes = R.drawable.ic_rapido_cab,
+                drawableRes = R.drawable.ic_hc_cab,
                 accent = PartnerBlue,
                 bgTint = Color(0xFFEFF6FF)
             ),

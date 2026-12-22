@@ -1046,13 +1046,13 @@ fun HingoliPartnerAppRoot(
                         }
                         val drawableRes = when {
                             tab == PartnerTab.Home -> R.drawable.ic_color_home
-                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.AUTO_RIDER -> R.drawable.ic_rapido_auto
-                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> R.drawable.ic_rapido_cab
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.AUTO_RIDER -> R.drawable.ic_hc_auto
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> R.drawable.ic_hc_cab
                             tab == PartnerTab.Requests && role.isDeliveryBoy -> R.drawable.ic_partner_delivery_boy
-                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER -> R.drawable.ic_rapido_parcel
+                            tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.TEMPO_DRIVER -> R.drawable.ic_hc_parcel
                             tab == PartnerTab.Requests && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
                             tab == PartnerTab.Requests -> R.drawable.ic_partner_electrician
-                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> R.drawable.ic_rapido_cab
+                            tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.TRAVEL_AGENCY -> R.drawable.ic_hc_cab
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.SHOP_SELLER -> R.drawable.ic_color_bag
                             tab == PartnerTab.Manage && role == com.hingoli.delivery.data.model.PartnerRole.BUSINESS_DIRECTORY -> R.drawable.ic_partner_shop
                             tab == PartnerTab.Manage -> R.drawable.ic_partner_electrician
@@ -1129,7 +1129,7 @@ fun HingoliPartnerAppRoot(
                                         Image(
                                             painter = painterResource(id = drawableRes),
                                             contentDescription = label,
-                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_rapido_auto || drawableRes == R.drawable.ic_rapido_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
+                                            modifier = Modifier.size(if (drawableRes == R.drawable.ic_hc_auto || drawableRes == R.drawable.ic_hc_cab || drawableRes == R.drawable.ic_partner_delivery_boy || drawableRes == R.drawable.ic_partner_shop || drawableRes == R.drawable.ic_partner_electrician) 26.dp else 23.dp)
                                         )
                                 }
                                 if (tab == PartnerTab.Print && pendingPrintCount > 0) {

@@ -439,8 +439,8 @@ fun CityTransportScreen(
     }
 
     val vehicles = listOf(
-        Triple("Auto", if (isMarathi) "ऑटो" else "Auto", R.drawable.ic_rapido_auto) to Pair(autoFare, if (etaMins > 0) "$etaMins min" else "2 min"),
-        Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_rapido_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
+        Triple("Auto", if (isMarathi) "ऑटो" else "Auto", R.drawable.ic_hc_auto) to Pair(autoFare, if (etaMins > 0) "$etaMins min" else "2 min"),
+        Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_hc_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
     )
 
     val remoteCfgForTempo by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
