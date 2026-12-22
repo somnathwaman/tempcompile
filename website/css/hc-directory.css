@@ -1,0 +1,624 @@
+/* Hingoli Connect — Justdial-Style Local Directory Design System */
+.jd-search-hero {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1F5FF 100%);
+  border: 1px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 26px 24px 24px;
+  margin-bottom: 22px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+.jd-search-hero h1 {
+  margin: 0 0 6px;
+  font-size: clamp(22px, 3.6vw, 32px);
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+}
+
+.jd-search-hero h1 span {
+  color: #0B63B8;
+}
+
+.jd-search-hero p {
+  margin: 0 0 18px;
+  font-size: 14.5px;
+  color: #475569;
+}
+
+.jd-search-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.jd-search-bar:focus-within {
+  border-color: #0B63B8;
+  box-shadow: 0 0 0 3px rgba(11, 99, 184, 0.14);
+}
+
+.jd-loc-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border-right: 1px solid #E2E8F0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0F172A;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.jd-loc-box svg {
+  color: #0B63B8;
+  flex-shrink: 0;
+}
+
+.jd-search-bar input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  font-family: inherit;
+  padding: 10px 12px;
+  color: #0F172A;
+  background: transparent;
+}
+
+.jd-search-bar input::placeholder {
+  color: #64748B;
+}
+
+.jd-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #EA580C;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  padding: 0 22px;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.jd-search-btn:hover {
+  background: #C2410C;
+}
+
+/* 16-Tile Rounded Icon Category Grid (Justdial Signature) */
+.jd-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 14px 10px;
+  margin-bottom: 24px;
+}
+
+.jd-cat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: #1E293B;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.jd-cat-tile:hover {
+  transform: translateY(-2px);
+  background: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.jd-cat-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.jd-cat-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.jd-cat-tile span.lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0F172A;
+}
+
+.jd-cat-tile small {
+  font-size: 11px;
+  color: #64748B;
+  font-weight: 600;
+  margin-top: -5px;
+}
+
+/* 4-Card Justdial Quick Vertical Banners */
+.jd-promo-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.jd-promo-card {
+  border-radius: 16px;
+  padding: 18px 16px;
+  color: #FFFFFF;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 128px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  transition: transform 0.14s ease;
+}
+
+.jd-promo-card:hover {
+  transform: translateY(-3px);
+}
+
+.jd-promo-card strong {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.jd-promo-card p {
+  margin: 5px 0 12px;
+  font-size: 12.5px;
+  opacity: 0.92;
+  line-height: 1.35;
+}
+
+.jd-promo-cta {
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 5px 10px;
+  border-radius: 999px;
+  align-self: flex-start;
+}
+
+/* Section Heading Bar */
+.jd-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 24px 0 12px;
+}
+
+.jd-sec-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.jd-sec-head span.meta {
+  font-size: 13px;
+  color: #64748B;
+  font-weight: 600;
+}
+
+/* Two-Column Justdial Results Layout */
+.jd-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 20px;
+  align-items: start;
+}
+
+.jd-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.jd-sort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #334155;
+  text-decoration: none;
+}
+
+.jd-sort-pill:hover {
+  border-color: #0B63B8;
+  color: #0B63B8;
+}
+
+.jd-sort-pill.is-active {
+  background: #0B63B8;
+  border-color: #0B63B8;
+  color: #FFFFFF;
+}
+
+/* Signature Justdial Horizontal Listing Card */
+.jd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.jd-row-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.jd-row-card:hover {
+  border-color: #93C5FD;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.jd-thumb {
+  width: 152px;
+  height: 152px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  display: block;
+}
+
+.jd-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.jd-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.jd-title-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.jd-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F172A;
+  text-decoration: none;
+  line-height: 1.25;
+}
+
+.jd-title:hover {
+  color: #0B63B8;
+}
+
+.jd-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #EFF6FF;
+  color: #0B63B8;
+  border: 1px solid #BFDBFE;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.jd-rating-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.jd-rating-pill {
+  background: #007A0C;
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.jd-rating-pill.neutral {
+  background: #64748B;
+}
+
+.jd-addr {
+  margin-top: 7px;
+  font-size: 13.5px;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.jd-snippet {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #64748B;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.jd-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.jd-tag {
+  background: #F1F5F9;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.jd-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.jd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.jd-btn-call {
+  background: #16A34A;
+  color: #FFFFFF;
+}
+
+.jd-btn-call:hover { background: #15803D; }
+
+.jd-btn-dir {
+  background: #0B63B8;
+  color: #FFFFFF;
+}
+
+.jd-btn-dir:hover { background: #074A8C; }
+
+.jd-btn-outline {
+  background: #FFFFFF;
+  color: #0F172A;
+  border-color: #CBD5E1;
+}
+
+.jd-btn-outline:hover { border-color: #0B63B8; color: #0B63B8; }
+
+.jd-btn-app {
+  background: #FACC15;
+  color: #0F172A;
+}
+
+.jd-btn-app:hover { background: #EAB308; }
+
+/* Right Sidebar Panels */
+.jd-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 76px;
+}
+
+.jd-panel {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.jd-panel h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.jd-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jd-side-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1E293B;
+  text-decoration: none;
+  background: #F8FAFC;
+}
+
+.jd-side-link:hover {
+  background: #EFF6FF;
+  color: #0B63B8;
+}
+
+.jd-side-link span.cnt {
+  font-size: 11.5px;
+  color: #64748B;
+  font-weight: 700;
+}
+
+/* Directory Accordion / Column Index Box */
+.jd-dir-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.jd-dir-box {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.jd-dir-box h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.jd-dir-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.jd-dir-links a {
+  font-size: 12.5px;
+  color: #334155;
+  text-decoration: none;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.jd-dir-links a:hover {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #0B63B8;
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .jd-cat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .jd-promo-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jd-layout {
+    grid-template-columns: 1fr;
+  }
+  .jd-sidebar {
+    position: static;
+  }
+  .jd-dir-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .jd-search-hero {
+    padding: 18px 14px;
+  }
+  .jd-search-bar {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .jd-loc-box {
+    border-right: none;
+    border-bottom: 1px solid #E2E8F0;
+    padding: 6px 8px 8px;
+  }
+  .jd-search-btn {
+    padding: 11px 16px;
+  }
+  .jd-cat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 6px;
+  }
+  .jd-cat-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+  }
+  .jd-cat-tile span.lbl {
+    font-size: 11.5px;
+  }
+  .jd-promo-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .jd-row-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .jd-thumb {
+    width: 100%;
+    height: 180px;
+  }
+  .jd-action-row .jd-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+}

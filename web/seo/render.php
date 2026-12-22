@@ -99,6 +99,7 @@ function hc_render_shell(array $meta, string $bodyHtml): void {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/hc-shell.css?v=20261222b">
+<link rel="stylesheet" href="/css/hc-directory.css?v=20261222a">
 {$jsonLdHtml}<style>
 :root{--brand:#0B63B8;--accent:#FACC15;--bg:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#475569;--border:#E2E8F0;--green:#16A34A;--blue:#1D4ED8;}
 *{box-sizing:border-box}
@@ -178,7 +179,87 @@ function hc_404(string $msg = 'Page not found'): void {
     ], '<div class="hero"><h1>404 — ' . e($msg) . '</h1><p class="sub">हिंगोलीतील सर्व दुकाने, सेवा व श्रेणी पाहण्यासाठी खालील बटण दाबा.</p><a class="btn-primary" href="/explore">Browse Hingoli Directory →</a></div>');
 }
 
+function hc_jd_svg(string $name): string {
+    return match ($name) {
+        'hospital' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>',
+        'clinic' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>',
+        'lab' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 18l-5-9V3"/></svg>',
+        'hotel' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v11M3 14h18M21 18V11a3 3 0 0 0-3-3H9v6"/><circle cx="6.5" cy="10.5" r="1.5"/></svg>',
+        'food' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+        'school' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 6 8-4 8 4-8 4-8-4Z"/><path d="M6 10v5c3 3 9 3 12 0v-5"/><path d="M22 6v6"/></svg>',
+        'electronics' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
+        'mobile' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
+        'bolt' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        'travel' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 17h2l.6-2.4A2 2 0 0 0 19.7 12H4.3a2 2 0 0 0-1.9 2.6L3 17h2"/><path d="M5 12 7 7h10l2 5"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>',
+        'home' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+        'event' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+        'truck' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
+        'briefcase' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>',
+        'print' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+        'chart' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+        'search' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>',
+        'pin' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+        'phone' => '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+        default => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+    };
+}
+
+function hc_jd_listing_row(array $it): string {
+    $prefix = match ($it['listing_type'] ?? 'business') { 'services' => 'service', 'jobs' => 'job', default => 'business' };
+    $url = "/{$prefix}/" . hc_slug((string)$it['title'], $prefix) . '-' . (int)$it['listing_id'];
+    $img = !empty($it['main_image_url']) ? (string)$it['main_image_url'] : HC_SEO_LOGO;
+    $loc = trim((string)($it['location'] ?: $it['city'] ?: 'Hingoli'));
+    $phoneRaw = trim((string)($it['business_phone'] ?? $it['owner_phone'] ?? ''));
+    $digits = preg_replace('/\D+/', '', $phoneRaw) ?? '';
+    $last10 = strlen($digits) >= 10 ? substr($digits, -10) : '';
+    $rating = (float)($it['avg_rating'] ?? 0);
+    $reviews = (int)($it['review_count'] ?? 0);
+    $isVerified = !empty($it['is_verified']);
+    $catLbl = trim((string)($it['subcat_name'] ?? $it['cat_name'] ?? ucfirst($prefix)));
+    $desc = trim(strip_tags((string)($it['description'] ?? '')));
+
+    $priceTag = '';
+    if (($it['listing_type'] ?? '') === 'jobs' && (float)($it['salary_min'] ?? 0) > 0) {
+        $priceTag = hc_format_inr($it['salary_min']) . ((float)($it['salary_max'] ?? 0) > 0 ? ' - ' . hc_format_inr($it['salary_max']) : '') . ' / mo';
+    } elseif ((float)($it['price_min'] ?? 0) > 0) {
+        $priceTag = hc_format_inr($it['price_min']) . ' onwards';
+    }
+
+    $verifiedHtml = $isVerified ? '<span class="jd-verified">✓ Verified</span>' : '';
+    $ratingHtml = $rating > 0
+        ? '<span class="jd-rating-pill">' . number_format($rating, 1) . ' ★</span><span>' . ($reviews > 0 ? $reviews . ' Ratings' : 'Rated') . '</span>'
+        : '<span class="jd-rating-pill neutral">New</span><span>Listed in Hingoli</span>';
+    $dirUrl = (!empty($it['latitude']) && !empty($it['longitude']))
+        ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($it['latitude'] . ',' . $it['longitude'])
+        : 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($it['title'] . ' ' . $loc . ' Hingoli');
+
+    $html = '<article class="jd-row-card">';
+    $html .= '<a class="jd-thumb" href="' . e($url) . '"><img src="' . e($img) . '" alt="' . e($it['title']) . ' in Hingoli" loading="lazy"></a>';
+    $html .= '<div class="jd-info">';
+    $html .= '<div class="jd-title-line"><a class="jd-title" href="' . e($url) . '">' . e($it['title']) . $verifiedHtml . '</a></div>';
+    $html .= '<div class="jd-rating-row">' . $ratingHtml . '</div>';
+    $html .= '<div class="jd-addr">' . hc_jd_svg('pin') . '<span>' . e($loc) . '</span></div>';
+    if ($desc !== '') {
+        $html .= '<p class="jd-snippet">' . e(mb_substr($desc, 0, 180)) . '</p>';
+    }
+    $html .= '<div class="jd-tags"><span class="jd-tag">' . e($catLbl) . '</span>'
+        . ($priceTag !== '' ? '<span class="jd-tag" style="background:#EEF2FF;color:#0B63B8;font-weight:700">' . e($priceTag) . '</span>' : '')
+        . '</div>';
+    $html .= '<div class="jd-action-row">';
+    if ($last10 !== '') {
+        $html .= '<a class="jd-btn jd-btn-call" href="tel:+91' . e($last10) . '">' . hc_jd_svg('phone') . 'Call Now</a>';
+    }
+    $html .= '<a class="jd-btn jd-btn-dir" target="_blank" rel="noopener" href="' . e($dirUrl) . '">' . hc_jd_svg('pin') . 'Directions</a>';
+    $html .= '<a class="jd-btn jd-btn-outline" href="' . e($url) . '">Details</a>';
+    $html .= '<a class="jd-btn jd-btn-app" href="' . e(HC_SEO_TRACK_URL) . '" rel="nofollow sponsored">Chat in App</a>';
+    $html .= '</div></div></article>';
+    return $html;
+}
+
 function hc_render_directory(PDO $pdo): void {
+    $q = trim((string)($_GET['q'] ?? ''));
+    $totalListings = (int)$pdo->query("SELECT COUNT(*) FROM listings WHERE status = 'active'")->fetchColumn();
+
     $cats = $pdo->query("
         SELECT c.category_id, c.name, c.name_mr, c.slug, c.listing_type, COUNT(l.listing_id) AS cnt
         FROM categories c
@@ -200,36 +281,161 @@ function hc_render_directory(PDO $pdo): void {
         $grouped[$lt][] = $c;
     }
 
+    // Justdial-style Search Hero
     $html = '<div class="crumbs"><a href="/">Home</a> › <span>Hingoli Directory</span></div>';
-    $html .= '<div class="hero"><span class="badge">Hingoli Local Directory • हिंगोली डिरेक्टरी</span>';
-    $html .= '<h1>Hingoli Businesses, Services, Jobs &amp; Live Rates</h1>';
-    $html .= '<p class="sub">हिंगोली शहरातील सर्व दुकाने, डॉक्टर्स, इलेक्ट्रिशियन, प्लंबर, नोकऱ्या, प्रॉपर्टी, मंडी भाव आणि ऑटो/बाईक/कॅब सेवा एकाच ठिकाणी.</p>';
-    $html .= '<div class="actions">';
-    $html .= '<a class="btn-primary" href="/hingoli-live-rates">Today Mandi &amp; Gold Rates</a>';
-    $html .= '<a class="btn-outline" href="/hingoli-auto-bike-cab-booking">Auto / Bike / Cab Fares</a>';
-    $html .= '<a class="btn-outline" href="/hingoli-xerox-print-delivery">Xerox &amp; Print Order</a>';
-    $html .= '</div></div>';
+    $html .= '<section class="jd-search-hero">';
+    $html .= '<h1>Search across <span>' . number_format($totalListings) . '+</span> Businesses &amp; Services in Hingoli</h1>';
+    $html .= '<p>हिंगोली शहरातील रुग्णालये, हॉटेल्स, रेस्टॉरंट्स, शाळा, इलेक्ट्रिशियन, प्लंबर, नोकऱ्या व दुकाने थेट शोधा.</p>';
+    $html .= '<form class="jd-search-bar" action="/explore" method="get">';
+    $html .= '<div class="jd-loc-box">' . hc_jd_svg('pin') . 'Hingoli, MH</div>';
+    $html .= '<input type="text" name="q" value="' . e($q) . '" placeholder="Search hospitals, hotels, restaurants, electricians, Gandhi Chowk..." autocomplete="off">';
+    $html .= '<button type="submit" class="jd-search-btn"><span style="width:16px;height:16px;display:inline-flex">' . hc_jd_svg('search') . '</span>Search</button>';
+    $html .= '</form></section>';
 
-    $labels = [
-        'business' => 'Businesses &amp; Shops in Hingoli (हिंगोलीतील दुकाने व व्यवसाय)',
-        'services' => 'Home &amp; Repair Services in Hingoli (हिंगोलीतील सेवा तज्ञ)',
-        'jobs' => 'Jobs in Hingoli (हिंगोलीतील नोकऱ्या)',
-    ];
-    foreach ($labels as $key => $heading) {
-        if (empty($grouped[$key])) continue;
-        $html .= "<h2 class=\"sec\">{$heading}</h2><div class=\"chips\">";
-        foreach ($grouped[$key] as $c) {
-            $mr = trim((string)($c['name_mr'] ?? ''));
-            $lbl = e($c['name']) . ($mr !== '' && strcasecmp($mr, (string)$c['name']) !== 0 ? ' • ' . e($mr) : '') . ' (' . (int)$c['cnt'] . ')';
-            $html .= '<a class="chip" href="/hingoli/' . e($c['_slug']) . '">' . $lbl . '</a>';
+    // If user searched, show live Justdial horizontal results layout!
+    if ($q !== '') {
+        $like = '%' . $q . '%';
+        $st = $pdo->prepare("
+            SELECT l.listing_id, l.listing_type, l.title, l.description, l.location, l.city, l.latitude, l.longitude,
+                   l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
+                   bl.business_phone, u.phone AS owner_phone,
+                   c.name AS cat_name, sc.name AS subcat_name,
+                   sl.price_min, jl.salary_min, jl.salary_max
+            FROM listings l
+            LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
+            LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
+            LEFT JOIN job_listings jl ON jl.listing_id = l.listing_id
+            LEFT JOIN users u ON u.user_id = l.user_id
+            LEFT JOIN categories c ON c.category_id = l.category_id
+            LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
+            WHERE l.status = 'active'
+              AND (l.title LIKE ? OR l.description LIKE ? OR l.location LIKE ? OR c.name LIKE ? OR sc.name LIKE ? OR c.name_mr LIKE ? OR sc.name_mr LIKE ?)
+            ORDER BY l.is_verified DESC, l.is_featured DESC, l.avg_rating DESC, l.listing_id DESC
+            LIMIT 60
+        ");
+        $st->execute([$like, $like, $like, $like, $like, $like, $like]);
+        $results = $st->fetchAll();
+
+        $html .= '<div class="jd-sec-head"><h2>Results for "' . e($q) . '" in Hingoli</h2><span class="meta">' . count($results) . ' Found</span></div>';
+        $html .= '<div class="jd-layout"><div class="jd-list">';
+        if (empty($results)) {
+            $html .= '<div class="hero"><h3>No exact match for "' . e($q) . '"</h3><p class="sub">Try broader keywords like Hospital, Hotel, Restaurant, School, Electrician, or Gandhi Chowk.</p><a class="btn-primary" href="/explore">Clear Search</a></div>';
+        } else {
+            foreach ($results as $r) {
+                $html .= hc_jd_listing_row($r);
+            }
         }
         $html .= '</div>';
+        $html .= '<aside class="jd-sidebar"><div class="jd-panel"><h3>Top Categories</h3><div class="jd-side-list">';
+        foreach (array_slice($grouped['business'], 0, 10) as $sc) {
+            $html .= '<a class="jd-side-link" href="/hingoli/' . e($sc['_slug']) . '"><span>' . e($sc['name']) . '</span><span class="cnt">' . (int)$sc['cnt'] . '</span></a>';
+        }
+        $html .= '</div></div></aside></div>';
+    } else {
+        // Signature 16-Tile Rounded Icon Grid (real counts & links!)
+        $tiles = [
+            ['Hospital', '/hingoli/hospital', 'hospital', '#FEE2E2', '#DC2626', '52+'],
+            ['Clinics', '/hingoli/clinic', 'clinic', '#FCE7F3', '#DB2777', '37+'],
+            ['Diagnostics', '/hingoli/diagnostic-center', 'lab', '#EDE9FE', '#7C3AED', '49+'],
+            ['Hotels', '/hingoli/lodges-hotels', 'hotel', '#DBEAFE', '#1D4ED8', '56+'],
+            ['Restaurants', '/hingoli/restaurants', 'food', '#FFEDD5', '#EA580C', '51+'],
+            ['Schools', '/hingoli/schools', 'school', '#DCFCE7', '#16A34A', '48+'],
+            ['Electronics', '/hingoli/electronics-shop', 'electronics', '#E0F2FE', '#0284C7', '26+'],
+            ['Mobile Shops', '/hingoli/mobile-shop', 'mobile', '#FEF3C7', '#D97706', '11+'],
+            ['Electrical', '/hingoli/electrical-shop', 'bolt', '#FEF9C3', '#CA8A04', '15+'],
+            ['Travel Agency', '/hingoli/travel-agency', 'travel', '#E0E7FF', '#4F46E5', '7+'],
+            ['Home Services', '/hingoli/home-services', 'home', '#CCFBF1', '#0D9488', '12+'],
+            ['Event Services', '/hingoli/event-services', 'event', '#FAE8FF', '#C026D3', '12+'],
+            ['Transport', '/hingoli/transport-logistics', 'truck', '#F1F5F9', '#334155', '6+'],
+            ['Jobs', '/hingoli/sales-marketing', 'briefcase', '#DBEAFE', '#1E40AF', '11+'],
+            ['Xerox & Print', '/hingoli-xerox-print-delivery', 'print', '#DCFCE7', '#15803D', 'Home'],
+            ['Live Rates', '/hingoli-live-rates', 'chart', '#FEF3C7', '#B45309', 'Daily'],
+        ];
+        $html .= '<div class="jd-cat-grid">';
+        foreach ($tiles as [$label, $href, $icon, $bg, $fg, $sub]) {
+            $html .= '<a class="jd-cat-tile" href="' . e($href) . '">'
+                . '<div class="jd-cat-icon" style="background:' . $bg . ';color:' . $fg . '">' . hc_jd_svg($icon) . '</div>'
+                . '<span class="lbl">' . e($label) . '</span>'
+                . '<small>' . e($sub) . '</small></a>';
+        }
+        $html .= '</div>';
+
+        // 4 Justdial Promo Vertical Cards
+        $html .= '<div class="jd-promo-row">';
+        $html .= '<a class="jd-promo-card" href="/hingoli-auto-bike-cab-booking" style="background:linear-gradient(135deg,#0B63B8,#1D4ED8)"><div><strong>Auto, Bike &amp; Cab</strong><p>Book rides across Hingoli at fixed transparent fares.</p></div><span class="jd-promo-cta">View Fares →</span></a>';
+        $html .= '<a class="jd-promo-card" href="/hingoli/home-services" style="background:linear-gradient(135deg,#0F766E,#0D9488)"><div><strong>Home Services</strong><p>Trusted plumbers, electricians, AC &amp; repair experts.</p></div><span class="jd-promo-cta">Explore →</span></a>';
+        $html .= '<a class="jd-promo-card" href="/hingoli-xerox-print-delivery" style="background:linear-gradient(135deg,#C2410C,#EA580C)"><div><strong>Xerox &amp; Print</strong><p>Upload PDF/photos &amp; get prints delivered home.</p></div><span class="jd-promo-cta">Order Print →</span></a>';
+        $html .= '<a class="jd-promo-card" href="/hingoli-live-rates" style="background:linear-gradient(135deg,#1E1B4B,#4338CA)"><div><strong>Today Mandi Bhav</strong><p>Live Soyabean, Halad, Kapus, Gold &amp; Silver rates.</p></div><span class="jd-promo-cta">Check Rates →</span></a>';
+        $html .= '</div>';
+
+        // Featured / Top-Rated Real Listings in Hingoli
+        $topStmt = $pdo->query("
+            SELECT l.listing_id, l.listing_type, l.title, l.description, l.location, l.city, l.latitude, l.longitude,
+                   l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
+                   bl.business_phone, u.phone AS owner_phone,
+                   c.name AS cat_name, sc.name AS subcat_name,
+                   sl.price_min, jl.salary_min, jl.salary_max
+            FROM listings l
+            LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
+            LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
+            LEFT JOIN job_listings jl ON jl.listing_id = l.listing_id
+            LEFT JOIN users u ON u.user_id = l.user_id
+            LEFT JOIN categories c ON c.category_id = l.category_id
+            LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
+            WHERE l.status = 'active' AND l.main_image_url IS NOT NULL AND l.main_image_url != ''
+            ORDER BY l.is_featured DESC, l.is_verified DESC, l.avg_rating DESC, l.listing_id DESC
+            LIMIT 10
+        ");
+        $topListings = $topStmt->fetchAll();
+
+        $topAreas = $pdo->query("
+            SELECT TRIM(location) AS loc, COUNT(*) AS cnt
+            FROM listings
+            WHERE status = 'active' AND location IS NOT NULL AND TRIM(location) != '' AND LOWER(TRIM(location)) != 'hingoli'
+            GROUP BY TRIM(location)
+            ORDER BY cnt DESC
+            LIMIT 10
+        ")->fetchAll();
+
+        $html .= '<div class="jd-sec-head"><h2>Top Listed Businesses &amp; Services in Hingoli</h2><span class="meta">Showing ' . count($topListings) . ' of ' . number_format($totalListings) . '</span></div>';
+        $html .= '<div class="jd-layout"><div class="jd-list">';
+        foreach ($topListings as $tl) {
+            $html .= hc_jd_listing_row($tl);
+        }
+        $html .= '</div>';
+
+        // Sidebar: Popular Areas + Quick Links
+        $html .= '<aside class="jd-sidebar">';
+        $html .= '<div class="jd-panel"><h3>Popular Areas in Hingoli</h3><div class="jd-side-list">';
+        foreach ($topAreas as $area) {
+            $html .= '<a class="jd-side-link" href="/explore?q=' . rawurlencode((string)$area['loc']) . '"><span>' . e($area['loc']) . '</span><span class="cnt">' . (int)$area['cnt'] . '</span></a>';
+        }
+        $html .= '</div></div>';
+        $html .= '<div class="jd-panel" style="background:linear-gradient(135deg,#074A8C,#0B63B8);color:#fff;border:none">'
+            . '<h3 style="color:#fff">Free Hingoli Connect App</h3>'
+            . '<p style="font-size:13px;color:#dbeafe;margin:0 0 12px">Call directly, chat in Marathi, book Auto/Bike/Cab &amp; track live mandi rates.</p>'
+            . '<a class="jd-btn jd-btn-app" style="width:100%;justify-content:center" href="' . e(HC_SEO_TRACK_URL) . '" rel="nofollow sponsored">Download Free App →</a></div>';
+        $html .= '</aside></div>';
     }
 
+    // Complete Directory Index (3 clean columns)
+    $html .= '<div class="jd-sec-head" style="margin-top:30px"><h2>Browse All Hingoli Categories</h2><span class="meta">' . count($seen) . ' Active Categories</span></div>';
+    $html .= '<div class="jd-dir-cols">';
+    foreach ([['Businesses & Shops', $grouped['business']], ['Home & Local Services', $grouped['services']], ['Jobs in Hingoli', $grouped['jobs']]] as [$hTitle, $list]) {
+        if (empty($list)) continue;
+        $html .= '<div class="jd-dir-box"><h3>' . e($hTitle) . '</h3><div class="jd-dir-links">';
+        foreach ($list as $c) {
+            $html .= '<a href="/hingoli/' . e($c['_slug']) . '">' . e($c['name']) . ' (' . (int)$c['cnt'] . ')</a>';
+        }
+        $html .= '</div></div>';
+    }
+    $html .= '</div>';
+
     hc_render_shell([
-        'title' => 'Hingoli Directory — Businesses, Services, Jobs & Live Rates | Hingoli Connect',
-        'description' => 'Browse verified businesses, shops, doctors, home services, jobs, real estate & live mandi rates in Hingoli, Maharashtra.',
+        'title' => ($q !== '' ? "Search '{$q}' in Hingoli | Hingoli Connect Directory" : 'Hingoli Directory — Businesses, Hospitals, Hotels, Services & Jobs | Hingoli Connect'),
+        'description' => 'Justdial-style local directory for Hingoli, Maharashtra. Search verified hospitals, clinics, hotels, restaurants, schools, shops, services & jobs on Hingoli Connect.',
         'canonical' => HC_SEO_BASE . '/explore',
+        'robots' => $q !== '' ? 'noindex, follow' : 'index, follow',
         'jsonld' => [[
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
@@ -255,21 +461,45 @@ function hc_render_category_hub(PDO $pdo, string $rawSlug): void {
     }
     if (!$cat) { hc_404('Category not found in Hingoli'); return; }
 
+    $sort = (string)($_GET['sort'] ?? 'top');
+    $orderSql = match ($sort) {
+        'verified' => 'l.is_verified DESC, l.avg_rating DESC, l.listing_id DESC',
+        'reviews' => 'l.review_count DESC, l.avg_rating DESC, l.listing_id DESC',
+        'az' => 'l.title ASC',
+        default => 'l.is_featured DESC, l.is_verified DESC, l.avg_rating DESC, l.listing_id DESC',
+    };
+
     $cid = (int)$cat['category_id'];
     $stmt = $pdo->prepare("
-        SELECT l.listing_id, l.listing_type, l.title, l.location, l.city, l.main_image_url, l.avg_rating, l.review_count,
-               bl.business_phone, sl.price_min, sl.price_max, jl.salary_min, jl.salary_max
+        SELECT l.listing_id, l.listing_type, l.title, l.description, l.location, l.city, l.latitude, l.longitude,
+               l.main_image_url, l.avg_rating, l.review_count, l.is_verified,
+               bl.business_phone, u.phone AS owner_phone,
+               c.name AS cat_name, sc.name AS subcat_name,
+               sl.price_min, sl.price_max, jl.salary_min, jl.salary_max
         FROM listings l
         LEFT JOIN business_listings bl ON bl.listing_id = l.listing_id
         LEFT JOIN services_listings sl ON sl.listing_id = l.listing_id
         LEFT JOIN job_listings jl ON jl.listing_id = l.listing_id
+        LEFT JOIN users u ON u.user_id = l.user_id
+        LEFT JOIN categories c ON c.category_id = l.category_id
+        LEFT JOIN categories sc ON sc.category_id = l.subcategory_id
         WHERE l.status = 'active' AND (l.category_id = ? OR l.subcategory_id = ?)
-        ORDER BY l.is_featured DESC, l.avg_rating DESC, l.listing_id DESC
+        ORDER BY {$orderSql}
         LIMIT 80
     ");
     $stmt->execute([$cid, $cid]);
     $items = $stmt->fetchAll();
     if (empty($items)) { hc_404('No active listings in this category yet'); return; }
+
+    // Sidebar related populated categories
+    $relCats = $pdo->query("
+        SELECT c.category_id, c.name, c.slug, COUNT(l.listing_id) AS cnt
+        FROM categories c
+        JOIN listings l ON l.status = 'active' AND (l.category_id = c.category_id OR l.subcategory_id = c.category_id)
+        WHERE c.is_active = 1 AND c.category_id != {$cid}
+        GROUP BY c.category_id, c.name, c.slug
+        ORDER BY cnt DESC LIMIT 12
+    ")->fetchAll();
 
     $nameEn = (string)$cat['name'];
     $nameMr = trim((string)($cat['name_mr'] ?? ''));
@@ -277,39 +507,48 @@ function hc_render_category_hub(PDO $pdo, string $rawSlug): void {
     $cnt = count($items);
 
     $itemList = [];
-    $cardsHtml = '<div class="grid">';
+    $rowsHtml = '<div class="jd-list">';
     foreach ($items as $i => $it) {
-        $prefix = match ($it['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
-        $url = "/{$prefix}/" . hc_slug((string)$it['title'], $prefix) . '-' . (int)$it['listing_id'];
-        $img = !empty($it['main_image_url']) ? e($it['main_image_url']) : e(HC_SEO_LOGO);
-        $loc = trim((string)($it['location'] ?: $it['city'] ?: 'Hingoli'));
-        $metaLine = e($loc);
-        if ((float)$it['avg_rating'] > 0) $metaLine .= ' • ★ ' . number_format((float)$it['avg_rating'], 1);
-        $priceTxt = '';
-        if ($it['listing_type'] === 'jobs' && (float)($it['salary_min'] ?? 0) > 0) {
-            $priceTxt = hc_format_inr($it['salary_min']) . ((float)($it['salary_max'] ?? 0) > 0 ? ' - ' . hc_format_inr($it['salary_max']) : '');
-        } elseif ((float)($it['price_min'] ?? 0) > 0) {
-            $priceTxt = hc_format_inr($it['price_min']) . ' onwards';
-        }
-        $cardsHtml .= '<a class="card" href="' . e($url) . '">'
-            . '<img src="' . $img . '" alt="' . e($it['title']) . ' in Hingoli" loading="lazy">'
-            . '<div class="card-body">'
-            . '<div class="card-title">' . e($it['title']) . '</div>'
-            . '<div class="card-meta">' . $metaLine . '</div>'
-            . ($priceTxt !== '' ? '<div class="price">' . e($priceTxt) . '</div>' : '')
-            . '</div></a>';
+        $rowsHtml .= hc_jd_listing_row($it);
         if ($i < 20) {
+            $prefix = match ($it['listing_type']) { 'services' => 'service', 'jobs' => 'job', default => 'business' };
+            $url = "/{$prefix}/" . hc_slug((string)$it['title'], $prefix) . '-' . (int)$it['listing_id'];
             $itemList[] = ['@type' => 'ListItem', 'position' => $i + 1, 'name' => (string)$it['title'], 'url' => HC_SEO_BASE . $url];
         }
     }
-    $cardsHtml .= '</div>';
+    $rowsHtml .= '</div>';
 
     $html = '<div class="crumbs"><a href="/">Home</a> › <a href="/explore">Directory</a> › <span>' . e($nameEn) . '</span></div>';
-    $html .= '<div class="hero"><span class="badge badge-amber">' . $cnt . ' Verified Listings in Hingoli</span>';
-    $html .= '<h1>Best ' . e($nameEn) . ' in Hingoli' . e($titleMrPart) . '</h1>';
-    $html .= '<p class="sub">हिंगोलीमधील ' . $cnt . ' सर्वोत्तम ' . e($nameMr ?: $nameEn) . ' — पत्ता, संपर्क नंबर, फोटो आणि रेटिंग पहा. Hingoli Connect अ‍ॅपवरून थेट कॉल किंवा चॅट करा.</p>';
-    $html .= '<div class="actions"><a class="btn-app" href="' . e(HC_SEO_TRACK_URL) . '" rel="nofollow sponsored">Open in Hingoli Connect App →</a><a class="btn-outline" href="/explore">All Categories</a></div></div>';
-    $html .= $cardsHtml;
+    $html .= '<section class="jd-search-hero" style="padding:20px">';
+    $html .= '<span class="badge badge-amber">' . $cnt . ' Listings in Hingoli</span>';
+    $html .= '<h1>Best ' . e($nameEn) . ' in <span>Hingoli</span>' . e($titleMrPart) . '</h1>';
+    $html .= '<p>हिंगोलीमधील ' . $cnt . ' सर्वोत्तम ' . e($nameMr ?: $nameEn) . ' — फोन नंबर, पत्ता, फोटो व रेटिंग पहा.</p>';
+    $html .= '<form class="jd-search-bar" action="/explore" method="get">'
+        . '<div class="jd-loc-box">' . hc_jd_svg('pin') . 'Hingoli, MH</div>'
+        . '<input type="text" name="q" placeholder="Search another business or service in Hingoli...">'
+        . '<button type="submit" class="jd-search-btn"><span style="width:16px;height:16px;display:inline-flex">' . hc_jd_svg('search') . '</span>Search</button>'
+        . '</form></section>';
+
+    // Sort pills
+    $html .= '<div class="jd-sort-bar">';
+    foreach (['top' => 'Top Rated', 'verified' => 'Verified', 'reviews' => 'Most Reviewed', 'az' => 'A - Z'] as $sKey => $sLabel) {
+        $act = ($sort === $sKey) ? ' is-active' : '';
+        $html .= '<a class="jd-sort-pill' . $act . '" href="/hingoli/' . e($slug) . '?sort=' . $sKey . '">' . e($sLabel) . '</a>';
+    }
+    $html .= '</div>';
+
+    $html .= '<div class="jd-layout">' . $rowsHtml . '<aside class="jd-sidebar">';
+    $html .= '<div class="jd-panel"><h3>Related Categories</h3><div class="jd-side-list">';
+    foreach ($relCats as $rc) {
+        $rs = hc_slug((string)($rc['slug'] ?: $rc['name']), 'cat-' . $rc['category_id']);
+        $html .= '<a class="jd-side-link" href="/hingoli/' . e($rs) . '"><span>' . e($rc['name']) . '</span><span class="cnt">' . (int)$rc['cnt'] . '</span></a>';
+    }
+    $html .= '</div></div>';
+    $html .= '<div class="jd-panel" style="background:linear-gradient(135deg,#074A8C,#0B63B8);color:#fff;border:none">'
+        . '<h3 style="color:#fff">List Your Business Free</h3>'
+        . '<p style="font-size:13px;color:#dbeafe;margin:0 0 12px">Get direct calls &amp; leads from Hingoli customers on Hingoli Connect.</p>'
+        . '<a class="jd-btn jd-btn-app" style="width:100%;justify-content:center" href="' . e(HC_SEO_TRACK_URL) . '" rel="nofollow sponsored">Open in App →</a></div>';
+    $html .= '</aside></div>';
 
     hc_render_shell([
         'title' => "Best {$nameEn} in Hingoli ({$cnt} Verified) | Hingoli Connect",
