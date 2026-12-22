@@ -102,7 +102,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Compile SMS Gateway Debug APK
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.app_target == 'sms-gateway' || inputs.app_target == 'all') }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.app_target == 'sms-gateway' }}
         working-directory: sms-gateway
         run: |
           ./gradlew :app:assembleDebug \
