@@ -7,7 +7,7 @@ package com.hingoli.core.config
 object HingoliConfig {
     const val API_BASE_URL = "https://hingoliconnect.in/api/v1/"
     const val WEBSITE_URL = "https://hingoliconnect.in/"
-    const val CDN_BASE_URL = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/"
+    const val CDN_BASE_URL = "https://hingoliconnect.in/uploads/r2_webp/"
     const val SUPPORT_EMAIL = "support@hingoliconnect.in"
     const val SUPPORT_PHONE = "02456796460"
     const val SUPPORT_WHATSAPP_NUMBER = "+912456796460"

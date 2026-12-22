@@ -367,6 +367,61 @@ fun PrintOrderScreen(
                 }
             }
 
+            // 0. My Print Orders live tracker (visible when user has orders)
+            if (state.myOrders.isNotEmpty()) {
+                PrintSectionCard(title = if (isMr) "माझ्या प्रिंट ऑर्डर्स (${state.myOrders.size})" else "My Print Orders (${state.myOrders.size})") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.myOrders.take(5).forEach { ord ->
+                            val (statusLabel, statusBg, statusFg) = when (ord.status) {
+                                "confirmed" -> Triple(if (isMr) "स्वीकारली" else "Accepted", Color(0xFFDBEAFE), Color(0xFF1D4ED8))
+                                "printing" -> Triple(if (isMr) "प्रिंटिंग सुरू" else "Printing", Color(0xFFFEF3C7), Color(0xFFB45309))
+                                "out_for_delivery" -> Triple(if (isMr) "डिलिव्हरीसाठी निघाली" else "Out for Delivery", Color(0xFFEDE9FE), Color(0xFF6D28D9))
+                                "delivered" -> Triple(if (isMr) "डिलिव्हर झाली" else "Delivered", Color(0xFFDCFCE7), Color(0xFF15803D))
+                                "cancelled" -> Triple(if (isMr) "रद्द" else "Cancelled", Color(0xFFFEE2E2), Color(0xFFB91C1C))
+                                else -> Triple(if (isMr) "प्रतीक्षेत" else "Pending", Color(0xFFF1F5F9), Color(0xFF475569))
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, BorderLight),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(
+                                            text = "#${ord.orderId} • ${if (isMr) ord.titleMr.ifBlank { ord.printType } else ord.titleEn.ifBlank { ord.printType }}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${if (ord.colorMode == "color") "Color" else "B&W"} • ${ord.pages}p × ${ord.copies} • ₹${formatRupees(ord.totalPrice)}",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    Surface(shape = RoundedCornerShape(999.dp), color = statusBg) {
+                                        Text(
+                                            text = statusLabel,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = statusFg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 1. Print Type 3x2 Grid
             PrintSectionCard(title = if (isMr) "प्रिंट प्रकार निवडा" else "Select Print Type") {
                 state.rates.chunked(3).forEachIndexed { rowIdx, rowItems ->
@@ -516,14 +571,16 @@ fun PrintOrderScreen(
                     }
                 }
 
-                // Binding for Book Print
+                // Binding for Book Print (prices driven from backend extra_options_json)
                 if (isBook) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OptionLabel(if (isMr) "बायंडिंग (Binding)" else "Binding")
+                    val bindingFees = rule.extraOptions?.bindingFees.orEmpty()
+                    val bindKeys = if (bindingFees.isNotEmpty()) bindingFees.keys.toList() else listOf("none", "spiral", "softcover", "hardcover")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(listOf("none", "spiral", "softcover", "hardcover")) { b ->
+                        items(bindKeys) { b ->
                             PrintOptionPill(
-                                label = bindingDisplayLabel(b, isMr),
+                                label = bindingDisplayLabel(b, isMr, bindingFees[b]),
                                 selected = state.binding == b,
                                 onClick = { viewModel.selectBinding(b) }
                             )
@@ -755,12 +812,21 @@ private fun paperDisplayLabel(key: String, isMr: Boolean): String = when (key) {
     else -> key.replace("_", " ").replaceFirstChar { it.uppercase() }
 }
 
-private fun bindingDisplayLabel(key: String, isMr: Boolean): String = when (key) {
-    "none" -> if (isMr) "नाही" else "None"
-    "spiral" -> if (isMr) "स्पायरल (+₹30)" else "Spiral (+₹30)"
-    "softcover" -> if (isMr) "सॉफ्ट कव्हर (+₹50)" else "Soft (+₹50)"
-    "hardcover" -> if (isMr) "हार्ड कव्हर (+₹120)" else "Hard (+₹120)"
-    else -> key
+private fun bindingDisplayLabel(key: String, isMr: Boolean, backendFee: Double? = null): String {
+    val fee = backendFee ?: when (key) {
+        "spiral" -> 30.0
+        "softcover" -> 50.0
+        "hardcover" -> 120.0
+        else -> 0.0
+    }
+    val feeSuffix = if (fee > 0.0) " (+₹${formatRupees(fee)})" else ""
+    return when (key) {
+        "none" -> if (isMr) "नाही" else "None"
+        "spiral" -> (if (isMr) "स्पायरल" else "Spiral") + feeSuffix
+        "softcover" -> (if (isMr) "सॉफ्ट कव्हर" else "Soft") + feeSuffix
+        "hardcover" -> (if (isMr) "हार्ड कव्हर" else "Hard") + feeSuffix
+        else -> key + feeSuffix
+    }
 }
 
 private fun formatRupees(value: Double): String =

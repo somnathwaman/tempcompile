@@ -452,33 +452,6 @@ fun ListingCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = OnSurfaceVariant
                     )
-                    if (onBoostClick != null && (listing.listingType == "business" || listing.listingType == "services")) {
-                        Surface(
-                            modifier = Modifier.clickable { onBoostClick() },
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, WarningOrange)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.TrendingUp,
-                                    contentDescription = "Boost Rank",
-                                    tint = StatusWarning,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Bid ₹99+",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFB45309)
-                                )
-                            }
-                        }
-                    }
                 }
             }
             

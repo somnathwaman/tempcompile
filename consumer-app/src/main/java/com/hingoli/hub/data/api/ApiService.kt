@@ -707,6 +707,9 @@ interface ApiService {
         @Body request: PrintOrderRequest
     ): Response<ApiResponse<PrintOrderResponse>>
 
+    @GET("print-orders/mine")
+    suspend fun getMyPrintOrders(): Response<ApiResponse<List<MyPrintOrderItem>>>
+
     @GET("city-pulse")
     suspend fun getCityPulse(): Response<ApiResponse<CityPulseResponse>>
 }

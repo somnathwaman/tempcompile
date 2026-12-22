@@ -444,16 +444,16 @@ fun CityTransportScreen(
 
     val remoteCfgForTempo by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
     val tempoOptions = remember(remoteCfgForTempo.transportCatalog) {
-        val base = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
+        val base = "https://hingoliconnect.in/uploads/r2_webp/assets/travel/"
         val remoteTempos = remoteCfgForTempo.transportCatalog.filter { it.catalogType == "tempo" }
         if (remoteTempos.isNotEmpty()) {
             remoteTempos.map { item ->
                 val fallbackUrl = when (item.code) {
-                    "TataAce" -> "${base}tempo_ace.png"
-                    "BoleroPickup" -> "${base}tempo_pickup.png"
-                    "Eicher" -> "${base}tempo_eicher.png"
-                    "CargoAuto" -> "${base}tempo_cargo_auto.png"
-                    else -> "${base}tempo_ace.png"
+                    "TataAce" -> "${base}tempo_ace.webp"
+                    "BoleroPickup" -> "${base}tempo_pickup.webp"
+                    "Eicher" -> "${base}tempo_eicher.webp"
+                    "CargoAuto" -> "${base}tempo_cargo_auto.webp"
+                    else -> "${base}tempo_ace.webp"
                 }
                 TransportCatalogOption(
                     key = item.code,
@@ -468,10 +468,10 @@ fun CityTransportScreen(
             }
         } else {
             listOf(
-                TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", "${base}tempo_ace.png"),
-                TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", "${base}tempo_pickup.png"),
-                TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", "${base}tempo_eicher.png"),
-                TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", "${base}tempo_cargo_auto.png")
+                TransportCatalogOption("TataAce", "छोटा हत्ती (Ace)", "Tata Ace", "750 kg • घर/दुकान", "750 kg • Mini Truck", "₹250+", "tempo", "${base}tempo_ace.webp"),
+                TransportCatalogOption("BoleroPickup", "बोलेरो पिकअप", "Bolero Pik-Up", "1,500 kg • मोठे सामान", "1,500 kg • Heavy", "₹450+", "tempo", "${base}tempo_pickup.webp"),
+                TransportCatalogOption("Eicher", "आयशर टेम्पो", "Eicher Container", "3,000 kg • कंटेनर", "3,000 kg • Container", "₹900+", "tempo", "${base}tempo_eicher.webp"),
+                TransportCatalogOption("CargoAuto", "लोडिंग ऑटो", "Ape Cargo Auto", "500 kg • शहर लोडिंग", "500 kg • City Cargo", "₹180+", "tempo", "${base}tempo_cargo_auto.webp")
             )
         }
     }

@@ -1186,15 +1186,14 @@ fun CategoryScreen(
                                         IllustratedIconBadge(Icons.Default.AddBusiness, ShodhThemeColor, containerSize = 40.dp, iconSize = 20.dp)
                                         Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
-                                            val planFee = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization.planMonthlyInr
-                        Text(
-                            text = if (isMarathi) "मोफत व्यवसाय जोडा / ₹$planFee/महिना बूस्ट" else "Add Business Free / ₹$planFee/mo Top Boost",
+                                            Text(
+                                                text = if (isMarathi) "तुमचा व्यवसाय जोडा" else "Add Your Business",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
                                                 color = ShodhThemeDark
                                             )
                                             Text(
-                                                text = if (isMarathi) "हिंगोलीतील हजारो ग्राहकांपर्यंत पोहोचा" else "Verified badge, WhatsApp chat & rank booster",
+                                                text = if (isMarathi) "हिंगोलीतील हजारो ग्राहकांपर्यंत पोहोचा" else "Reach thousands of Hingoli customers",
                                                 fontSize = 11.sp,
                                                 color = TextSecondary
                                             )

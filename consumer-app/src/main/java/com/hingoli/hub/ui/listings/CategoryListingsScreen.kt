@@ -629,16 +629,4 @@ fun CategoryListingsScreen(
             }
         }
     }
-
-    if (uiState.showBoostSheet) {
-        CompetitorBidBottomSheet(
-            competitorsData = uiState.competitorsData,
-            isLoading = uiState.isLoadingCompetitors,
-            isSubmitting = uiState.isSubmittingBoost,
-            actionMessage = uiState.boostMessage,
-            onDismiss = { viewModel.dismissBoostSheet() },
-            onSubscribeClick = { id -> viewModel.subscribeListing(id) },
-            onBidClick = { id, positionsUp -> viewModel.bidListingPosition(id, positionsUp) }
-        )
-    }
 }

@@ -104,8 +104,8 @@ private val TravelGold = StatusWarning
 private val TravelGoldBright = WarningOrange
 private val TravelGoldSoft = StatusWarningBg
 private val TravelCanvas = CanvasLight
-private const val R2_TRAVEL_BASE = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
-private const val R2_TRAVEL_BANNER = "${R2_TRAVEL_BASE}travel_agency_banner.png"
+private const val R2_TRAVEL_BASE = "https://hingoliconnect.in/uploads/r2_webp/assets/travel/"
+private const val R2_TRAVEL_BANNER = "${R2_TRAVEL_BASE}travel_agency_banner.webp"
 
 data class TravelVehicleRate(
     val number: Int,
@@ -186,23 +186,23 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Shree Nagar, Hingoli, Maharashtra 431513",
         rating = 5.0,
         reviewCount = 44,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_0_e79b4ba7af.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_tuljai_0_e79b4ba7af.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_0_e79b4ba7af.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_1_cc5a1c0bc7.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_2_3a1181d821.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_tuljai_3_e997935f5a.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_tuljai_0_e79b4ba7af.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_tuljai_1_cc5a1c0bc7.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_tuljai_2_3a1181d821.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_tuljai_3_e997935f5a.webp"
         ),
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई", "औंढा नागनाथ व परळी वैजनाथ दर्शन", "नांदेड विमानतळ पिकअप व ड्रॉप"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai", "Aundha Nagnath & Parli Vaijnath Darshan", "Nanded Airport Pickup & Drop"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png"),
-            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, true, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.webp"),
+            TravelVehicleRate(4, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.webp"),
+            TravelVehicleRate(5, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.webp"),
+            TravelVehicleRate(6, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.webp"),
+            TravelVehicleRate(7, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("t1", "Sarang Sethiya", 5, "Tuljai travels is highly recommended cab service for tours within Maharashtra. Clean car, polite & punctual service for Aundha Nagnath and Parli Vaijnath darshan.", "2 months ago"),
@@ -221,20 +221,20 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Tapdiya Nagar, Hingoli, Maharashtra 431513",
         rating = 5.0,
         reviewCount = 2,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_0_d888df5126.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_akshad_0_d888df5126.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_0_d888df5126.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_1_459dc9a425.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_2_c0906f6f66.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_akshad_3_b9eb76199d.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_akshad_0_d888df5126.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_akshad_1_459dc9a425.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_akshad_2_c0906f6f66.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_akshad_3_b9eb76199d.webp"
         ),
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / छत्रपती संभाजीनगर", "फॅमिली व बिझनेस कॅब बुकिंग"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Chh. Sambhajinagar", "Family & Corporate Cab Rental"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.webp"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("ak1", "gajanan jadhav", 5, "New car, clean interior, good services and experienced driver.", "Google Review")
@@ -256,11 +256,11 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("हिंगोली ↔ पुणे / मुंबई / नागपूर", "ग्रुप ट्रिप व लग्न कार्य ट्रॅव्हलर"),
         popularRoutesEn = listOf("Hingoli ↔ Pune / Mumbai / Nagpur", "Group Tours & Wedding Traveller"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.webp"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.webp"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("am1", "Sagar Wankhede", 5, "Had a great pleasure traveling with Amol Tours and Travels, highly recommended!", "Google Review"),
@@ -279,17 +279,17 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Hingoli - Washim - Akola Rd, Anand Nagar, Hingoli 431513",
         rating = 5.0,
         reviewCount = 56,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_nikesh_0_cfe75c70b0.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_nikesh_0_cfe75c70b0.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_nikesh_0_cfe75c70b0.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_nikesh_0_cfe75c70b0.webp"
         ),
         popularRoutesMr = listOf("हिंगोली ↔ अकोला / वाशिम / नागपूर", "सर्व प्रकारच्या गाड्या उपलब्ध"),
         popularRoutesEn = listOf("Hingoli ↔ Akola / Washim / Nagpur", "All Types of Rental Cars"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.webp"),
+            TravelVehicleRate(4, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("nk1", "Nitin Pawar", 5, "Very reliable person for travel bookings in Hingoli.", "2 months ago"),
@@ -307,21 +307,21 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Khatkali Bypass, near Ganpati Temple, Raghunandan Colony, Hingoli 431513",
         rating = 4.9,
         reviewCount = 24,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_0_af9844271d.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_omsai_0_af9844271d.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_0_af9844271d.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_1_9dd25b99d2.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_2_10551780d4.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_omsai_3_01414e64ff.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_omsai_0_af9844271d.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_omsai_1_9dd25b99d2.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_omsai_2_10551780d4.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_omsai_3_01414e64ff.webp"
         ),
         popularRoutesMr = listOf("२४ तास आउटस्टेशन कॅब सेवा", "ज्योतिर्लिंग दर्शन व एअरपोर्ट ड्रॉप"),
         popularRoutesEn = listOf("24 Hours Outstation Cab Service", "Jyotirlinga Tours & Airport Drop"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png"),
-            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "KIA CARENS", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_carens.webp"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.webp"),
+            TravelVehicleRate(5, "TEMPO TRAVELLER", "20 Seater", 25, 27, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_traveller.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("os1", "ankush jadhav", 5, "Scorpio condition is very good and comfortable, driver is very knowledgeable and experienced.", "Google Review"),
@@ -339,20 +339,20 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Khatkali Bypass, Nanded Bypass, SRP Camp, Hingoli 431513",
         rating = 4.8,
         reviewCount = 13,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_0_3ceec78b6f.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_sstours_0_3ceec78b6f.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_0_3ceec78b6f.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_1_02b3b9c260.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_2_6ee0627ca3.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_sstours_3_e6ab9eeeae.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_sstours_0_3ceec78b6f.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_sstours_1_02b3b9c260.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_sstours_2_6ee0627ca3.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_sstours_3_e6ab9eeeae.webp"
         ),
         popularRoutesMr = listOf("हिंगोली ↔ नांदेड / हैदराबाद / मुंबई", "वेळेवर पिकअप व आरामदायी प्रवास"),
         popularRoutesEn = listOf("Hingoli ↔ Nanded / Hyderabad / Mumbai", "Punctual Pickup & Safe Travel"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.png"),
-            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "SCORPIO", "7 Seater", 15, 16, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_scorpio.webp"),
+            TravelVehicleRate(4, "FORCE URBANIA", "17 Seater", null, 37, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_urbania.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("ss1", "Pitar Swami", 5, "Reliable travel agency in Hingoli city, qualified drivers and punctual schedule.", "Google Review"),
@@ -370,20 +370,20 @@ val HINGOLI_TRAVEL_AGENCIES: List<TravelAgencyCatalog> = listOf(
         addressEn = "Naik Nagar, Shivraj Nagar, Tapdiya Nagar, Hingoli 431513",
         rating = 5.0,
         reviewCount = 11,
-        bannerUrl = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_0_f422e25c99.jpg",
+        bannerUrl = "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_vinod_0_f422e25c99.webp",
         galleryUrls = listOf(
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_0_f422e25c99.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_1_3cc5238a34.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_2_00763262f1.jpg",
-            "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/travel_agencies/gb_vinod_3_643dd77a46.jpg"
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_vinod_0_f422e25c99.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_vinod_1_3cc5238a34.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_vinod_2_00763262f1.webp",
+            "https://hingoliconnect.in/uploads/r2_webp/travel_agencies/gb_vinod_3_643dd77a46.webp"
         ),
         popularRoutesMr = listOf("हिंगोली शहर व महाराष्ट्रात सर्वत्र प्रवास", "स्वच्छ गाड्या व अनुभवी ड्रायव्हर"),
         popularRoutesEn = listOf("Hingoli City & All Maharashtra Tours", "Clean Vehicles & Experienced Drivers"),
         vehicles = listOf(
-            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.png"),
-            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.png"),
-            TravelVehicleRate(3, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.png"),
-            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.png")
+            TravelVehicleRate(1, "SWIFT DZIRE", "5 Seater", 11, 12, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_dzire.webp"),
+            TravelVehicleRate(2, "ERTIGA", "7 Seater", 13, 14, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_ertiga.webp"),
+            TravelVehicleRate(3, "FORCE CRUISER", "12 Seater", 17, 18, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_cruiser.webp"),
+            TravelVehicleRate(4, "CRETA", "5 Seater", 14, 15, 300, false, 0, imageUrl = "${R2_TRAVEL_BASE}car_creta.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("vn1", "Vinod Bhagat", 5, "Nice ride and amazing journey!", "1 month ago"),
@@ -408,10 +408,10 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("शहर घर शिफ्टिंग व सामान वाहतूक", "हिंगोली ↔ नांदेड / परभणी / अकोला मालवाहतूक", "शेतमाल व होलसेल लोडिंग"),
         popularRoutesEn = listOf("City House Shifting & Goods Transport", "Hingoli ↔ Nanded / Parbhani / Akola Cargo", "Farm & Wholesale Loading"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, 0, flatPriceLabel = "₹250+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, 0, flatPriceLabel = "₹450+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, 0, flatPriceLabel = "₹900+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png"),
-            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, 0, flatPriceLabel = "₹180+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 18, 100, false, 0, flatPriceLabel = "₹250+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.webp"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 22, 100, false, 0, flatPriceLabel = "₹450+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.webp"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 32, 100, false, 0, flatPriceLabel = "₹900+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.webp"),
+            TravelVehicleRate(4, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 14, 100, false, 0, flatPriceLabel = "₹180+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("b1", "गणेश शिंदे", 5, "घर शिफ्टिंगसाठी बोलेरो पिकअप वेळेवर मिळाला आणि सुरक्षित पोहोचवले.", "3 दिवसांपूर्वी"),
@@ -433,9 +433,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("दुकान डिलिव्हरी व पॅकिंग", "हिंगोली ↔ वसमत / कळमनुरी मालवाहतूक"),
         popularRoutesEn = listOf("Shop Delivery & Packing", "Hingoli ↔ Vasmat / Kalamnuri Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, 0, flatPriceLabel = "₹240+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, 0, flatPriceLabel = "₹420+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, 0, flatPriceLabel = "₹170+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 17, 100, false, 0, flatPriceLabel = "₹240+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.webp"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 21, 100, false, 0, flatPriceLabel = "₹420+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.webp"),
+            TravelVehicleRate(3, "लोडिंग ऑटो (Cargo)", "500 kg • City Cargo", null, 13, 100, false, 0, flatPriceLabel = "₹170+", imageUrl = "${R2_TRAVEL_BASE}tempo_cargo_auto.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("mt1", "विशाल मोरे", 5, "किराणा माल वाहतुकीसाठी अतिशय स्वस्त आणि जलद सेवा.", "6 दिवसांपूर्वी")
@@ -456,9 +456,9 @@ val HINGOLI_TEMPO_AGENCIES: List<TravelAgencyCatalog> = listOf(
         popularRoutesMr = listOf("बांधकाम साहित्य व सिमेंट लोडिंग", "हिंगोली ↔ नांदेड / परभणी कंटेनर"),
         popularRoutesEn = listOf("Hardware & Cement Shifting", "Hingoli ↔ Nanded / Parbhani Cargo"),
         vehicles = listOf(
-            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, 0, flatPriceLabel = "₹260+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.png"),
-            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, 0, flatPriceLabel = "₹460+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.png"),
-            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, 0, flatPriceLabel = "₹850+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.png")
+            TravelVehicleRate(1, "छोटा हत्ती (Tata Ace)", "750 kg • Mini Truck", null, 19, 100, false, 0, flatPriceLabel = "₹260+", imageUrl = "${R2_TRAVEL_BASE}tempo_ace.webp"),
+            TravelVehicleRate(2, "बोलेरो पिकअप (Pik-Up)", "1,500 kg • Heavy", null, 23, 100, false, 0, flatPriceLabel = "₹460+", imageUrl = "${R2_TRAVEL_BASE}tempo_pickup.webp"),
+            TravelVehicleRate(3, "आयशर टेम्पो (Eicher)", "3,000 kg • Container", null, 30, 100, false, 0, flatPriceLabel = "₹850+", imageUrl = "${R2_TRAVEL_BASE}tempo_eicher.webp")
         ),
         initialReviews = listOf(
             TravelAgencyReview("st1", "सुनील जाधव", 5, "आयशर टेम्पो परभणी ट्रिपसाठी उत्कृष्ट रेट आणि सुरक्षित सर्व्हिस.", "5 दिवसांपूर्वी")

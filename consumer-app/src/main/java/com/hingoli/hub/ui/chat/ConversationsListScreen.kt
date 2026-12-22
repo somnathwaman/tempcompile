@@ -622,7 +622,8 @@ private fun classifyLegacyConversation(conv: Conversation): String {
     val hay = listOf(conv.listingTitle, conv.otherUserName, conv.lastMessage)
         .joinToString(" ")
         .lowercase()
-    val isAdminSupport = conv.participantIds.contains(450002L)
+    val supportUid = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.chatUserId
+    val isAdminSupport = supportUid > 0L && conv.participantIds.contains(supportUid)
     return when {
         isAdminSupport || hay.contains("support") || hay.contains("help") || hay.contains("सपोर्ट") || hay.contains("मदत") -> "Support"
         hay.contains("ride booked") || hay.contains("auto ride") || hay.contains("cab ride") ||

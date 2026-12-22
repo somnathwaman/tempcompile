@@ -27,7 +27,7 @@ function handleCityPulseEndpoint(string $method, array $segments): void
 
     $rates = $db->query("
         SELECT id, rate_group, code, label_mr, label_en, price_text,
-               unit_mr, unit_en, change_text, change_dir, extra_note,
+               unit_mr, unit_en, change_text, change_dir, extra_note, image_url,
                source, show_in_ticker, sort_order, updated_at
         FROM city_live_rates
         WHERE is_active = 1
@@ -53,6 +53,7 @@ function handleCityPulseEndpoint(string $method, array $segments): void
             'change_text' => $r['change_text'] !== null ? (string)$r['change_text'] : null,
             'change_dir' => (string)$r['change_dir'],
             'extra_note' => $r['extra_note'] !== null ? (string)$r['extra_note'] : null,
+            'image_url' => !empty($r['image_url']) ? (string)$r['image_url'] : null,
             'source' => (string)$r['source'],
             'updated_at' => $r['updated_at'],
         ];

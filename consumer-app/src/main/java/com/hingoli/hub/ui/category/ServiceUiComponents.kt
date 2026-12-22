@@ -161,8 +161,8 @@ val SERVICE_DIVISIONS = listOf(
     )
 )
 
-private const val R2_CAT_BASE = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/"
-private const val R2_BASE = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/"
+private const val R2_CAT_BASE = "https://hingoliconnect.in/uploads/r2_webp/category_images/"
+private const val R2_BASE = "https://hingoliconnect.in/uploads/r2_webp/"
 
 val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
     ServiceCategoryGroupDef(
@@ -170,14 +170,14 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "घरगुती सेवा",
         titleEn = "Home Services",
         cards = listOf(
-            PopularServiceTileDef(-201, "electrician", "इलेक्ट्रिशियन", "Electrician", Color(0xFFFDE68A), Color(0xFFFEF9C3), R.drawable.ic_svc_electrician, null, "${R2_CAT_BASE}electrician.jpg", listOf("electr", "wiring", "inverter", "switch")),
-            PopularServiceTileDef(-202, "plumber", "प्लंबर्स", "Plumbers", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_svc_plumber, null, "${R2_CAT_BASE}plumber.jpg", listOf("plumb", "pipe", "water", "tank", "ro", "purifier")),
+            PopularServiceTileDef(-201, "electrician", "इलेक्ट्रिशियन", "Electrician", Color(0xFFFDE68A), Color(0xFFFEF9C3), R.drawable.ic_svc_electrician, null, "${R2_CAT_BASE}electrician.webp", listOf("electr", "wiring", "inverter", "switch")),
+            PopularServiceTileDef(-202, "plumber", "प्लंबर्स", "Plumbers", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_svc_plumber, null, "${R2_CAT_BASE}plumber.webp", listOf("plumb", "pipe", "water", "tank", "ro", "purifier")),
             PopularServiceTileDef(-203, "ac", "AC व फ्रिज", "AC & Fridge", Color(0xFF99F6E4), Color(0xFFCCFBF1), R.drawable.ic_svc_appliances, null, "https://hingoliconnect.in/uploads/categories/ac_repair_service.webp", listOf("ac ", "ac&", "cool", "fridge", "wash", "appli", "tv")),
-            PopularServiceTileDef(-208, "carpenter", "सुतार सेवा", "Carpenter", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_carpenter, null, "${R2_CAT_BASE}carpenter.jpg", listOf("carpenter", "wood", "furniture", "plywood")),
-            PopularServiceTileDef(-209, "painter", "पेंटर्स", "Painters", Color(0xFFFECDD3), Color(0xFFFFE4E6), R.drawable.ic_svc_painter, null, "${R2_CAT_BASE}painter.jpg", listOf("paint", "whitewash", "colour", "color")),
-            PopularServiceTileDef(-207, "cleaning", "पेस्ट व सफाई", "Pest & Clean", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_svc_cleaning, null, "${R2_BASE}categories/categories_bf6691d48e9878.jpg", listOf("clean", "safai", "swachh", "pest", "tank")),
-            PopularServiceTileDef(-214, "construction", "बांधकाम", "Construction", Color(0xFFFED7AA), Color(0xFFFFF7ED), R.drawable.ic_svc_mason, null, "${R2_CAT_BASE}mason-bricklayer.jpg", listOf("mason", "construct", "weld", "fabricat", "tile", "marble", "renovat", "contractor")),
-            PopularServiceTileDef(-215, "daily", "टिफिन व घरकाम", "Tiffin & Care", Color(0xFFD9F99D), Color(0xFFF7FEE7), R.drawable.ic_svc_chef, null, "${R2_CAT_BASE}tiffin-service.jpg", listOf("tiffin", "cook", "chef", "milk", "driver", "security", "maid", "daily", "packers", "tempo"))
+            PopularServiceTileDef(-208, "carpenter", "सुतार सेवा", "Carpenter", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_carpenter, null, "${R2_CAT_BASE}carpenter.webp", listOf("carpenter", "wood", "furniture", "plywood")),
+            PopularServiceTileDef(-209, "painter", "पेंटर्स", "Painters", Color(0xFFFECDD3), Color(0xFFFFE4E6), R.drawable.ic_svc_painter, null, "${R2_CAT_BASE}painter.webp", listOf("paint", "whitewash", "colour", "color")),
+            PopularServiceTileDef(-207, "cleaning", "पेस्ट व सफाई", "Pest & Clean", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_svc_cleaning, null, "${R2_BASE}categories/categories_bf6691d48e9878.webp", listOf("clean", "safai", "swachh", "pest", "tank")),
+            PopularServiceTileDef(-214, "construction", "बांधकाम", "Construction", Color(0xFFFED7AA), Color(0xFFFFF7ED), R.drawable.ic_svc_mason, null, "${R2_CAT_BASE}mason-bricklayer.webp", listOf("mason", "construct", "weld", "fabricat", "tile", "marble", "renovat", "contractor")),
+            PopularServiceTileDef(-215, "daily", "टिफिन व घरकाम", "Tiffin & Care", Color(0xFFD9F99D), Color(0xFFF7FEE7), R.drawable.ic_svc_chef, null, "${R2_CAT_BASE}tiffin-service.webp", listOf("tiffin", "cook", "chef", "milk", "driver", "security", "maid", "daily", "packers", "tempo"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -185,8 +185,8 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "रूम व हॉटेल बुकिंग",
         titleEn = "Room & Hotel Booking",
         cards = listOf(
-            PopularServiceTileDef(-216, "room", "रूम बुकिंग", "Room Book", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_home_quick_room, null, "${R2_BASE}selling_category_images/room-pg-rent.jpg", listOf("room booking", "room/pg", "pg ", " pg", "hostel", "rent room", "single room", "1rk", "1bhk", "रूम")),
-            PopularServiceTileDef(-217, "hotel", "हॉटेल बुकिंग", "Hotel Book", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_home_quick_hotel_stay, null, "${R2_BASE}business_category_images/lodges-hotels.jpg", listOf("hotel booking", "lodge", "lodging", "resort", "yatri", "guest house", "palace", "residency", "लॉज"))
+            PopularServiceTileDef(-216, "room", "रूम बुकिंग", "Room Book", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_home_quick_room, null, "${R2_BASE}selling_category_images/room-pg-rent.webp", listOf("room booking", "room/pg", "pg ", " pg", "hostel", "rent room", "single room", "1rk", "1bhk", "रूम")),
+            PopularServiceTileDef(-217, "hotel", "हॉटेल बुकिंग", "Hotel Book", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_home_quick_hotel_stay, null, "${R2_BASE}business_category_images/lodges-hotels.webp", listOf("hotel booking", "lodge", "lodging", "resort", "yatri", "guest house", "palace", "residency", "लॉज"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -194,10 +194,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "पर्सनल सेवा",
         titleEn = "Personal Care",
         cards = listOf(
-            PopularServiceTileDef(-210, "salon", "सलून व ब्युटी", "Salon", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}ladies-salon.jpg", listOf("salon", "hair", "parl", "beauty")),
-            PopularServiceTileDef(-218, "bridal", "ब्रायडल मेकअप", "Bridal Makeup", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}bridal-makeup.jpg", listOf("bridal", "makeup", "dulhan")),
-            PopularServiceTileDef(-219, "mehendi", "मेहंदी आर्टिस्ट", "Mehendi", Color(0xFFFED7AA), Color(0xFFFFF7ED), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}mehendi-artist.jpg", listOf("mehendi", "mehndi", "henna")),
-            PopularServiceTileDef(-220, "spa", "स्पा व मसाज", "Spa & Massage", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}spa-massage.jpg", listOf("spa", "massage", "wellness", "therapy"))
+            PopularServiceTileDef(-210, "salon", "सलून व ब्युटी", "Salon", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}ladies-salon.webp", listOf("salon", "hair", "parl", "beauty")),
+            PopularServiceTileDef(-218, "bridal", "ब्रायडल मेकअप", "Bridal Makeup", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}bridal-makeup.webp", listOf("bridal", "makeup", "dulhan")),
+            PopularServiceTileDef(-219, "mehendi", "मेहंदी आर्टिस्ट", "Mehendi", Color(0xFFFED7AA), Color(0xFFFFF7ED), R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}mehendi-artist.webp", listOf("mehendi", "mehndi", "henna")),
+            PopularServiceTileDef(-220, "spa", "स्पा व मसाज", "Spa & Massage", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_salon, null, "${R2_CAT_BASE}spa-massage.webp", listOf("spa", "massage", "wellness", "therapy"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -205,10 +205,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "डिजिटल सेवा",
         titleEn = "Digital Services",
         cards = listOf(
-            PopularServiceTileDef(-213, "computer", "कॉम्प्युटर रिपेअर", "Computer", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}computer-repair.jpg", listOf("computer repair", "laptop", "pc ", "printer", "ssd", "windows")),
-            PopularServiceTileDef(-221, "mobile", "मोबाईल रिपेअर", "Mobile Repair", Color(0xFFC7D2FE), Color(0xFFEEF2FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}mobile-repair.jpg", listOf("mobile", "phone repair", "screen", "smartphone")),
-            PopularServiceTileDef(-222, "cctv", "CCTV बसवणे", "CCTV Setup", Color(0xFFA5F3FC), Color(0xFFECFEFF), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}cctv-installation.jpg", listOf("cctv", "camera", "security cam", "dvr")),
-            PopularServiceTileDef(-223, "wifi", "वायफाय व वेब", "WiFi & Web", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}wifi-internet-setup.jpg", listOf("wifi", "internet", "broadband", "website", "digital", "form"))
+            PopularServiceTileDef(-213, "computer", "कॉम्प्युटर रिपेअर", "Computer", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}computer-repair.webp", listOf("computer repair", "laptop", "pc ", "printer", "ssd", "windows")),
+            PopularServiceTileDef(-221, "mobile", "मोबाईल रिपेअर", "Mobile Repair", Color(0xFFC7D2FE), Color(0xFFEEF2FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}mobile-repair.webp", listOf("mobile", "phone repair", "screen", "smartphone")),
+            PopularServiceTileDef(-222, "cctv", "CCTV बसवणे", "CCTV Setup", Color(0xFFA5F3FC), Color(0xFFECFEFF), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}cctv-installation.webp", listOf("cctv", "camera", "security cam", "dvr")),
+            PopularServiceTileDef(-223, "wifi", "वायफाय व वेब", "WiFi & Web", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}wifi-internet-setup.webp", listOf("wifi", "internet", "broadband", "website", "digital", "form"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -216,10 +216,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "प्रोफेशनल सेवा",
         titleEn = "Professional",
         cards = listOf(
-            PopularServiceTileDef(-224, "lawyer", "वकील व कायदे", "Advocate", DisabledButton, CanvasLight, R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}advocate-lawyer.jpg", listOf("advocate", "lawyer", "legal", "court", "notary", "वकील")),
-            PopularServiceTileDef(-225, "ca", "CA व टॅक्स", "CA & Tax", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_accountant, null, "${R2_CAT_BASE}ca-tax-consultant.jpg", listOf("ca ", "tax", "gst", "audit", "account", "itr")),
-            PopularServiceTileDef(-226, "realestate", "रिअल इस्टेट", "Real Estate", Color(0xFFBBF7D0), Color(0xFFF0FDF4), R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}real-estate-agent.jpg", listOf("real estate", "property", "broker", "plot", "flat")),
-            PopularServiceTileDef(-227, "finance", "विमा व कर्ज", "Insurance/Loan", Color(0xFFFDE68A), Color(0xFFFEFCE8), R.drawable.ic_svc_accountant, null, "${R2_CAT_BASE}insurance-agent.jpg", listOf("insurance", "lic", "loan", "finance", "passport"))
+            PopularServiceTileDef(-224, "lawyer", "वकील व कायदे", "Advocate", DisabledButton, CanvasLight, R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}advocate-lawyer.webp", listOf("advocate", "lawyer", "legal", "court", "notary", "वकील")),
+            PopularServiceTileDef(-225, "ca", "CA व टॅक्स", "CA & Tax", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_accountant, null, "${R2_CAT_BASE}ca-tax-consultant.webp", listOf("ca ", "tax", "gst", "audit", "account", "itr")),
+            PopularServiceTileDef(-226, "realestate", "रिअल इस्टेट", "Real Estate", Color(0xFFBBF7D0), Color(0xFFF0FDF4), R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}real-estate-agent.webp", listOf("real estate", "property", "broker", "plot", "flat")),
+            PopularServiceTileDef(-227, "finance", "विमा व कर्ज", "Insurance/Loan", Color(0xFFFDE68A), Color(0xFFFEFCE8), R.drawable.ic_svc_accountant, null, "${R2_CAT_BASE}insurance-agent.webp", listOf("insurance", "lic", "loan", "finance", "passport"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -227,10 +227,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "ट्यूटरिंग व शिक्षण",
         titleEn = "Tutoring",
         cards = listOf(
-            PopularServiceTileDef(-212, "tutor", "होम ट्यूटर", "Home Tutor", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}home-tutor.jpg", listOf("home tutor", "tuition", "tutor", "teacher")),
-            PopularServiceTileDef(-228, "coaching", "कोचिंग क्लासेस", "Coaching", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}coaching-classes.jpg", listOf("coaching", "academy", "classes", "mpsc", "neet", "jee")),
-            PopularServiceTileDef(-229, "comp_edu", "कॉम्प्युटर क्लास", "Computer Edu", Color(0xFFC7D2FE), Color(0xFFEEF2FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}computer-training.jpg", listOf("computer training", "ms-cit", "mscit", "tally", "coding")),
-            PopularServiceTileDef(-230, "english", "इंग्रजी व कला", "English & Arts", Color(0xFFFECDD3), Color(0xFFFFF1F2), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}english-speaking.jpg", listOf("english", "spoken", "music", "dance", "yoga"))
+            PopularServiceTileDef(-212, "tutor", "होम ट्यूटर", "Home Tutor", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}home-tutor.webp", listOf("home tutor", "tuition", "tutor", "teacher")),
+            PopularServiceTileDef(-228, "coaching", "कोचिंग क्लासेस", "Coaching", Color(0xFFBAE6FD), StatusSkyBg, R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}coaching-classes.webp", listOf("coaching", "academy", "classes", "mpsc", "neet", "jee")),
+            PopularServiceTileDef(-229, "comp_edu", "कॉम्प्युटर क्लास", "Computer Edu", Color(0xFFC7D2FE), Color(0xFFEEF2FF), R.drawable.ic_svc_computer, null, "${R2_CAT_BASE}computer-training.webp", listOf("computer training", "ms-cit", "mscit", "tally", "coding")),
+            PopularServiceTileDef(-230, "english", "इंग्रजी व कला", "English & Arts", Color(0xFFFECDD3), Color(0xFFFFF1F2), R.drawable.ic_svc_tutor, null, "${R2_CAT_BASE}english-speaking.webp", listOf("english", "spoken", "music", "dance", "yoga"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -238,10 +238,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "इव्हेंट्स व कार्यक्रम",
         titleEn = "Events",
         cards = listOf(
-            PopularServiceTileDef(-211, "photo", "फोटोग्राफी", "Photography", Color(0xFFFED7AA), Color(0xFFFFEDD5), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}wedding-photography.jpg", listOf("photo", "video", "wedding", "prewedding")),
-            PopularServiceTileDef(-231, "catering", "केटरिंग सेवा", "Catering", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_svc_chef, null, "${R2_CAT_BASE}catering-service.jpg", listOf("catering", "cater", "achari", "bhojan", "thali")),
-            PopularServiceTileDef(-232, "tent", "मंडप व सजावट", "Tent & Decor", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}tent-decoration.jpg", listOf("tent", "mandap", "decor", "flower", "event planner")),
-            PopularServiceTileDef(-233, "dj", "डीजे व साऊंड", "DJ & Sound", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}dj-sound-system.jpg", listOf("dj", "sound", "music", "band", "pandit"))
+            PopularServiceTileDef(-211, "photo", "फोटोग्राफी", "Photography", Color(0xFFFED7AA), Color(0xFFFFEDD5), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}wedding-photography.webp", listOf("photo", "video", "wedding", "prewedding")),
+            PopularServiceTileDef(-231, "catering", "केटरिंग सेवा", "Catering", Color(0xFFFDE68A), StatusWarningBg, R.drawable.ic_svc_chef, null, "${R2_CAT_BASE}catering-service.webp", listOf("catering", "cater", "achari", "bhojan", "thali")),
+            PopularServiceTileDef(-232, "tent", "मंडप व सजावट", "Tent & Decor", Color(0xFFFBCFE8), Color(0xFFFDF2F8), R.drawable.ic_svc_pro, null, "${R2_CAT_BASE}tent-decoration.webp", listOf("tent", "mandap", "decor", "flower", "event planner")),
+            PopularServiceTileDef(-233, "dj", "डीजे व साऊंड", "DJ & Sound", Color(0xFFDDD6FE), Color(0xFFF5F3FF), R.drawable.ic_svc_camera, null, "${R2_CAT_BASE}dj-sound-system.webp", listOf("dj", "sound", "music", "band", "pandit"))
         )
     ),
     ServiceCategoryGroupDef(
@@ -249,10 +249,10 @@ val SERVICE_CATEGORY_GROUPS: List<ServiceCategoryGroupDef> = listOf(
         titleMr = "ऑटोमोटिव्ह सेवा",
         titleEn = "Automotive",
         cards = listOf(
-            PopularServiceTileDef(-204, "bike", "बाईक गॅरेज", "Bike Garage", DisabledButton, SurfaceMuted, R.drawable.ic_svc_bike_repair, null, "${R2_CAT_BASE}bike-repair.jpg", listOf("bike", "scooter", "two wheeler", "garage")),
-            PopularServiceTileDef(-234, "car_mech", "कार मेकॅनिक", "Car Mechanic", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_bike_repair, null, "${R2_CAT_BASE}car-mechanic.jpg", listOf("car mechanic", "car ", "mechan", "dent", "auto electr")),
-            PopularServiceTileDef(-235, "car_wash", "कार वॉश व पंक्चर", "Wash & Puncture", Color(0xFFA5F3FC), Color(0xFFECFEFF), R.drawable.ic_svc_cleaning, null, "${R2_CAT_BASE}car-wash.jpg", listOf("car wash", "wash", "puncture", "tyre", "towing")),
-            PopularServiceTileDef(-236, "tractor", "ट्रॅक्टर दुरुस्ती", "Tractor Repair", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_tractor, null, "${R2_CAT_BASE}tractor-repair.jpg", listOf("tractor", "agri", "harvester", "farm"))
+            PopularServiceTileDef(-204, "bike", "बाईक गॅरेज", "Bike Garage", DisabledButton, SurfaceMuted, R.drawable.ic_svc_bike_repair, null, "${R2_CAT_BASE}bike-repair.webp", listOf("bike", "scooter", "two wheeler", "garage")),
+            PopularServiceTileDef(-234, "car_mech", "कार मेकॅनिक", "Car Mechanic", Color(0xFFBFDBFE), StatusInfoBg, R.drawable.ic_svc_bike_repair, null, "${R2_CAT_BASE}car-mechanic.webp", listOf("car mechanic", "car ", "mechan", "dent", "auto electr")),
+            PopularServiceTileDef(-235, "car_wash", "कार वॉश व पंक्चर", "Wash & Puncture", Color(0xFFA5F3FC), Color(0xFFECFEFF), R.drawable.ic_svc_cleaning, null, "${R2_CAT_BASE}car-wash.webp", listOf("car wash", "wash", "puncture", "tyre", "towing")),
+            PopularServiceTileDef(-236, "tractor", "ट्रॅक्टर दुरुस्ती", "Tractor Repair", Color(0xFFBBF7D0), StatusSuccessSoft, R.drawable.ic_svc_tractor, null, "${R2_CAT_BASE}tractor-repair.webp", listOf("tractor", "agri", "harvester", "farm"))
         )
     )
 )

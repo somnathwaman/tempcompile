@@ -263,14 +263,13 @@ fun ListingFormScreen(
                                     else -> uiState.listingType
                                 }
                                 
-                                val monCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization
                                 FormDropdownField(
                                     label = "Listing Type *",
                                     selectedValue = displayValue,
                                     options = listOf(
-                                        "services" to "🔧 Services (₹${monCfg.planMonthlyInr}/mo)",
-                                        "selling_old" to "♻️ Sell Old Product (Free)",
-                                        "business" to "🏪 Business (₹${monCfg.planMonthlyInr}/mo)",
+                                        "services" to "🔧 Services",
+                                        "selling_old" to "♻️ Sell Old Product",
+                                        "business" to "🏪 Business",
                                         "jobs" to "💼 Jobs"
                                     ),
                                     onValueSelected = { viewModel.onListingTypeChange(it) }

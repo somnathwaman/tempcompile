@@ -329,67 +329,6 @@ fun ListingDetailScreen(
                     // Experience Section (for services)
                     ExperienceSection(listing = listing)
 
-                    // Boost Position (₹99/step) & ₹199/mo Plan Banner - ONLY in Admin Mode
-                    if (isAdminMode && (listing.listingType == "business" || listing.listingType == "services")) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .clickable { viewModel.openBoostSheet() },
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, Color(0xFFFDE68A))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.TrendingUp,
-                                        contentDescription = null,
-                                        tint = StatusWarning,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
-                                        val monCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.monetization
-                                        Text(
-                                            text = if (isMarathi) "रँक बूस्ट • ₹${monCfg.planMonthlyInr}/महिना प्लॅन" else "Boost Rank • ₹${monCfg.planMonthlyInr}/mo Plan",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF92400E)
-                                        )
-                                        Text(
-                                            text = if (isMarathi) "स्पर्धकांच्या वर जाण्यासाठी ₹${monCfg.bidStepInr}/स्थान बिड करा" else "Slide up competitors at ₹${monCfg.bidStepInr} per position",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF78350F)
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = StatusWarning
-                                ) {
-                                    Text(
-                                        text = if (isMarathi) "बूस्ट" else "Boost",
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     // Content Section
@@ -467,18 +406,6 @@ fun ListingDetailScreen(
                 }
             }
         }
-    }
-
-    if (uiState.showBoostSheet) {
-        CompetitorBidBottomSheet(
-            competitorsData = uiState.competitorsData,
-            isLoading = uiState.isLoadingCompetitors,
-            isSubmitting = uiState.isSubmittingBoost,
-            actionMessage = uiState.boostMessage,
-            onDismiss = { viewModel.dismissBoostSheet() },
-            onSubscribeClick = { id -> viewModel.subscribeListing(id) },
-            onBidClick = { id, positionsUp -> viewModel.bidListingPosition(id, positionsUp) }
-        )
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hingoli.hub.data.api.ApiService
 import com.hingoli.hub.data.api.TokenManager
+import com.hingoli.hub.data.model.MyPrintOrderItem
 import com.hingoli.hub.data.model.PrintOrderRequest
 import com.hingoli.hub.data.model.PrintOrderResponse
 import com.hingoli.hub.data.model.PrintRateRule
@@ -53,7 +54,9 @@ data class PrintOrderUiState(
     val isLoadingRates: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
-    val submittedOrder: PrintOrderResponse? = null
+    val submittedOrder: PrintOrderResponse? = null,
+    val myOrders: List<MyPrintOrderItem> = emptyList(),
+    val isLoadingMyOrders: Boolean = false
 ) {
     val activeRule: PrintRateRule
         get() = rates.firstOrNull { it.printType == selectedType } ?: rates.first()
@@ -62,6 +65,7 @@ data class PrintOrderUiState(
         get() {
             val r = activeRule
             val paperFactor = r.paperMultipliers[paperType] ?: 1.0
+            val opts = r.extraOptions
             val raw = when (r.printType) {
                 "banner" -> {
                     val w = widthFt.toDoubleOrNull()?.coerceAtLeast(0.5) ?: 4.0
@@ -69,43 +73,51 @@ data class PrintOrderUiState(
                     w * h * r.colorRate * paperFactor * copies.coerceAtLeast(1)
                 }
                 "visiting_card" -> {
-                    val packMult = when {
-                        sizeLabel.contains("250") -> 2.2
-                        sizeLabel.contains("500") -> 3.8
-                        sizeLabel.contains("1000") -> 6.5
-                        else -> 1.0
-                    }
+                    val dbPacks = opts?.packMultipliers.orEmpty()
+                    val packMult = dbPacks.entries.firstOrNull { sizeLabel.contains(it.key) }?.value
+                        ?: when {
+                            sizeLabel.contains("250") -> 2.2
+                            sizeLabel.contains("500") -> 3.8
+                            sizeLabel.contains("1000") -> 6.5
+                            else -> 1.0
+                        }
                     var base = (if (colorMode == "color") r.colorRate else r.bwRate) * packMult * paperFactor
                     if (sides == "double") base *= r.doubleSideFactor
                     base * copies.coerceAtLeast(1)
                 }
                 "photo" -> {
-                    val sizeMult = when {
-                        sizeLabel.contains("5x7") -> 1.6
-                        sizeLabel.contains("A4") -> 3.2
-                        sizeLabel.lowercase().contains("passport") -> 3.5
-                        else -> 1.0
-                    }
+                    val dbSizes = opts?.sizeMultipliers.orEmpty()
+                    val sizeMult = dbSizes.entries.firstOrNull { sizeLabel.contains(it.key, ignoreCase = true) }?.value
+                        ?: when {
+                            sizeLabel.contains("5x7") -> 1.6
+                            sizeLabel.contains("A4") -> 3.2
+                            sizeLabel.lowercase().contains("passport") -> 3.5
+                            else -> 1.0
+                        }
                     r.colorRate * sizeMult * paperFactor * pages.coerceAtLeast(1) * copies.coerceAtLeast(1)
                 }
                 else -> {
-                    val sizeMult = when {
-                        sizeLabel.contains("Legal") -> 1.25
-                        sizeLabel.contains("A3") -> 2.0
-                        sizeLabel.contains("A5") -> 0.75
-                        sizeLabel.contains("B5") -> 0.9
-                        else -> 1.0
-                    }
+                    val dbSizes = opts?.sizeMultipliers.orEmpty()
+                    val sizeMult = dbSizes.entries.firstOrNull { sizeLabel.contains(it.key, ignoreCase = true) }?.value
+                        ?: when {
+                            sizeLabel.contains("Legal") -> 1.25
+                            sizeLabel.contains("A3") -> 2.0
+                            sizeLabel.contains("A5") -> 0.75
+                            sizeLabel.contains("B5") -> 0.9
+                            else -> 1.0
+                        }
                     var perPage = (if (colorMode == "color") r.colorRate else r.bwRate) * sizeMult * paperFactor
                     if (sides == "double") perPage *= r.doubleSideFactor
                     var total = perPage * pages.coerceAtLeast(1) * copies.coerceAtLeast(1)
                     if (r.printType == "book") {
-                        total += when (binding) {
-                            "spiral" -> 30.0 * copies
-                            "softcover" -> 50.0 * copies
-                            "hardcover" -> 120.0 * copies
+                        val dbBind = opts?.bindingFees.orEmpty()
+                        val bindFee = dbBind[binding] ?: when (binding) {
+                            "spiral" -> 30.0
+                            "softcover" -> 50.0
+                            "hardcover" -> 120.0
                             else -> 0.0
                         }
+                        total += bindFee * copies
                     }
                     total
                 }
@@ -195,7 +207,21 @@ class PrintOrderViewModel @Inject constructor(
             }
         }
         loadRates()
+        loadMyOrders()
         prefillUser()
+    }
+
+    fun loadMyOrders() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMyOrders = true) }
+            runCatching {
+                val res = apiService.getMyPrintOrders()
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.update { it.copy(myOrders = res.body()?.data.orEmpty()) }
+                }
+            }
+            _uiState.update { it.copy(isLoadingMyOrders = false) }
+        }
     }
 
     private fun loadRates() {
@@ -471,6 +497,7 @@ class PrintOrderViewModel @Inject constructor(
                             notes = ""
                         )
                     }
+                    loadMyOrders()
                 } else {
                     val rawErr = runCatching { res.errorBody()?.string() }.getOrNull()
                     val msg = res.body()?.message ?: parseApiError(

@@ -14,6 +14,7 @@ data class CityLiveRateItem(
     @SerializedName("change_text") val changeText: String? = null,
     @SerializedName("change_dir") val changeDir: String = "flat",
     @SerializedName("extra_note") val extraNote: String? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("source") val source: String = "admin",
     @SerializedName("updated_at") val updatedAt: String? = null
 )

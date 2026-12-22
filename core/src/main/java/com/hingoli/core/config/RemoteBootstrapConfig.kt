@@ -19,10 +19,10 @@ data class RemoteBootstrapData(
 ) {
     companion object {
         fun defaultSocialLinks(): List<RemoteSocialLink> = listOf(
-            RemoteSocialLink("instagram", "Instagram", "https://www.instagram.com/hingolihub", "${HingoliConfig.CDN_BASE_URL}assets/social/instagram.png"),
-            RemoteSocialLink("facebook", "Facebook", "https://www.facebook.com/hingolihub", "${HingoliConfig.CDN_BASE_URL}assets/social/facebook.png"),
-            RemoteSocialLink("playstore", "Play Store", "https://play.google.com/store/apps/details?id=com.hingoli.hub", "${HingoliConfig.CDN_BASE_URL}assets/social/playstore.png"),
-            RemoteSocialLink("whatsapp", "WhatsApp", "${HingoliConfig.SUPPORT_WHATSAPP_URL}?text=Hingoli%20Connect", "${HingoliConfig.CDN_BASE_URL}assets/social/whatsapp.png")
+            RemoteSocialLink("instagram", "Instagram", "https://www.instagram.com/hingolihub", "${HingoliConfig.CDN_BASE_URL}assets/social/instagram.webp"),
+            RemoteSocialLink("facebook", "Facebook", "https://www.facebook.com/hingolihub", "${HingoliConfig.CDN_BASE_URL}assets/social/facebook.webp"),
+            RemoteSocialLink("playstore", "Play Store", "https://play.google.com/store/apps/details?id=com.hingoli.hub", "${HingoliConfig.CDN_BASE_URL}assets/social/playstore.webp"),
+            RemoteSocialLink("whatsapp", "WhatsApp", "${HingoliConfig.SUPPORT_WHATSAPP_URL}?text=Hingoli%20Connect", "${HingoliConfig.CDN_BASE_URL}assets/social/whatsapp.webp")
         )
 
         fun defaultIceServers(): List<RemoteIceServer> = listOf(
@@ -71,8 +71,8 @@ data class RemoteMonetizationConfig(
 )
 
 data class RemoteAssetsConfig(
-    @SerializedName("fallback_bazaar_hero_url") val fallbackBazaarHeroUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/home/hero_bazaar.png",
-    @SerializedName("bazaar_festival_banner_url") val bazaarFestivalBannerUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/bazaar/img_bazaar_festival_banner.png"
+    @SerializedName("fallback_bazaar_hero_url") val fallbackBazaarHeroUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/home/hero_bazaar.webp",
+    @SerializedName("bazaar_festival_banner_url") val bazaarFestivalBannerUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/bazaar/img_bazaar_festival_banner.webp"
 )
 
 data class RemoteSocialLink(

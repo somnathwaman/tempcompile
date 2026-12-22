@@ -281,7 +281,7 @@ class ChatRepository @Inject constructor(
      */
     suspend fun getOrCreateSupportConversation(
         currentUserId: Long,
-        adminUserId: Long = 450002, // Default admin user ID
+        adminUserId: Long = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.chatUserId,
         adminName: String = "HINGOLI CONNECT Support"
     ): String {
         // Check if conversation already exists with admin

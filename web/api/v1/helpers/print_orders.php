@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 
 function hc_po_format_rule(array $r): array {
+    $extra = json_decode((string)($r['extra_options_json'] ?? '{}'), true);
     return [
         'print_type' => (string)$r['print_type'],
         'title_mr' => (string)$r['title_mr'],
@@ -21,6 +22,7 @@ function hc_po_format_rule(array $r): array {
         'double_side_factor' => (float)$r['double_side_factor'],
         'paper_multipliers' => json_decode((string)$r['paper_multipliers_json'], true) ?: ['normal' => 1.0],
         'sizes' => json_decode((string)($r['sizes_json'] ?? '[]'), true) ?: [],
+        'extra_options' => is_array($extra) ? $extra : new stdClass(),
         'min_order_amount' => (float)$r['min_order_amount'],
         'delivery_fee' => (float)$r['delivery_fee'],
         'free_delivery_above' => (float)$r['free_delivery_above'],
@@ -44,6 +46,11 @@ function hc_po_calculate_price(array $rule, array $in): array {
     $bwRate = (float)$rule['bw_rate'];
     $colorRate = (float)$rule['color_rate'];
     $doubleFactor = (float)$rule['double_side_factor'];
+    $extra = json_decode((string)($rule['extra_options_json'] ?? '{}'), true);
+    $extra = is_array($extra) ? $extra : [];
+    $sizeMultMap = is_array($extra['size_multipliers'] ?? null) ? $extra['size_multipliers'] : [];
+    $packMultMap = is_array($extra['pack_multipliers'] ?? null) ? $extra['pack_multipliers'] : [];
+    $bindingFeeMap = is_array($extra['binding_fees'] ?? null) ? $extra['binding_fees'] : [];
 
     $subtotal = 0.0;
     if ($type === 'banner') {
@@ -52,34 +59,40 @@ function hc_po_calculate_price(array $rule, array $in): array {
         $area = $w * $h;
         $subtotal = $area * $colorRate * $paperFactor * $copies;
     } elseif ($type === 'visiting_card') {
-        // Base rate is per 100 cards
+        // Base rate is per 100 cards (DB-driven via extra_options_json.pack_multipliers)
         $packMult = 1.0;
-        if (str_contains($sizeLabel, '250')) $packMult = 2.2;
-        elseif (str_contains($sizeLabel, '500')) $packMult = 3.8;
-        elseif (str_contains($sizeLabel, '1000')) $packMult = 6.5;
+        foreach ($packMultMap as $k => $v) {
+            if (str_contains($sizeLabel, (string)$k)) {
+                $packMult = (float)$v;
+                break;
+            }
+        }
         $base = ($colorMode === 'color' ? $colorRate : $bwRate) * $packMult * $paperFactor;
         if ($sides === 'double') $base *= $doubleFactor;
         $subtotal = $base * $copies;
     } elseif ($type === 'photo') {
         $sizeMult = 1.0;
-        if (str_contains($sizeLabel, '5x7')) $sizeMult = 1.6;
-        elseif (str_contains($sizeLabel, 'A4')) $sizeMult = 3.2;
-        elseif (str_contains(strtolower($sizeLabel), 'passport')) $sizeMult = 3.5;
+        foreach ($sizeMultMap as $k => $v) {
+            if (str_contains(strtolower($sizeLabel), strtolower((string)$k))) {
+                $sizeMult = (float)$v;
+                break;
+            }
+        }
         $subtotal = $colorRate * $sizeMult * $paperFactor * $pages * $copies;
     } else {
         // xerox, document, book
         $sizeMult = 1.0;
-        if (str_contains($sizeLabel, 'Legal')) $sizeMult = 1.25;
-        elseif (str_contains($sizeLabel, 'A3')) $sizeMult = 2.0;
-        elseif (str_contains($sizeLabel, 'A5')) $sizeMult = 0.75;
-        elseif (str_contains($sizeLabel, 'B5')) $sizeMult = 0.9;
+        foreach ($sizeMultMap as $k => $v) {
+            if (str_contains(strtolower($sizeLabel), strtolower((string)$k))) {
+                $sizeMult = (float)$v;
+                break;
+            }
+        }
         $perPage = ($colorMode === 'color' ? $colorRate : $bwRate) * $sizeMult * $paperFactor;
         if ($sides === 'double') $perPage *= $doubleFactor;
         $subtotal = $perPage * $pages * $copies;
-        if ($type === 'book') {
-            if ($binding === 'spiral') $subtotal += 30.0 * $copies;
-            elseif ($binding === 'softcover') $subtotal += 50.0 * $copies;
-            elseif ($binding === 'hardcover') $subtotal += 120.0 * $copies;
+        if ($type === 'book' && isset($bindingFeeMap[$binding])) {
+            $subtotal += (float)$bindingFeeMap[$binding] * $copies;
         }
     }
 
@@ -191,8 +204,19 @@ function handlePrintOrdersEndpoint(string $method, array $segments): void {
         if (!$auth || empty($auth['user_id'])) {
             errorResponse('Authentication required', 401);
         }
-        $stmt = $db->prepare("SELECT * FROM print_orders WHERE user_id = ? ORDER BY order_id DESC LIMIT 50");
-        $stmt->execute([(int)$auth['user_id']]);
+        $stmt = $db->prepare("
+            SELECT po.order_id, po.print_type, po.color_mode, po.sides, po.paper_type, po.size_label,
+                   po.pages, po.copies, po.binding, po.file_name, po.estimated_price, po.delivery_fee,
+                   po.total_price, po.address, po.status, po.created_at,
+                   COALESCE(r.title_mr, po.print_type) AS title_mr,
+                   COALESCE(r.title_en, po.print_type) AS title_en
+            FROM print_orders po
+            LEFT JOIN print_rate_rules r ON r.print_type = po.print_type
+            WHERE po.user_id = ?
+            ORDER BY po.order_id DESC
+            LIMIT 50
+        ");
+        $stmt->execute([(string)$auth['user_id']]);
         successResponse($stmt->fetchAll(PDO::FETCH_ASSOC));
         return;
     }

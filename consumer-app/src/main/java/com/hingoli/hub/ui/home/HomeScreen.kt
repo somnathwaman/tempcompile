@@ -2003,10 +2003,10 @@ private fun SocialMediaFooter(
     val facebookUrl = socialMap["facebook"]?.url?.takeIf { it.isNotBlank() } ?: "https://www.facebook.com/hingolihub"
     val playStoreUrl = socialMap["playstore"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.playStoreUrl
     val whatsappUrl = socialMap["whatsapp"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.whatsappUrl()
-    val instaIcon = socialMap["instagram"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/instagram.png"
-    val fbIcon = socialMap["facebook"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/facebook.png"
-    val psIcon = socialMap["playstore"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/playstore.png"
-    val waIcon = socialMap["whatsapp"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/social/whatsapp.png"
+    val instaIcon = socialMap["instagram"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/instagram.webp"
+    val fbIcon = socialMap["facebook"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/facebook.webp"
+    val psIcon = socialMap["playstore"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/playstore.webp"
+    val waIcon = socialMap["whatsapp"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/whatsapp.webp"
 
     Column(
         modifier = Modifier
@@ -2433,9 +2433,9 @@ private fun SuperAppServiceGrid(
     val homeServiceCards = remember {
         listOf(
             HomeServicePhotoItem(-203, "AC रिपेअर\nव सर्व्हिस", "AC REPAIR\n& SERVICE", "https://hingoliconnect.in/uploads/categories/ac_repair_service.webp"),
-            HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/painter.jpg"),
-            HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/categories/categories_bf6691d48e9878.jpg"),
-            HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/category_images/plumber.jpg")
+            HomeServicePhotoItem(-209, "पेंटर्स", "PAINTERS", "https://hingoliconnect.in/uploads/r2_webp/category_images/painter.webp"),
+            HomeServicePhotoItem(-207, "पेस्ट\nकंट्रोल", "PEST\nCONTROL", "https://hingoliconnect.in/uploads/r2_webp/categories/categories_bf6691d48e9878.webp"),
+            HomeServicePhotoItem(-202, "प्लंबर्स", "PLUMBERS", "https://hingoliconnect.in/uploads/r2_webp/category_images/plumber.webp")
         )
     }
 

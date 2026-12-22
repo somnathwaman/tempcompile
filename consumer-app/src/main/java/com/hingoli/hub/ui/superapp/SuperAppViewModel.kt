@@ -691,38 +691,6 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
-    fun subscribeListingFromPartner(listingId: Long) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSubmitting = true)
-            try {
-                val res = apiService.subscribeListing(listingId)
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    statusMessage = res.body()?.message ?: "₹199/month Partner Plan Activated"
-                )
-                loadPartnerSummary()
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = e.message)
-            }
-        }
-    }
-
-    fun bidListingFromPartner(listingId: Long, positionsUp: Int) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSubmitting = true)
-            try {
-                val res = apiService.bidListingPosition(listingId, BidPositionRequest(positionsUp))
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    statusMessage = res.body()?.message ?: "Rank boosted ($positionsUp × ₹99)"
-                )
-                loadPartnerSummary()
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isSubmitting = false, statusMessage = e.message)
-            }
-        }
-    }
-
     fun clearStatusMessage() {
         _uiState.value = _uiState.value.copy(statusMessage = null)
     }
@@ -921,21 +889,21 @@ class SuperAppViewModel @Inject constructor(
     }
 
     private fun inferVehicleImageUrl(name: String, isTempo: Boolean): String {
-        val base = "https://pub-f50d30ee223d4536a0ce3f175f922495.r2.dev/assets/travel/"
+        val base = "https://hingoliconnect.in/uploads/r2_webp/assets/travel/"
         val n = name.lowercase()
         return when {
-            isTempo && (n.contains("ace") || n.contains("हत्ती")) -> "${base}tempo_ace.png"
-            isTempo && n.contains("bolero") || n.contains("pik") -> "${base}tempo_pickup.png"
-            isTempo && n.contains("eicher") || n.contains("आयशर") -> "${base}tempo_eicher.png"
-            isTempo -> "${base}tempo_cargo_auto.png"
-            n.contains("ertiga") -> "${base}car_ertiga.png"
-            n.contains("carens") -> "${base}car_carens.png"
-            n.contains("scorpio") -> "${base}car_scorpio.png"
-            n.contains("cruiser") -> "${base}car_cruiser.png"
-            n.contains("traveller") -> "${base}car_traveller.png"
-            n.contains("urbania") -> "${base}car_urbania.png"
-            n.contains("creta") -> "${base}car_creta.png"
-            else -> "${base}car_dzire.png"
+            isTempo && (n.contains("ace") || n.contains("हत्ती")) -> "${base}tempo_ace.webp"
+            isTempo && n.contains("bolero") || n.contains("pik") -> "${base}tempo_pickup.webp"
+            isTempo && n.contains("eicher") || n.contains("आयशर") -> "${base}tempo_eicher.webp"
+            isTempo -> "${base}tempo_cargo_auto.webp"
+            n.contains("ertiga") -> "${base}car_ertiga.webp"
+            n.contains("carens") -> "${base}car_carens.webp"
+            n.contains("scorpio") -> "${base}car_scorpio.webp"
+            n.contains("cruiser") -> "${base}car_cruiser.webp"
+            n.contains("traveller") -> "${base}car_traveller.webp"
+            n.contains("urbania") -> "${base}car_urbania.webp"
+            n.contains("creta") -> "${base}car_creta.webp"
+            else -> "${base}car_dzire.webp"
         }
     }
 }
