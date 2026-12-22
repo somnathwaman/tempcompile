@@ -303,9 +303,10 @@ fun CityTransportScreen(
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
-    val bikeMaxPax = 1
-    var autoPassengers by remember { mutableIntStateOf(3) }
-    var cabPassengers by remember { mutableIntStateOf(4) }
+    val bikeFixedPax = 1
+    val autoFixedPax = 3
+    val cabFixedPax = 4
+    var isUserInteractingWithMap by remember { mutableStateOf(false) }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
     var hasAutoSnappedGps by remember { mutableStateOf(sharedGps != null) }
     var isPickupClearedByUser by remember { mutableStateOf(false) }
@@ -415,23 +416,17 @@ fun CityTransportScreen(
     val etaMins = remember(distanceKm, routeDurationMins) {
         if (distanceKm <= 0.0) 0 else routeDurationMins ?: kotlin.math.round(distanceKm * 3.4).toInt().coerceIn(4, 45)
     }
-    val autoMaxPax = remember(uiState.rideFareConfig) {
-        uiState.rideFareConfig?.rules?.firstOrNull { it.vehicleType == "auto" }?.maxPassengers?.coerceIn(1, 6) ?: 3
-    }
-    val cabMaxPax = remember(uiState.rideFareConfig) {
-        uiState.rideFareConfig?.rules?.firstOrNull { it.vehicleType == "cab" }?.maxPassengers?.coerceIn(1, 8) ?: 4
-    }
     val bikeFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
         val baseFallback = if (distanceKm <= 0.0) 15.0 else calculateBikeFare(distanceKm)
-        viewModel.calculateDynamicFare("bike", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, 1)
+        viewModel.calculateDynamicFare("bike", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, bikeFixedPax)
     }
-    val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, autoPassengers) {
+    val autoFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
         val baseFallback = if (distanceKm <= 0.0) 20.0 else calculateAutoFare(distanceKm)
-        viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, autoPassengers)
+        viewModel.calculateDynamicFare("auto", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, autoFixedPax)
     }
-    val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig, cabPassengers) {
+    val cabFare = remember(distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, uiState.rideFareConfig) {
         val baseFallback = if (distanceKm <= 0.0) 60.0 else calculateCabFare(distanceKm)
-        viewModel.calculateDynamicFare("cab", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, cabPassengers)
+        viewModel.calculateDynamicFare("cab", distanceKm, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, dropPoint?.lng, baseFallback, cabFixedPax)
     }
 
     val showRates = pickupText.isNotBlank() && dropPoint != null
@@ -447,10 +442,20 @@ fun CityTransportScreen(
         else -> if (isMarathi) "ऑटो" else "Auto"
     }
 
+    val formatDropEta: (Int) -> String = { minsAhead ->
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.MINUTE, minsAhead.coerceAtLeast(1))
+        val dropStr = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.time).lowercase(java.util.Locale.US)
+        if (isMarathi) "$minsAhead मि. • ड्रॉप $dropStr" else "$minsAhead mins • Drop $dropStr"
+    }
+    val bikeEtaText = if (etaMins > 0) formatDropEta((etaMins - 1).coerceAtLeast(2)) else formatDropEta(4)
+    val autoEtaText = if (etaMins > 0) formatDropEta(etaMins.coerceAtLeast(3)) else formatDropEta(5)
+    val cabEtaText = if (etaMins > 0) formatDropEta(etaMins + 2) else formatDropEta(6)
+
     val vehicles = listOf(
-        Triple("Bike", if (isMarathi) "बाईक" else "Bike", R.drawable.ic_hc_bike) to Pair(bikeFare, if (etaMins > 0) "${(etaMins - 1).coerceAtLeast(1)} min" else "2 min"),
-        Triple("Auto", if (isMarathi) "ऑटो" else "Auto", R.drawable.ic_hc_auto) to Pair(autoFare, if (etaMins > 0) "$etaMins min" else "2 min"),
-        Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_hc_cab) to Pair(cabFare, if (etaMins > 0) "${(etaMins + 2)} min" else "4 min")
+        Triple("Bike", if (isMarathi) "बाईक" else "Bike", R.drawable.ic_hc_bike) to Pair(bikeFare, bikeEtaText),
+        Triple("Auto", if (isMarathi) "ऑटो" else "Auto", R.drawable.ic_hc_auto) to Pair(autoFare, autoEtaText),
+        Triple("Cab", if (isMarathi) "कॅब / कार" else "Cab", R.drawable.ic_hc_cab) to Pair(cabFare, cabEtaText)
     )
 
     val remoteCfgForTempo by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
@@ -687,8 +692,8 @@ fun CityTransportScreen(
                                 )
                             }
                         },
-                        trailingIcon = if (pickupText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
-                        onTrailingClick = if (pickupText.isNotEmpty()) {
+                        trailingIcon = if (isEditingSearch && activeField == "pickup" && pickupText.isNotEmpty()) Icons.Default.Close else Icons.Default.Edit,
+                        onTrailingClick = if (isEditingSearch && activeField == "pickup" && pickupText.isNotEmpty()) {
                             {
                                 hasAutoSnappedGps = true
                                 isPickupClearedByUser = true
@@ -748,8 +753,8 @@ fun CityTransportScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         },
-                        trailingIcon = if (dropText.isNotEmpty()) Icons.Default.Close else Icons.Default.Search,
-                        onTrailingClick = if (dropText.isNotEmpty()) {
+                        trailingIcon = if (isEditingSearch && activeField == "drop" && dropText.isNotEmpty()) Icons.Default.Close else Icons.Default.Edit,
+                        onTrailingClick = if (isEditingSearch && activeField == "drop" && dropText.isNotEmpty()) {
                             {
                                 dropText = ""
                                 dropPoint = null
@@ -837,6 +842,7 @@ fun CityTransportScreen(
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
+        userScrollEnabled = !isUserInteractingWithMap,
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding()
@@ -921,10 +927,11 @@ fun CityTransportScreen(
                                 focusManager.clearFocus()
                             }
                         },
-                        onRequestGpsClick = null
+                        onRequestGpsClick = null,
+                        onMapTouchStateChanged = { touching -> isUserInteractingWithMap = touching }
                     )
 
-                    // FLOATING TOP HEADER + TIMELINE PICKUP/DROP CARD + RIGHT GPS PILL
+                    // FLOATING TOP HEADER + TIMELINE PICKUP/DROP CARD + BACK BUTTON ONLY
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -936,58 +943,46 @@ fun CityTransportScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            if (onBackClick != null) {
-                                Surface(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clickable { onBackClick() },
-                                    shape = CircleShape,
-                                    color = Color.White,
-                                    shadowElevation = 6.dp
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back",
-                                            tint = DarkSlate,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                Spacer(modifier = Modifier.width(1.dp))
-                            }
+                        if (onBackClick != null) {
                             Surface(
                                 modifier = Modifier
-                                    .clickable { triggerPickupGpsDetect() },
-                                shape = RoundedCornerShape(20.dp),
+                                    .size(36.dp)
+                                    .clickable { onBackClick() },
+                                shape = CircleShape,
                                 color = Color.White,
                                 shadowElevation = 6.dp
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.MyLocation,
-                                        contentDescription = "GPS",
-                                        tint = PravasThemeColor,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = "GPS",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkSlate
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = DarkSlate,
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // SINGLE BLUE-DOT RELOCATE BUTTON AT BOTTOM-RIGHT OF MAP JUST ABOVE CARDS
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 14.dp, bottom = 38.dp)
+                            .size(42.dp)
+                            .clickable { triggerPickupGpsDetect() },
+                        shape = CircleShape,
+                        color = Color.White,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(0.6.dp, BorderLight)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = "Recenter to my location",
+                                tint = Color(0xFF1A73E8),
+                                modifier = Modifier.size(21.dp)
+                            )
                         }
                     }
                 }
@@ -1041,24 +1036,35 @@ fun CityTransportScreen(
                         ) { sheetKey ->
                             val currentRide = activeRide
                             if (sheetKey == "idle" || currentRide == null) {
-                                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     vehicles.forEach { (headerTuple, meta) ->
                                         val (key, title, imgRes) = headerTuple
-                                        val (fareAmt, badgeText) = meta
+                                        val (fareAmt, etaDropText) = meta
                                         val active = selectedVehicleKey == key
+                                        val fixedPersons = when (key) {
+                                            "Bike" -> bikeFixedPax
+                                            "Cab" -> cabFixedPax
+                                            else -> autoFixedPax
+                                        }
+                                        val rideTagline = when (key) {
+                                            "Bike" -> if (isMarathi) "जलद बाईक राईड" else "Quick Bike rides"
+                                            "Cab" -> if (isMarathi) "आरामदायी एसी कॅब" else "Comfortable AC Cab"
+                                            else -> if (isMarathi) "विश्वासार्ह ऑटो राईड" else "Hassle-free Auto rides"
+                                        }
                                         Surface(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { selectedVehicleKey = key },
                                             shape = RoundedCornerShape(14.dp),
-                                            color = if (active) Color(0xFFEEF0FF) else Color.White,
+                                            color = Color.White,
                                             border = BorderStroke(
-                                                width = if (active) 1.5.dp else 1.dp,
-                                                color = if (active) PravasThemeColor else BorderLight
-                                            )
+                                                width = if (active) 1.6.dp else 1.dp,
+                                                color = if (active) Color(0xFF1E293B) else BorderLight
+                                            ),
+                                            shadowElevation = if (active) 2.dp else 0.dp
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 val remoteIconUrl = when (key) {
@@ -1073,109 +1079,60 @@ fun CityTransportScreen(
                                                     error = fallbackPainter,
                                                     fallback = fallbackPainter,
                                                     contentDescription = title,
-                                                    modifier = Modifier.size(width = 46.dp, height = 34.dp),
+                                                    modifier = Modifier.size(width = if (active) 56.dp else 50.dp, height = if (active) 42.dp else 38.dp),
                                                     contentScale = ContentScale.Fit
                                                 )
-                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Spacer(modifier = Modifier.width(12.dp))
                                                 Column(
                                                     modifier = Modifier.weight(1f),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = title,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = if (active) 15.5.sp else 14.5.sp,
+                                                            color = DarkSlate,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Person,
+                                                                contentDescription = "Persons",
+                                                                tint = DarkSlate.copy(alpha = 0.72f),
+                                                                modifier = Modifier.size(13.dp)
+                                                            )
+                                                            Text(
+                                                                text = "$fixedPersons",
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = DarkSlate.copy(alpha = 0.78f)
+                                                            )
+                                                        }
+                                                    }
+                                                    if (active) {
+                                                        Text(
+                                                            text = rideTagline,
+                                                            fontSize = 12.sp,
+                                                            color = TextSecondary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                     Text(
-                                                        text = title,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 14.sp,
-                                                        color = DarkSlate,
+                                                        text = if (showRates) etaDropText else (if (isMarathi) "जवळ उपलब्ध" else "Available nearby"),
+                                                        fontSize = 11.5.sp,
+                                                        color = TextSecondary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
-                                                    if (showRates) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = if (active) StatusIndigoBg else DividerColor
-                                                        ) {
-                                                            Text(
-                                                                text = "$badgeText • ${String.format(java.util.Locale.US, "%.1f km", distanceKm)}",
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                                fontSize = 10.sp,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                color = if (active) PravasThemeColor else TextSecondary
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                val isBikeRow = key == "Bike"
-                                                val isCabRow = key == "Cab"
-                                                val maxPersons = when {
-                                                    isBikeRow -> bikeMaxPax
-                                                    isCabRow -> cabMaxPax
-                                                    else -> autoMaxPax
-                                                }
-                                                val currentPersons = when {
-                                                    isBikeRow -> 1
-                                                    isCabRow -> cabPassengers.coerceIn(1, maxPersons)
-                                                    else -> autoPassengers.coerceIn(1, maxPersons)
-                                                }
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = if (active) StatusIndigoBg else SurfaceMuted,
-                                                    border = BorderStroke(0.8.dp, if (active) PravasThemeColor.copy(alpha = 0.25f) else InputBorder)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(22.dp)
-                                                                .clip(CircleShape)
-                                                                .clickable(enabled = currentPersons > 1) {
-                                                                    selectedVehicleKey = key
-                                                                    if (isCabRow) cabPassengers = (currentPersons - 1).coerceAtLeast(1)
-                                                                    else autoPassengers = (currentPersons - 1).coerceAtLeast(1)
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.KeyboardArrowLeft,
-                                                                contentDescription = "Decrease persons",
-                                                                tint = if (currentPersons > 1) PravasThemeColor else DisabledButton,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                        Icon(
-                                                            imageVector = Icons.Default.Person,
-                                                            contentDescription = "Persons",
-                                                            tint = if (active) PravasThemeColor else TextSecondary,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                        Text(
-                                                            text = "$currentPersons",
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = if (active) PravasThemeColor else DarkSlate
-                                                        )
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(22.dp)
-                                                                .clip(CircleShape)
-                                                                .clickable(enabled = currentPersons < maxPersons) {
-                                                                    selectedVehicleKey = key
-                                                                    if (isCabRow) cabPassengers = (currentPersons + 1).coerceAtMost(maxPersons)
-                                                                    else autoPassengers = (currentPersons + 1).coerceAtMost(maxPersons)
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.KeyboardArrowRight,
-                                                                contentDescription = "Increase persons",
-                                                                tint = if (currentPersons < maxPersons) PravasThemeColor else DisabledButton,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                    }
                                                 }
 
                                                 if (showRates) {
@@ -1183,8 +1140,8 @@ fun CityTransportScreen(
                                                     Text(
                                                         text = "₹${fareAmt.toInt()}",
                                                         fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 16.sp,
-                                                        color = PravasThemeColor
+                                                        fontSize = 17.sp,
+                                                        color = DarkSlate
                                                     )
                                                 }
                                             }
@@ -1192,6 +1149,10 @@ fun CityTransportScreen(
                                     }
 
                                     Spacer(modifier = Modifier.height(2.dp))
+
+                                    val isBikeSelected = selectedVehicleKey == "Bike"
+                                    val ctaBgColor = if (isBikeSelected) Color(0xFFFACC15) else PravasThemeColor
+                                    val ctaTextColor = if (isBikeSelected) Color(0xFF0F172A) else Color.White
 
                                     Button(
                                         onClick = {
@@ -1209,9 +1170,9 @@ fun CityTransportScreen(
                                             } else {
                                                 validationTip = null
                                                 val passengerCount = when (selectedVehicleKey) {
-                                                    "Bike" -> 1
-                                                    "Cab" -> cabPassengers.coerceIn(1, cabMaxPax)
-                                                    else -> autoPassengers.coerceIn(1, autoMaxPax)
+                                                    "Bike" -> bikeFixedPax
+                                                    "Cab" -> cabFixedPax
+                                                    else -> autoFixedPax
                                                 }
                                                 viewModel.createBooking(
                                                     listingTitle = selectedVehicleLabel,
@@ -1236,7 +1197,10 @@ fun CityTransportScreen(
                                             .fillMaxWidth()
                                             .height(48.dp),
                                         shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = ctaBgColor,
+                                            contentColor = ctaTextColor
+                                        )
                                     ) {
                                         Text(
                                             text = when {
@@ -1246,7 +1210,7 @@ fun CityTransportScreen(
                                                 else -> "Book $selectedVehicleKey"
                                             },
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White,
+                                            color = ctaTextColor,
                                             fontSize = 14.sp
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))

@@ -836,6 +836,7 @@ fun HingoliMapView(
     onMapCoordinateTap: ((HingoliGeoPoint) -> Unit)? = null,
     onPinClick: ((HingoliMapPin) -> Unit)? = null,
     onRequestGpsClick: (() -> Unit)? = null,
+    onMapTouchStateChanged: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -869,6 +870,19 @@ fun HingoliMapView(
             .then(if (height != null) Modifier.height(height) else Modifier.fillMaxHeight())
             .then(if (cornerRadius > 0.dp) Modifier.clip(boxShape).border(1.dp, accentColor.copy(alpha = 0.28f), boxShape) else Modifier)
             .background(Color(0xFFE9EFF8))
+            .then(
+                if (onMapTouchStateChanged != null) {
+                    Modifier.pointerInput(onMapTouchStateChanged) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                val anyPressed = event.changes.any { it.pressed }
+                                onMapTouchStateChanged(anyPressed)
+                            }
+                        }
+                    }
+                } else Modifier
+            )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (hasGoogleKey && mountNativeMap) {
@@ -890,7 +904,7 @@ fun HingoliMapView(
                 val mapUiSettings = remember {
                     MapUiSettings(
                         myLocationButtonEnabled = false,
-                        zoomControlsEnabled = true,
+                        zoomControlsEnabled = false,
                         zoomGesturesEnabled = true,
                         scrollGesturesEnabled = true,
                         tiltGesturesEnabled = true,
@@ -1010,21 +1024,37 @@ fun HingoliMapView(
                         }
                     }
                     if (pickupPoint != null && (!pickupMatchesLiveGps || dropPoint != null)) {
+                        val pickupPinIcon = remember(density.density) {
+                            runCatching {
+                                BitmapDescriptorFactory.fromBitmap(
+                                    createCirclePinMarkerBitmap(android.graphics.Color.rgb(22, 163, 74), density.density)
+                                )
+                            }.getOrNull()
+                        }
                         Marker(
                             state = remember(pickupPoint.lat, pickupPoint.lng) {
                                 MarkerState(position = LatLng(pickupPoint.lat, pickupPoint.lng))
                             },
                             title = pickupPoint.label,
-                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+                            anchor = Offset(0.5f, 1.0f),
+                            icon = pickupPinIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
                         )
                     }
                     if (dropPoint != null) {
+                        val dropPinIcon = remember(density.density) {
+                            runCatching {
+                                BitmapDescriptorFactory.fromBitmap(
+                                    createCirclePinMarkerBitmap(android.graphics.Color.rgb(220, 38, 38), density.density)
+                                )
+                            }.getOrNull()
+                        }
                         Marker(
                             state = remember(dropPoint.lat, dropPoint.lng) {
                                 MarkerState(position = LatLng(dropPoint.lat, dropPoint.lng))
                             },
                             title = dropPoint.label,
-                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
+                            anchor = Offset(0.5f, 1.0f),
+                            icon = dropPinIcon ?: BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                         )
                     }
                     // Show ONLY real live captains from Firebase RTDB / DB (zero dummy vehicles!)
@@ -1311,47 +1341,10 @@ fun HingoliMapView(
                         }
                     }
 
-                    // Zoom In / Out Buttons on left edge for smooth map zoom control
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(mapContentPadding)
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clickable {
-                                    zoomFactor = (zoomFactor * 1.35f).coerceAtMost(4.5f)
-                                },
-                            shape = CircleShape,
-                            color = Color.White,
-                            shadowElevation = 3.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Add, contentDescription = "Zoom In", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clickable {
-                                    zoomFactor = (zoomFactor / 1.35f).coerceAtLeast(0.75f)
-                                },
-                            shape = CircleShape,
-                            color = Color.White,
-                            shadowElevation = 3.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Remove, contentDescription = "Zoom Out", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
                 }
             }
 
-            // Fixed Center Pin for Pan & Zoom Location Picking
+            // Fixed Center Pin for Pan & Zoom Location Picking (matches green/red circle pin style)
             if (enableCenterPinSelection) {
                 Box(
                     modifier = Modifier
@@ -1363,11 +1356,28 @@ fun HingoliMapView(
                         modifier = Modifier.offset(y = (-14).dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = "Center Pin",
-                            tint = centerPinColor,
-                            modifier = Modifier.size(36.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .padding(2.dp)
+                                .clip(CircleShape)
+                                .background(centerPinColor),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(10.dp)
+                                .background(Color(0xFF0F172A))
                         )
                     }
                 }
@@ -1598,6 +1608,50 @@ private fun createGoogleBlueDotBitmap(density: Float = 3f): android.graphics.Bit
     // Google Maps primary blue dot (#1A73E8)
     paint.color = android.graphics.Color.parseColor("#1A73E8")
     canvas.drawCircle(cx, cy, size * 0.17f, paint)
+    return bmp
+}
+
+private fun createCirclePinMarkerBitmap(fillColor: Int, density: Float = 3f): android.graphics.Bitmap {
+    val scale = (density / 3f).coerceIn(0.9f, 1.3f)
+    val w = (64f * scale).roundToInt().coerceAtLeast(48)
+    val h = (84f * scale).roundToInt().coerceAtLeast(62)
+    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.scale(w / 64f, h / 84f)
+
+    // Ground shadow dot
+    val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(65, 0, 0, 0)
+    }
+    c.drawOval(android.graphics.RectF(21f, 75f, 43f, 83f), shadow)
+
+    // Crisp dark stem
+    val stem = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(15, 23, 42)
+        strokeWidth = 6f
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    c.drawLine(32f, 44f, 32f, 78f, stem)
+
+    // Outer white ring
+    val white = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    val headShadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(45, 0, 0, 0)
+    }
+    c.drawCircle(32f, 29f, 23f, headShadow)
+    c.drawCircle(32f, 27f, 22f, white)
+
+    // Colored circle head (green pickup / red drop)
+    val head = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColor
+    }
+    c.drawCircle(32f, 27f, 18.5f, head)
+
+    // Inner white dot
+    c.drawCircle(32f, 27f, 7f, white)
+
     return bmp
 }
 
