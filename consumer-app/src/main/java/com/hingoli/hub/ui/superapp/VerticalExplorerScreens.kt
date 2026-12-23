@@ -1791,11 +1791,9 @@ fun CityTransportScreen(
                                         pickupPoint = spot
                                         pickupText = if (isMarathi) spot.labelMr else spot.label
                                         activeField = "drop"
-                                        activeSearchQuery = ""
                                     } else {
                                         dropPoint = spot
                                         dropText = if (isMarathi) spot.labelMr else spot.label
-                                        activeSearchQuery = ""
                                         isEditingSearch = false
                                         focusManager.clearFocus()
                                     }
