@@ -263,6 +263,7 @@ fun AccountScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                        val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.support
                         AccountRow(
                             icon = Icons.Default.ReceiptLong,
                             title = if (isMarathi) "माझे बुकिंग व ऑर्डर्स" else "My Bookings & Orders",
@@ -287,6 +288,7 @@ fun AccountScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                        val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.support
                         AccountRow(
                             icon = Icons.Default.Star,
                             title = if (isMarathi) "आम्हाला रेट करा" else "Rate Us",
@@ -368,7 +370,6 @@ fun AccountScreen(
                             }
                         )
                         HorizontalDivider(color = BorderLight)
-                        val supportCfg = com.hingoli.core.config.HingoliRemoteConfigStore.current.support
                         AccountRow(
                             icon = Icons.Default.Call,
                             title = if (isMarathi) "संपर्क: ${supportCfg.phone}" else "Call: ${supportCfg.phone}",
