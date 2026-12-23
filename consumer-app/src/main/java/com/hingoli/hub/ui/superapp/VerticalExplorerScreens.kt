@@ -305,7 +305,7 @@ fun CityTransportScreen(
     var activeField by remember { mutableStateOf("pickup") }
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
-    var selectedVehicleKey by remember { mutableStateOf("Auto") }
+    var selectedVehicleKey by remember { mutableStateOf("Bike") }
     val rideSettingsRemote = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.rideSettings
     val bikeFixedPax = rideSettingsRemote.bikeFixedPax.coerceAtLeast(1)
     val autoFixedPax = rideSettingsRemote.autoFixedPax.coerceAtLeast(1)

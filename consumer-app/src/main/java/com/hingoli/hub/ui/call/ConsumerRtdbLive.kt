@@ -22,7 +22,8 @@ import kotlin.coroutines.resume
  */
 object ConsumerRtdbLive {
     private const val ROOT = "hc_live"
-    private const val CAPTAIN_STALE_MS = 5 * 60 * 1000L
+    // Rely on explicit OFFLINE removal from /hc_live/captains/{partnerId}; only expire orphaned pins after 24h.
+    private const val CAPTAIN_STALE_MS = 24 * 60 * 60 * 1000L
 
     @Volatile
     private var lastAuthUid: String = ""

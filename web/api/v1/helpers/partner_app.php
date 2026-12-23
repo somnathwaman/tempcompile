@@ -1906,7 +1906,7 @@ function hc_partner_online_captains(): void {
             WHERE is_online = 1
               AND role IN ('bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver')
               AND phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9000000011','9999999999','9595340264','9595340265')
-              AND (last_loc_at IS NOT NULL AND last_loc_at >= DATE_SUB(NOW(), INTERVAL 30 MINUTE))";
+              AND last_lat IS NOT NULL AND last_lng IS NOT NULL";
     $params = [];
     if ($type && isset($aliasMap[$type])) {
         $sql .= " AND role = ?";
