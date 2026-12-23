@@ -73,6 +73,7 @@ class RiderLocationService : Service() {
     private var lastRtdbLat: Double = Double.NaN
     private var lastRtdbLng: Double = Double.NaN
     private var lastRtdbAtMs: Long = 0L
+    private var lastValidHeading: Float = 0f
 
     override fun onCreate() {
         super.onCreate()
@@ -226,6 +227,11 @@ class RiderLocationService : Service() {
 
         val now = System.currentTimeMillis()
 
+        if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed >= 0.8f)) {
+            lastValidHeading = ((loc.bearing % 360f) + 360f) % 360f
+        }
+        val headingToSend = lastValidHeading
+
         // 1. Public RTDB captain pin ONLY when switched ONLINE (never expose switched-OFF riders!)
         if (isOnline) {
             val rtdbIntervalMs = if (onActiveRide) 5_000L else 30_000L
@@ -243,7 +249,8 @@ class RiderLocationService : Service() {
                             vehicleType = vehicleType,
                             rating = rating,
                             lat = lat,
-                            lng = lng
+                            lng = lng,
+                            heading = headingToSend
                         )
                     }
                 }

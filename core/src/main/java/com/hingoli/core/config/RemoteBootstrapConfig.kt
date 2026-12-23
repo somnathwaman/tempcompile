@@ -15,6 +15,7 @@ data class RemoteBootstrapData(
     @SerializedName("ride_settings") val rideSettings: RemoteRideSettingsConfig = RemoteRideSettingsConfig(),
     @SerializedName("print_settings") val printSettings: RemotePrintSettingsConfig = RemotePrintSettingsConfig(),
     @SerializedName("app_settings") val appSettings: RemoteAppSettingsConfig = RemoteAppSettingsConfig(),
+    @SerializedName("rapido_settings") val rapidoSettings: RemoteRapidoSettingsConfig = RemoteRapidoSettingsConfig(),
     @SerializedName("support") val support: RemoteSupportConfig = RemoteSupportConfig(),
     @SerializedName("monetization") val monetization: RemoteMonetizationConfig = RemoteMonetizationConfig(),
     @SerializedName("assets") val assets: RemoteAssetsConfig = RemoteAssetsConfig(),
@@ -119,6 +120,23 @@ data class RemoteAppSettingsConfig(
     @SerializedName("banner_cache_hours") val bannerCacheHours: Int = 24,
     @SerializedName("memory_cache_mins") val memoryCacheMins: Int = 30,
     @SerializedName("silent_refresh_mins") val silentRefreshMins: Int = 2
+)
+
+data class RemoteTagItem(
+    @SerializedName("key") val key: String = "",
+    @SerializedName("en") val en: String = "",
+    @SerializedName("mr") val mr: String = ""
+)
+
+data class RemoteRapidoSettingsConfig(
+    @SerializedName("glide_duration_ms") val glideDurationMs: Int = 1600,
+    @SerializedName("free_wait_seconds") val freeWaitSeconds: Int = 180,
+    @SerializedName("retry_tip_options_inr") val retryTipOptionsInr: List<Int> = emptyList(),
+    @SerializedName("sos_phone_key") val sosPhoneKey: String = "police",
+    @SerializedName("share_base_url") val shareBaseUrl: String = "",
+    @SerializedName("customer_cancel_reasons") val customerCancelReasons: List<RemoteCancelReason> = emptyList(),
+    @SerializedName("rating_tags") val ratingTags: List<RemoteTagItem> = emptyList(),
+    @SerializedName("quick_reply_chips") val quickReplyChips: List<RemoteCancelReason> = emptyList()
 )
 
 data class RemoteSupportConfig(

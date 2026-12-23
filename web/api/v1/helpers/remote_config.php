@@ -311,6 +311,31 @@ function handleRemoteConfigBootstrap(string $method): void {
         'silent_refresh_mins' => 2,
     ];
 
+    $defaultRapidoSettings = [
+        'glide_duration_ms' => 1600,
+        'free_wait_seconds' => 180,
+        'retry_tip_options_inr' => [10, 20, 30],
+        'sos_phone_key' => 'police',
+        'share_base_url' => 'https://hingoliconnect.in/api/v1/rides/track/',
+        'customer_cancel_reasons' => [
+            ['en' => 'Captain is taking too long', 'mr' => 'ड्रायव्हरला खूप उशीर होत आहे'],
+            ['en' => 'Changed my mind / plan', 'mr' => 'माझा प्लॅन बदलला'],
+            ['en' => 'Wrong pickup location', 'mr' => 'चुकीचे पिकअप ठिकाण'],
+            ['en' => 'Booked another ride', 'mr' => 'दुसरी गाडी बुक केली'],
+        ],
+        'rating_tags' => [
+            ['key' => 'fast', 'en' => 'Fast Pickup', 'mr' => 'वेळेवर पिकअप'],
+            ['key' => 'polite', 'en' => 'Polite', 'mr' => 'नम्र वागणूक'],
+            ['key' => 'safe', 'en' => 'Safe Driving', 'mr' => 'सुरक्षित प्रवास'],
+            ['key' => 'clean', 'en' => 'Clean Vehicle', 'mr' => 'स्वच्छ वाहन'],
+        ],
+        'quick_reply_chips' => [
+            ['en' => "I'm at the pickup spot", 'mr' => 'मी पिकअप ठिकाणी आहे'],
+            ['en' => 'Coming in 2 minutes', 'mr' => '२ मिनिटांत येतोय'],
+            ['en' => 'Please call me', 'mr' => 'कृपया मला कॉल करा'],
+        ],
+    ];
+
     $defaultBazaarIcons = [
         'grocery' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_grocery.webp',
         'mobile' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_mobile.webp',
@@ -367,6 +392,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'ride_settings' => hc_decode_json_array((string)($cfg['ride_settings_json'] ?? ''), $defaultRideSettings),
         'print_settings' => hc_decode_json_array((string)($cfg['print_settings_json'] ?? ''), $defaultPrintSettings),
         'app_settings' => hc_decode_json_array((string)($cfg['app_settings_json'] ?? ''), $defaultAppSettings),
+        'rapido_settings' => hc_decode_json_array((string)($cfg['rapido_settings_json'] ?? ''), $defaultRapidoSettings),
         'support' => [
             'phone' => (string)($cfg['support_phone'] ?? '02456796460'),
             'whatsapp' => (string)($cfg['support_whatsapp'] ?? '+912456796460'),

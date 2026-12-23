@@ -823,10 +823,30 @@ fun CityTransportScreen(
                                 point = HingoliGeoPoint(c.lat, c.lng, c.name),
                                 isAuto = c.role == "auto_rider" || c.role == "captain_auto",
                                 isBike = c.role == "bike_rider" || c.role == "captain_bike",
-                                headingDeg = 0f,
+                                headingDeg = c.heading,
                                 label = c.businessName?.ifBlank { c.name } ?: c.name,
                                 etaLabel = "Live • ${c.vehicleType ?: c.role.removePrefix("captain_").removeSuffix("_rider").removeSuffix("_driver").uppercase()} ★${c.rating}"
                             )
+                        }
+                    }
+                    // Live Captain -> Pickup approach route when ride is accepted
+                    var captainApproachPoints by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
+                    val activeRideForMap = uiState.activeRideBooking
+                    val assignedCapForMap = remember(activeRideForMap?.assignedPartnerId, uiState.onlineCaptains) {
+                        val pid = activeRideForMap?.assignedPartnerId ?: return@remember null
+                        uiState.onlineCaptains.firstOrNull { it.partnerId == pid }
+                    }
+                    LaunchedEffect(activeRideForMap?.status, assignedCapForMap?.lat, assignedCapForMap?.lng, pickupPoint.lat, pickupPoint.lng) {
+                        if (activeRideForMap?.status == "accepted" && assignedCapForMap != null) {
+                            val r = runCatching {
+                                fetchRoadRoute(
+                                    HingoliGeoPoint(assignedCapForMap.lat, assignedCapForMap.lng, "Captain"),
+                                    pickupPoint
+                                )
+                            }.getOrNull()
+                            captainApproachPoints = r?.points.orEmpty()
+                        } else {
+                            captainApproachPoints = emptyList()
                         }
                     }
                     HingoliMapView(
@@ -835,6 +855,7 @@ fun CityTransportScreen(
                         pickupPoint = pickupPoint,
                         dropPoint = dropPoint,
                         routePoints = routePoints,
+                        captainApproachPoints = captainApproachPoints,
                         temporaryFocusPickup = temporaryFocusPickup,
                         focusTrigger = gpsFocusNonce,
                         liveUserLocation = liveGpsPoint,
@@ -1207,6 +1228,28 @@ fun CityTransportScreen(
                                     },
                                     onCancelWithReason = { reason ->
                                         viewModel.cancelActiveRideBooking(currentRide.bookingId, reason)
+                                    },
+                                    onShareLiveRide = {
+                                        viewModel.shareActiveRideBooking(currentRide.bookingId) { shareUrl ->
+                                            val msg = if (isMarathi) {
+                                                "हिंगोली कनेक्ट — माझी लाईव्ह राईड ट्रॅक करा:\n$shareUrl"
+                                            } else {
+                                                "Track my live Hingoli Connect ride:\n$shareUrl"
+                                            }
+                                            runCatching {
+                                                val send = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_TEXT, msg)
+                                                }
+                                                context.startActivity(Intent.createChooser(send, "Share Ride"))
+                                            }
+                                        }
+                                    },
+                                    onBoostTip = { addTip ->
+                                        viewModel.boostActiveRideTip(currentRide.bookingId, addTip)
+                                    },
+                                    onRateRide = { stars, tags, tip, done ->
+                                        viewModel.rateActiveRideBooking(currentRide.bookingId, stars, tags, tip, done)
                                     },
                                     onDismissOrBookAgain = {
                                         viewModel.clearActiveRideBooking()
@@ -1670,19 +1713,25 @@ private fun InlineRideBookingStatusView(
     isMarathi: Boolean,
     onCallDriver: (String) -> Unit,
     onCancelWithReason: (String) -> Unit,
+    onShareLiveRide: () -> Unit = {},
+    onBoostTip: (Double) -> Unit = {},
+    onRateRide: (Int, List<String>, Double, () -> Unit) -> Unit = { _, _, _, d -> d() },
     onDismissOrBookAgain: () -> Unit
 ) {
+    val context = LocalContext.current
+    val remoteCfg = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value
+    val rapidoCfg = remoteCfg.rapidoSettings
     var showCancelDialog by remember(ride.bookingId) { mutableStateOf(false) }
 
     if (showCancelDialog) {
-        val reasons = listOf(
-            Triple("Booked by mistake", "चुकून बुक झाले", Icons.Default.Replay),
-            Triple("Driver taking too long", "ड्रायव्हरला खूप वेळ लागत आहे", Icons.Default.Schedule),
-            Triple("Changed my plan", "माझा प्लॅन बदलला", Icons.Default.EventBusy),
-            Triple("Wrong pickup / drop", "चुकीचे पिकअप / ड्रॉप ठिकाण", Icons.Default.WrongLocation),
-            Triple("Driver asked to cancel", "ड्रायव्हरने रद्द करण्यास सांगितले", Icons.Default.PhoneDisabled),
-            Triple("Other", "इतर कारण", Icons.Default.EditNote)
-        )
+        val iconPool = listOf(Icons.Default.Schedule, Icons.Default.EventBusy, Icons.Default.WrongLocation, Icons.Default.Replay)
+        val reasons = if (rapidoCfg.customerCancelReasons.isNotEmpty()) {
+            rapidoCfg.customerCancelReasons.mapIndexed { idx, r ->
+                Triple(r.en, r.mr.ifBlank { r.en }, iconPool[idx % iconPool.size])
+            }
+        } else {
+            listOf(Triple("Changed my plan", "माझा प्लॅन बदलला", Icons.Default.EventBusy))
+        }
         var selectedReason by remember { mutableStateOf(reasons.first().first) }
         var customNote by remember { mutableStateOf("") }
         val isStarted = ride.status == "in_progress"
@@ -2229,6 +2278,90 @@ private fun InlineRideBookingStatusView(
                         }
                     }
 
+                    // Server-driven Safety Bar (SOS + Share Live Ride) + Quick-Reply SMS chips
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFEF2F2),
+                            border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    val sosPh = remoteCfg.helplinePhone(rapidoCfg.sosPhoneKey).ifBlank { remoteCfg.helplinePhone("police") }
+                                    if (sosPh.isNotBlank()) {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$sosPh"))) }
+                                    }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.WarningAmber, contentDescription = "SOS", tint = Color(0xFFDC2626), modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("SOS", color = Color(0xFFDC2626), fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFEFF6FF),
+                            border = BorderStroke(1.dp, Color(0xFF93C5FD)),
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .clickable { onShareLiveRide() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = "Share Ride", tint = Color(0xFF1D4ED8), modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (isMarathi) "लाईव्ह ट्रॅक शेअर" else "Share Live Ride",
+                                    color = Color(0xFF1D4ED8),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    if (rapidoCfg.quickReplyChips.isNotEmpty() && !ride.driverPhone.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rapidoCfg.quickReplyChips.forEach { chip ->
+                                val txt = if (isMarathi) chip.mr.ifBlank { chip.en } else chip.en
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFFF1F5F9),
+                                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                    modifier = Modifier.clickable {
+                                        val digits = ride.driverPhone.filter { it.isDigit() }.takeLast(10)
+                                        val url = "https://wa.me/91$digits?text=${Uri.encode(txt)}"
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    }
+                                ) {
+                                    Text(
+                                        text = txt,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF334155),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Compact Pickup -> Drop & Outlined Cancel Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2264,6 +2397,10 @@ private fun InlineRideBookingStatusView(
 
         "completed" -> {
             val scalePop = remember(ride.bookingId) { Animatable(0.4f) }
+            var selectedStars by remember(ride.bookingId) { mutableIntStateOf(5) }
+            var selectedTags by remember(ride.bookingId) { mutableStateOf(setOf<String>()) }
+            var selectedTip by remember(ride.bookingId) { mutableDoubleStateOf(ride.tipAmount) }
+            var rated by remember(ride.bookingId) { mutableStateOf(false) }
             LaunchedEffect(ride.bookingId) {
                 scalePop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
             }
@@ -2274,17 +2411,17 @@ private fun InlineRideBookingStatusView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = StatusSuccess,
-                        modifier = Modifier.size(54.dp).scale(scalePop.value)
+                        modifier = Modifier.size(48.dp).scale(scalePop.value)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                     }
                     Text(
@@ -2294,22 +2431,99 @@ private fun InlineRideBookingStatusView(
                         color = Color(0xFF14532D)
                     )
                     Text(
-                        text = "₹${ride.estimatedAmount.toInt()} • ${ride.dropLocation ?: ""}",
+                        text = "₹${(ride.estimatedAmount + selectedTip).toInt()} • ${ride.dropLocation ?: ""}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF166534)
                     )
-                    Button(
-                        onClick = onDismissOrBookAgain,
-                        colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp)
-                    ) {
-                        Text(
-                            text = if (isMarathi) "नवीन राईड बुक करा" else "Book New Ride",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                    if (!rated && ride.assignedPartnerId != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (1..5).forEach { star ->
+                                Icon(
+                                    imageVector = if (star <= selectedStars) Icons.Default.Star else Icons.Default.StarBorder,
+                                    contentDescription = "$star stars",
+                                    tint = if (star <= selectedStars) Color(0xFFF59E0B) else Color(0xFF94A3B8),
+                                    modifier = Modifier.size(30.dp).clickable { selectedStars = star }
+                                )
+                            }
+                        }
+                        if (rapidoCfg.ratingTags.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rapidoCfg.ratingTags.forEach { tag ->
+                                    val active = tag.key in selectedTags
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) Color(0xFF166534) else Color.White,
+                                        border = BorderStroke(1.dp, if (active) Color(0xFF166534) else Color(0xFF86EFAC)),
+                                        modifier = Modifier.clickable {
+                                            selectedTags = if (active) selectedTags - tag.key else selectedTags + tag.key
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (isMarathi) tag.mr.ifBlank { tag.en } else tag.en,
+                                            color = if (active) Color.White else Color(0xFF166534),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (rapidoCfg.retryTipOptionsInr.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rapidoCfg.retryTipOptionsInr.forEach { amt ->
+                                    val act = selectedTip.toInt() == amt
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (act) Color(0xFFFACC15) else Color.White,
+                                        border = BorderStroke(1.dp, Color(0xFFEAB308)),
+                                        modifier = Modifier.clickable { selectedTip = if (act) 0.0 else amt.toDouble() }
+                                    ) {
+                                        Text(
+                                            text = "+₹$amt ${if (isMarathi) "टिप" else "Tip"}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF0F172A),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                onRateRide(selectedStars, selectedTags.toList(), selectedTip) {
+                                    rated = true
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) {
+                            Text(
+                                text = if (isMarathi) "रेटिंग सबमिट करा" else "Submit Rating",
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onDismissOrBookAgain,
+                            colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) {
+                            Text(
+                                text = if (isMarathi) "नवीन राईड बुक करा" else "Book New Ride",
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
@@ -2334,11 +2548,31 @@ private fun InlineRideBookingStatusView(
                         color = Color(0xFF991B1B)
                     )
                     Text(
-                        text = if (isMarathi) "कृपया पुन्हा बुक करून प्रयत्न करा." else "Please tap below to notify nearby drivers again.",
+                        text = if (isMarathi) "जलद राईडसाठी खालीलपैकी अतिरिक्त टिप जोडा किंवा पुन्हा प्रयत्न करा." else "Add an optional tip boost to attract nearby captains faster:",
                         fontSize = 12.sp,
                         color = Color(0xFF7F1D1D),
                         textAlign = TextAlign.Center
                     )
+                    if (rapidoCfg.retryTipOptionsInr.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rapidoCfg.retryTipOptionsInr.forEach { amt ->
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFFFACC15),
+                                    border = BorderStroke(1.dp, Color(0xFFCA8A04)),
+                                    modifier = Modifier.clickable { onBoostTip(amt.toDouble()) }
+                                ) {
+                                    Text(
+                                        text = "+₹$amt",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF0F172A),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Button(
                         onClick = onDismissOrBookAgain,
                         colors = ButtonDefaults.buttonColors(containerColor = PravasThemeColor),

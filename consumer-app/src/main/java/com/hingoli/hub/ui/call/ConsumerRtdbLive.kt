@@ -128,6 +128,7 @@ object ConsumerRtdbLive {
                     val role = child.child("role").value as? String ?: "auto_rider"
                     val vehicleType = child.child("vehicle_type").value as? String
                     val rating = (child.child("rating").value as? Number)?.toDouble() ?: 4.8
+                    val heading = (child.child("heading").value as? Number)?.toFloat() ?: 0f
                     out.add(
                         LiveCaptainDto(
                             partnerId = pid,
@@ -136,7 +137,8 @@ object ConsumerRtdbLive {
                             vehicleType = vehicleType,
                             lat = lat,
                             lng = lng,
-                            rating = rating
+                            rating = rating,
+                            heading = heading
                         )
                     )
                 }

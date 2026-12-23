@@ -146,6 +146,9 @@ function hingoli_format_booking(array $b): array {
         'distance_km' => isset($b['distance_km']) && $b['distance_km'] !== null ? (float)$b['distance_km'] : null,
         'offer_expires_at' => $b['offer_expires_at'] ?? null,
         'estimated_amount' => (float)$b['estimated_amount'],
+        'tip_amount' => isset($b['tip_amount']) ? (float)$b['tip_amount'] : 0.0,
+        'cancel_reason' => $b['cancel_reason'] ?? null,
+        'arrived_at' => $b['arrived_at'] ?? null,
         'payment_mode' => $b['payment_mode'],
         'status' => $b['status'],
         'notes' => $b['notes'],
@@ -428,6 +431,53 @@ function handleRideFares(string $method, array $subSegments = []): void {
         return;
     }
 
+    if ($method === 'GET' && $action === 'track' && !empty($subSegments[1])) {
+        $token = preg_replace('/[^a-zA-Z0-9]/', '', (string)$subSegments[1]);
+        $stmt = $db->prepare("
+            SELECT sb.booking_id, sb.status, sb.vehicle_type, sb.pickup_location, sb.drop_location,
+                   sb.pickup_lat, sb.pickup_lng, sb.drop_lat, sb.drop_lng, sb.estimated_amount, sb.tip_amount,
+                   p.name AS driver_name, p.vehicle_number, p.last_lat AS driver_lat, p.last_lng AS driver_lng, p.rating AS driver_rating
+            FROM ride_share_tokens rst
+            JOIN service_bookings sb ON sb.booking_id = rst.booking_id
+            LEFT JOIN partner_profiles p ON p.partner_id = sb.assigned_partner_id
+            WHERE rst.token = ? AND rst.expires_at >= NOW()
+            LIMIT 1
+        ");
+        $stmt->execute([$token]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (($_GET['format'] ?? '') === 'json') {
+            if (!$row) errorResponse('Tracking link expired or invalid', 404);
+            successResponse($row);
+            return;
+        }
+        header('Content-Type: text/html; charset=utf-8');
+        if (!$row) {
+            http_response_code(404);
+            echo '<!doctype html><html><body style="font-family:sans-serif;text-align:center;padding:48px"><h2>Link expired</h2><p>This Hingoli Connect ride tracking link is no longer active.</p></body></html>';
+            exit;
+        }
+        $dLat = htmlspecialchars((string)($row['driver_lat'] ?? $row['pickup_lat'] ?? 19.7157), ENT_QUOTES);
+        $dLng = htmlspecialchars((string)($row['driver_lng'] ?? $row['pickup_lng'] ?? 77.1494), ENT_QUOTES);
+        $stLabel = htmlspecialchars(strtoupper(str_replace('_', ' ', (string)$row['status'])), ENT_QUOTES);
+        $driver = htmlspecialchars((string)($row['driver_name'] ?: 'Assigning captain...'), ENT_QUOTES);
+        $veh = htmlspecialchars(trim(((string)($row['vehicle_type'] ?? '')) . ' ' . ((string)($row['vehicle_number'] ?? ''))), ENT_QUOTES);
+        $pickup = htmlspecialchars((string)($row['pickup_location'] ?? ''), ENT_QUOTES);
+        $drop = htmlspecialchars((string)($row['drop_location'] ?? ''), ENT_QUOTES);
+        $mapUrl = "https://www.google.com/maps/search/?api=1&query={$dLat},{$dLng}";
+        echo "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Hingoli Connect — Live Ride</title></head>"
+            . "<body style='margin:0;background:#F1F5F9;font-family:system-ui,-apple-system,sans-serif;color:#0F172A;padding:16px'>"
+            . "<div style='max-width:440px;margin:0 auto;background:#fff;border-radius:16px;padding:20px;box-shadow:0 4px 16px rgba(15,23,42,.08)'>"
+            . "<div style='display:flex;justify-content:space-between;align-items:center'><strong>Hingoli Connect Live</strong><span id='st' style='background:#DBEAFE;color:#1E40AF;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700'>{$stLabel}</span></div>"
+            . "<p style='margin:14px 0 4px;font-size:13px;color:#64748B'>Captain</p><div id='drv' style='font-size:17px;font-weight:700'>{$driver}</div><div id='veh' style='font-size:13px;color:#475569'>{$veh}</div>"
+            . "<hr style='border:0;border-top:1px solid #E2E8F0;margin:14px 0'>"
+            . "<div style='font-size:13px;margin-bottom:6px'>🟢 <b>Pickup:</b> {$pickup}</div>"
+            . "<div style='font-size:13px;margin-bottom:16px'>🔴 <b>Drop:</b> {$drop}</div>"
+            . "<a id='ml' href='{$mapUrl}' target='_blank' style='display:block;text-align:center;background:#116DB6;color:#fff;text-decoration:none;padding:13px;border-radius:12px;font-weight:700'>Open Live Location in Google Maps</a>"
+            . "<p style='text-align:center;font-size:11px;color:#94A3B8;margin-top:12px'>Auto-updates every 5 seconds</p></div>"
+            . "<script>setInterval(async()=>{try{const r=await fetch('?format=json');if(!r.ok)return;const j=await r.json();const d=j.data;if(!d)return;document.getElementById('st').textContent=(d.status||'').toUpperCase().replace(/_/g,' ');if(d.driver_name)document.getElementById('drv').textContent=d.driver_name;document.getElementById('veh').textContent=((d.vehicle_type||'')+' '+(d.vehicle_number||'')).trim();const lt=d.driver_lat||d.pickup_lat,lg=d.driver_lng||d.pickup_lng;if(lt&&lg)document.getElementById('ml').href='https://www.google.com/maps/search/?api=1&query='+lt+','+lg;}catch(e){}},5000);</script></body></html>";
+        exit;
+    }
+
     errorResponse('Ride fare endpoint not found', 404);
 }
 
@@ -435,6 +485,90 @@ function handleBookings(string $method, array $subSegments = []): void {
     $db = getDB();
     $subId = $subSegments[0] ?? '';
     $subAction = $subSegments[1] ?? '';
+
+    if ($method === 'POST' && ctype_digit($subId) && $subAction === 'rate') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
+        $bid = (int)$subId;
+        $body = getJsonBody();
+        $rating = max(1, min(5, (int)($body['rating'] ?? 5)));
+        $tip = max(0.0, min(500.0, (float)($body['tip_amount'] ?? 0)));
+        $comment = mb_substr(trim((string)($body['comment'] ?? '')), 0, 280);
+        $tags = is_array($body['tags'] ?? null) ? array_values(array_slice(array_map('strval', $body['tags']), 0, 8)) : [];
+        $stmt = $db->prepare("SELECT booking_id, user_id, assigned_partner_id, status FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $stmt->execute([$bid]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) errorResponse('Booking not found', 404);
+        if ((int)$row['user_id'] !== $uid) errorResponse('Not authorized', 403);
+        $pid = (int)($row['assigned_partner_id'] ?? 0);
+        if ($pid <= 0) errorResponse('No captain assigned', 400);
+        $db->prepare("
+            INSERT INTO ride_ratings (booking_id, user_id, partner_id, rating, tags_json, tip_amount, comment)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE rating = VALUES(rating), tags_json = VALUES(tags_json), tip_amount = VALUES(tip_amount), comment = VALUES(comment)
+        ")->execute([$bid, $uid, $pid, $rating, json_encode($tags, JSON_UNESCAPED_UNICODE), $tip, $comment]);
+        if ($tip > 0) {
+            $db->prepare("UPDATE service_bookings SET tip_amount = GREATEST(tip_amount, ?) WHERE booking_id = ?")->execute([$tip, $bid]);
+        }
+        $avg = (float)$db->query("SELECT COALESCE(AVG(rating), 4.8) FROM ride_ratings WHERE partner_id = $pid")->fetchColumn();
+        $db->prepare("UPDATE partner_profiles SET rating = ? WHERE partner_id = ?")->execute([round($avg, 2), $pid]);
+        successResponse(['booking_id' => $bid, 'rating' => $rating, 'tip_amount' => $tip, 'partner_rating' => round($avg, 2)], 'Thank you for rating!');
+        return;
+    }
+
+    if ($method === 'POST' && ctype_digit($subId) && $subAction === 'share') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
+        $bid = (int)$subId;
+        $stmt = $db->prepare("SELECT booking_id, user_id FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $stmt->execute([$bid]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) errorResponse('Booking not found', 404);
+        if ((int)$row['user_id'] !== $uid) errorResponse('Not authorized', 403);
+        $ex = $db->prepare("SELECT token FROM ride_share_tokens WHERE booking_id = ? AND expires_at >= NOW() LIMIT 1");
+        $ex->execute([$bid]);
+        $tok = (string)($ex->fetchColumn() ?: '');
+        if ($tok === '') {
+            $tok = bin2hex(random_bytes(16));
+            $db->prepare("
+                INSERT INTO ride_share_tokens (booking_id, token, expires_at)
+                VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 6 HOUR))
+                ON DUPLICATE KEY UPDATE token = VALUES(token), expires_at = VALUES(expires_at)
+            ")->execute([$bid, $tok]);
+        }
+        $url = 'https://hingoliconnect.in/api/v1/rides/track/' . $tok;
+        successResponse(['token' => $tok, 'share_url' => $url]);
+        return;
+    }
+
+    if ($method === 'POST' && ctype_digit($subId) && $subAction === 'boost-tip') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
+        $bid = (int)$subId;
+        $body = getJsonBody();
+        $addTip = max(0.0, min(200.0, (float)($body['tip_amount'] ?? 10)));
+        $stmt = $db->prepare("SELECT booking_id, user_id, vehicle_category, estimated_amount, tip_amount, assigned_partner_id, status FROM service_bookings WHERE booking_id = ? LIMIT 1");
+        $stmt->execute([$bid]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) errorResponse('Booking not found', 404);
+        if ((int)$row['user_id'] !== $uid) errorResponse('Not authorized', 403);
+        if (!empty($row['assigned_partner_id'])) errorResponse('Ride already accepted', 400);
+        $newTip = (float)($row['tip_amount'] ?? 0) + $addTip;
+        $db->prepare("UPDATE service_bookings SET status = 'pending', tip_amount = ?, offer_expires_at = DATE_ADD(NOW(), INTERVAL 90 SECOND) WHERE booking_id = ?")
+            ->execute([$newTip, $bid]);
+        if (function_exists('hc_rtdb_sync_ride')) {
+            hc_rtdb_sync_ride($bid, ['booking_id' => $bid, 'user_id' => (string)$uid, 'assigned_partner_id' => '0', 'status' => 'pending']);
+        }
+        if (function_exists('hc_rtdb_sync_ride_offer') && !empty($row['vehicle_category'])) {
+            hc_rtdb_sync_ride_offer((string)$row['vehicle_category'], $bid, [
+                'booking_id' => $bid,
+                'fare' => (float)$row['estimated_amount'] + $newTip,
+                'created_at_ms' => (int)(microtime(true) * 1000),
+            ]);
+        }
+        successResponse(['booking_id' => $bid, 'tip_amount' => $newTip, 'status' => 'pending'], 'Tip added — searching nearby captains!');
+        return;
+    }
 
     if ($method === 'POST' && ctype_digit($subId) && $subAction === 'cancel') {
         $authUser = requireAuth();
@@ -455,8 +589,8 @@ function handleBookings(string $method, array $subSegments = []): void {
         }
         $prevStatus = (string)$row['status'];
         $noteSuffix = ' | Cancelled by customer (' . $prevStatus . '): ' . substr($reason, 0, 140);
-        $db->prepare("UPDATE service_bookings SET status = 'cancelled', notes = CONCAT(COALESCE(notes,''), ?) WHERE booking_id = ?")
-            ->execute([$noteSuffix, $bid]);
+        $db->prepare("UPDATE service_bookings SET status = 'cancelled', cancel_reason = ?, notes = CONCAT(COALESCE(notes,''), ?) WHERE booking_id = ?")
+            ->execute([mb_substr($reason, 0, 160), $noteSuffix, $bid]);
 
         // Notify assigned driver immediately via FCM HTTP v1 push + dismiss ride permanently for them
         if (function_exists('hc_rtdb_sync_ride')) {

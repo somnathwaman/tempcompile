@@ -52,6 +52,16 @@
 
 ## 4. Milestone History
 
+### Milestone 29: Server-Driven Rapido Parity — Live Bearing, Smooth Glide, Approach Route, SOS, Share Live Track, Ratings & Tip Boost (2026-12-23)
+- **Migration `037_rapido_parity_features.sql` (live on `hingoliconnect_v1`):** Added `ride_ratings`, `ride_share_tokens`, and `service_bookings.{cancel_reason,tip_amount,arrived_at}`.
+- **Server-Driven Config & APIs (`remote_config.php`, `super_app.php`, deployed & verified HTTP 200):**
+  - Added `app_config.rapido_settings_json` exposed in `GET /api/v1/config/bootstrap` (`glide_duration_ms`, `free_wait_seconds`, `retry_tip_options_inr`, `sos_phone_key`, `share_base_url`, bilingual `customer_cancel_reasons`, `rating_tags`, `quick_reply_chips`).
+  - Added `POST /bookings/{id}/rate` (updates `partner_profiles.rating` avg + `tip_amount`), `POST /bookings/{id}/share`, `POST /bookings/{id}/boost-tip` (re-opens offer window 90s + RTDB broadcast), `cancel_reason` persistence on cancel, and public `GET /rides/track/{token}` live auto-refreshing tracking page.
+- **Android (`:core`, `:partner-app`, `:consumer-app`):**
+  - Partner pushes real GPS `heading` (`bearing`) to RTDB `/hc_live/captains/{pid}` (`PartnerRtdbLive.kt`, `RiderLocationService.kt`).
+  - Consumer reads `heading` (`ConsumerRtdbLive.kt`), animates smooth double-precision `LatLng` + shortest-arc rotation glide over server `glide_duration_ms`, draws live **Captain → Pickup** green approach route (`HingoliMapComponents.kt`).
+  - `VerticalExplorerScreens.kt` + `SuperAppViewModel.kt` + `ApiService.kt`: server-driven cancel reasons, **SOS** button, **Share Live Ride** link, **Quick-Reply** chips, **Post-Ride Star Rating + Tags + Tip**, and **Expired-Ride Tip-Boost Retry** chips.
+
 ### Milestone 28: Bike Default Selection, Persistent Rider Visibility & 24/7 Play-Safe Foreground Location Service (2026-12-23)
 - **Consumer App (`166cb1d`):** Default ride vehicle changed from `Auto` to `Bike` (`VerticalExplorerScreens.kt`); RTDB captain visibility window raised from `5m` to `24h` (`ConsumerRtdbLive.kt`) relying on explicit removal on toggle-OFF.
 - **Backend (`partner_app.php`, live verified):** Removed broken `30m` `last_loc_at` cutoff on `GET /api/v1/partner/captains/online` (returns all `6` online riders including `#31 prafulla Gayakwad` `bike_rider`); `hc_partner_update_location` already updates MySQL `partner_profiles` 24/7 while syncing public RTDB `/hc_live/captains/{id}` ONLY when `is_online = 1`.

@@ -54,10 +54,12 @@ object PartnerRtdbLive {
         vehicleType: String?,
         rating: Double,
         lat: Double,
-        lng: Double
+        lng: Double,
+        heading: Float = 0f
     ) {
         if (partnerId <= 0L || !isSignedIn()) return
         runCatching {
+            val normHeading = ((heading % 360f) + 360f) % 360f
             val payload = mapOf(
                 "partner_id" to partnerId,
                 "role" to role,
@@ -65,6 +67,7 @@ object PartnerRtdbLive {
                 "rating" to rating,
                 "lat" to lat,
                 "lng" to lng,
+                "heading" to normHeading,
                 "updated_at" to System.currentTimeMillis()
             )
             db().getReference("$ROOT/captains/$partnerId").setValue(payload)

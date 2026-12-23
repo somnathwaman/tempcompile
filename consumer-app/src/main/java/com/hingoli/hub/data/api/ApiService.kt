@@ -562,6 +562,23 @@ interface ApiService {
         @Body body: Map<String, String> = emptyMap()
     ): Response<ApiResponse<Map<String, Any>>>
 
+    @POST("bookings/{id}/rate")
+    suspend fun rateRideBooking(
+        @Path("id") bookingId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("bookings/{id}/share")
+    suspend fun shareRideBooking(
+        @Path("id") bookingId: Long
+    ): Response<ApiResponse<Map<String, String>>>
+
+    @POST("bookings/{id}/boost-tip")
+    suspend fun boostRideTip(
+        @Path("id") bookingId: Long,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @GET("chat/threads")
     suspend fun getCustomerChatThreads(
         @Query("role") role: String = "customer",

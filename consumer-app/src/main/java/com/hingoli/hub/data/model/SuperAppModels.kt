@@ -77,6 +77,9 @@ data class ServiceBooking(
     @SerializedName("drop_lng") val dropLng: Double? = null,
     @SerializedName("distance_km") val distanceKm: Double? = null,
     @SerializedName("estimated_amount") val estimatedAmount: Double = 0.0,
+    @SerializedName("tip_amount") val tipAmount: Double = 0.0,
+    @SerializedName("cancel_reason") val cancelReason: String? = null,
+    @SerializedName("arrived_at") val arrivedAt: String? = null,
     @SerializedName("payment_mode") val paymentMode: String = "pay_after_service",
     val status: String = "confirmed",
     val notes: String? = null,
@@ -145,7 +148,8 @@ data class LiveCaptainDto(
     @SerializedName("vehicle_number") val vehicleNumber: String? = null,
     val lat: Double = 19.7173,
     val lng: Double = 77.1489,
-    val rating: Double = 4.8
+    val rating: Double = 4.8,
+    val heading: Float = 0f
 )
 
 data class CallModeResponse(

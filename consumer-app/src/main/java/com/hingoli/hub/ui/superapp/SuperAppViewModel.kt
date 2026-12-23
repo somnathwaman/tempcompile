@@ -509,6 +509,54 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
+    fun rateActiveRideBooking(
+        bookingId: Long,
+        rating: Int,
+        tags: List<String>,
+        tipAmount: Double,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                apiService.rateRideBooking(
+                    bookingId,
+                    mapOf("rating" to rating, "tags" to tags, "tip_amount" to tipAmount)
+                )
+            }
+            _uiState.value = _uiState.value.copy(statusMessage = "Thanks for rating!")
+            onDone()
+        }
+    }
+
+    fun shareActiveRideBooking(bookingId: Long, onShareUrl: (String) -> Unit) {
+        viewModelScope.launch {
+            val url = runCatching {
+                apiService.shareRideBooking(bookingId).body()?.data?.get("share_url").orEmpty()
+            }.getOrDefault("")
+            if (url.isNotBlank()) onShareUrl(url)
+        }
+    }
+
+    fun boostActiveRideTip(bookingId: Long, addTip: Double) {
+        viewModelScope.launch {
+            val res = runCatching {
+                apiService.boostRideTip(bookingId, mapOf("tip_amount" to addTip))
+            }.getOrNull()
+            if (res?.isSuccessful == true) {
+                val cur = _uiState.value.activeRideBooking
+                if (cur != null && cur.bookingId == bookingId) {
+                    _uiState.value = _uiState.value.copy(
+                        activeRideBooking = cur.copy(
+                            status = "pending",
+                            tipAmount = cur.tipAmount + addTip
+                        ),
+                        statusMessage = "Tip added — re-notifying nearby captains!"
+                    )
+                }
+            }
+        }
+    }
+
     fun loadCustomerChatThreads() {
         viewModelScope.launch {
             runCatching {

@@ -814,6 +814,7 @@ fun HingoliMapView(
     pickupPoint: HingoliGeoPoint? = null,
     dropPoint: HingoliGeoPoint? = null,
     routePoints: List<HingoliGeoPoint> = emptyList(),
+    captainApproachPoints: List<HingoliGeoPoint> = emptyList(),
     temporaryFocusPickup: Boolean = false,
     focusTrigger: Int = 0,
     liveUserLocation: HingoliGeoPoint? = null,
@@ -1085,15 +1086,50 @@ fun HingoliMapView(
                             density = density.density,
                             lastResortFactory = { createCabMarkerBitmap(density.density) }
                         )
+                        val glideMs = HingoliRemoteConfigStore.state.collectAsState().value.rapidoSettings.glideDurationMs.coerceIn(300, 5000)
                         vehiclesToShow.forEach { v ->
-                            key(v.id, v.point.lat, v.point.lng) {
+                            key(v.id) {
+                                var startLat by remember { mutableDoubleStateOf(v.point.lat) }
+                                var startLng by remember { mutableDoubleStateOf(v.point.lng) }
+                                var startH by remember { mutableFloatStateOf(v.headingDeg) }
+                                var endLat by remember { mutableDoubleStateOf(v.point.lat) }
+                                var endLng by remember { mutableDoubleStateOf(v.point.lng) }
+                                var endH by remember { mutableFloatStateOf(v.headingDeg) }
+                                var curHeading by remember { mutableFloatStateOf(v.headingDeg) }
+                                val progress = remember { androidx.compose.animation.core.Animatable(1f) }
+                                val markerState = remember {
+                                    MarkerState(position = LatLng(v.point.lat, v.point.lng))
+                                }
+                                LaunchedEffect(v.point.lat, v.point.lng, v.headingDeg, glideMs) {
+                                    val curP = progress.value.toDouble()
+                                    startLat = startLat + (endLat - startLat) * curP
+                                    startLng = startLng + (endLng - startLng) * curP
+                                    startH = curHeading
+                                    endLat = v.point.lat
+                                    endLng = v.point.lng
+                                    val delta = ((v.headingDeg - startH + 540f) % 360f) - 180f
+                                    endH = startH + delta
+                                    progress.snapTo(0f)
+                                    progress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = androidx.compose.animation.core.tween(
+                                            durationMillis = glideMs,
+                                            easing = androidx.compose.animation.core.LinearEasing
+                                        )
+                                    )
+                                }
+                                LaunchedEffect(progress.value) {
+                                    val p = progress.value.toDouble()
+                                    val latNow = startLat + (endLat - startLat) * p
+                                    val lngNow = startLng + (endLng - startLng) * p
+                                    markerState.position = LatLng(latNow, lngNow)
+                                    curHeading = startH + (endH - startH) * progress.value
+                                }
                                 Marker(
-                                    state = remember(v.id, v.point.lat, v.point.lng) {
-                                        MarkerState(position = LatLng(v.point.lat, v.point.lng))
-                                    },
+                                    state = markerState,
                                     title = v.label,
                                     snippet = v.etaLabel,
-                                    rotation = v.headingDeg,
+                                    rotation = ((curHeading % 360f) + 360f) % 360f,
                                     flat = true,
                                     anchor = Offset(0.5f, 0.5f),
                                     icon = when {
@@ -1104,6 +1140,19 @@ fun HingoliMapView(
                                 )
                             }
                         }
+                    }
+                    if (captainApproachPoints.size >= 2) {
+                        val approachLatLngs = remember(captainApproachPoints) {
+                            captainApproachPoints.map { LatLng(it.lat, it.lng) }
+                        }
+                        Polyline(
+                            points = approachLatLngs,
+                            color = Color(0xFF16A34A),
+                            width = 9f,
+                            jointType = JointType.ROUND,
+                            startCap = RoundCap(),
+                            endCap = RoundCap()
+                        )
                     }
                     if (pickupPoint != null && dropPoint != null) {
                         val polyLatLngs = remember(pickupPoint.lat, pickupPoint.lng, dropPoint.lat, dropPoint.lng, routePoints) {
