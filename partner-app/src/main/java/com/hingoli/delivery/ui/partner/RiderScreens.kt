@@ -185,13 +185,13 @@ fun RiderHomeScreen(
         // Live Full-Width Map
         val remoteCfgHome = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value
         val ownSpriteUrl = when (profile?.roleEnum) {
-            PartnerRole.BIKE_RIDER -> remoteCfgHome.assets.mapBikeIconUrl
-            PartnerRole.CAB_RIDER -> remoteCfgHome.assets.mapCabIconUrl
+            com.hingoli.delivery.data.model.PartnerRole.BIKE_RIDER -> remoteCfgHome.assets.mapBikeIconUrl
+            com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> remoteCfgHome.assets.mapCabIconUrl
             else -> remoteCfgHome.assets.mapAutoIconUrl
         }
         val ownSpriteHeightDp = when (profile?.roleEnum) {
-            PartnerRole.BIKE_RIDER -> remoteCfgHome.rideSettings.mapBikeHeightDp.coerceIn(28f, 64f)
-            PartnerRole.CAB_RIDER -> remoteCfgHome.rideSettings.mapCabHeightDp.coerceIn(28f, 68f)
+            com.hingoli.delivery.data.model.PartnerRole.BIKE_RIDER -> remoteCfgHome.rideSettings.mapBikeHeightDp.coerceIn(28f, 64f)
+            com.hingoli.delivery.data.model.PartnerRole.CAB_RIDER -> remoteCfgHome.rideSettings.mapCabHeightDp.coerceIn(28f, 68f)
             else -> remoteCfgHome.rideSettings.mapAutoHeightDp.coerceIn(28f, 64f)
         }
         val ownMarkerDensity = androidx.compose.ui.platform.LocalDensity.current.density
