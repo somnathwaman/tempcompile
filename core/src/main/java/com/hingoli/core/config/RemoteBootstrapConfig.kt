@@ -20,6 +20,7 @@ data class RemoteBootstrapData(
     @SerializedName("monetization") val monetization: RemoteMonetizationConfig = RemoteMonetizationConfig(),
     @SerializedName("assets") val assets: RemoteAssetsConfig = RemoteAssetsConfig(),
     @SerializedName("social_links") val socialLinks: List<RemoteSocialLink> = emptyList(),
+    @SerializedName("partner_auth_banners") val partnerAuthBanners: List<RemotePromoBanner> = emptyList(),
     @SerializedName("webrtc_ice_servers") val webrtcIceServers: List<RemoteIceServer> = emptyList(),
     @SerializedName("ride_cancel_reasons") val rideCancelReasons: List<RemoteCancelReason> = emptyList(),
     @SerializedName("landmarks") val landmarks: List<RemoteLandmark> = emptyList(),
@@ -200,6 +201,14 @@ data class RemoteSocialLink(
     @SerializedName("title") val title: String = "",
     @SerializedName("url") val url: String = "",
     @SerializedName("icon_url") val iconUrl: String = ""
+)
+
+data class RemotePromoBanner(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("title_mr") val titleMr: String = "",
+    @SerializedName("title_en") val titleEn: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("link_url") val linkUrl: String = ""
 )
 
 data class RemoteIceServer(

@@ -370,6 +370,23 @@ function handleRemoteConfigBootstrap(string $method): void {
         'silver_1kg' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_silver_1kg.webp',
     ];
 
+    $defaultPartnerAuthBanners = [
+        [
+            'id' => 1,
+            'title_mr' => 'शून्य कमिशन — थेट कमाई सुरू करा!',
+            'title_en' => 'Zero Commission — Start Earning Today!',
+            'image_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/home/img_home_banner_hingoli.webp',
+            'link_url' => '',
+        ],
+        [
+            'id' => 2,
+            'title_mr' => 'बाईक, ऑटो आणि कॅब कॅप्टनसाठी मोठी संधी',
+            'title_en' => 'Big Opportunity for Bike, Auto & Cab Captains',
+            'image_url' => 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/travel_agency_banner.webp',
+            'link_url' => '',
+        ],
+    ];
+
     $toBool = static function ($raw, bool $default = false): bool {
         if ($raw === null || $raw === '') return $default;
         return in_array(strtolower(trim((string)$raw)), ['1', 'true', 'yes', 'on'], true);
@@ -446,6 +463,7 @@ function handleRemoteConfigBootstrap(string $method): void {
             'live_rate_icons' => hc_decode_json_array((string)($cfg['live_rate_icons_json'] ?? ''), $defaultRateIcons),
         ],
         'social_links' => hc_decode_json_array((string)($cfg['social_links_json'] ?? ''), $defaultSocial),
+        'partner_auth_banners' => hc_decode_json_array((string)($cfg['partner_auth_banners_json'] ?? ''), $defaultPartnerAuthBanners),
         'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),
         'ride_cancel_reasons' => hc_decode_json_array((string)($cfg['ride_cancel_reasons_json'] ?? ''), $defaultCancelReasons),
         'rides_service' => hc_get_rides_service_status($db),

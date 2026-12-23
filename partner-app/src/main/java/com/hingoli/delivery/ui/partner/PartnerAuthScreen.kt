@@ -524,7 +524,7 @@ fun PartnerJoinAsLandingScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
                     Text(
-                        text = if (isMr) "कोणत्या रूपात जोडायचे? (Join As)" else "Join As",
+                        text = if (isMr) "जॉईन करा" else "Join",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = PartnerTextPrimary,
@@ -695,6 +695,74 @@ fun PartnerJoinAsLandingScreen(
                             }
                             repeat((3 - rowCards.size).coerceAtLeast(0)) {
                                 Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Server-driven promotional ad banners (100% controlled via app_config.partner_auth_banners_json)
+            item {
+                val authBanners = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.partnerAuthBanners
+                    .filter { it.imageUrl.isNotBlank() }
+                if (authBanners.isNotEmpty()) {
+                    val bannerCtx = LocalContext.current
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(authBanners, key = { "${it.id}_${it.imageUrl}" }) { banner ->
+                            val bannerTitle = if (isMr) banner.titleMr.ifBlank { banner.titleEn } else banner.titleEn.ifBlank { banner.titleMr }
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                border = BorderStroke(1.dp, PartnerBorder),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                modifier = Modifier
+                                    .width(if (authBanners.size == 1) 330.dp else 285.dp)
+                                    .height(132.dp)
+                                    .clickable(enabled = banner.linkUrl.isNotBlank()) {
+                                        runCatching {
+                                            bannerCtx.startActivity(
+                                                android.content.Intent(
+                                                    android.content.Intent.ACTION_VIEW,
+                                                    android.net.Uri.parse(banner.linkUrl)
+                                                )
+                                            )
+                                        }
+                                    }
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    coil.compose.AsyncImage(
+                                        model = banner.imageUrl,
+                                        contentDescription = bannerTitle,
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (bannerTitle.isNotBlank()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .fillMaxWidth()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(Color.Transparent, Color(0xCC0F172A))
+                                                    )
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = bannerTitle,
+                                                color = Color.White,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
