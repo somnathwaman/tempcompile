@@ -860,7 +860,9 @@ function hc_partner_update_location(array $partner): void {
     if ($movedDeg >= 0.00014 || (time() - $prevAt) >= 20) {
         $db->prepare("UPDATE partner_profiles SET last_lat = ?, last_lng = ?, last_loc_at = NOW() WHERE partner_id = ?")
             ->execute([$lat, $lng, $pid]);
-        if (!empty($partner['is_online']) && in_array((string)($partner['role'] ?? ''), ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'], true) && function_exists('hc_rtdb_sync_captain')) {
+        $isVerifiedRider = in_array((string)($partner['role'] ?? ''), ['bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver'], true)
+            && strtolower((string)($partner['kyc_status'] ?? '')) === 'verified';
+        if (!empty($partner['is_online']) && $isVerifiedRider && function_exists('hc_rtdb_sync_captain')) {
             hc_rtdb_sync_captain($pid, [
                 'partner_id' => $pid,
                 'role' => (string)$partner['role'],
@@ -1902,6 +1904,9 @@ function hc_partner_toggle_duty(array $partner): void {
     $lng = isset($body['lng']) ? (float)$body['lng'] : ($partner['last_lng'] !== null ? (float)$partner['last_lng'] : 77.1494);
 
     if ($isOnline === 1 && in_array($partner['role'], HC_RIDER_ROLES, true)) {
+        if (strtolower((string)($partner['kyc_status'] ?? '')) !== 'verified') {
+            errorResponse('तुमचे खाते अद्याप व्हेरिफाय झालेले नाही. व्हेरिफिकेशन पूर्ण होताच तुम्ही आपोआप ऑनलाइन व्हाल.', 403);
+        }
         if (function_exists('hc_get_rides_service_status')) {
             $rideStatus = hc_get_rides_service_status($db);
             if (!$rideStatus['enabled']) {
@@ -1964,6 +1969,7 @@ function hc_partner_online_captains(): void {
     $sql = "SELECT partner_id, name, role, business_name, vehicle_type, vehicle_number, last_lat, last_lng, rating
             FROM partner_profiles
             WHERE is_online = 1
+              AND kyc_status = 'verified'
               AND role IN ('bike_rider', 'auto_rider', 'cab_rider', 'tempo_driver')
               AND phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9000000011','9999999999','9595340264','9595340265')
               AND last_lat IS NOT NULL AND last_lng IS NOT NULL";

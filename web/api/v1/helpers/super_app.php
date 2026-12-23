@@ -914,7 +914,7 @@ function handleBookings(string $method, array $subSegments = []): void {
                 if (!empty($candIds)) {
                     $idsOnly = array_column($candIds, 'partner_id');
                     $ph = implode(',', array_fill(0, count($idsOnly), '?'));
-                    $tokSt = $db->prepare("SELECT p.partner_id, p.name, COALESCE(t.fcm_token, p.fcm_token) AS fcm_token FROM partner_profiles p LEFT JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id WHERE p.partner_id IN ($ph) AND p.is_online = 1 AND p.phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9999999999','9595340264','9595340265')");
+                    $tokSt = $db->prepare("SELECT p.partner_id, p.name, COALESCE(t.fcm_token, p.fcm_token) AS fcm_token FROM partner_profiles p LEFT JOIN partner_fcm_tokens t ON t.partner_id = p.partner_id WHERE p.partner_id IN ($ph) AND p.is_online = 1 AND p.kyc_status = 'verified' AND p.phone NOT IN ('9000000001','9000000002','9000000003','9000000004','9000000005','9000000006','9000000007','9000000008','9000000009','9000000010','9999999999','9595340264','9595340265')");
                     $tokSt->execute($idsOnly);
                     $nearbyCaptains = $tokSt->fetchAll();
                 }
