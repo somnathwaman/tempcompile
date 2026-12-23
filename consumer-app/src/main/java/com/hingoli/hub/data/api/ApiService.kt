@@ -579,6 +579,16 @@ interface ApiService {
         @Body body: Map<String, @JvmSuppressWildcards Any>
     ): Response<ApiResponse<Map<String, Any>>>
 
+    @POST("rides/validate-coupon")
+    suspend fun validateRideCoupon(
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("rides/demand-log")
+    suspend fun logRideDemand(
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): Response<ApiResponse<Map<String, Any>>>
+
     @GET("chat/threads")
     suspend fun getCustomerChatThreads(
         @Query("role") role: String = "customer",

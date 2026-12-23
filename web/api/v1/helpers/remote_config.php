@@ -334,6 +334,17 @@ function handleRemoteConfigBootstrap(string $method): void {
             ['en' => 'Coming in 2 minutes', 'mr' => '२ मिनिटांत येतोय'],
             ['en' => 'Please call me', 'mr' => 'कृपया मला कॉल करा'],
         ],
+        'driver_quick_reply_chips' => [
+            ['en' => 'I am outside', 'mr' => 'मी बाहेर थांबलो आहे'],
+            ['en' => 'Waiting at pickup gate', 'mr' => 'मी गेटजवळ वाट पाहत आहे'],
+            ['en' => 'Reaching in 2 minutes', 'mr' => '२ मिनिटांत पोहोचतोय'],
+        ],
+        'daily_target_rides' => 5,
+        'daily_target_bonus_inr' => 50,
+        'wave_first_count' => 3,
+        'wave_delay_seconds' => 15,
+        'allow_scheduled_rides' => true,
+        'allow_coupons' => true,
     ];
 
     $defaultBazaarIcons = [

@@ -147,6 +147,9 @@ function hingoli_format_booking(array $b): array {
         'offer_expires_at' => $b['offer_expires_at'] ?? null,
         'estimated_amount' => (float)$b['estimated_amount'],
         'tip_amount' => isset($b['tip_amount']) ? (float)$b['tip_amount'] : 0.0,
+        'coupon_code' => $b['coupon_code'] ?? null,
+        'discount_amount' => isset($b['discount_amount']) ? (float)$b['discount_amount'] : 0.0,
+        'scheduled_at' => $b['scheduled_at'] ?? null,
         'cancel_reason' => $b['cancel_reason'] ?? null,
         'arrived_at' => $b['arrived_at'] ?? null,
         'payment_mode' => $b['payment_mode'],
@@ -428,6 +431,55 @@ function handleRideFares(string $method, array $subSegments = []): void {
             'cab' => hc_calculate_dynamic_fare($db, 'cab', $dist, $pLat, $pLng, $dLat, $dLng, $pax),
             'tempo' => hc_calculate_dynamic_fare($db, 'tempo', $dist, $pLat, $pLng, $dLat, $dLng, $pax),
         ]);
+        return;
+    }
+
+    if ($method === 'POST' && $action === 'validate-coupon') {
+        $authUser = requireAuth();
+        $uid = (int)$authUser['user_id'];
+        $b = getJsonBody();
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')));
+        $fare = (float)($b['fare'] ?? 0);
+        if ($code === '') errorResponse('Enter a coupon code', 400);
+        $st = $db->prepare("SELECT * FROM ride_coupons WHERE code = ? AND is_active = 1 AND (expires_at IS NULL OR expires_at >= NOW()) LIMIT 1");
+        $st->execute([$code]);
+        $c = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$c) errorResponse('Invalid or expired coupon code', 404);
+        if ($fare < (float)$c['min_fare']) {
+            errorResponse('Minimum fare ₹' . (int)$c['min_fare'] . ' required for ' . $code, 400);
+        }
+        $uSt = $db->prepare("SELECT COUNT(*) FROM ride_coupon_uses WHERE user_id = ? AND coupon_code = ?");
+        $uSt->execute([$uid, $code]);
+        if ((int)$uSt->fetchColumn() >= (int)$c['max_uses_per_user']) {
+            errorResponse('You have already used ' . $code, 400);
+        }
+        $disc = min((float)$c['discount_inr'], $fare);
+        successResponse([
+            'code' => (string)$c['code'],
+            'title_mr' => (string)$c['title_mr'],
+            'title_en' => (string)$c['title_en'],
+            'discount_inr' => round($disc, 2),
+        ], 'Coupon applied!');
+        return;
+    }
+
+    if ($method === 'POST' && $action === 'demand-log') {
+        $b = getJsonBody();
+        $uid = null;
+        try {
+            $u = function_exists('getOptionalAuth') ? getOptionalAuth() : null;
+            if ($u && !empty($u['user_id'])) $uid = (int)$u['user_id'];
+        } catch (Throwable $e) { /* anonymous ok */ }
+        $vType = substr(strtolower(trim((string)($b['vehicle_type'] ?? 'bike'))), 0, 24);
+        $pLat = (float)($b['pickup_lat'] ?? 0);
+        $pLng = (float)($b['pickup_lng'] ?? 0);
+        $pLabel = mb_substr(trim((string)($b['pickup_label'] ?? '')), 0, 160);
+        $cnt = max(0, (int)($b['online_captains_count'] ?? 0));
+        if ($pLat != 0.0 && $pLng != 0.0) {
+            $db->prepare("INSERT INTO ride_demand_logs (user_id, vehicle_type, pickup_lat, pickup_lng, pickup_label, online_captains_count) VALUES (?, ?, ?, ?, ?, ?)")
+                ->execute([$uid, $vType, $pLat, $pLng, $pLabel, $cnt]);
+        }
+        successResponse(['logged' => true]);
         return;
     }
 

@@ -136,7 +136,14 @@ data class RemoteRapidoSettingsConfig(
     @SerializedName("share_base_url") val shareBaseUrl: String = "",
     @SerializedName("customer_cancel_reasons") val customerCancelReasons: List<RemoteCancelReason> = emptyList(),
     @SerializedName("rating_tags") val ratingTags: List<RemoteTagItem> = emptyList(),
-    @SerializedName("quick_reply_chips") val quickReplyChips: List<RemoteCancelReason> = emptyList()
+    @SerializedName("quick_reply_chips") val quickReplyChips: List<RemoteCancelReason> = emptyList(),
+    @SerializedName("driver_quick_reply_chips") val driverQuickReplyChips: List<RemoteCancelReason> = emptyList(),
+    @SerializedName("daily_target_rides") val dailyTargetRides: Int = 5,
+    @SerializedName("daily_target_bonus_inr") val dailyTargetBonusInr: Int = 50,
+    @SerializedName("wave_first_count") val waveFirstCount: Int = 3,
+    @SerializedName("wave_delay_seconds") val waveDelaySeconds: Int = 15,
+    @SerializedName("allow_scheduled_rides") val allowScheduledRides: Boolean = true,
+    @SerializedName("allow_coupons") val allowCoupons: Boolean = true
 )
 
 data class RemoteSupportConfig(

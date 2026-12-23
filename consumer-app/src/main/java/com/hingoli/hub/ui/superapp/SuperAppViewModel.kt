@@ -557,6 +557,49 @@ class SuperAppViewModel @Inject constructor(
         }
     }
 
+    fun validateRideCoupon(
+        code: String,
+        fare: Double,
+        onResult: (ok: Boolean, discount: Double, message: String) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                val res = apiService.validateRideCoupon(mapOf("code" to code.trim().uppercase(), "fare" to fare))
+                val body = res.body()
+                if (res.isSuccessful && body?.success == true && body.data != null) {
+                    val disc = (body.data["discount_inr"] as? Number)?.toDouble() ?: 0.0
+                    onResult(true, disc, body.message ?: "Coupon applied!")
+                } else {
+                    onResult(false, 0.0, body?.message ?: "Invalid coupon")
+                }
+            }.onFailure {
+                onResult(false, 0.0, "Could not validate coupon")
+            }
+        }
+    }
+
+    fun logZeroDriverDemand(
+        vehicleType: String,
+        pickupLat: Double,
+        pickupLng: Double,
+        pickupLabel: String,
+        onlineCount: Int
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                apiService.logRideDemand(
+                    mapOf(
+                        "vehicle_type" to vehicleType.lowercase(),
+                        "pickup_lat" to pickupLat,
+                        "pickup_lng" to pickupLng,
+                        "pickup_label" to pickupLabel,
+                        "online_captains_count" to onlineCount
+                    )
+                )
+            }
+        }
+    }
+
     fun loadCustomerChatThreads() {
         viewModelScope.launch {
             runCatching {

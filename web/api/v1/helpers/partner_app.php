@@ -197,10 +197,14 @@ function handlePartnerApi(string $method, array $segments): void {
                 hc_partner_rides_today($partner);
             } elseif ($method === 'GET' && $sub === 'history') {
                 hc_partner_rides_history($partner);
+            } elseif ($method === 'GET' && $sub === 'daily-target') {
+                hc_partner_rides_daily_target($partner);
             } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'accept') {
                 hc_partner_ride_accept($partner, (int)$sub);
             } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'decline') {
                 hc_partner_ride_decline($partner, (int)$sub);
+            } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'arrived') {
+                hc_partner_ride_arrived($partner, (int)$sub);
             } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'start') {
                 hc_partner_ride_start($partner, (int)$sub);
             } elseif ($method === 'POST' && ctype_digit($sub) && $sub2 === 'complete') {
@@ -818,6 +822,7 @@ function hc_format_partner_ride(array $b): array {
     $out['vehicle_category'] = $b['vehicle_category'] ?? null;
     $out['pickup_distance_km'] = isset($b['pickup_distance_km']) ? round((float)$b['pickup_distance_km'], 2) : null;
     $out['ride_started_at'] = $b['ride_started_at'] ?? null;
+    $out['arrived_at'] = $b['arrived_at'] ?? null;
     $out['ride_completed_at'] = $b['ride_completed_at'] ?? null;
     $out['offer_expires_at'] = $b['offer_expires_at'] ?? null;
     $out['seconds_remaining'] = isset($b['seconds_remaining']) ? max(0, (int)$b['seconds_remaining']) : 30;
@@ -1089,6 +1094,61 @@ function hc_partner_ride_decline(array $partner, int $bookingId): void {
         VALUES (?, ?, ?)
     ")->execute([$bookingId, $pid, $reason]);
     successResponse(['booking_id' => $bookingId, 'reason' => $reason], 'Ride offer dismissed permanently.');
+}
+
+function hc_partner_rides_daily_target(array $partner): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $cfg = function_exists('hc_load_app_config_map') ? hc_load_app_config_map($db) : [];
+    $rap = json_decode((string)($cfg['rapido_settings_json'] ?? '{}'), true) ?: [];
+    $target = max(1, (int)($rap['daily_target_rides'] ?? 5));
+    $bonus = (float)($rap['daily_target_bonus_inr'] ?? 50);
+    $st = $db->prepare("SELECT COUNT(*) FROM service_bookings WHERE assigned_partner_id = ? AND booking_type = 'transport' AND status = 'completed' AND DATE(ride_completed_at) = CURDATE()");
+    $st->execute([$pid]);
+    $done = (int)$st->fetchColumn();
+    successResponse([
+        'completed_today' => $done,
+        'target_rides' => $target,
+        'bonus_inr' => $bonus,
+        'remaining' => max(0, $target - $done),
+        'achieved' => $done >= $target,
+    ]);
+}
+
+function hc_partner_ride_arrived(array $partner, int $bookingId): void {
+    $db = getDB();
+    $pid = (int)$partner['partner_id'];
+    $stmt = $db->prepare("SELECT booking_id, user_id, assigned_partner_id, status, arrived_at FROM service_bookings WHERE booking_id = ? LIMIT 1");
+    $stmt->execute([$bookingId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) errorResponse('Ride not found', 404);
+    if ((int)$row['assigned_partner_id'] !== $pid) errorResponse('This ride is not assigned to you.', 403);
+    if ($row['status'] !== 'accepted') errorResponse('Ride must be accepted first.', 400);
+    if (empty($row['arrived_at'])) {
+        $db->prepare("UPDATE service_bookings SET arrived_at = NOW() WHERE booking_id = ?")->execute([$bookingId]);
+    }
+    $arrivedAt = (string)$db->query("SELECT arrived_at FROM service_bookings WHERE booking_id = $bookingId")->fetchColumn();
+    if (function_exists('hc_rtdb_sync_ride')) {
+        hc_rtdb_sync_ride($bookingId, [
+            'booking_id' => $bookingId,
+            'user_id' => (string)($row['user_id'] ?? 0),
+            'assigned_partner_id' => (string)$pid,
+            'status' => 'accepted',
+            'arrived_at' => $arrivedAt,
+        ]);
+    }
+    if (function_exists('hc_push_to_user') && !empty($row['user_id'])) {
+        try {
+            hc_push_to_user(
+                $db,
+                (int)$row['user_id'],
+                'Captain Arrived!',
+                'Your Hingoli Connect captain is waiting at pickup.',
+                ['type' => 'ride_arrived', 'booking_id' => (string)$bookingId]
+            );
+        } catch (Throwable $e) { /* non-fatal */ }
+    }
+    successResponse(['booking_id' => $bookingId, 'arrived_at' => $arrivedAt], 'Marked as arrived at pickup');
 }
 
 function hc_partner_ride_start(array $partner, int $bookingId): void {

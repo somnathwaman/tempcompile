@@ -373,6 +373,7 @@ class RiderLocationService : Service() {
     data class DutyEvent(val partnerId: Long, val isOnline: Boolean, val ts: Long)
 
     companion object {
+        const val PREFS_NAME = "hc_rider_fg_prefs"
         private const val CHANNEL_ID = "hc_rider_location_fg"
         private const val NOTIFICATION_ID = 4401
 
@@ -411,6 +412,14 @@ class RiderLocationService : Service() {
             isMarathi: Boolean = true
         ) {
             if (!hasLocationPermission(context) || partnerId <= 0L) return
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putLong("partner_id", partnerId)
+                .putString("role", role)
+                .putString("vehicle_type", vehicleType.orEmpty())
+                .putFloat("rating", rating.toFloat())
+                .putBoolean("is_online", isOnline)
+                .putBoolean("is_marathi", isMarathi)
+                .apply()
             val i = Intent(context, RiderLocationService::class.java).apply {
                 action = ACTION_START_OR_UPDATE
                 putExtra(EXTRA_PARTNER_ID, partnerId)
@@ -425,6 +434,7 @@ class RiderLocationService : Service() {
         }
 
         fun stop(context: Context) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
             val i = Intent(context, RiderLocationService::class.java).apply {
                 action = ACTION_STOP
             }

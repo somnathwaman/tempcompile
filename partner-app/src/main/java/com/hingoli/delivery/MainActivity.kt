@@ -867,6 +867,60 @@ fun HingoliPartnerAppRoot(
         }
     }
 
+    // One-tap Battery Optimization Exemption banner for riders (prevents Vivo/Oppo/Redmi killing RiderLocationService)
+    var batteryBannerDismissed by remember { mutableStateOf(false) }
+    val needsBatteryExempt = remember(isRiderLoggedIn, hasRiderLocPerm, isRiderGpsOn, batteryBannerDismissed) {
+        if (!isRiderLoggedIn || batteryBannerDismissed || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) false
+        else {
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)
+        }
+    }
+    if (needsBatteryExempt) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { batteryBannerDismissed = true }) {
+            Surface(shape = RoundedCornerShape(20.dp), color = Color.White, shadowElevation = 10.dp) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (state.isMarathi) "बॅटरी बचत बंद करा (महत्वाचे)" else "Allow Unrestricted Battery",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                    Text(
+                        text = if (state.isMarathi) {
+                            "फोन लॉक असतानाही राईड्स आणि लोकेशन अखंड चालू राहण्यासाठी 'Allow' वर टॅप करा."
+                        } else {
+                            "Keep ride alerts & live tracking running smoothly when your screen is locked."
+                        },
+                        fontSize = 13.sp,
+                        color = Color(0xFF475569)
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { batteryBannerDismissed = true }, modifier = Modifier.weight(1f)) {
+                            Text(if (state.isMarathi) "नंतर" else "Later")
+                        }
+                        Button(
+                            onClick = {
+                                batteryBannerDismissed = true
+                                runCatching {
+                                    val i = android.content.Intent(
+                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        android.net.Uri.parse("package:${context.packageName}")
+                                    )
+                                    context.startActivity(i)
+                                }
+                            },
+                            modifier = Modifier.weight(1.4f),
+                            colors = ButtonDefaults.buttonColors(containerColor = PartnerGreen)
+                        ) {
+                            Text(if (state.isMarathi) "परवानगी द्या" else "Allow")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Blocking full-screen GPS prompt exclusively for riders whenever GPS or location permission is OFF
     if (isRiderLoggedIn && (!hasRiderLocPerm || !isRiderGpsOn)) {
         androidx.compose.ui.window.Dialog(

@@ -1428,6 +1428,18 @@ class PartnerViewModel @Inject constructor(
         _uiState.update { it.copy(pinError = null) }
     }
 
+    fun markRideArrived(bookingId: Long, onDone: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            when (val r = repo.markRideArrived(bookingId)) {
+                is Result.Success -> {
+                    _uiState.update { it.copy(message = if (it.isMarathi) "ग्राहकाला तुम्ही पोहोचल्याची सूचना गेली!" else "Customer notified that you arrived!") }
+                    onDone(r.data)
+                }
+                is Result.Error -> _uiState.update { it.copy(error = r.message) }
+            }
+        }
+    }
+
     fun startRideWithPin(bookingId: Long, pin: String) {
         if (pin.length != 4 || !pin.all { it.isDigit() }) {
             val msg = if (_uiState.value.isMarathi) "वैध 4-अंकी PIN टाका" else "Enter a valid 4-digit Ride PIN"

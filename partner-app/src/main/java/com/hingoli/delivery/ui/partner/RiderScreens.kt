@@ -35,6 +35,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -182,6 +183,40 @@ fun RiderHomeScreen(
         )
 
         // Live Full-Width Map
+        val remoteCfgHome = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value
+        val ownSpriteUrl = when (profile?.roleEnum) {
+            PartnerRole.BIKE_RIDER -> remoteCfgHome.assets.mapBikeIconUrl
+            PartnerRole.CAB_RIDER -> remoteCfgHome.assets.mapCabIconUrl
+            else -> remoteCfgHome.assets.mapAutoIconUrl
+        }
+        val ownSpriteHeightDp = when (profile?.roleEnum) {
+            PartnerRole.BIKE_RIDER -> remoteCfgHome.rideSettings.mapBikeHeightDp.coerceIn(28f, 64f)
+            PartnerRole.CAB_RIDER -> remoteCfgHome.rideSettings.mapCabHeightDp.coerceIn(28f, 68f)
+            else -> remoteCfgHome.rideSettings.mapAutoHeightDp.coerceIn(28f, 64f)
+        }
+        val ownMarkerDensity = androidx.compose.ui.platform.LocalDensity.current.density
+        var ownSpriteBmp by remember(ownSpriteUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+        LaunchedEffect(ownSpriteUrl, ownSpriteHeightDp) {
+            if (ownSpriteUrl.startsWith("http")) {
+                ownSpriteBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val conn = java.net.URL(ownSpriteUrl).openConnection() as java.net.HttpURLConnection
+                        conn.connectTimeout = 4000; conn.readTimeout = 4000
+                        if (conn.responseCode == 200) {
+                            val raw = conn.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+                            if (raw != null && raw.height > 0) {
+                                val h = (ownSpriteHeightDp * ownMarkerDensity).toInt().coerceIn(48, 180)
+                                val w = ((raw.width.toFloat() / raw.height) * h).toInt().coerceAtLeast(24)
+                                android.graphics.Bitmap.createScaledBitmap(raw, w, h, true).also { if (it !== raw) raw.recycle() }
+                            } else null
+                        } else null
+                    }.getOrNull()
+                }
+            }
+        }
+        val ownMarkerDesc = remember(ownSpriteBmp) {
+            ownSpriteBmp?.let { runCatching { BitmapDescriptorFactory.fromBitmap(it) }.getOrNull() }
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
@@ -189,7 +224,11 @@ fun RiderHomeScreen(
             ) {
                 Marker(
                     state = MarkerState(position = riderLatLng),
-                    title = if (isMr) "तुमचे लोकेशन" else "Your Location"
+                    title = if (isMr) "तुमचे लोकेशन" else "Your Location",
+                    rotation = state.lastBearing ?: 0f,
+                    flat = ownMarkerDesc != null,
+                    anchor = if (ownMarkerDesc != null) androidx.compose.ui.geometry.Offset(0.5f, 0.5f) else androidx.compose.ui.geometry.Offset(0.5f, 1.0f),
+                    icon = ownMarkerDesc
                 )
             }
 
@@ -226,6 +265,33 @@ fun RiderHomeScreen(
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PartnerNavy
+                            )
+                        }
+                    }
+                    // Server-driven Daily Target / Bonus Streak Bar
+                    val tgtRides = remoteCfgHome.rapidoSettings.dailyTargetRides.coerceAtLeast(1)
+                    val tgtBonus = remoteCfgHome.rapidoSettings.dailyTargetBonusInr
+                    val doneToday = state.todayRides.completedRides
+                    val prog = (doneToday.toFloat() / tgtRides.toFloat()).coerceIn(0f, 1f)
+                    if (tgtBonus > 0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    text = if (doneToday >= tgtRides) {
+                                        if (isMr) "🎉 ₹$tgtBonus बोनस टार्गेट पूर्ण!" else "🎉 ₹$tgtBonus Daily Bonus Unlocked!"
+                                    } else {
+                                        if (isMr) "आजचे टार्गेट: $doneToday/$tgtRides राईड्स → ₹$tgtBonus बोनस" else "Daily Target: $doneToday/$tgtRides rides → ₹$tgtBonus bonus"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (doneToday >= tgtRides) Color(0xFF15803D) else PartnerNavy
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { prog },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                                color = if (doneToday >= tgtRides) PartnerGreen else PartnerAmber,
+                                trackColor = Color(0xFFE2E8F0)
                             )
                         }
                     }
@@ -1077,6 +1143,66 @@ fun ActiveRideMapScreen(
                 }
 
                 if (!isInProgress) {
+                    // Server-driven "I've Arrived" button + Driver Quick-Reply chips
+                    val actRemote = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.rapidoSettings
+                    val actVm: PartnerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                    var markedArrived by remember(ride.bookingId) { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                actVm.markRideArrived(ride.bookingId) { markedArrived = true }
+                            },
+                            enabled = !markedArrived,
+                            colors = ButtonDefaults.buttonColors(containerColor = if (markedArrived) PartnerGreen else Color(0xFF0EA5E9)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            modifier = Modifier.fillMaxWidth().height(38.dp)
+                        ) {
+                            Icon(if (markedArrived) Icons.Default.CheckCircle else Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (markedArrived) {
+                                    if (isMr) "पोहोचल्याची सूचना पाठवली ✓" else "Arrived — Customer Notified ✓"
+                                } else {
+                                    if (isMr) "मी पिकअपवर पोहोचलो" else "I've Arrived at Pickup"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    if (actRemote.driverQuickReplyChips.isNotEmpty() && !ride.customerPhone.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            actRemote.driverQuickReplyChips.forEach { chip ->
+                                val msg = if (isMr) chip.mr.ifBlank { chip.en } else chip.en
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFFF1F5F9),
+                                    border = BorderStroke(1.dp, PartnerBorder),
+                                    modifier = Modifier.clickable {
+                                        val digits = ride.customerPhone.filter { it.isDigit() }.takeLast(10)
+                                        val url = "https://wa.me/91$digits?text=${Uri.encode(msg)}"
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    }
+                                ) {
+                                    Text(
+                                        text = msg,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PartnerTextPrimary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                     // Customer Contact + 1-Tap Call Row
                     if (!ride.customerPhone.isNullOrBlank() || !ride.customerName.isNullOrBlank()) {
                         Surface(

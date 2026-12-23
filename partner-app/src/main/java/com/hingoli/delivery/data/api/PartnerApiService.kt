@@ -72,6 +72,12 @@ interface PartnerApiService {
     @GET("partner/rides/history")
     suspend fun getRideHistory(): Response<ApiResponse<PartnerTodayRidesData>>
 
+    @GET("partner/rides/daily-target")
+    suspend fun getDailyRideTarget(): Response<ApiResponse<Map<String, @JvmSuppressWildcards Any>>>
+
+    @POST("partner/rides/{id}/arrived")
+    suspend fun markRideArrived(@Path("id") bookingId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<Map<String, @JvmSuppressWildcards Any>>>
+
     @POST("partner/rides/{id}/accept")
     suspend fun acceptRide(@Path("id") bookingId: Long, @Body body: Map<String, String> = emptyMap()): Response<ApiResponse<PartnerRequestItem>>
 

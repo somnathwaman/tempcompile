@@ -829,8 +829,10 @@ fun CityTransportScreen(
                             )
                         }
                     }
-                    // Live Captain -> Pickup approach route when ride is accepted
+                    // Live Captain -> Pickup approach route + ETA badge when ride is accepted (plus polyline trim during in_progress)
                     var captainApproachPoints by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
+                    var captainApproachEtaMins by remember { mutableIntStateOf(0) }
+                    var captainApproachDistKm by remember { mutableDoubleStateOf(0.0) }
                     val activeRideForMap = uiState.activeRideBooking
                     val assignedCapForMap = remember(activeRideForMap?.assignedPartnerId, uiState.onlineCaptains) {
                         val pid = activeRideForMap?.assignedPartnerId ?: return@remember null
@@ -845,16 +847,59 @@ fun CityTransportScreen(
                                 )
                             }.getOrNull()
                             captainApproachPoints = r?.points.orEmpty()
+                            captainApproachEtaMins = r?.durationMins ?: 0
+                            captainApproachDistKm = r?.distanceKm ?: 0.0
                         } else {
                             captainApproachPoints = emptyList()
+                            captainApproachEtaMins = 0
+                            captainApproachDistKm = 0.0
                         }
                     }
+                    // Trim already-driven polyline segments behind assigned captain during in_progress
+                    val trimmedRoutePoints = remember(routePoints, activeRideForMap?.status, assignedCapForMap?.lat, assignedCapForMap?.lng) {
+                        if (activeRideForMap?.status == "in_progress" && assignedCapForMap != null && routePoints.size >= 3) {
+                            val cPt = HingoliGeoPoint(assignedCapForMap.lat, assignedCapForMap.lng, "")
+                            val nearestIdx = routePoints.indices.minByOrNull { i -> calculateDistanceKm(cPt, routePoints[i]) } ?: 0
+                            if (nearestIdx in 1 until routePoints.lastIndex) routePoints.subList(nearestIdx, routePoints.size) else routePoints
+                        } else {
+                            routePoints
+                        }
+                    }
+                    // Zero-driver demand logging (once per pickup + vehicle check)
+                    val matchingOnlineCount = remember(uiState.onlineCaptains, selectedVehicleKey) {
+                        uiState.onlineCaptains.count { c ->
+                            when (selectedVehicleKey) {
+                                "Bike" -> c.role.contains("bike")
+                                "Cab" -> c.role.contains("cab")
+                                else -> c.role.contains("auto")
+                            }
+                        }
+                    }
+                    LaunchedEffect(showRates, selectedVehicleKey, pickupPoint.lat, pickupPoint.lng, matchingOnlineCount) {
+                        if (showRates && matchingOnlineCount == 0 && activeRideForMap == null) {
+                            viewModel.logZeroDriverDemand(
+                                vehicleType = selectedVehicleKey,
+                                pickupLat = pickupPoint.lat,
+                                pickupLng = pickupPoint.lng,
+                                pickupLabel = pickupPoint.label,
+                                onlineCount = 0
+                            )
+                        }
+                    }
+                    // Focus map cleanly on Captain -> Pickup when ride is accepted!
+                    val focusPickupForApproach = (activeRideForMap?.status == "accepted" && assignedCapForMap != null)
                     HingoliMapView(
                         modifier = Modifier.fillMaxSize(),
-                        centerPoint = if (temporaryFocusPickup) pickupPoint else if (activeField == "drop") (dropPoint ?: pickupPoint) else pickupPoint,
+                        centerPoint = if (focusPickupForApproach && assignedCapForMap != null) {
+                            HingoliGeoPoint(
+                                (assignedCapForMap.lat + pickupPoint.lat) / 2.0,
+                                (assignedCapForMap.lng + pickupPoint.lng) / 2.0,
+                                pickupPoint.label
+                            )
+                        } else if (temporaryFocusPickup) pickupPoint else if (activeField == "drop") (dropPoint ?: pickupPoint) else pickupPoint,
                         pickupPoint = pickupPoint,
                         dropPoint = dropPoint,
-                        routePoints = routePoints,
+                        routePoints = trimmedRoutePoints,
                         captainApproachPoints = captainApproachPoints,
                         temporaryFocusPickup = temporaryFocusPickup,
                         focusTrigger = gpsFocusNonce,
@@ -940,6 +985,70 @@ fun CityTransportScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    if (focusPickupForApproach && captainApproachEtaMins > 0) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 12.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFF15803D),
+                            shadowElevation = 6.dp
+                        ) {
+                            Text(
+                                text = if (isMarathi) {
+                                    "कॅप्टन $captainApproachEtaMins मि. (${String.format(java.util.Locale.US, "%.1f", captainApproachDistKm)} किमी) मध्ये येत आहे"
+                                } else {
+                                    "Arriving in $captainApproachEtaMins min • ${String.format(java.util.Locale.US, "%.1f", captainApproachDistKm)} km"
+                                },
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    // Server-driven Free Wait Timer countdown when captain marks arrived
+                    if (activeRideForMap?.status == "accepted" && !activeRideForMap.arrivedAt.isNullOrBlank()) {
+                        val freeWaitSecs = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.rapidoSettings.freeWaitSeconds.coerceAtLeast(30)
+                        var secsLeft by remember(activeRideForMap.arrivedAt, freeWaitSecs) { mutableIntStateOf(freeWaitSecs) }
+                        LaunchedEffect(activeRideForMap.arrivedAt, freeWaitSecs) {
+                            val parsedMs = runCatching {
+                                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                                    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                                    .parse(activeRideForMap.arrivedAt)?.time
+                            }.getOrNull()
+                            while (true) {
+                                val elapsed = if (parsedMs != null) ((System.currentTimeMillis() - parsedMs) / 1000L).toInt().coerceAtLeast(0) else 0
+                                secsLeft = (freeWaitSecs - elapsed).coerceAtLeast(0)
+                                kotlinx.coroutines.delay(1000L)
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (secsLeft > 0) Color(0xFF0EA5E9) else Color(0xFFDC2626),
+                            shadowElevation = 6.dp
+                        ) {
+                            val mm = secsLeft / 60
+                            val ss = secsLeft % 60
+                            Text(
+                                text = if (secsLeft > 0) {
+                                    if (isMarathi) "कॅप्टन पोहोचला! मोफत प्रतीक्षा: $mm:${String.format(java.util.Locale.US, "%02d", ss)}"
+                                    else "Captain Arrived! Free wait: $mm:${String.format(java.util.Locale.US, "%02d", ss)}"
+                                } else {
+                                    if (isMarathi) "मोफत प्रतीक्षा वेळ संपली" else "Free wait time ended"
+                                },
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
                     }
 
@@ -1149,6 +1258,13 @@ fun CityTransportScreen(
                                                 validationTip = if (isMarathi) "कृपया ड्रॉप ठिकाण निवडा" else "Select drop location"
                                             } else {
                                                 validationTip = null
+                                                // Save recent drop for 1-tap re-booking (max 5)
+                                                runCatching {
+                                                    val prefs = context.getSharedPreferences("hc_recent_drops", android.content.Context.MODE_PRIVATE)
+                                                    val entry = "${dpPt.label}|${dpPt.labelMr}|${dpPt.lat}|${dpPt.lng}"
+                                                    val prev = prefs.getString("items", "").orEmpty().split("\n").filter { it.isNotBlank() && it != entry }
+                                                    prefs.edit().putString("items", (listOf(entry) + prev).take(5).joinToString("\n")).apply()
+                                                }
                                                 val passengerCount = when (selectedVehicleKey) {
                                                     "Bike" -> bikeFixedPax
                                                     "Cab" -> cabFixedPax
@@ -1579,7 +1695,82 @@ fun CityTransportScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 1-Tap Recent Drops (max 5) when search query is blank
+                val recentDrops = remember(activeSearchQuery) {
+                    if (activeSearchQuery.isNotBlank()) emptyList()
+                    else runCatching {
+                        context.getSharedPreferences("hc_recent_drops", android.content.Context.MODE_PRIVATE)
+                            .getString("items", "").orEmpty()
+                            .split("\n")
+                            .filter { it.isNotBlank() }
+                            .mapNotNull { line ->
+                                val parts = line.split("|")
+                                if (parts.size >= 4) {
+                                    val lt = parts[2].toDoubleOrNull()
+                                    val lg = parts[3].toDoubleOrNull()
+                                    if (lt != null && lg != null) HingoliGeoPoint(lt, lg, parts[0], parts[1]) else null
+                                } else null
+                            }
+                    }.getOrDefault(emptyList())
+                }
+                if (recentDrops.isNotEmpty() && activeSearchQuery.isBlank()) {
+                    Text(
+                        text = if (isMarathi) "मागील ठिकाणे (Recent)" else "Recent Drops",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        recentDrops.forEach { spot ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFFF1F5F9),
+                                border = BorderStroke(1.dp, BorderLight),
+                                modifier = Modifier.clickable {
+                                    if (activeField == "pickup") {
+                                        hasAutoSnappedGps = true
+                                        isPickupClearedByUser = false
+                                        pickupPoint = spot
+                                        pickupText = if (isMarathi) spot.labelMr else spot.label
+                                        activeField = "drop"
+                                        activeSearchQuery = ""
+                                    } else {
+                                        dropPoint = spot
+                                        dropText = if (isMarathi) spot.labelMr else spot.label
+                                        activeSearchQuery = ""
+                                        isEditingSearch = false
+                                        focusManager.clearFocus()
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.History, contentDescription = null, tint = Color(0xFF475569), modifier = Modifier.size(13.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = (if (isMarathi) spot.labelMr else spot.label).substringBefore(","),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
 
                 Text(
                     text = if (activeSearchQuery.isBlank()) {
@@ -2430,12 +2621,39 @@ private fun InlineRideBookingStatusView(
                         fontSize = 17.sp,
                         color = Color(0xFF14532D)
                     )
-                    Text(
-                        text = "₹${(ride.estimatedAmount + selectedTip).toInt()} • ${ride.dropLocation ?: ""}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF166534)
-                    )
+                    val baseTotal = ride.estimatedAmount
+                    val discAmt = ride.discountAmount
+                    val netTotal = (baseTotal - discAmt + selectedTip).coerceAtLeast(0.0)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (isMarathi) "मूळ भाडे" else "Trip Fare", fontSize = 11.5.sp, color = Color(0xFF475569))
+                                Text("₹${baseTotal.toInt()}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                            }
+                            if (discAmt > 0.0) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(if (isMarathi) "कूपन सूट (${ride.couponCode ?: ""})" else "Coupon (${ride.couponCode ?: ""})", fontSize = 11.5.sp, color = Color(0xFF15803D))
+                                    Text("-₹${discAmt.toInt()}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
+                                }
+                            }
+                            if (selectedTip > 0.0) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(if (isMarathi) "कॅप्टन टिप" else "Captain Tip", fontSize = 11.5.sp, color = Color(0xFF475569))
+                                    Text("+₹${selectedTip.toInt()}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFFE2E8F0))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (isMarathi) "एकूण देय" else "Total Paid", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF14532D))
+                                Text("₹${netTotal.toInt()}", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF14532D))
+                            }
+                        }
+                    }
                     if (!rated && ride.assignedPartnerId != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (1..5).forEach { star ->

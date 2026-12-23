@@ -876,6 +876,15 @@ class PartnerRepository @Inject constructor(
         } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
     }
 
+    suspend fun markRideArrived(bookingId: Long): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val res = api.markRideArrived(bookingId)
+            val at = res.body()?.data?.get("arrived_at")?.toString().orEmpty()
+            if (res.isSuccessful && res.body()?.success == true) Result.Success(at)
+            else Result.Error(extractErrorMessage(res, res.body()?.message, "Could not mark arrived"))
+        } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    }
+
     suspend fun startRideWithPin(bookingId: Long, pin: String): Result<PartnerRequestItem> = withContext(Dispatchers.IO) {
         try {
             val res = api.startRide(bookingId, mapOf("pin" to pin))

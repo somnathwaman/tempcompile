@@ -52,6 +52,14 @@
 
 ## 4. Milestone History
 
+### Milestone 30: Remaining Rapido-Parity Optimizations (No Multi-Stop) (2026-12-23)
+- **Migration `038_rapido_full_optimizations.sql` (live on `hingoliconnect_v1`):** Added `ride_coupons` (seeded `HINGOLI10`: ₹10 off min ₹20), `ride_coupon_uses`, `ride_demand_logs`, and `service_bookings.{scheduled_at,coupon_code,discount_amount,wave_stage}`.
+- **Live Server-Driven Config & APIs (`remote_config.php`, `partner_app.php`, `super_app.php`, deployed & verified HTTP 200):**
+  - Expanded `app_config.rapido_settings_json` with `driver_quick_reply_chips`, `daily_target_rides` (`5`), `daily_target_bonus_inr` (`50`), `wave_first_count` (`3`), `wave_delay_seconds` (`15`), `allow_scheduled_rides`, `allow_coupons`.
+  - Added `POST /partner/rides/{id}/arrived`, `GET /partner/rides/daily-target`, `POST /rides/validate-coupon`, `POST /rides/demand-log`.
+- **Partner App:** Added `RiderBootReceiver.kt` (`RECEIVE_BOOT_COMPLETED`, persists rider metadata in `RiderLocationService.kt`), one-tap Battery Optimization Exemption dialog (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in `MainActivity.kt`), **Daily Target Bonus bar**, server-driven top-down vehicle sprite on `RiderHomeScreen`, **`"I've Arrived"`** button, and **Driver → Customer Quick-Reply chips** (`RiderScreens.kt`).
+- **Consumer App:** Added live **`"Arriving in X min • X.X km"`** approach ETA badge + focused Captain → Pickup camera, **Free Wait Timer** countdown (from server `arrived_at` + `free_wait_seconds`), **route polyline trimming** during `in_progress`, **1-tap Recent 5 Drops**, **Itemized Fare Receipt**, **zero-driver demand logging**, and `validateRideCoupon` API wiring (`VerticalExplorerScreens.kt`, `SuperAppViewModel.kt`, `ApiService.kt`, `SuperAppModels.kt`).
+
 ### Milestone 29: Server-Driven Rapido Parity — Live Bearing, Smooth Glide, Approach Route, SOS, Share Live Track, Ratings & Tip Boost (2026-12-23)
 - **Migration `037_rapido_parity_features.sql` (live on `hingoliconnect_v1`):** Added `ride_ratings`, `ride_share_tokens`, and `service_bookings.{cancel_reason,tip_amount,arrived_at}`.
 - **Server-Driven Config & APIs (`remote_config.php`, `super_app.php`, deployed & verified HTTP 200):**
