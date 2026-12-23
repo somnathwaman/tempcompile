@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -789,11 +791,12 @@ fun PartnerJoinAsLandingScreen(
             }
         }
 
-        // Bottom Sticky Register + Login Actions (flat, no shadow, cleanly clears native nav bar)
+        // Bottom Floating Register + Login Actions (pinned above native nav bar while banners scroll behind)
         Surface(
             color = Color.White,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+            shadowElevation = 8.dp,
+            tonalElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
