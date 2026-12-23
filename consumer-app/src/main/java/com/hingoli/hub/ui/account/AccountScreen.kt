@@ -291,10 +291,9 @@ fun AccountScreen(
                             icon = Icons.Default.Star,
                             title = if (isMarathi) "आम्हाला रेट करा" else "Rate Us",
                             onClick = {
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.hingoli.hub")))
-                                } catch (_: Exception) {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.hingoli.hub")))
+                                val storeUrl = supportCfg.playStoreUrl
+                                if (storeUrl.isNotBlank()) {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(storeUrl))) }
                                 }
                             }
                         )
@@ -303,10 +302,11 @@ fun AccountScreen(
                             icon = Icons.Default.Share,
                             title = if (isMarathi) "अ‍ॅप शेअर करा" else "Share App",
                             onClick = {
+                                val storeUrl = supportCfg.playStoreUrl
                                 val text = if (isMarathi) {
-                                    "Hingoli Connect - Super app!\nसेवा, बाजार व ऑटो एकाच ठिकाणी.\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+                                    "Hingoli Connect - Super app!\nसेवा, बाजार व ऑटो एकाच ठिकाणी.\n\n$storeUrl".trim()
                                 } else {
-                                    "Check out Hingoli Connect - Super app!\n\nhttps://play.google.com/store/apps/details?id=com.hingoli.hub"
+                                    "Check out Hingoli Connect - Super app!\n\n$storeUrl".trim()
                                 }
                                 val intent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"

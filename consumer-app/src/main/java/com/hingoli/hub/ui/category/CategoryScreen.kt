@@ -1094,12 +1094,15 @@ fun CategoryScreen(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .clickable {
+                                                        val hl = com.hingoli.core.config.HingoliRemoteConfigStore.current
                                                         val tel = when {
-                                                            label.contains("100") -> "100"
-                                                            label.contains("108") -> "108"
-                                                            else -> "02456221144"
+                                                            label.contains("100") -> hl.helplinePhone("police")
+                                                            label.contains("108") -> hl.helplinePhone("ambulance")
+                                                            else -> hl.helplinePhone("default_dial")
                                                         }
-                                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                                        if (tel.isNotBlank()) {
+                                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel")))
+                                                        }
                                                     },
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = Color.White,

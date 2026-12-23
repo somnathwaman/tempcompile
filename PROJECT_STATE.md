@@ -52,6 +52,16 @@
 
 ## 4. Milestone History
 
+### Milestone 27: Full Server-Driven Remote Config Migration (`config/bootstrap`) (2026-12-23)
+- **Live Server & CDN (`hingoliconnect_v1`, verified HTTP 200):**
+  - Uploaded remaining WebP assets to `/var/www/hingoliconnect/uploads/r2_webp/assets/`: `home/` (`img_home_banner_hingoli`, `img_home_hero_auto`, `img_home_hero_bazaar`, `img_partner_app_logo`), `bazaar/` (8 `img_bz_cat_*.webp`), `rates/` (8 `rate_*.webp`), and populated `city_live_rates.image_url` (`8` rows).
+  - Fixed stale `app_config` values: `latest_version`/`android_version` (`1.0.29` → `1.0.14`) and `update_message_mr` (old Hingoli Hub text → Hingoli Connect).
+  - Added `25` new/updated `app_config` keys & exposed `maintenance`, `app_versions` (`consumer` + `partner`), `features`, `helplines`, `ride_settings` (center, radius, zooms, map sprite heights, ETA offsets, fixed pax, CTA colors, fallback fare formulas), `print_settings` (`max_upload_mb`), `app_settings` (upload resize/quality, cache TTLs), `assets.bazaar_category_icons`, and `assets.live_rate_icons` in `GET /api/v1/config/bootstrap` (`web/api/v1/helpers/remote_config.php`).
+- **Android (`:core`, `:consumer-app`, `:partner-app` — ready for next build `1.0.15` / `2.0.6`):**
+  - Extended `RemoteBootstrapConfig.kt` with typed config models and removed `defaultSocialLinks()` / `defaultIceServers()` / `defaultCancelReasons()`.
+  - Added global **Maintenance Mode** & **Force Update** gates from `bootstrap` to **both** `:consumer-app` and `:partner-app` `MainActivity.kt`.
+  - Wired `HingoliMapComponents.kt` (radius, zoom, sprite heights, fare formulas; removed `VERIFIED_HINGOLI_ROAD_VEHICLES`), `VerticalExplorerScreens.kt` (pax, ETA offsets, CTA colors, helplines), `HomeScreen.kt` (hero/banner/logo/social), `BazaarCartManager.kt`/`OldProductListScreen.kt`/`OldCategoryScreen.kt`, `CityPulseScreen.kt`, `CategoryScreen.kt`, `ListingDetailScreen.kt`, `AccountScreen.kt`, `ProductDetailScreen.kt`, `ListingCard.kt`, `ForceUpdateDialog.kt`, `SuperAppIcons.kt`, `PrintOrderViewModel.kt`, `ImageCompressor.kt`, `SharedDataRepository.kt`, `ConsumerWebRtcAudioManager.kt`, `PartnerWebRtcAudioManager.kt`, and `RiderScreens.kt`.
+
 ### Milestone 26: New Yellow Bike Card Mascot & Top-Down Bird's-Eye Map Markers (2026-12-23)
 - **Live Server Assets (instant for production `1.0.14` / `2.0.5`):**
   - Replaced `/var/www/hingoliconnect/uploads/r2_webp/assets/travel/hc_bike.webp` (`256×242`, `23.9 KB`, transparent background) with approved front-left yellow commuter bike matching the Auto & Cab angle; updated `hingoliconnect_v1.app_config.bike_icon_url` to `?v=2` for immediate Coil cache-busting.

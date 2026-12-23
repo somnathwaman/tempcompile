@@ -87,8 +87,12 @@ data class BazaarShoppingCategory(
     @DrawableRes val iconRes: Int,
     val gradientTop: Color,
     val gradientBottom: Color,
-    val keywords: List<String>
-)
+    val keywords: List<String>,
+    val iconKey: String = ""
+) {
+    fun resolvedIconUrl(): String =
+        com.hingoli.core.config.HingoliRemoteConfigStore.current.assets.bazaarCategoryIcons[iconKey].orEmpty()
+}
 
 val BAZAAR_SHOPPING_CATEGORIES = listOf(
     BazaarShoppingCategory(
@@ -98,7 +102,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_grocery,
         gradientTop = Color(0xFFDDF6CC),
         gradientBottom = Color(0xFFBCE8A2),
-        keywords = listOf("grocery", "kirana", "veg", "vegetable", "fruit", "dal", "rice", "oil", "tea", "coffee", "milk", "sugar", "atta", "flour", "poha", "ghee", "honey", "almond", "cashew", "dry fruit", "masala", "turmeric", "spice", "juice", "food", "bakery", "sweet", "किराणा", "भाजी")
+        keywords = listOf("grocery", "kirana", "veg", "vegetable", "fruit", "dal", "rice", "oil", "tea", "coffee", "milk", "sugar", "atta", "flour", "poha", "ghee", "honey", "almond", "cashew", "dry fruit", "masala", "turmeric", "spice", "juice", "food", "bakery", "sweet", "किराणा", "भाजी"),
+        iconKey = "grocery"
     ),
     BazaarShoppingCategory(
         id = -3,
@@ -107,7 +112,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_mobile,
         gradientTop = StatusSkyBg,
         gradientBottom = Color(0xFFBAE6FD),
-        keywords = listOf("mobile", "smartphone", "phone", "5g", "iphone", "samsung", "redmi", "realme", "vivo", "oppo", "charger", "power bank", "earbud", "neckband", "मोबाईल")
+        keywords = listOf("mobile", "smartphone", "phone", "5g", "iphone", "samsung", "redmi", "realme", "vivo", "oppo", "charger", "power bank", "earbud", "neckband", "मोबाईल"),
+        iconKey = "mobile"
     ),
     BazaarShoppingCategory(
         id = -4,
@@ -116,7 +122,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_electronics,
         gradientTop = Color(0xFFEDE9FE),
         gradientBottom = Color(0xFFDDD6FE),
-        keywords = listOf("electronic", "headphone", "earbud", "neckband", "power bank", "tv", "laptop", "speaker", "watch", "fridge", "cooler", "fan", "appliance", "kettle", "iron", "steam", "immersion", "water heater", "purifier", "vacuum", "इलेक्ट्रॉनिक्स")
+        keywords = listOf("electronic", "headphone", "earbud", "neckband", "power bank", "tv", "laptop", "speaker", "watch", "fridge", "cooler", "fan", "appliance", "kettle", "iron", "steam", "immersion", "water heater", "purifier", "vacuum", "इलेक्ट्रॉनिक्स"),
+        iconKey = "electronics"
     ),
     BazaarShoppingCategory(
         id = -5,
@@ -125,7 +132,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_fashion,
         gradientTop = Color(0xFFFFE4E6),
         gradientBottom = Color(0xFFFECDD3),
-        keywords = listOf("fashion", "cloth", "shirt", "t-shirt", "polo", "saree", "kurta", "kurti", "shoe", "sneaker", "footwear", "dress", "jeans", "apparel", "फॅशन")
+        keywords = listOf("fashion", "cloth", "shirt", "t-shirt", "polo", "saree", "kurta", "kurti", "shoe", "sneaker", "footwear", "dress", "jeans", "apparel", "फॅशन"),
+        iconKey = "fashion"
     ),
     BazaarShoppingCategory(
         id = -6,
@@ -134,7 +142,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_furniture,
         gradientTop = StatusWarningBg,
         gradientBottom = Color(0xFFFDE68A),
-        keywords = listOf("furniture", "chair", "sofa", "study table", "laptop table", "table", "bed", "wardrobe", "cupboard", "shoe rack", "rack", "lamp", "decor", "फर्निचर")
+        keywords = listOf("furniture", "chair", "sofa", "study table", "laptop table", "table", "bed", "wardrobe", "cupboard", "shoe rack", "rack", "lamp", "decor", "फर्निचर"),
+        iconKey = "furniture"
     ),
     BazaarShoppingCategory(
         id = -7,
@@ -143,7 +152,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_medicine,
         gradientTop = Color(0xFFCCFBF1),
         gradientBottom = Color(0xFF99F6E4),
-        keywords = listOf("medicine", "medical", "pharma", "wellness", "health", "tablet", "capsule", "syrup", "vitamin", "multivitamin", "chyawanprash", "thermometer", "oximeter", "bp monitor", "protein", "first aid", "supplement", "औषध")
+        keywords = listOf("medicine", "medical", "pharma", "wellness", "health", "tablet", "capsule", "syrup", "vitamin", "multivitamin", "chyawanprash", "thermometer", "oximeter", "bp monitor", "protein", "first aid", "supplement", "औषध"),
+        iconKey = "medicine"
     ),
     BazaarShoppingCategory(
         id = -8,
@@ -152,7 +162,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_beauty,
         gradientTop = Color(0xFFFCE7F3),
         gradientBottom = Color(0xFFFBCFE8),
-        keywords = listOf("beauty", "skincare", "cosmetic", "skin", "face wash", "sunscreen", "moisturizer", "lotion", "serum", "cream", "shampoo", "soap", "perfume", "grooming", "personal care", "trimmer", "shaver", "hair dryer", "styler", "सौंदर्य")
+        keywords = listOf("beauty", "skincare", "cosmetic", "skin", "face wash", "sunscreen", "moisturizer", "lotion", "serum", "cream", "shampoo", "soap", "perfume", "grooming", "personal care", "trimmer", "shaver", "hair dryer", "styler", "सौंदर्य"),
+        iconKey = "beauty"
     ),
     BazaarShoppingCategory(
         id = -9,
@@ -161,7 +172,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_kitchen,
         gradientTop = Color(0xFFFFEDD5),
         gradientBottom = Color(0xFFFED7AA),
-        keywords = listOf("kitchen", "mixer", "grinder", "cooker", "utensil", "pan", "bottle", "steel", "induction", "sandwich", "fryer", "grill", "toast", "blender", "chopper", "किचन", "घर")
+        keywords = listOf("kitchen", "mixer", "grinder", "cooker", "utensil", "pan", "bottle", "steel", "induction", "sandwich", "fryer", "grill", "toast", "blender", "chopper", "किचन", "घर"),
+        iconKey = "kitchen"
     ),
     BazaarShoppingCategory(
         id = -10,
@@ -170,7 +182,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_sports,
         gradientTop = Color(0xFFDBEAFE),
         gradientBottom = Color(0xFFBFDBFE),
-        keywords = listOf("sport", "toy", "badminton", "racket", "shuttle", "cricket", "bat", "football", "gym", "fitness", "puzzle", "blocks", "remote control", "game", "क्रीडा", "खेळ")
+        keywords = listOf("sport", "toy", "badminton", "racket", "shuttle", "cricket", "bat", "football", "gym", "fitness", "puzzle", "blocks", "remote control", "game", "क्रीडा", "खेळ"),
+        iconKey = "sports"
     ),
     BazaarShoppingCategory(
         id = -11,
@@ -179,7 +192,8 @@ val BAZAAR_SHOPPING_CATEGORIES = listOf(
         iconRes = R.drawable.img_bz_cat_books,
         gradientTop = StatusSuccessSoft,
         gradientBottom = Color(0xFFBBF7D0),
-        keywords = listOf("book", "stationery", "notebook", "long book", "diary", "pen", "pencil", "geometry box", "backpack", "school bag", "exam", "पुस्तक")
+        keywords = listOf("book", "stationery", "notebook", "long book", "diary", "pen", "pencil", "geometry box", "backpack", "school bag", "exam", "पुस्तक"),
+        iconKey = "books"
     )
 )
 

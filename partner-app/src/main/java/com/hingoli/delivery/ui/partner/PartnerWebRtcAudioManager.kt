@@ -97,7 +97,6 @@ class PartnerWebRtcAudioManager(
         peerConnection?.let { return it }
 
         val configuredIce = com.hingoli.core.config.HingoliRemoteConfigStore.current.webrtcIceServers
-            .ifEmpty { com.hingoli.core.config.RemoteBootstrapData.defaultIceServers() }
         val iceServers = configuredIce.mapNotNull { srv ->
             val u = srv.urls.trim()
             if (u.isEmpty()) return@mapNotNull null

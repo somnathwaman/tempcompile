@@ -331,9 +331,11 @@ private fun PulseRateImageCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Pure clean square commodity photo (backend image_url wins; bundled WebP fallback)
-            if (!item.imageUrl.isNullOrBlank()) {
+            val remoteRateUrl = item.imageUrl?.takeIf { it.isNotBlank() }
+                ?: com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets.liveRateIcons[item.code.lowercase()]
+            if (!remoteRateUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = item.imageUrl,
+                    model = remoteRateUrl,
                     contentDescription = label,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

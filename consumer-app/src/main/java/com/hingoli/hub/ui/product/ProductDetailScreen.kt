@@ -137,8 +137,11 @@ fun ProductDetailScreen(
                                         append("🏷️ $pctOff% OFF (MRP ₹${String.format("%,.0f", mrpPrice)})\n")
                                     }
                                     product.city?.let { append("📍 $it\n") }
-                                    append("\n🔗 Download HINGOLI CONNECT:\n")
-                                    append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
+                                    val storeUrl = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.playStoreUrl
+                                    if (storeUrl.isNotBlank()) {
+                                        append("\n🔗 Download HINGOLI CONNECT:\n")
+                                        append(storeUrl)
+                                    }
                                 }
                                 val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                     type = "text/plain"

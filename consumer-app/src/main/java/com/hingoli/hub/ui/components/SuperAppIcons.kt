@@ -303,12 +303,10 @@ fun handleBannerNavigation(
                 "health", "doctors" -> navController.navigate(Screen.HealthEmergency.route)
                 "transport", "autos" -> navController.navigate(Screen.Transport.route)
                 "partner", "partner_dashboard" -> {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.hellohingoli.info")))
-                    }.onFailure {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.hellohingoli.info")))
-                        }
+                    val partnerUrl = com.hingoli.core.config.HingoliRemoteConfigStore.current.appVersions.partner.playStoreUrl
+                        .ifBlank { com.hingoli.core.config.HingoliRemoteConfigStore.current.support.partnerPlayStoreUrl }
+                    if (partnerUrl.isNotBlank()) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(partnerUrl))) }
                     }
                 }
                 "city_hub", "notices" -> navController.navigate(Screen.Home.route) { launchSingleTop = true }

@@ -889,8 +889,8 @@ fun BazaarCategoryTile(
                     .padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = category.iconRes),
+                coil.compose.AsyncImage(
+                    model = category.resolvedIconUrl().ifBlank { category.iconRes },
                     contentDescription = if (isMarathi) category.titleMr else category.titleEn,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit

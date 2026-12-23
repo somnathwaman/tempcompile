@@ -469,8 +469,11 @@ fun ListingCard(
                             }
                             listing.location?.let { append("📍 Location: $it\n") }
                                 ?: listing.city?.let { append("📍 $it\n") }
-                            append("\n🔗 Download HINGOLI CONNECT:\n")
-                            append("https://play.google.com/store/apps/details?id=com.hingoli.hub")
+                            val storeUrl = com.hingoli.core.config.HingoliRemoteConfigStore.current.support.playStoreUrl
+                            if (storeUrl.isNotBlank()) {
+                                append("\n🔗 Download HINGOLI CONNECT:\n")
+                                append(storeUrl)
+                            }
                         }
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"

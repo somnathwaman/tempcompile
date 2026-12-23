@@ -1195,7 +1195,6 @@ fun ActiveRideMapScreen(
         // Punchy Driver Cancel Ride Modal Card
         if (showCancelDialog) {
             val remoteReasons = com.hingoli.core.config.HingoliRemoteConfigStore.current.rideCancelReasons
-                .ifEmpty { com.hingoli.core.config.RemoteBootstrapData.defaultCancelReasons() }
             val reasons = remoteReasons.mapIndexed { idx, r ->
                 val icon = when (idx % 4) {
                     0 -> Icons.Default.PhoneMissed

@@ -135,8 +135,12 @@ class SharedDataRepository @Inject constructor(
     val isLoading: StateFlow<Boolean> = _isLoading
     
     private var lastFetchTime = 0L
-    private val CACHE_VALIDITY_MS = 30 * 60 * 1000L // 30 minutes for in-memory cache
-    private val SILENT_REFRESH_MIN_AGE_MS = 2 * 60 * 1000L // Skip redundant background refresh within 2 min
+    private fun cacheValidityMs(): Long =
+        com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.memoryCacheMins.coerceAtLeast(1) * 60_000L
+    private fun silentRefreshMinAgeMs(): Long =
+        com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.silentRefreshMins.coerceAtLeast(1) * 60_000L
+    private fun bannerCacheDurationMs(): Long =
+        com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.bannerCacheHours.coerceAtLeast(1) * 3_600_000L
     
     // Dedicated tag for cache debugging - filter with "tag:CacheDebug" in Logcat
     private val CACHE_TAG = "CacheDebug"
@@ -151,7 +155,7 @@ class SharedDataRepository @Inject constructor(
                        _shopProducts.value.isNotEmpty())
         val elapsedMs = System.currentTimeMillis() - lastFetchTime
         val elapsedMins = elapsedMs / 60000
-        val notExpired = elapsedMs < CACHE_VALIDITY_MS
+        val notExpired = elapsedMs < cacheValidityMs()
         val isValid = hasData && notExpired
         
         Log.d(CACHE_TAG, "📊 Cache check: hasData=$hasData, age=${elapsedMins}min, notExpired=$notExpired, isValid=$isValid")
@@ -182,7 +186,7 @@ class SharedDataRepository @Inject constructor(
      * NEVER clears existing in-memory data and NEVER blocks UI — updates StateFlows & disk cache seamlessly.
      */
     suspend fun refreshSilentlyInBackground(city: String? = null, force: Boolean = false): Boolean {
-        if (!force && lastFetchTime > 0L && (System.currentTimeMillis() - lastFetchTime) < SILENT_REFRESH_MIN_AGE_MS) {
+        if (!force && lastFetchTime > 0L && (System.currentTimeMillis() - lastFetchTime) < silentRefreshMinAgeMs()) {
             return false
         }
         if (!isRefreshingBg.compareAndSet(false, true)) {
@@ -390,7 +394,7 @@ class SharedDataRepository @Inject constructor(
             val lastFetch = prefs[LAST_BANNERS_FETCH] ?: 0L
             val now = System.currentTimeMillis()
             
-            if (now - lastFetch < BANNER_CACHE_DURATION_MS) {
+            if (now - lastFetch < bannerCacheDurationMs()) {
                 val json = prefs[CACHED_BANNERS_JSON] ?: return null
                 val cached = gson.fromJson(json, CachedBanners::class.java)
                 return cached?.banners?.takeIf { it.isNotEmpty() }

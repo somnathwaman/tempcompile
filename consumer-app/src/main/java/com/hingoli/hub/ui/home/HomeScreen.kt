@@ -730,8 +730,9 @@ private fun PartnerAppPromoBannerCard(isMarathi: Boolean) {
                         shadowElevation = 6.dp,
                         modifier = Modifier.size(58.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_partner_app_logo),
+                        val partnerLogoUrl = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets.partnerAppLogoUrl
+                        AsyncImage(
+                            model = partnerLogoUrl.ifBlank { R.drawable.img_partner_app_logo },
                             contentDescription = "Hingoli Connect Partner",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
@@ -947,9 +948,10 @@ private fun DefaultPromotionalBanner(
                 .background(Color(0xFFFFF4E0))
                 .clickable(onClick = onBannerAction)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_home_banner_hingoli),
-                contentDescription = if (isMarathi) "हिंगोली हब" else "Hingoli Hub",
+            val bannerUrl = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets.homeBannerHingoliUrl
+            AsyncImage(
+                model = bannerUrl.ifBlank { R.drawable.img_home_banner_hingoli },
+                contentDescription = if (isMarathi) "हिंगोली कनेक्ट" else "Hingoli Connect",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -1995,14 +1997,14 @@ private fun SocialMediaFooter(
 
     val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
     val socialMap = remember(remoteCfg.socialLinks) { remoteCfg.socialLinks.associateBy { it.key.lowercase() } }
-    val instagramUrl = socialMap["instagram"]?.url?.takeIf { it.isNotBlank() } ?: "https://www.instagram.com/hingolihub"
-    val facebookUrl = socialMap["facebook"]?.url?.takeIf { it.isNotBlank() } ?: "https://www.facebook.com/hingolihub"
+    val instagramUrl = socialMap["instagram"]?.url.orEmpty()
+    val facebookUrl = socialMap["facebook"]?.url.orEmpty()
     val playStoreUrl = socialMap["playstore"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.playStoreUrl
     val whatsappUrl = socialMap["whatsapp"]?.url?.takeIf { it.isNotBlank() } ?: remoteCfg.support.whatsappUrl()
-    val instaIcon = socialMap["instagram"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/instagram.webp"
-    val fbIcon = socialMap["facebook"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/facebook.webp"
-    val psIcon = socialMap["playstore"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/playstore.webp"
-    val waIcon = socialMap["whatsapp"]?.iconUrl?.takeIf { it.isNotBlank() } ?: "https://hingoliconnect.in/uploads/r2_webp/assets/social/whatsapp.webp"
+    val instaIcon = socialMap["instagram"]?.iconUrl.orEmpty()
+    val fbIcon = socialMap["facebook"]?.iconUrl.orEmpty()
+    val psIcon = socialMap["playstore"]?.iconUrl.orEmpty()
+    val waIcon = socialMap["whatsapp"]?.iconUrl.orEmpty()
 
     Column(
         modifier = Modifier
@@ -2463,6 +2465,7 @@ private fun SuperAppServiceGrid(
         Spacer(modifier = Modifier.height(10.dp))
 
         // Top 2 Clean Illustrated Hero Split Cards ("ऑटो बुक करा" + "खरेदी करा")
+        val heroAssets = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.assets
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2471,7 +2474,8 @@ private fun SuperAppServiceGrid(
         ) {
             HomeHeroSplitCard(
                 title = if (isMarathi) "ऑटो बुक करा" else "Book Auto",
-                imageRes = R.drawable.img_home_hero_auto,
+                imageUrl = heroAssets.homeHeroAutoUrl,
+                fallbackRes = R.drawable.img_home_hero_auto,
                 bgColors = listOf(Color(0xFFF3FDF8), Color(0xFFDFF7EC)),
                 borderColor = Color(0xFFC5EEDF),
                 onClick = onTransportClick,
@@ -2479,7 +2483,8 @@ private fun SuperAppServiceGrid(
             )
             HomeHeroSplitCard(
                 title = if (isMarathi) "खरेदी करा" else "Shop Now",
-                imageRes = R.drawable.img_home_hero_bazaar,
+                imageUrl = heroAssets.homeHeroBazaarUrl,
+                fallbackRes = R.drawable.img_home_hero_bazaar,
                 bgColors = listOf(Color(0xFFFFFAF4), Color(0xFFFEEAD6)),
                 borderColor = Color(0xFFFAD3B0),
                 onClick = onBazaarClick,
@@ -2972,7 +2977,8 @@ private fun HomeDynamicAdBanners(
 @Composable
 private fun HomeHeroSplitCard(
     title: String,
-    imageRes: Int,
+    imageUrl: String,
+    fallbackRes: Int,
     bgColors: List<Color>,
     borderColor: Color,
     onClick: () -> Unit,
@@ -2986,8 +2992,8 @@ private fun HomeHeroSplitCard(
             .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
-        Image(
-            painter = painterResource(id = imageRes),
+        AsyncImage(
+            model = imageUrl.ifBlank { fallbackRes },
             contentDescription = title,
             modifier = Modifier
                 .align(Alignment.BottomEnd)

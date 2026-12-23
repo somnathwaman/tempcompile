@@ -87,16 +87,14 @@ fun ForceUpdateDialog(
                 // Update Button
                 Button(
                     onClick = {
-                        // Open Play Store
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(playStoreUrl))
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            // If Play Store app not found, open in browser
-                            val browserIntent = Intent(Intent.ACTION_VIEW, 
-                                Uri.parse("https://play.google.com/store/apps/details?id=com.hingoli.hub"))
-                            context.startActivity(browserIntent)
+                        val url = playStoreUrl.ifBlank {
+                            com.hingoli.core.config.HingoliRemoteConfigStore.current.appVersions.consumer.playStoreUrl
+                                .ifBlank { com.hingoli.core.config.HingoliRemoteConfigStore.current.support.playStoreUrl }
+                        }
+                        if (url.isNotBlank()) {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }
                         }
                     },
                     modifier = Modifier

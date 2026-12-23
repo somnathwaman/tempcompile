@@ -251,7 +251,122 @@ function handleRemoteConfigBootstrap(string $method): void {
         ? hc_get_bazaar_delivery_config()
         : null;
 
+    $defaultHelplines = [
+        'police' => ['label_en' => 'Police 100', 'label_mr' => 'पोलीस 100', 'phone' => '100'],
+        'ambulance' => ['label_en' => 'Ambulance 108', 'label_mr' => 'अँब्युलन्स 108', 'phone' => '108'],
+        'blood_bank' => ['label_en' => 'Blood Bank 104', 'label_mr' => 'रक्तपेढी 104', 'phone' => '104'],
+        'civil_hospital' => ['label_en' => 'Civil Hospital Hingoli', 'label_mr' => 'सिव्हिल हॉस्पिटल हिंगोली', 'phone' => '02456221008'],
+        'default_dial' => ['label_en' => 'Hingoli Directory Desk', 'label_mr' => 'हिंगोली मदत केंद्र', 'phone' => '02456221144'],
+    ];
+
+    $defaultRideSettings = [
+        'center_lat' => 19.7157,
+        'center_lng' => 77.1494,
+        'service_radius_km' => 11.5,
+        'default_zoom' => 15.5,
+        'focus_zoom' => 16.5,
+        'map_bike_height_dp' => 38,
+        'map_auto_height_dp' => 36,
+        'map_cab_height_dp' => 42,
+        'bike_eta_offset_mins' => -1,
+        'auto_eta_offset_mins' => 0,
+        'cab_eta_offset_mins' => 2,
+        'bike_fixed_pax' => 1,
+        'auto_fixed_pax' => 3,
+        'cab_fixed_pax' => 4,
+        'bike_cta_bg_hex' => '#FACC15',
+        'bike_cta_text_hex' => '#0F172A',
+        'default_cta_bg_hex' => '#116DB6',
+        'fallback_fares' => [
+            'bike' => ['base' => 15.0, 'base_km' => 2.0, 'per_km' => 6.0, 'round_to' => 5],
+            'auto' => ['base' => 20.0, 'base_km' => 3.0, 'per_km' => 10.0, 'round_to' => 1],
+            'cab' => ['base' => 99.0, 'base_km' => 2.0, 'per_km' => 22.0, 'round_to' => 5],
+            'parcel' => ['base' => 45.0, 'base_km' => 1.5, 'per_km' => 18.0, 'round_to' => 5],
+        ],
+    ];
+
+    $defaultFeatures = [
+        'rides' => true,
+        'bazaar' => true,
+        'print_xerox' => true,
+        'real_estate' => true,
+        'sell_old' => true,
+        'hingoli_live' => true,
+        'reels' => true,
+        'b2b' => true,
+        'voice_call' => true,
+        'chat' => true,
+    ];
+
+    $defaultPrintSettings = [
+        'max_upload_mb' => 50,
+    ];
+
+    $defaultAppSettings = [
+        'upload_max_width' => 1920,
+        'upload_max_height' => 1080,
+        'upload_quality' => 80,
+        'banner_cache_hours' => 24,
+        'memory_cache_mins' => 30,
+        'silent_refresh_mins' => 2,
+    ];
+
+    $defaultBazaarIcons = [
+        'grocery' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_grocery.webp',
+        'mobile' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_mobile.webp',
+        'electronics' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_electronics.webp',
+        'fashion' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_fashion.webp',
+        'furniture' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_furniture.webp',
+        'medicine' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_medicine.webp',
+        'beauty' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_beauty.webp',
+        'sports' => 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bz_cat_sports.webp',
+    ];
+
+    $defaultRateIcons = [
+        'halad' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_halad.webp',
+        'soyabean' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_soyabean.webp',
+        'kapus' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_kapus.webp',
+        'chana' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_chana.webp',
+        'toor' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_toor.webp',
+        'gold_24k' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_gold_24k.webp',
+        'gold_22k' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_gold_22k.webp',
+        'silver_1kg' => 'https://hingoliconnect.in/uploads/r2_webp/assets/rates/rate_silver_1kg.webp',
+    ];
+
+    $toBool = static function ($raw, bool $default = false): bool {
+        if ($raw === null || $raw === '') return $default;
+        return in_array(strtolower(trim((string)$raw)), ['1', 'true', 'yes', 'on'], true);
+    };
+
     successResponse([
+        'maintenance' => [
+            'enabled' => $toBool($cfg['maintenance_mode'] ?? 'false', false),
+            'message_en' => (string)($cfg['maintenance_message_en'] ?? 'Hingoli Connect is undergoing quick maintenance. Please try again shortly.'),
+            'message_mr' => (string)($cfg['maintenance_message_mr'] ?? 'हिंगोली कनेक्टमध्ये सध्या तांत्रिक काम सुरू आहे. कृपया थोड्या वेळाने पुन्हा प्रयत्न करा.'),
+        ],
+        'app_versions' => [
+            'consumer' => [
+                'latest_version' => (string)($cfg['latest_version'] ?? '1.0.14'),
+                'min_version' => (string)($cfg['min_version'] ?? '1.0.8'),
+                'force_update' => $toBool($cfg['force_update'] ?? '0', false),
+                'message_en' => (string)($cfg['update_message'] ?? 'A new version of Hingoli Connect is available. Please update to continue.'),
+                'message_mr' => (string)($cfg['update_message_mr'] ?? 'हिंगोली कनेक्टचे नवीन अपडेट उपलब्ध आहे. कृपया अ‍ॅप अपडेट करा.'),
+                'play_store_url' => (string)($cfg['play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hingoli.hub'),
+            ],
+            'partner' => [
+                'latest_version' => (string)($cfg['partner_latest_version'] ?? '2.0.5'),
+                'min_version' => (string)($cfg['partner_min_version'] ?? '2.0.0'),
+                'force_update' => $toBool($cfg['partner_force_update'] ?? '0', false),
+                'message_en' => (string)($cfg['partner_update_message_en'] ?? 'A new version of Hingoli Connect Partner is available. Please update to continue.'),
+                'message_mr' => (string)($cfg['partner_update_message_mr'] ?? 'हिंगोली कनेक्ट पार्टनरचे नवीन अपडेट उपलब्ध आहे. कृपया अ‍ॅप अपडेट करा.'),
+                'play_store_url' => (string)($cfg['partner_play_store_url'] ?? 'https://play.google.com/store/apps/details?id=com.hellohingoli.info'),
+            ],
+        ],
+        'features' => hc_decode_json_array((string)($cfg['features_json'] ?? ''), $defaultFeatures),
+        'helplines' => hc_decode_json_array((string)($cfg['helplines_json'] ?? ''), $defaultHelplines),
+        'ride_settings' => hc_decode_json_array((string)($cfg['ride_settings_json'] ?? ''), $defaultRideSettings),
+        'print_settings' => hc_decode_json_array((string)($cfg['print_settings_json'] ?? ''), $defaultPrintSettings),
+        'app_settings' => hc_decode_json_array((string)($cfg['app_settings_json'] ?? ''), $defaultAppSettings),
         'support' => [
             'phone' => (string)($cfg['support_phone'] ?? '02456796460'),
             'whatsapp' => (string)($cfg['support_whatsapp'] ?? '+912456796460'),
@@ -275,6 +390,10 @@ function handleRemoteConfigBootstrap(string $method): void {
         'assets' => [
             'fallback_bazaar_hero_url' => (string)($cfg['fallback_bazaar_hero_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/hero_bazaar.webp'),
             'bazaar_festival_banner_url' => (string)($cfg['bazaar_festival_banner_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/bazaar/img_bazaar_festival_banner.webp'),
+            'home_banner_hingoli_url' => (string)($cfg['home_banner_hingoli_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/img_home_banner_hingoli.webp'),
+            'home_hero_auto_url' => (string)($cfg['home_hero_auto_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/img_home_hero_auto.webp'),
+            'home_hero_bazaar_url' => (string)($cfg['home_hero_bazaar_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/img_home_hero_bazaar.webp'),
+            'partner_app_logo_url' => (string)($cfg['partner_app_logo_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/home/img_partner_app_logo.webp'),
             'bike_icon_url' => (string)($cfg['bike_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_bike.webp?v=2'),
             'auto_icon_url' => (string)($cfg['auto_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_auto.webp'),
             'cab_icon_url' => (string)($cfg['cab_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/travel/hc_cab.webp'),
@@ -285,6 +404,8 @@ function handleRemoteConfigBootstrap(string $method): void {
             'partner_delivery_icon_url' => (string)($cfg['partner_delivery_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/partner/delivery_boy.webp'),
             'partner_service_icon_url' => (string)($cfg['partner_service_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/partner/electrician.webp'),
             'partner_shop_icon_url' => (string)($cfg['partner_shop_icon_url'] ?? 'https://hingoliconnect.in/uploads/r2_webp/assets/partner/shop.webp'),
+            'bazaar_category_icons' => hc_decode_json_array((string)($cfg['bazaar_category_icons_json'] ?? ''), $defaultBazaarIcons),
+            'live_rate_icons' => hc_decode_json_array((string)($cfg['live_rate_icons_json'] ?? ''), $defaultRateIcons),
         ],
         'social_links' => hc_decode_json_array((string)($cfg['social_links_json'] ?? ''), $defaultSocial),
         'webrtc_ice_servers' => hc_decode_json_array((string)($cfg['webrtc_ice_servers_json'] ?? ''), $defaultIce),

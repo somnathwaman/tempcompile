@@ -135,8 +135,11 @@ data class HingoliRouteResult(
     val durationMins: Int
 )
 
-fun isInsideHingoliCity(lat: Double, lng: Double): Boolean =
-    calculateDistanceKm(HINGOLI_CENTER, HingoliGeoPoint(lat, lng, "")) <= 11.5
+fun isInsideHingoliCity(lat: Double, lng: Double): Boolean {
+    val rs = com.hingoli.core.config.HingoliRemoteConfigStore.current.rideSettings
+    val center = HingoliGeoPoint(rs.centerLat, rs.centerLng, "")
+    return calculateDistanceKm(center, HingoliGeoPoint(lat, lng, "")) <= rs.serviceRadiusKm.coerceAtLeast(1.0)
+}
 
 fun calculateDistanceKm(from: HingoliGeoPoint, to: HingoliGeoPoint): Double {
     val r = 6371.0
@@ -149,25 +152,17 @@ fun calculateDistanceKm(from: HingoliGeoPoint, to: HingoliGeoPoint): Double {
     return (straight * 1.28).coerceAtLeast(0.8)
 }
 
-fun calculateBikeFare(distanceKm: Double): Double {
-    val extraKm = (distanceKm - 2.0).coerceAtLeast(0.0)
-    return ((15.0 + extraKm * 6.0) / 5.0).roundToInt() * 5.0
-}
+fun calculateBikeFare(distanceKm: Double): Double =
+    com.hingoli.core.config.HingoliRemoteConfigStore.current.rideSettings.fallbackFares["bike"]?.estimate(distanceKm) ?: 0.0
 
-fun calculateAutoFare(distanceKm: Double): Double {
-    val extraKm = (distanceKm - 3.0).coerceAtLeast(0.0)
-    return (20.0 + extraKm * 10.0).roundToInt().toDouble()
-}
+fun calculateAutoFare(distanceKm: Double): Double =
+    com.hingoli.core.config.HingoliRemoteConfigStore.current.rideSettings.fallbackFares["auto"]?.estimate(distanceKm) ?: 0.0
 
-fun calculateCabFare(distanceKm: Double): Double {
-    val extraKm = (distanceKm - 2.0).coerceAtLeast(0.0)
-    return ((99.0 + extraKm * 22.0) / 5.0).roundToInt() * 5.0
-}
+fun calculateCabFare(distanceKm: Double): Double =
+    com.hingoli.core.config.HingoliRemoteConfigStore.current.rideSettings.fallbackFares["cab"]?.estimate(distanceKm) ?: 0.0
 
-fun calculateParcelFare(distanceKm: Double): Double {
-    val extraKm = (distanceKm - 1.5).coerceAtLeast(0.0)
-    return ((45.0 + extraKm * 18.0) / 5.0).roundToInt() * 5.0
-}
+fun calculateParcelFare(distanceKm: Double): Double =
+    com.hingoli.core.config.HingoliRemoteConfigStore.current.rideSettings.fallbackFares["parcel"]?.estimate(distanceKm) ?: 0.0
 
 fun activeHingoliLandmarks(): List<HingoliGeoPoint> {
     val remote = com.hingoli.core.config.HingoliRemoteConfigStore.current.landmarks
@@ -888,8 +883,11 @@ fun HingoliMapView(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (hasGoogleKey && mountNativeMap) {
+                val rideCfg = HingoliRemoteConfigStore.state.collectAsState().value.rideSettings
+                val defaultMapZoom = rideCfg.defaultZoom.coerceIn(11f, 19f)
+                val focusMapZoom = rideCfg.focusZoom.coerceIn(12f, 20f)
                 val cameraState = rememberCameraPositionState {
-                    position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), 15.5f)
+                    position = CameraPosition.fromLatLngZoom(LatLng(centerPoint.lat, centerPoint.lng), defaultMapZoom)
                 }
                 var isProgrammaticCameraMove by remember { mutableStateOf(false) }
                 var isMapLoaded by remember { mutableStateOf(false) }
@@ -927,7 +925,7 @@ fun HingoliMapView(
                     try {
                         if (temporaryFocusPickup && pickupPoint != null) {
                             cameraState.animate(
-                                CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), 16.5f)
+                                CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), focusMapZoom)
                             )
                         } else if (pickupPoint != null && dropPoint != null) {
                             val allPoints = if (routePoints.size >= 2) routePoints else listOf(pickupPoint, dropPoint)
@@ -935,7 +933,7 @@ fun HingoliMapView(
                             val lngSpan = (allPoints.maxOf { it.lng } - allPoints.minOf { it.lng })
                             if (latSpan < 0.0005 && lngSpan < 0.0005) {
                                 cameraState.animate(
-                                    CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), 15.5f)
+                                    CameraUpdateFactory.newLatLngZoom(LatLng(pickupPoint.lat, pickupPoint.lng), defaultMapZoom)
                                 )
                             } else if (isMapLoaded && mapWidthPx > 0 && mapHeightPx > 0) {
                                 val builder = LatLngBounds.Builder()
@@ -1067,7 +1065,7 @@ fun HingoliMapView(
                             context = context,
                             remoteUrl = remoteAssets.mapBikeIconUrl,
                             fallbackResId = R.drawable.ic_map_bike,
-                            targetHeightDp = 38f,
+                            targetHeightDp = rideCfg.mapBikeHeightDp.coerceIn(24f, 64f),
                             density = density.density,
                             lastResortFactory = { createBikeMarkerBitmap(density.density) }
                         )
@@ -1075,7 +1073,7 @@ fun HingoliMapView(
                             context = context,
                             remoteUrl = remoteAssets.mapAutoIconUrl,
                             fallbackResId = R.drawable.ic_map_auto,
-                            targetHeightDp = 36f,
+                            targetHeightDp = rideCfg.mapAutoHeightDp.coerceIn(24f, 64f),
                             density = density.density,
                             lastResortFactory = { createAutoMarkerBitmap(density.density) }
                         )
@@ -1083,7 +1081,7 @@ fun HingoliMapView(
                             context = context,
                             remoteUrl = remoteAssets.mapCabIconUrl,
                             fallbackResId = R.drawable.ic_map_cab,
-                            targetHeightDp = 42f,
+                            targetHeightDp = rideCfg.mapCabHeightDp.coerceIn(24f, 68f),
                             density = density.density,
                             lastResortFactory = { createCabMarkerBitmap(density.density) }
                         )
@@ -1227,12 +1225,13 @@ fun HingoliMapView(
                         }
                 ) {
                     val fallbackDensity = LocalDensity.current.density
-                    val fallbackAssets = HingoliRemoteConfigStore.state.collectAsState().value.assets
+                    val fallbackRemote = HingoliRemoteConfigStore.state.collectAsState().value
+                    val fallbackAssets = fallbackRemote.assets
                     val fallbackBikeBmp = rememberMapVehicleBitmap(
                         context = context,
                         remoteUrl = fallbackAssets.mapBikeIconUrl,
                         fallbackResId = R.drawable.ic_map_bike,
-                        targetHeightDp = 38f,
+                        targetHeightDp = fallbackRemote.rideSettings.mapBikeHeightDp.coerceIn(24f, 64f),
                         density = fallbackDensity,
                         lastResortFactory = { createBikeMarkerBitmap(fallbackDensity) }
                     )
@@ -1240,7 +1239,7 @@ fun HingoliMapView(
                         context = context,
                         remoteUrl = fallbackAssets.mapAutoIconUrl,
                         fallbackResId = R.drawable.ic_map_auto,
-                        targetHeightDp = 36f,
+                        targetHeightDp = fallbackRemote.rideSettings.mapAutoHeightDp.coerceIn(24f, 64f),
                         density = fallbackDensity,
                         lastResortFactory = { createAutoMarkerBitmap(fallbackDensity) }
                     )
@@ -1248,7 +1247,7 @@ fun HingoliMapView(
                         context = context,
                         remoteUrl = fallbackAssets.mapCabIconUrl,
                         fallbackResId = R.drawable.ic_map_cab,
-                        targetHeightDp = 42f,
+                        targetHeightDp = fallbackRemote.rideSettings.mapCabHeightDp.coerceIn(24f, 68f),
                         density = fallbackDensity,
                         lastResortFactory = { createCabMarkerBitmap(fallbackDensity) }
                     )
@@ -1493,19 +1492,7 @@ data class NearbyMapVehicle(
 
 private val nearbyVehiclesCache = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, List<NearbyMapVehicle>>()
 
-// Verified real 4-wheeler street coordinates in Hingoli (used only if network road-snap is offline)
-private val VERIFIED_HINGOLI_ROAD_VEHICLES = listOf(
-    NearbyMapVehicle("vr_0", true, HingoliGeoPoint(19.718460, 77.152040, ""), 239f, "Hingoli Auto #1", "2 min away"),
-    NearbyMapVehicle("vr_1", true, HingoliGeoPoint(19.718440, 77.150010, ""), 324f, "Hingoli Auto #2", "3 min away"),
-    NearbyMapVehicle("vr_2", true, HingoliGeoPoint(19.719020, 77.148730, ""), 235f, "Hingoli Auto #3", "2 min away"),
-    NearbyMapVehicle("vr_3", true, HingoliGeoPoint(19.718510, 77.147130, ""), 144f, "Hingoli Auto #4", "4 min away"),
-    NearbyMapVehicle("vr_4", true, HingoliGeoPoint(19.715140, 77.147280, ""), 207f, "Hingoli Auto #5", "3 min away"),
-    NearbyMapVehicle("vr_5", false, HingoliGeoPoint(19.713100, 77.146810, ""), 24f, "Hingoli Cab #6", "4 min away"),
-    NearbyMapVehicle("vr_6", false, HingoliGeoPoint(19.714320, 77.146780, ""), 28f, "Hingoli Cab #7", "3 min away"),
-    NearbyMapVehicle("vr_7", false, HingoliGeoPoint(19.714020, 77.148130, ""), 127f, "Hingoli Cab #8", "2 min away"),
-    NearbyMapVehicle("vr_8", false, HingoliGeoPoint(19.711470, 77.151880, ""), 355f, "Hingoli Cab #9", "5 min away"),
-    NearbyMapVehicle("vr_9", false, HingoliGeoPoint(19.712660, 77.151610, ""), 342f, "Hingoli Cab #10", "4 min away")
-)
+// Real captains only — dummy road vehicles removed
 
 private fun computeStreetBearingDeg(from: HingoliGeoPoint, to: HingoliGeoPoint): Float {
     val dLat = to.lat - from.lat
@@ -1629,7 +1616,7 @@ private suspend fun fetchOnRoadNearbyVehicles(anchor: HingoliGeoPoint): List<Nea
         } catch (_: Exception) {
         }
 
-        VERIFIED_HINGOLI_ROAD_VEHICLES
+        emptyList()
     }
 
 private fun createGoogleBlueDotBitmap(density: Float = 3f): android.graphics.Bitmap {

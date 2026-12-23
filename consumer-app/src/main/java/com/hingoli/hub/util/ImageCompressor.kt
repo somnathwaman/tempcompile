@@ -39,9 +39,9 @@ object ImageCompressor {
     fun compressImage(
         context: Context,
         imageUri: Uri,
-        maxWidth: Int = DEFAULT_MAX_WIDTH,
-        maxHeight: Int = DEFAULT_MAX_HEIGHT,
-        quality: Int = DEFAULT_QUALITY,
+        maxWidth: Int = com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.uploadMaxWidth.coerceIn(640, 4096),
+        maxHeight: Int = com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.uploadMaxHeight.coerceIn(480, 4096),
+        quality: Int = com.hingoli.core.config.HingoliRemoteConfigStore.current.appSettings.uploadQuality.coerceIn(40, 95),
         useWebP: Boolean = true
     ): File? {
         return try {

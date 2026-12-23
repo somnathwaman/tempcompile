@@ -147,8 +147,8 @@ fun ListingDetailScreen(
                             isMarathi = isMarathi,
                             onChatClick = {
                                 val dial = phone?.filter { it.isDigit() }?.takeLast(10)
-                                val tel = if (!dial.isNullOrBlank()) dial else "02456221144"
-                                triggerSmartCall(tel)
+                                val tel = if (!dial.isNullOrBlank()) dial else com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("default_dial")
+                                if (tel.isNotBlank()) triggerSmartCall(tel)
                             },
                             onBookClick = {
                                 val isSvc = listing.listingType == "services"

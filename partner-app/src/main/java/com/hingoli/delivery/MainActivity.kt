@@ -164,6 +164,72 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             HingoliPartnerTheme {
+                val remoteCfg by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
+                val installedVersion = remember {
+                    runCatching { packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0" }.getOrDefault("2.0.0")
+                }
+                val partnerVer = remoteCfg.appVersions.partner
+                val needsUpdate = partnerVer.forceUpdate || partnerVer.requiresUpdate(installedVersion)
+                if (remoteCfg.maintenance.enabled) {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = androidx.compose.ui.graphics.Color.White
+                    ) {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxSize().padding(28.dp),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        ) {
+                            androidx.compose.material3.Text(
+                                text = "तांत्रिक काम सुरू आहे",
+                                fontSize = 20.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
+                            androidx.compose.material3.Text(
+                                text = remoteCfg.maintenance.messageMr.ifBlank { remoteCfg.maintenance.messageEn },
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = androidx.compose.ui.graphics.Color(0xFF475569)
+                            )
+                        }
+                    }
+                } else if (needsUpdate) {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = androidx.compose.ui.graphics.Color.White
+                    ) {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.fillMaxSize().padding(28.dp),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                        ) {
+                            androidx.compose.material3.Text(
+                                text = "अपडेट आवश्यक आहे",
+                                fontSize = 20.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(10.dp))
+                            androidx.compose.material3.Text(
+                                text = partnerVer.messageMr.ifBlank { partnerVer.messageEn },
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                color = androidx.compose.ui.graphics.Color(0xFF475569)
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(20.dp))
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    val url = partnerVer.playStoreUrl.ifBlank { remoteCfg.support.partnerPlayStoreUrl }
+                                    if (url.isNotBlank()) {
+                                        runCatching {
+                                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                        }
+                                    }
+                                }
+                            ) {
+                                androidx.compose.material3.Text("आता अपडेट करा")
+                            }
+                        }
+                    }
+                } else {
                 HingoliPartnerAppRoot(
                     popupAdManager = popupAdManager,
                     pendingAcceptCallId = pendingAcceptCallId.value,
@@ -176,6 +242,7 @@ class MainActivity : ComponentActivity() {
                     onConsumeDeepLink = { pendingDeepLinkUri.value = null },
                     onSetLockScreenCallMode = { enabled -> setLockScreenCallMode(enabled) }
                 )
+                }
             }
         }
     }

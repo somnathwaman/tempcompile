@@ -194,14 +194,17 @@ fun HealthEmergencyScreen(
             // Mockup 4 Phone 3: 3-Tile Emergency Strip
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    EmergencyQuickTile("Ambulance", "24x7 • 108", Icons.Default.LocalHospital, ErrorRed, Modifier.weight(1f)) {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:108")))
+                    EmergencyQuickTile("Ambulance", "24x7 • ${com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("ambulance")}", Icons.Default.LocalHospital, ErrorRed, Modifier.weight(1f)) {
+                        val ph = com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("ambulance")
+                        if (ph.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph")))
                     }
-                    EmergencyQuickTile("Blood Bank", "Helpline • 104", Icons.Default.Bloodtype, StatusError, Modifier.weight(1f)) {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:104")))
+                    EmergencyQuickTile("Blood Bank", "Helpline • ${com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("blood_bank")}", Icons.Default.Bloodtype, StatusError, Modifier.weight(1f)) {
+                        val ph = com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("blood_bank")
+                        if (ph.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph")))
                     }
                     EmergencyQuickTile("Civil Hospital", "Hingoli OPD", Icons.Default.MedicalServices, Primary, Modifier.weight(1f)) {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:02456221008")))
+                        val ph = com.hingoli.core.config.HingoliRemoteConfigStore.current.helplinePhone("civil_hospital")
+                        if (ph.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph")))
                     }
                 }
             }
@@ -303,9 +306,10 @@ fun CityTransportScreen(
     var isEditingSearch by remember { mutableStateOf(false) }
     var searchSuggestions by remember { mutableStateOf<List<HingoliGeoPoint>>(emptyList()) }
     var selectedVehicleKey by remember { mutableStateOf("Auto") }
-    val bikeFixedPax = 1
-    val autoFixedPax = 3
-    val cabFixedPax = 4
+    val rideSettingsRemote = com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState().value.rideSettings
+    val bikeFixedPax = rideSettingsRemote.bikeFixedPax.coerceAtLeast(1)
+    val autoFixedPax = rideSettingsRemote.autoFixedPax.coerceAtLeast(1)
+    val cabFixedPax = rideSettingsRemote.cabFixedPax.coerceAtLeast(1)
     var isUserInteractingWithMap by remember { mutableStateOf(false) }
     var liveGpsPoint by remember { mutableStateOf<HingoliGeoPoint?>(sharedGps) }
     var hasAutoSnappedGps by remember { mutableStateOf(sharedGps != null) }
@@ -448,9 +452,9 @@ fun CityTransportScreen(
         val dropStr = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(cal.time).lowercase(java.util.Locale.US)
         if (isMarathi) "$minsAhead मि. • ड्रॉप $dropStr" else "$minsAhead mins • Drop $dropStr"
     }
-    val bikeEtaText = if (etaMins > 0) formatDropEta((etaMins - 1).coerceAtLeast(2)) else formatDropEta(4)
-    val autoEtaText = if (etaMins > 0) formatDropEta(etaMins.coerceAtLeast(3)) else formatDropEta(5)
-    val cabEtaText = if (etaMins > 0) formatDropEta(etaMins + 2) else formatDropEta(6)
+    val bikeEtaText = if (etaMins > 0) formatDropEta((etaMins + rideSettingsRemote.bikeEtaOffsetMins).coerceAtLeast(2)) else formatDropEta(4)
+    val autoEtaText = if (etaMins > 0) formatDropEta((etaMins + rideSettingsRemote.autoEtaOffsetMins).coerceAtLeast(3)) else formatDropEta(5)
+    val cabEtaText = if (etaMins > 0) formatDropEta((etaMins + rideSettingsRemote.cabEtaOffsetMins).coerceAtLeast(4)) else formatDropEta(6)
 
     val vehicles = listOf(
         Triple("Bike", if (isMarathi) "बाईक" else "Bike", R.drawable.ic_hc_bike) to Pair(bikeFare, bikeEtaText),
@@ -1105,8 +1109,11 @@ fun CityTransportScreen(
                                     Spacer(modifier = Modifier.height(2.dp))
 
                                     val isBikeSelected = selectedVehicleKey == "Bike"
-                                    val ctaBgColor = if (isBikeSelected) Color(0xFFFACC15) else PravasThemeColor
-                                    val ctaTextColor = if (isBikeSelected) Color(0xFF0F172A) else Color.White
+                                    val bikeBg = runCatching { Color(android.graphics.Color.parseColor(rideSettingsRemote.bikeCtaBgHex)) }.getOrDefault(Color(0xFFFACC15))
+                                    val bikeFg = runCatching { Color(android.graphics.Color.parseColor(rideSettingsRemote.bikeCtaTextHex)) }.getOrDefault(Color(0xFF0F172A))
+                                    val defaultBg = runCatching { Color(android.graphics.Color.parseColor(rideSettingsRemote.defaultCtaBgHex)) }.getOrDefault(PravasThemeColor)
+                                    val ctaBgColor = if (isBikeSelected) bikeBg else defaultBg
+                                    val ctaTextColor = if (isBikeSelected) bikeFg else Color.White
 
                                     Button(
                                         onClick = {

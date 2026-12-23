@@ -346,8 +346,8 @@ fun OldProductListScreen(
                                     .padding(2.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    painter = painterResource(id = cat.iconRes),
+                                coil.compose.AsyncImage(
+                                    model = cat.resolvedIconUrl().ifBlank { cat.iconRes },
                                     contentDescription = if (isMarathi) cat.titleMr else cat.titleEn,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit

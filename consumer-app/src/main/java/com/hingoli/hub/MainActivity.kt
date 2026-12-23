@@ -375,35 +375,61 @@ fun MainScreen(
         }
     }
     
-    // Force update state
+    // Remote Maintenance & Force Update (100% server-driven from config/bootstrap)
+    val remoteCfgState by com.hingoli.core.config.HingoliRemoteConfigStore.state.collectAsState()
     var showForceUpdateDialog by remember { mutableStateOf(false) }
     var forceUpdateMessage by remember { mutableStateOf("") }
     var forceUpdateUrl by remember { mutableStateOf("") }
-    
-    // Check for force update on app start
-    LaunchedEffect(Unit) {
-        try {
-            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            val currentVersion = packageInfo.versionName ?: "1.0.0"
-            
-            val response = apiService.getAppConfig(currentVersion)
-            if (response.isSuccessful) {
-                response.body()?.data?.let { config ->
-                    if (config.forceUpdate || config.updateRequired) {
-                        forceUpdateMessage = if (isMarathi) config.updateMessageMr else config.updateMessage
-                        forceUpdateUrl = config.playStoreUrl
-                        showForceUpdateDialog = true
-                    }
-                }
+
+    LaunchedEffect(remoteCfgState.appVersions.consumer) {
+        runCatching {
+            val spec = remoteCfgState.appVersions.consumer
+            val currentVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
+            if (spec.forceUpdate || spec.requiresUpdate(currentVersion)) {
+                forceUpdateMessage = (if (isMarathi) spec.messageMr else spec.messageEn)
+                    .ifBlank { if (isMarathi) "कृपया अ‍ॅप अपडेट करा." else "Please update the app to continue." }
+                forceUpdateUrl = spec.playStoreUrl.ifBlank { remoteCfgState.support.playStoreUrl }
+                showForceUpdateDialog = true
+            } else {
+                showForceUpdateDialog = false
             }
-        } catch (e: Exception) {
-            Log.e("ForceUpdate", "Failed to check for update: ${e.message}")
-            // Don't block app if version check fails
         }
     }
-    
-    // Show Force Update Dialog if required
-    if (showForceUpdateDialog) {
+
+    if (remoteCfgState.maintenance.enabled) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.White
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isMarathi) "तांत्रिक काम सुरू आहे" else "Maintenance in Progress",
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = (if (isMarathi) remoteCfgState.maintenance.messageMr else remoteCfgState.maintenance.messageEn)
+                            .ifBlank { if (isMarathi) "कृपया थोड्या वेळाने पुन्हा प्रयत्न करा." else "Please try again shortly." },
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = Color(0xFF475569)
+                    )
+                }
+            }
+        }
+    } else if (showForceUpdateDialog) {
         com.hingoli.hub.ui.components.ForceUpdateDialog(
             message = forceUpdateMessage,
             playStoreUrl = forceUpdateUrl,

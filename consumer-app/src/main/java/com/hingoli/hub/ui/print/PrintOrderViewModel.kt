@@ -440,8 +440,9 @@ class PrintOrderViewModel @Inject constructor(
                             ?: throw IllegalStateException(if (isMarathi) "फाइल वाचता आली नाही. कृपया पुन्हा निवडा." else "Could not read file. Please pick again.")
                         val origName = st.selectedFileName ?: "print_file.pdf"
                         val (finalBytes, finalMime, finalName) = compressImageToWebpIfNeeded(rawBytes, mime, origName)
-                        if (finalBytes.size > 50 * 1024 * 1024) {
-                            throw IllegalStateException(if (isMarathi) "फाइल 50 MB पेक्षा मोठी आहे. कृपया छोटी फाइल निवडा." else "File exceeds 50 MB limit.")
+                        val maxMb = com.hingoli.core.config.HingoliRemoteConfigStore.current.printSettings.maxUploadMb.coerceAtLeast(1)
+                        if (finalBytes.size > maxMb * 1024 * 1024) {
+                            throw IllegalStateException(if (isMarathi) "फाइल $maxMb MB पेक्षा मोठी आहे. कृपया छोटी फाइल निवडा." else "File exceeds $maxMb MB limit.")
                         }
                         uploadedName = finalName
                         uploadedKb = maxOf(1, finalBytes.size / 1024)
