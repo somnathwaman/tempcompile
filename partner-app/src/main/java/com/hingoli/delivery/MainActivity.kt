@@ -728,69 +728,216 @@ fun HingoliPartnerAppRoot(
         }
     }
 
-    // Continuous streaming GPS tracking (Riders ONLY — delivery boy screens don't upload or render live GPS)
-    // 4s HIGH_ACCURACY / 10m during active ride (matches RTDB 5s/15m push throttle); 20s balanced when idle online
+    // Persistent Play-safe foreground location service for rider roles (24/7 MySQL sync; public RTDB ONLY when ON)
     val onActiveRide = state.activeRides.isNotEmpty()
     val onActiveTrip = onActiveRide || state.activeDeliveries.isNotEmpty()
-    val shouldTrackGps = state.isLoggedIn &&
-        (state.profile?.roleEnum?.isRider == true) &&
-        (state.profile?.isOnline == true || onActiveRide)
+    val isRiderLoggedIn = state.isLoggedIn && (state.profile?.roleEnum?.isRider == true)
 
-    @SuppressLint("MissingPermission")
-    DisposableEffect(shouldTrackGps, onActiveRide) {
-        if (!shouldTrackGps) {
-            onDispose {}
-        } else {
-            val hasLoc = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (!hasLoc) {
-                if (onActiveRide) requestCaptainPermissions()
-                onDispose {}
-            } else {
-                val fused = LocationServices.getFusedLocationProviderClient(context)
-                val req = if (onActiveRide) {
-                    LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4_000L)
-                        .setMinUpdateIntervalMillis(2_000L)
-                        .setMinUpdateDistanceMeters(10f)
-                        .setWaitForAccurateLocation(false)
-                        .build()
+    fun isDeviceLocationEnabled(): Boolean {
+        val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+            ?: return false
+        return runCatching {
+            lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
+                lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
+        }.getOrDefault(false)
+    }
+
+    var hasRiderLocPerm by remember {
+        mutableStateOf(com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context))
+    }
+    var isRiderGpsOn by remember { mutableStateOf(isDeviceLocationEnabled()) }
+
+    val riderGpsResolutionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) {
+        hasRiderLocPerm = com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context)
+        isRiderGpsOn = isDeviceLocationEnabled()
+    }
+
+    val riderLocPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasRiderLocPerm = com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context)
+        isRiderGpsOn = isDeviceLocationEnabled()
+    }
+
+    fun requestTurnOnGps() {
+        if (!com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context)) {
+            riderLocPermLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+        val req = com.google.android.gms.location.LocationSettingsRequest.Builder()
+            .addLocationRequest(
+                LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 20_000L).build()
+            )
+            .setAlwaysShow(true)
+            .build()
+        LocationServices.getSettingsClient(context)
+            .checkLocationSettings(req)
+            .addOnSuccessListener {
+                isRiderGpsOn = true
+            }
+            .addOnFailureListener { ex ->
+                if (ex is com.google.android.gms.common.api.ResolvableApiException) {
+                    runCatching {
+                        val intentSender = androidx.activity.result.IntentSenderRequest.Builder(ex.resolution).build()
+                        riderGpsResolutionLauncher.launch(intentSender)
+                    }.onFailure {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        }
+                    }
                 } else {
-                    LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 20_000L)
-                        .setMinUpdateIntervalMillis(10_000L)
-                        .setMinUpdateDistanceMeters(25f)
-                        .build()
-                }
-                val callback = object : LocationCallback() {
-                    override fun onLocationResult(result: LocationResult) {
-                        val loc = result.lastLocation ?: return
-                        val bearing = if (loc.hasBearing() && loc.speed >= 0.8f) loc.bearing else null
-                        val speed = if (loc.hasSpeed()) loc.speed else null
-                        viewModel.pushLiveLocation(
-                            lat = loc.latitude,
-                            lng = loc.longitude,
-                            forceIntervalMs = if (onActiveRide) 5_000L else 30_000L,
-                            bearing = bearing,
-                            speedMps = speed
-                        )
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                     }
                 }
-                // Immediately seed last known location so map locks onto driver before first GPS fix
-                fused.lastLocation.addOnSuccessListener { loc ->
-                    if (loc != null) {
-                        viewModel.pushLiveLocation(
-                            lat = loc.latitude,
-                            lng = loc.longitude,
-                            forceIntervalMs = if (onActiveRide) 5_000L else 30_000L,
-                            bearing = if (loc.hasBearing()) loc.bearing else null,
-                            speedMps = if (loc.hasSpeed()) loc.speed else null
+            }
+    }
+
+    // Re-check GPS + permission on every ON_RESUME & live system GPS provider toggle
+    val riderLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(riderLifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                hasRiderLocPerm = com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context)
+                isRiderGpsOn = isDeviceLocationEnabled()
+            }
+        }
+        riderLifecycleOwner.lifecycle.addObserver(observer)
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: android.content.Context?, intent: android.content.Intent?) {
+                hasRiderLocPerm = com.hingoli.delivery.service.RiderLocationService.hasLocationPermission(context)
+                isRiderGpsOn = isDeviceLocationEnabled()
+            }
+        }
+        val filter = android.content.IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION)
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+        }
+        onDispose {
+            riderLifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    // Sync notification quick-toggle & live GPS fix back into PartnerViewModel
+    val fgDutyEvent by com.hingoli.delivery.service.RiderLocationService.dutyEvents.collectAsState()
+    LaunchedEffect(fgDutyEvent) {
+        fgDutyEvent?.let { ev -> viewModel.applyDutyFromNotification(ev.partnerId, ev.isOnline) }
+    }
+    val fgFix by com.hingoli.delivery.service.RiderLocationService.lastFix.collectAsState()
+    LaunchedEffect(fgFix) {
+        fgFix?.let { (lat, lng) -> viewModel.syncLocationFromService(lat, lng) }
+    }
+
+    // Start/update RiderLocationService for logged-in riders (stops ONLY on logout or non-rider role)
+    LaunchedEffect(
+        isRiderLoggedIn,
+        state.profile?.partnerId,
+        state.profile?.isOnline,
+        onActiveRide,
+        hasRiderLocPerm,
+        isRiderGpsOn,
+        state.isMarathi
+    ) {
+        val prof = state.profile
+        if (isRiderLoggedIn && prof != null && hasRiderLocPerm) {
+            com.hingoli.delivery.service.RiderLocationService.startOrUpdate(
+                context = context,
+                partnerId = prof.partnerId,
+                role = prof.role,
+                vehicleType = prof.vehicleType,
+                rating = prof.rating,
+                isOnline = prof.isOnline,
+                onActiveRide = onActiveRide,
+                isMarathi = state.isMarathi
+            )
+        } else if (!state.isLoggedIn || (prof != null && !prof.roleEnum.isRider)) {
+            com.hingoli.delivery.service.RiderLocationService.stop(context)
+        }
+    }
+
+    // Blocking full-screen GPS prompt exclusively for riders whenever GPS or location permission is OFF
+    if (isRiderLoggedIn && (!hasRiderLocPerm || !isRiderGpsOn)) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color.White
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(28.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFEF3C7)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOff,
+                            contentDescription = null,
+                            tint = Color(0xFFD97706),
+                            modifier = Modifier.size(44.dp)
                         )
                     }
-                }
-                runCatching {
-                    fused.requestLocationUpdates(req, callback, Looper.getMainLooper())
-                }
-                onDispose {
-                    runCatching { fused.removeLocationUpdates(callback) }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    Text(
+                        text = if (state.isMarathi) "मोबाईल लोकेशन (GPS) चालू करा" else "Turn On Location (GPS)",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF0F172A),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (state.isMarathi) {
+                            "राईड्स मिळवण्यासाठी आणि अचूक लोकेशन ट्रॅकिंगसाठी कृपया तुमच्या मोबाईलचे लोकेशन (GPS) चालू करा."
+                        } else {
+                            "Please turn on your phone's Location (GPS) to continue using Hingoli Connect Partner."
+                        },
+                        fontSize = 14.sp,
+                        color = Color(0xFF475569),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { requestTurnOnGps() },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PartnerBlue)
+                    ) {
+                        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (state.isMarathi) {
+                                if (!hasRiderLocPerm) "लोकेशन परवानगी द्या" else "लोकेशन चालू करा"
+                            } else {
+                                if (!hasRiderLocPerm) "Allow Location Permission" else "Turn On Location"
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

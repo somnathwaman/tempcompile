@@ -52,6 +52,14 @@
 
 ## 4. Milestone History
 
+### Milestone 28: Bike Default Selection, Persistent Rider Visibility & 24/7 Play-Safe Foreground Location Service (2026-12-23)
+- **Consumer App (`166cb1d`):** Default ride vehicle changed from `Auto` to `Bike` (`VerticalExplorerScreens.kt`); RTDB captain visibility window raised from `5m` to `24h` (`ConsumerRtdbLive.kt`) relying on explicit removal on toggle-OFF.
+- **Backend (`partner_app.php`, live verified):** Removed broken `30m` `last_loc_at` cutoff on `GET /api/v1/partner/captains/online` (returns all `6` online riders including `#31 prafulla Gayakwad` `bike_rider`); `hc_partner_update_location` already updates MySQL `partner_profiles` 24/7 while syncing public RTDB `/hc_live/captains/{id}` ONLY when `is_online = 1`.
+- **Partner App (`RiderLocationService.kt`, `AndroidManifest.xml`, `MainActivity.kt`, `PartnerViewModel.kt`):**
+  - Added Play-Store-safe `FOREGROUND_SERVICE_LOCATION` service (NO `ACCESS_BACKGROUND_LOCATION`) exclusively for rider roles (`bike_rider`, `auto_rider`, `cab_rider`, `tempo_driver`): `4s HIGH_ACCURACY` on active ride, `20s BALANCED` online idle, `2.5m BALANCED / 100m` MySQL-only when switched OFF; stops ONLY on logout.
+  - Low-priority silent ongoing notification with instant **Go Online / Go Offline** action button syncing back to `PartnerViewModel` (`dutyEvents`).
+  - Blocking full-screen **Turn On Location (GPS)** prompt on cold open, every `ON_RESUME`, and live `PROVIDERS_CHANGED_ACTION` (one-tap `LocationSettingsRequest` / `ResolvableApiException` dialog; auto-dismisses once GPS turns back ON).
+
 ### Milestone 27: Full Server-Driven Remote Config Migration (`config/bootstrap`) (2026-12-23)
 - **Live Server & CDN (`hingoliconnect_v1`, verified HTTP 200):**
   - Uploaded remaining WebP assets to `/var/www/hingoliconnect/uploads/r2_webp/assets/`: `home/` (`img_home_banner_hingoli`, `img_home_hero_auto`, `img_home_hero_bazaar`, `img_partner_app_logo`), `bazaar/` (8 `img_bz_cat_*.webp`), `rates/` (8 `rate_*.webp`), and populated `city_live_rates.image_url` (`8` rows).

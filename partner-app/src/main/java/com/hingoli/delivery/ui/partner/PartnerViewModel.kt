@@ -616,7 +616,9 @@ class PartnerViewModel @Inject constructor(
 
     fun toggleDuty(online: Boolean) {
         viewModelScope.launch {
-            when (val r = repo.updateDuty(online)) {
+            val curLat = _uiState.value.lastLat ?: com.hingoli.core.config.HingoliConfig.HINGOLI_LAT
+            val curLng = _uiState.value.lastLng ?: com.hingoli.core.config.HingoliConfig.HINGOLI_LNG
+            when (val r = repo.updateDuty(online, curLat, curLng)) {
                 is Result.Success -> {
                     _uiState.update { s ->
                         s.copy(
@@ -1701,6 +1703,22 @@ class PartnerViewModel @Inject constructor(
                 is Result.Error -> _uiState.update { it.copy(error = r.message) }
             }
         }
+    }
+
+    fun applyDutyFromNotification(partnerId: Long, isOnline: Boolean) {
+        val prof = _uiState.value.profile ?: return
+        if (prof.partnerId == partnerId && prof.isOnline != isOnline) {
+            _uiState.update { s ->
+                s.copy(
+                    profile = s.profile?.copy(isOnline = isOnline),
+                    message = if (isOnline) "Duty ONLINE — visible to Hingoli customers" else "Duty OFFLINE"
+                )
+            }
+        }
+    }
+
+    fun syncLocationFromService(lat: Double, lng: Double) {
+        _uiState.update { s -> s.copy(lastLat = lat, lastLng = lng) }
     }
 
     fun logout() {
