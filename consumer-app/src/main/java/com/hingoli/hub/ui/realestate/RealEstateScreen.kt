@@ -2,6 +2,7 @@ package com.hingoli.hub.ui.realestate
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,8 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.data.model.RealEstateListingItem
@@ -172,6 +173,9 @@ fun RealEstateScreen(
         }
     }
 
+    val listBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 20.dp)
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
         // Real Estate Forest-Emerald Brand Header — title collapses, white search bar stays pinned at top
         Surface(
@@ -374,7 +378,7 @@ fun RealEstateScreen(
             }
             else -> LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = listBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -403,14 +407,19 @@ fun RealEstateScreen(
         val propPhotos = remember(prop.propertyId) { prop.allPhotos() }
         val propPager = rememberPagerState(pageCount = { maxOf(1, propPhotos.size) })
         val propScope = rememberCoroutineScope()
-        val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 10.dp)
+        val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 12.dp)
+        val blockTouch = remember { MutableInteractionSource() }
 
-        Dialog(
-            onDismissRequest = { selectedDetail = null },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
+        BackHandler { selectedDetail = null }
+
+        // Render inside MainActivity's single edge-to-edge Window (NOT a separate Dialog PhoneWindow!)
+        // so system navigation bar insets are 100% live and accurate on Android 8..16 & all OEM ROMs.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(10f)
+                .background(CanvasLight)
+                .clickable(interactionSource = blockTouch, indication = null) {}
         ) {
             Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
                 Surface(color = Color.White, shadowElevation = 0.dp, modifier = Modifier.fillMaxWidth()) {
@@ -520,8 +529,8 @@ fun RealEstateScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                 }
 
-                // Sticky Bottom Action Bar — guaranteed clearance above 3-button & gesture nav bars!
-                Surface(color = Color.White, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                // Sticky Bottom Action Bar — inside MainActivity Window with guaranteed nav-bar clearance
+                Surface(color = Color.White, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = BorderLight)
                         Row(
@@ -555,6 +564,7 @@ fun RealEstateScreen(
                 }
             }
         }
+    }
     }
 
     activeCall?.let { target ->

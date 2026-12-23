@@ -2,6 +2,7 @@ package com.hingoli.hub.ui.sellold
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,8 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.hingoli.hub.data.model.SellOldItem
@@ -152,6 +153,9 @@ fun OldProductsMiniAppScreen(
         }
     }
 
+    val listBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 20.dp)
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
         Surface(
             color = Color.Transparent,
@@ -314,7 +318,7 @@ fun OldProductsMiniAppScreen(
             }
             else -> LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = listBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -360,6 +364,7 @@ fun OldProductsMiniAppScreen(
             },
             onShareClick = { shareOldItem(item) }
         )
+    }
     }
 
     activeCall?.let { target ->
@@ -518,14 +523,19 @@ private fun OldProductFullDetailDialog(
     val pagerState = rememberPagerState(pageCount = { maxOf(1, photos.size) })
     val scope = rememberCoroutineScope()
     val distLabel = item.formattedDistance(isMr)
-    val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 10.dp)
+    val navBottomPadding = com.hingoli.hub.ui.components.rememberSafeNavBarBottomPadding(minExtra = 12.dp)
+    val blockTouch = remember { MutableInteractionSource() }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    BackHandler(onBack = onDismiss)
+
+    // Render inside MainActivity's single edge-to-edge Window (NOT a separate Dialog PhoneWindow!)
+    // so system navigation bar insets are 100% live and accurate on Android 8..16 & all OEM ROMs.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+            .background(CanvasLight)
+            .clickable(interactionSource = blockTouch, indication = null) {}
     ) {
         Column(modifier = Modifier.fillMaxSize().background(CanvasLight)) {
             // Sticky Header
