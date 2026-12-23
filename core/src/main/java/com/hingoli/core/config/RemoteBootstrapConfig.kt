@@ -73,10 +73,13 @@ data class RemoteMonetizationConfig(
 data class RemoteAssetsConfig(
     @SerializedName("fallback_bazaar_hero_url") val fallbackBazaarHeroUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/home/hero_bazaar.webp",
     @SerializedName("bazaar_festival_banner_url") val bazaarFestivalBannerUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/bazaar/img_bazaar_festival_banner.webp",
-    @SerializedName("bike_icon_url") val bikeIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_bike.webp",
+    @SerializedName("bike_icon_url") val bikeIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_bike.webp?v=2",
     @SerializedName("auto_icon_url") val autoIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_auto.webp",
     @SerializedName("cab_icon_url") val cabIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_cab.webp",
     @SerializedName("parcel_icon_url") val parcelIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/hc_parcel.webp",
+    @SerializedName("map_bike_icon_url") val mapBikeIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/map_bike.webp",
+    @SerializedName("map_auto_icon_url") val mapAutoIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/map_auto.webp",
+    @SerializedName("map_cab_icon_url") val mapCabIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/travel/map_cab.webp",
     @SerializedName("partner_delivery_icon_url") val partnerDeliveryIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/delivery_boy.webp",
     @SerializedName("partner_service_icon_url") val partnerServiceIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/electrician.webp",
     @SerializedName("partner_shop_icon_url") val partnerShopIconUrl: String = "${HingoliConfig.CDN_BASE_URL}assets/partner/shop.webp"

@@ -52,6 +52,15 @@
 
 ## 4. Milestone History
 
+### Milestone 26: New Yellow Bike Card Mascot & Top-Down Bird's-Eye Map Markers (2026-12-23)
+- **Live Server Assets (instant for production `1.0.14` / `2.0.5`):**
+  - Replaced `/var/www/hingoliconnect/uploads/r2_webp/assets/travel/hc_bike.webp` (`256×242`, `23.9 KB`, transparent background) with approved front-left yellow commuter bike matching the Auto & Cab angle; updated `hingoliconnect_v1.app_config.bike_icon_url` to `?v=2` for immediate Coil cache-busting.
+  - Uploaded 3 shadow-free 90° top-down bird's-eye map sprites (`map_bike.webp` `75×160` `6.0 KB`, `map_auto.webp` `90×160` `5.8 KB`, `map_cab.webp` `86×160` `5.2 KB`), inserted `map_{bike,auto,cab}_icon_url` into `app_config`, and updated `web/api/v1/helpers/remote_config.php` (`GET /api/v1/config/bootstrap`). All 4 live HTTPS URLs & sibling health checks verified `HTTP 200`.
+- **Android Code & Bundled Fallbacks (for next release `1.0.15` / `2.0.6`):**
+  - Replaced `ic_hc_bike.webp` in `:consumer-app` and `:partner-app`; added `ic_map_bike.webp`, `ic_map_auto.webp`, `ic_map_cab.webp` in `:consumer-app`.
+  - Extended `RemoteAssetsConfig` (`core/.../RemoteBootstrapConfig.kt`) with `mapBikeIconUrl`, `mapAutoIconUrl`, `mapCabIconUrl` (and `bikeIconUrl` `?v=2` default).
+  - Updated `HingoliMapComponents.kt` with cached off-main-thread `loadMapVehicleSprite` + `rememberMapVehicleBitmap` / `rememberMapVehicleDescriptor` for both Google Maps `Marker` icons (heading-rotated, `38dp`/`36dp`/`42dp` height) and Canvas fallback map, keeping vector drawables only as last-resort fallback.
+
 ### Milestone 25: Play Console Production Release — Bike Rides, Original 3D Icons & Backend-Driven Assets — Consumer `v1.0.13 (13)` & Partner `v2.0.4 (8)` (2026-12-22)
 - **Production Track Releases (`completed`, Run `#51055324803`):**
   - `com.hingoli.hub`: **`v1.0.13` (`versionCode = 13`)**, `22.72 MB` signed AAB, Play commit `10002216677528161793` (`en-US` + `mr-IN`).

@@ -70,7 +70,9 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.RoundCap
 import com.google.maps.android.compose.*
+import com.hingoli.core.config.HingoliRemoteConfigStore
 import com.hingoli.hub.BuildConfig
+import com.hingoli.hub.R
 import com.hingoli.hub.ui.theme.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1060,15 +1062,31 @@ fun HingoliMapView(
                     // Show ONLY real live captains from Firebase RTDB / DB (zero dummy vehicles!)
                     val vehiclesToShow = liveCaptains
                     if (showNearbyVehicles && isMapLoaded && vehiclesToShow.isNotEmpty()) {
-                        val bikeIcon = remember(density.density) {
-                            runCatching { BitmapDescriptorFactory.fromBitmap(createBikeMarkerBitmap(density.density)) }.getOrNull()
-                        }
-                        val autoIcon = remember(density.density) {
-                            runCatching { BitmapDescriptorFactory.fromBitmap(createAutoMarkerBitmap(density.density)) }.getOrNull()
-                        }
-                        val cabIcon = remember(density.density) {
-                            runCatching { BitmapDescriptorFactory.fromBitmap(createCabMarkerBitmap(density.density)) }.getOrNull()
-                        }
+                        val remoteAssets = HingoliRemoteConfigStore.state.collectAsState().value.assets
+                        val bikeIcon = rememberMapVehicleDescriptor(
+                            context = context,
+                            remoteUrl = remoteAssets.mapBikeIconUrl,
+                            fallbackResId = R.drawable.ic_map_bike,
+                            targetHeightDp = 38f,
+                            density = density.density,
+                            lastResortFactory = { createBikeMarkerBitmap(density.density) }
+                        )
+                        val autoIcon = rememberMapVehicleDescriptor(
+                            context = context,
+                            remoteUrl = remoteAssets.mapAutoIconUrl,
+                            fallbackResId = R.drawable.ic_map_auto,
+                            targetHeightDp = 36f,
+                            density = density.density,
+                            lastResortFactory = { createAutoMarkerBitmap(density.density) }
+                        )
+                        val cabIcon = rememberMapVehicleDescriptor(
+                            context = context,
+                            remoteUrl = remoteAssets.mapCabIconUrl,
+                            fallbackResId = R.drawable.ic_map_cab,
+                            targetHeightDp = 42f,
+                            density = density.density,
+                            lastResortFactory = { createCabMarkerBitmap(density.density) }
+                        )
                         vehiclesToShow.forEach { v ->
                             key(v.id, v.point.lat, v.point.lng) {
                                 Marker(
@@ -1209,9 +1227,31 @@ fun HingoliMapView(
                         }
                 ) {
                     val fallbackDensity = LocalDensity.current.density
-                    val fallbackBikeBmp = remember(fallbackDensity) { createBikeMarkerBitmap(fallbackDensity) }
-                    val fallbackAutoBmp = remember(fallbackDensity) { createAutoMarkerBitmap(fallbackDensity) }
-                    val fallbackCabBmp = remember(fallbackDensity) { createCabMarkerBitmap(fallbackDensity) }
+                    val fallbackAssets = HingoliRemoteConfigStore.state.collectAsState().value.assets
+                    val fallbackBikeBmp = rememberMapVehicleBitmap(
+                        context = context,
+                        remoteUrl = fallbackAssets.mapBikeIconUrl,
+                        fallbackResId = R.drawable.ic_map_bike,
+                        targetHeightDp = 38f,
+                        density = fallbackDensity,
+                        lastResortFactory = { createBikeMarkerBitmap(fallbackDensity) }
+                    )
+                    val fallbackAutoBmp = rememberMapVehicleBitmap(
+                        context = context,
+                        remoteUrl = fallbackAssets.mapAutoIconUrl,
+                        fallbackResId = R.drawable.ic_map_auto,
+                        targetHeightDp = 36f,
+                        density = fallbackDensity,
+                        lastResortFactory = { createAutoMarkerBitmap(fallbackDensity) }
+                    )
+                    val fallbackCabBmp = rememberMapVehicleBitmap(
+                        context = context,
+                        remoteUrl = fallbackAssets.mapCabIconUrl,
+                        fallbackResId = R.drawable.ic_map_cab,
+                        targetHeightDp = 42f,
+                        density = fallbackDensity,
+                        lastResortFactory = { createCabMarkerBitmap(fallbackDensity) }
+                    )
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -1653,6 +1693,114 @@ private fun createCirclePinMarkerBitmap(fillColor: Int, density: Float = 3f): an
     c.drawCircle(32f, 27f, 7f, white)
 
     return bmp
+}
+
+private val mapVehicleBitmapCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+
+private fun scaleBitmapToHeight(
+    src: android.graphics.Bitmap,
+    targetHeightPx: Int
+): android.graphics.Bitmap {
+    val safeH = targetHeightPx.coerceAtLeast(32)
+    if (src.height <= 0 || src.width <= 0) return src
+    if (src.height == safeH) return src
+    val scaledW = ((src.width.toFloat() / src.height.toFloat()) * safeH).roundToInt().coerceAtLeast(16)
+    return android.graphics.Bitmap.createScaledBitmap(src, scaledW, safeH, true)
+}
+
+private suspend fun loadMapVehicleSprite(
+    context: Context,
+    remoteUrl: String,
+    fallbackResId: Int,
+    targetHeightDp: Float,
+    density: Float
+): android.graphics.Bitmap? = withContext(Dispatchers.IO) {
+    val targetH = (targetHeightDp * density).roundToInt().coerceIn(48, 180)
+    val remoteKey = "url:$remoteUrl:$targetH"
+    mapVehicleBitmapCache[remoteKey]?.let { return@withContext it }
+
+    if (remoteUrl.startsWith("http://") || remoteUrl.startsWith("https://")) {
+        val downloaded = runCatching {
+            val conn = (URL(remoteUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 4000
+                useCaches = true
+            }
+            if (conn.responseCode == 200) {
+                conn.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+            } else {
+                null
+            }
+        }.getOrNull()
+        if (downloaded != null) {
+            val scaled = scaleBitmapToHeight(downloaded, targetH)
+            if (scaled !== downloaded) downloaded.recycle()
+            mapVehicleBitmapCache[remoteKey] = scaled
+            return@withContext scaled
+        }
+    }
+
+    val localKey = "res:$fallbackResId:$targetH"
+    mapVehicleBitmapCache[localKey]?.let { return@withContext it }
+    runCatching {
+        val decoded = android.graphics.BitmapFactory.decodeResource(context.resources, fallbackResId)
+        if (decoded != null) {
+            val scaled = scaleBitmapToHeight(decoded, targetH)
+            if (scaled !== decoded) decoded.recycle()
+            mapVehicleBitmapCache[localKey] = scaled
+            scaled
+        } else {
+            null
+        }
+    }.getOrNull()
+}
+
+@Composable
+private fun rememberMapVehicleBitmap(
+    context: Context,
+    remoteUrl: String,
+    fallbackResId: Int,
+    targetHeightDp: Float,
+    density: Float,
+    lastResortFactory: () -> android.graphics.Bitmap
+): android.graphics.Bitmap {
+    val targetH = remember(targetHeightDp, density) { (targetHeightDp * density).roundToInt().coerceIn(48, 180) }
+    var bmp by remember(remoteUrl, fallbackResId, targetH) {
+        mutableStateOf(
+            mapVehicleBitmapCache["url:$remoteUrl:$targetH"]
+                ?: mapVehicleBitmapCache["res:$fallbackResId:$targetH"]
+                ?: runCatching {
+                    android.graphics.BitmapFactory.decodeResource(context.resources, fallbackResId)?.let { decoded ->
+                        scaleBitmapToHeight(decoded, targetH).also { scaled ->
+                            if (scaled !== decoded) decoded.recycle()
+                            mapVehicleBitmapCache["res:$fallbackResId:$targetH"] = scaled
+                        }
+                    }
+                }.getOrNull()
+                ?: lastResortFactory()
+        )
+    }
+    LaunchedEffect(remoteUrl, fallbackResId, targetH) {
+        loadMapVehicleSprite(context, remoteUrl, fallbackResId, targetHeightDp, density)?.let { loaded ->
+            bmp = loaded
+        }
+    }
+    return bmp
+}
+
+@Composable
+private fun rememberMapVehicleDescriptor(
+    context: Context,
+    remoteUrl: String,
+    fallbackResId: Int,
+    targetHeightDp: Float,
+    density: Float,
+    lastResortFactory: () -> android.graphics.Bitmap
+): com.google.android.gms.maps.model.BitmapDescriptor? {
+    val bmp = rememberMapVehicleBitmap(context, remoteUrl, fallbackResId, targetHeightDp, density, lastResortFactory)
+    return remember(bmp) {
+        runCatching { BitmapDescriptorFactory.fromBitmap(bmp) }.getOrNull()
+    }
 }
 
 private fun createBikeMarkerBitmap(density: Float = 3f): android.graphics.Bitmap {
