@@ -815,6 +815,7 @@ fun HingoliMapView(
     dropPoint: HingoliGeoPoint? = null,
     routePoints: List<HingoliGeoPoint> = emptyList(),
     captainApproachPoints: List<HingoliGeoPoint> = emptyList(),
+    extraBoundsPoint: HingoliGeoPoint? = null,
     temporaryFocusPickup: Boolean = false,
     focusTrigger: Int = 0,
     liveUserLocation: HingoliGeoPoint? = null,
@@ -916,6 +917,7 @@ fun HingoliMapView(
                 LaunchedEffect(
                     pickupPoint?.lat, pickupPoint?.lng,
                     dropPoint?.lat, dropPoint?.lng,
+                    extraBoundsPoint?.lat, extraBoundsPoint?.lng,
                     routePoints.size,
                     temporaryFocusPickup,
                     focusTrigger,
@@ -940,6 +942,7 @@ fun HingoliMapView(
                                 val builder = LatLngBounds.Builder()
                                     .include(LatLng(pickupPoint.lat, pickupPoint.lng))
                                     .include(LatLng(dropPoint.lat, dropPoint.lng))
+                                extraBoundsPoint?.let { ep -> builder.include(LatLng(ep.lat, ep.lng)) }
                                 allPoints.forEach { pt -> builder.include(LatLng(pt.lat, pt.lng)) }
                                 val bounds = builder.build()
                                 val paddingPx = with(density) { 48.dp.roundToPx() }
@@ -1202,6 +1205,7 @@ fun HingoliMapView(
                 LaunchedEffect(
                     pickupPoint?.lat, pickupPoint?.lng,
                     dropPoint?.lat, dropPoint?.lng,
+                    extraBoundsPoint?.lat, extraBoundsPoint?.lng,
                     routePoints.size,
                     temporaryFocusPickup,
                     focusTrigger,

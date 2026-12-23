@@ -92,6 +92,7 @@ data class RemoteRideSettingsConfig(
     @SerializedName("center_lat") val centerLat: Double = HingoliConfig.HINGOLI_LAT,
     @SerializedName("center_lng") val centerLng: Double = HingoliConfig.HINGOLI_LNG,
     @SerializedName("service_radius_km") val serviceRadiusKm: Double = 11.5,
+    @SerializedName("max_rider_zoom_radius_km") val maxRiderZoomRadiusKm: Double = 5.0,
     @SerializedName("default_zoom") val defaultZoom: Float = 15.5f,
     @SerializedName("focus_zoom") val focusZoom: Float = 16.5f,
     @SerializedName("map_bike_height_dp") val mapBikeHeightDp: Float = 38f,

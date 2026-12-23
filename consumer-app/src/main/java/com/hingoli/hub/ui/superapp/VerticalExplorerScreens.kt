@@ -26,7 +26,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -886,6 +888,25 @@ fun CityTransportScreen(
                             )
                         }
                     }
+                    // Closest online rider within server max_rider_zoom_radius_km (prefers selected vehicle type)
+                    val maxZoomRiderKm = rideSettingsRemote.maxRiderZoomRadiusKm.coerceIn(0.5, 25.0)
+                    val closestRiderBoundsPoint = remember(uiState.onlineCaptains, selectedVehicleKey, pickupPoint.lat, pickupPoint.lng, dropPoint?.lat, maxZoomRiderKm) {
+                        if (dropPoint == null || uiState.onlineCaptains.isEmpty()) null
+                        else {
+                            val matching = uiState.onlineCaptains.filter { c ->
+                                when (selectedVehicleKey) {
+                                    "Bike" -> c.role.contains("bike")
+                                    "Cab" -> c.role.contains("cab")
+                                    else -> c.role.contains("auto")
+                                }
+                            }
+                            val pool = matching.ifEmpty { uiState.onlineCaptains }
+                            pool.map { c -> HingoliGeoPoint(c.lat, c.lng, c.name) to calculateDistanceKm(pickupPoint, HingoliGeoPoint(c.lat, c.lng, "")) }
+                                .filter { (_, d) -> d <= maxZoomRiderKm }
+                                .minByOrNull { (_, d) -> d }
+                                ?.first
+                        }
+                    }
                     // Focus map cleanly on Captain -> Pickup when ride is accepted!
                     val focusPickupForApproach = (activeRideForMap?.status == "accepted" && assignedCapForMap != null)
                     HingoliMapView(
@@ -901,6 +922,7 @@ fun CityTransportScreen(
                         dropPoint = dropPoint,
                         routePoints = trimmedRoutePoints,
                         captainApproachPoints = captainApproachPoints,
+                        extraBoundsPoint = closestRiderBoundsPoint,
                         temporaryFocusPickup = temporaryFocusPickup,
                         focusTrigger = gpsFocusNonce,
                         liveUserLocation = liveGpsPoint,
@@ -1090,16 +1112,38 @@ fun CityTransportScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
+                        var isVehiclesCollapsed by remember { mutableStateOf(false) }
+                        var dragAccum by remember { mutableFloatStateOf(0f) }
                         Box(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .clickable(enabled = activeRide == null) {
+                                    isVehiclesCollapsed = !isVehiclesCollapsed
+                                }
+                                .pointerInput(activeRide == null) {
+                                    if (activeRide != null) return@pointerInput
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragAccum = 0f },
+                                        onDragEnd = {
+                                            if (dragAccum > 24f) isVehiclesCollapsed = true
+                                            else if (dragAccum < -24f) isVehiclesCollapsed = false
+                                            dragAccum = 0f
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragAccum += dragAmount
+                                        }
+                                    )
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(36.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color(0xFFD1D5DB))
+                                    .width(42.dp)
+                                    .height(4.5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (isVehiclesCollapsed) PravasThemeColor else Color(0xFFCBD5E1))
                             )
                         }
 
@@ -1139,10 +1183,14 @@ fun CityTransportScreen(
                                             "Cab" -> if (isMarathi) "आरामदायी एसी कॅब" else "Comfortable AC Cab"
                                             else -> if (isMarathi) "विश्वासार्ह ऑटो राईड" else "Hassle-free Auto rides"
                                         }
+                                        AnimatedVisibility(visible = !isVehiclesCollapsed || active) {
                                         Surface(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clickable { selectedVehicleKey = key },
+                                                .clickable {
+                                                    selectedVehicleKey = key
+                                                    if (isVehiclesCollapsed) isVehiclesCollapsed = false
+                                                },
                                             shape = RoundedCornerShape(14.dp),
                                             color = Color.White,
                                             border = BorderStroke(
@@ -1233,6 +1281,7 @@ fun CityTransportScreen(
                                                     )
                                                 }
                                             }
+                                        }
                                         }
                                     }
 

@@ -263,6 +263,7 @@ function handleRemoteConfigBootstrap(string $method): void {
         'center_lat' => 19.7157,
         'center_lng' => 77.1494,
         'service_radius_km' => 11.5,
+        'max_rider_zoom_radius_km' => 5.0,
         'default_zoom' => 15.5,
         'focus_zoom' => 16.5,
         'map_bike_height_dp' => 38,
